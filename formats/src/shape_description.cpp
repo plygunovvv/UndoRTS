@@ -1,5 +1,5 @@
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/core/core.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/core/core.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -13,7 +13,7 @@
 #include "shape_lights.hpp"
 #include "text_tree.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 class TokenReader {
@@ -295,4 +295,4 @@ ShapeDescriptionResult load_shape_description(const core::Vfs& vfs, const core::
     return parse_shape_description(*decoded);
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

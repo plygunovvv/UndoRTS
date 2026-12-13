@@ -1,6 +1,6 @@
 #pragma once
 
-// openRTS's arcs between a pantograph and the contact wire (beyond RTS,
+// UndoRTS's arcs between a pantograph and the contact wire (beyond RTS,
 // 2026-11-24, testers). A jagged, flickering blue-white thread of light
 // from the wire down to the pantograph's head (a new shape every frame),
 // drawn out as the head drops away, blown back on the run; its light round
@@ -13,7 +13,7 @@
 //   the way it goes most (the ones behind run on a wire it has partly
 //   cleaned: half as often; testers 2026-11-30: all of them spark, not the
 //   first alone); more often the faster.
-// Its sounds are the content's SOUND/OPENRTS/PANTOGRAPH/arc_snap.wav and
+// Its sounds are the content's SOUND/UNDORTS/PANTOGRAPH/arc_snap.wav and
 // arc_buzz.wav when a mod lays them down, else ones made here.
 
 #include <cstdint>
@@ -25,9 +25,9 @@
 
 #include <glm/vec3.hpp>
 
-#include <openrts/audio/sound_bank.hpp>
+#include <undorts/audio/sound_bank.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // One pantograph this frame.
 struct ArcPantograph {
@@ -102,4 +102,4 @@ private:
 [[nodiscard]] std::shared_ptr<const audio::AudioClip> make_arc_snap(std::uint32_t seed = 1);
 [[nodiscard]] std::shared_ptr<const audio::AudioClip> make_arc_buzz(bool ac, std::uint32_t seed = 2);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

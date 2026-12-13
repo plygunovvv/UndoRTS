@@ -17,18 +17,18 @@
 #include <optional>
 #include <vector>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/trainplugin/legacy_consist.hpp>
-#include <openrts/trainplugin/legacy_driver.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/trainplugin/legacy_consist.hpp>
+#include <undorts/trainplugin/legacy_driver.hpp>
 
 #include "viewer_scene.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 struct CabSwitch;
 }
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // RTS (docs/reverse/train-dll.md section 11): a key works a switch flagged
 // CHECKDISTANCEONPRESS only with the engineer within its Radius of its
@@ -144,20 +144,20 @@ public:
         if (driver_) driver_->consist().set_air(mode);
     }
     [[nodiscard]] trainplugin::DllAir air() const { return driver_ ? driver_->consist().air() : trainplugin::DllAir::rts; }
-    // openRTS's cab brake devices (LegacyConsist::set_own_brakes).
+    // UndoRTS's cab brake devices (LegacyConsist::set_own_brakes).
     void set_own_brakes(const bool own, const bool books) {
         if (driver_) driver_->consist().set_own_brakes(own, books);
     }
     [[nodiscard]] bool own_brakes() const { return driver_ && driver_->consist().own_brakes(); }
-    // openRTS's КЛУБ-У (LegacyConsist::set_own_klub).
+    // UndoRTS's КЛУБ-У (LegacyConsist::set_own_klub).
     void set_own_klub(const bool own) {
         if (driver_) driver_->consist().set_own_klub(own);
     }
     [[nodiscard]] std::size_t klub_cars() const { return driver_ ? driver_->consist().klub_cars() : 0; }
-    // openRTS's КЛУБ on car `car` of the driven train (null: none working there).
+    // UndoRTS's КЛУБ on car `car` of the driven train (null: none working there).
     [[nodiscard]] const simulation::KlubState* klub_state(const std::size_t car) const { return driver_ ? driver_->consist().klub_state(car) : nullptr; }
     [[nodiscard]] std::size_t without_brakes_dll() const { return driver_ ? driver_->consist().without_brakes_dll() : 0; }
-    // Made with openRTS's САВПЭ: the cars' Usavp.dll not loaded.
+    // Made with UndoRTS's САВПЭ: the cars' Usavp.dll not loaded.
     [[nodiscard]] bool savpe_stubbed() const { return driver_ && driver_->consist().savpe_stubbed(); }
     [[nodiscard]] std::size_t take_restored() { return driver_ ? driver_->consist().take_restored() : 0; }
     bool reconsist(const core::Vfs& vfs, const std::vector<std::vector<LegacyCarRef>>& trains,
@@ -169,7 +169,7 @@ public:
         return driver_ ? driver_->consist().output(train, car) : nullptr;
     }
     [[nodiscard]] bool has_dll(std::size_t train, std::size_t car) const { return driver_ && driver_->consist().has_dll(train, car); }
-    // The car's Brakes.dll controls as openRTS's valve reads them
+    // The car's Brakes.dll controls as UndoRTS's valve reads them
     // (LegacyConsist::cab_brakes).
     [[nodiscard]] trainplugin::CabBrakes cab_brakes(std::size_t train, std::size_t car) const {
         return driver_ ? driver_->consist().cab_brakes(train, car) : trainplugin::CabBrakes{};
@@ -336,4 +336,4 @@ struct CabKey {
 };
 [[nodiscard]] CabKey parse_cab_key(std::string_view text);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

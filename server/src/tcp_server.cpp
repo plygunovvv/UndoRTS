@@ -1,8 +1,8 @@
-#include <openrts/server/transport.hpp>
+#include <undorts/server/transport.hpp>
 
-#include <openrts/core/crash_report.hpp>
-#include <openrts/net/datagram.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/crash_report.hpp>
+#include <undorts/net/datagram.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <atomic>
 #include <cerrno>
@@ -32,7 +32,7 @@
 #include <unistd.h>
 #endif
 
-namespace openrts::server {
+namespace undorts::server {
 
 // The errors in the interface language (ui/src/text_console.cpp).
 using ui::tr;
@@ -148,8 +148,8 @@ std::uint64_t superseding_key(const net::Bytes& bytes) {
     const std::uint64_t train = u32_at(6);
     switch (id) {
     case 0x4603: // train_pos
-    case 0x45EE: // openrts_train_motion
-    case 0x45E5: // openrts_helper_cars
+    case 0x45EE: // undorts_train_motion
+    case 0x45E5: // undorts_helper_cars
         return (std::uint64_t{id} << 48) | train;
     default:
         return 0;
@@ -591,4 +591,4 @@ void TcpServer::stop() {
     impl.connections.clear();
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

@@ -1,7 +1,7 @@
 #pragma once
 
 // A ZDS model (.dmd) as an MSTS text shape (.s, UTF-16) and its .sd, as RTS
-// and openRTS read them (laid out as RTS's own text shapes, e.g. Kuban_RTS's
+// and UndoRTS read them (laid out as RTS's own text shapes, e.g. Kuban_RTS's
 // rozklad.s): ZDS's axes (x right, y along, z up) to MSTS's (x, y up, z
 // along), a mirror, so each triangle's corners go the other way round to
 // keep its front; v as it is (ZDS counts it from the image's top as MSTS
@@ -15,12 +15,12 @@
 
 #include <vector>
 
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/formats/zds_scenery.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/formats/zds_scenery.hpp>
 
 #include "textures.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 struct ShapeOptions {
     std::string image;   // the texture's ACE name (in the route's TEXTURES), empty: none
@@ -35,7 +35,7 @@ struct ShapeOptions {
     // Its lamps (ESD_LightSources in the .sd; lamps.hpp).
     std::vector<formats::ShapeLight> lights;
     double distance = 2000.0; // drawn up to, m
-    // The .s packed (zlib, as RTS packs its files; openRTS only), else
+    // The .s packed (zlib, as RTS packs its files; UndoRTS only), else
     // UTF-16 text as RTS's own text shapes (some ten times larger).
     bool packed = true;
 };
@@ -51,4 +51,4 @@ struct WrittenShape {
 [[nodiscard]] WrittenShape write_shape(const formats::ZdsModel& model, const ShapeOptions& options, const std::filesystem::path& folder,
                                        const std::string& name);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

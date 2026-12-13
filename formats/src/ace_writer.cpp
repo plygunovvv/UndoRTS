@@ -1,16 +1,16 @@
-#include <openrts/formats/ace_writer.hpp>
+#include <undorts/formats/ace_writer.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
 
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/block_compression.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/block_compression.hpp>
 
 #include <zlib.h>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 constexpr std::uint32_t format_rgb = 0x0E;
@@ -252,7 +252,7 @@ void envelope(AceEncodeResult& result, const std::string& body, const bool zlib)
     result.bytes += packed;
 }
 
-// openRTS's block formats: a table of every level's offset, then each a
+// UndoRTS's block formats: a table of every level's offset, then each a
 // byte count and its blocks, down to 1 x 1.
 AceEncodeResult encode_block_ace(const std::uint32_t width, const std::uint32_t height, const std::vector<std::uint8_t>& rgba,
                                  const AceWriteOptions& options) {
@@ -276,7 +276,7 @@ AceEncodeResult encode_block_ace(const std::uint32_t width, const std::uint32_t 
         break;
     default: break;
     }
-    if (width % 4 != 0 || height % 4 != 0) result.notes.push_back("sides not of whole 4 x 4 blocks: openRTS reads it, a GPU takes it decoded");
+    if (width % 4 != 0 || height % 4 != 0) result.notes.push_back("sides not of whole 4 x 4 blocks: UndoRTS reads it, a GPU takes it decoded");
     const auto mips = options.mipmaps ? build_rgba_mipmaps(width, height, rgba) : std::vector<std::vector<std::uint8_t>>{};
 
     std::string body;
@@ -288,7 +288,7 @@ AceEncodeResult encode_block_ace(const std::uint32_t width, const std::uint32_t 
     put_u32(body, static_cast<std::uint32_t>(channels.size()));
     {
         std::string creator(128, '\0');
-        const std::string text = "openRTS openrts-ace";
+        const std::string text = "UndoRTS undorts-ace";
         std::memcpy(creator.data() + 4, text.data(), text.size());
         body += creator;
     }
@@ -324,7 +324,7 @@ AceEncodeResult encode_ace(const std::uint32_t width, const std::uint32_t height
         result.error = "the image's size is not 1..16384 or its pixels do not match it";
         return result;
     }
-    if (openrts_only(options.format)) return encode_block_ace(width, height, rgba, options);
+    if (undorts_only(options.format)) return encode_block_ace(width, height, rgba, options);
     bool mipmaps = options.mipmaps;
     if (mipmaps && (!power_of_two(width) || !power_of_two(height))) {
         mipmaps = false;
@@ -350,7 +350,7 @@ AceEncodeResult encode_ace(const std::uint32_t width, const std::uint32_t height
         channels.push_back(channel_mask);
         channels.push_back(channel_alpha);
         break;
-    default: break; // openRTS's: encode_block_ace
+    default: break; // UndoRTS's: encode_block_ace
     }
     const bool raw = options.format == AceFormat::dxt1;
     const std::uint32_t flags = raw ? (mipmaps ? 21u : 16u) : (mipmaps ? 5u : 0u);
@@ -379,7 +379,7 @@ AceEncodeResult encode_ace(const std::uint32_t width, const std::uint32_t height
     put_u32(body, static_cast<std::uint32_t>(channels.size()));
     {
         std::string creator(128, '\0');
-        const std::string text = "openRTS openrts-ace";
+        const std::string text = "UndoRTS undorts-ace";
         std::memcpy(creator.data() + 4, text.data(), text.size());
         body += creator;
     }
@@ -426,4 +426,4 @@ AceEncodeResult encode_ace(const std::uint32_t width, const std::uint32_t height
     return result;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

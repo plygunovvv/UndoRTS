@@ -7,7 +7,7 @@
 
 #include "msts_text.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 constexpr double tile_size = 2048.0;
@@ -312,4 +312,4 @@ Electrification make_electrification(const ElectrificationInput& input) {
     return out;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

@@ -1,6 +1,6 @@
-#include <openrts/editor/undo.hpp>
+#include <undorts/editor/undo.hpp>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 void UndoStack::push(Step step) {
     for (const auto& gone : undone_) bytes_ -= gone.bytes;
@@ -57,4 +57,4 @@ void UndoStack::trim() {
     }
 }
 
-} // namespace openrts::editor
+} // namespace undorts::editor

@@ -1,6 +1,6 @@
-#include <openrts/audio/audio_engine.hpp>
+#include <undorts/audio/audio_engine.hpp>
 
-#include <openrts/core/profile.hpp>
+#include <undorts/core/profile.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include "echo_node.hpp"
 #include "miniaudio_config.hpp"
 
-namespace openrts::audio {
+namespace undorts::audio {
 
 float doppler_pitch(const float receding_speed) noexcept {
     const float v = std::clamp(receding_speed, -90.0f, 90.0f);
@@ -119,7 +119,7 @@ struct AudioEngine::Impl {
     ma_engine engine{};
     bool initialized = false;
     // The outside voices (placed in space) through a group, then the echo
-    // (openRTS) to the output.
+    // (UndoRTS) to the output.
     ma_sound_group outside{};
     EchoNode echo;
     bool outside_ready = false;
@@ -263,7 +263,7 @@ std::uint64_t AudioEngine::played_frames() const noexcept {
 }
 
 void AudioEngine::update() {
-    OPENRTS_ZONE("audio");
+    UNDORTS_ZONE("audio");
     for (auto it = impl_->voices.begin(); it != impl_->voices.end();) {
         if (ma_sound_at_end(&it->second->sound)) {
             it = impl_->remove(it);
@@ -412,7 +412,7 @@ VoiceId AudioEngine::play(std::shared_ptr<const AudioClip> clip, const VoicePlay
         return 0;
     }
     auto voice = std::make_unique<Impl::Voice>();
-    // A voice placed in space plays a stereo file as mono (openRTS: RTS
+    // A voice placed in space plays a stereo file as mono (UndoRTS: RTS
     // places no sound at all, docs/sound.md); miniaudio pans a stereo
     // source's channels only weakly, and a crossing's stereo bell sounded
     // as if inside the head.
@@ -542,4 +542,4 @@ bool AudioEngine::playing(const VoiceId id) const {
     return it != impl_->voices.end() && !ma_sound_at_end(&it->second->sound);
 }
 
-} // namespace openrts::audio
+} // namespace undorts::audio

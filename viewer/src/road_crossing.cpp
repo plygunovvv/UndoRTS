@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 RoadCrossingHold road_crossing_hold(const RoadCrossingCar& car, RoadCrossingChoice& choice, const RoadCrossingAhead& crossing,
                                     const bool rts) {
@@ -95,4 +95,4 @@ float road_car_speed(const float speed, const RoadCarObstacle& obstacle, const f
     return next;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

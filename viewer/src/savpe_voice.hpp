@@ -6,22 +6,22 @@
 #include <string>
 #include <vector>
 
-#include <openrts/audio/audio_engine.hpp>
-#include <openrts/audio/sound_bank.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/simulation/savpe.hpp>
+#include <undorts/audio/audio_engine.hpp>
+#include <undorts/audio/sound_bank.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/simulation/savpe.hpp>
 
-namespace openrts::core {
+namespace undorts::core {
 class Vfs;
 }
-namespace openrts::simulation {
+namespace undorts::simulation {
 class Train;
 class TrackNetwork;
 }
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
-// openRTS's САВПЭ in the game (docs/savpe.md, stage 2): the device
+// UndoRTS's САВПЭ in the game (docs/savpe.md, stage 2): the device
 // (simulation::SavpeDevice) on the driven train's route, its voice from the
 // installed САВПЭ's script (Usavp.sms: the files of the stops' names and the
 // common phrases), each announcement's files played one after another in
@@ -72,4 +72,4 @@ private:
     std::vector<std::string> said_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

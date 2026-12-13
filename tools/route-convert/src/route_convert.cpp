@@ -1,4 +1,4 @@
-#include <openrts/route_convert/route_convert.hpp>
+#include <undorts/route_convert/route_convert.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -9,17 +9,17 @@
 #include <optional>
 #include <thread>
 
-#include <openrts/assets/height_field.hpp>
-#include <openrts/assets/terrain_tile.hpp>
-#include <openrts/assets/world_scene.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/terrain.hpp>
-#include <openrts/project/project.hpp>
-#include <openrts/scene/scene_file.hpp>
+#include <undorts/assets/height_field.hpp>
+#include <undorts/assets/terrain_tile.hpp>
+#include <undorts/assets/world_scene.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/terrain.hpp>
+#include <undorts/project/project.hpp>
+#include <undorts/scene/scene_file.hpp>
 
-namespace openrts::route_convert {
+namespace undorts::route_convert {
 
 namespace fs = std::filesystem;
 
@@ -53,7 +53,7 @@ Report convert_route(const Options& options) {
         report.error = utf8(source) + ": no such route";
         return report;
     }
-    const auto id = options.id.empty() ? options.route + "_openrts" : options.id;
+    const auto id = options.id.empty() ? options.route + "_undorts" : options.id;
     if (!project::valid_route_id(id)) {
         report.error = id + ": not a route id (letters, digits, '_', '-', '.')";
         return report;
@@ -229,7 +229,7 @@ Report convert_route(const Options& options) {
         return report;
     }
 
-    // The terrain made openRTS's own: each TILES/<name>.t a tile's sources.
+    // The terrain made UndoRTS's own: each TILES/<name>.t a tile's sources.
     if (options.native_terrain) {
         core::Vfs own_vfs;
         auto* terrain_vfs = &vfs;
@@ -297,4 +297,4 @@ Report convert_route(const Options& options) {
     return report;
 }
 
-} // namespace openrts::route_convert
+} // namespace undorts::route_convert

@@ -1,8 +1,8 @@
-#include <openrts/simulation/brake_shoes.hpp>
+#include <undorts/simulation/brake_shoes.hpp>
 
 #include <algorithm>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -46,4 +46,4 @@ float shoe_factor(const formats::BrakeShoe shoe, const float speed_kmh, const fl
     return shoe_friction(shoe, speed_kmh, full * std::clamp(share, 0.0f, 1.5f)) / reference;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

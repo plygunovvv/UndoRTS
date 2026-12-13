@@ -1,17 +1,17 @@
 #include "viewer_scene.hpp"
 
-#include <openrts/assets/height_field.hpp>
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/profile.hpp>
+#include <undorts/assets/height_field.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/profile.hpp>
 #include "rts_config.hpp"
 
 #include "ui_text.hpp"
 #include "key_layout.hpp"
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -29,38 +29,38 @@
 #include <glm/vec4.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <openrts/formats/environment.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/terrain.hpp>
-#include <openrts/audio/world_sounds.hpp>
+#include <undorts/formats/environment.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/terrain.hpp>
+#include <undorts/audio/world_sounds.hpp>
 #include <deque>
 #include <unordered_set>
-#include <openrts/renderer/photometric.hpp>
-#include <openrts/renderer/weather_particles.hpp>
-#include <openrts/renderer/bc7.hpp>
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/forest_clearance.hpp>
-#include <openrts/renderer/grass_blockers.hpp>
-#include <openrts/renderer/occlusion_probe.hpp>
-#include <openrts/renderer/frustum.hpp>
-#include <openrts/renderer/rts_material.hpp>
-#include <openrts/assets/content_resolver.hpp>
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/renderer/model_assets.hpp>
-#include <openrts/renderer/model_library.hpp>
-#include <openrts/renderer/route_space.hpp>
-#include <openrts/renderer/route_streamer.hpp>
-#include <openrts/renderer/native_sky.hpp>
-#include <openrts/renderer/lightning.hpp>
-#include <openrts/renderer/sky_renderer.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/renderer/glow_sprites.hpp>
-#include <openrts/renderer/task_pool.hpp>
-#include <openrts/renderer/screen_quads.hpp>
-#include <openrts/renderer/wide_lines.hpp>
-#include <openrts/net/world.hpp>
-#include <openrts/simulation/track_network.hpp>
+#include <undorts/renderer/photometric.hpp>
+#include <undorts/renderer/weather_particles.hpp>
+#include <undorts/renderer/bc7.hpp>
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/forest_clearance.hpp>
+#include <undorts/renderer/grass_blockers.hpp>
+#include <undorts/renderer/occlusion_probe.hpp>
+#include <undorts/renderer/frustum.hpp>
+#include <undorts/renderer/rts_material.hpp>
+#include <undorts/assets/content_resolver.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/renderer/model_assets.hpp>
+#include <undorts/renderer/model_library.hpp>
+#include <undorts/renderer/route_space.hpp>
+#include <undorts/renderer/route_streamer.hpp>
+#include <undorts/renderer/native_sky.hpp>
+#include <undorts/renderer/lightning.hpp>
+#include <undorts/renderer/sky_renderer.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/renderer/glow_sprites.hpp>
+#include <undorts/renderer/task_pool.hpp>
+#include <undorts/renderer/screen_quads.hpp>
+#include <undorts/renderer/wide_lines.hpp>
+#include <undorts/net/world.hpp>
+#include <undorts/simulation/track_network.hpp>
 
 #include "track_view.hpp"
 #include "exit_codes.hpp"
@@ -85,13 +85,13 @@
 #include "thunder_view.hpp"
 #include "weather_cycle.hpp"
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 // The dispatcher's radio zone as the console keeps it for a route
@@ -337,7 +337,7 @@ public:
     }
 
     void draw_overlay([[maybe_unused]] const renderer::ModelLibrary* library) const {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (!ImGui::CollapsingHeader(tr("Content"), ImGuiTreeNodeFlags_DefaultOpen)) return;
         const auto stats = content_.vfs->stats();
         ImGui::Text(tr("VFS: %zu sources, %zu files, generation %llu"), stats.sources, stats.files,
@@ -413,7 +413,7 @@ public:
     }
 
     void draw_overlay([[maybe_unused]] const ViewerCamera& camera) const override {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         const auto eye = camera.eye();
         ImGui::Text("%s", path_.str().c_str());
         ImGui::Text(tr("XYZ: %.1f, %.1f, %.1f"), eye.x, eye.y, eye.z);
@@ -468,7 +468,7 @@ public:
 
     [[nodiscard]] std::string attach(const SceneGpu& gpu, ViewerCamera& camera) override {
         // The tracks' and roads' axes the forests keep their trees from (an
-        // openRTS option), before any forest is built.
+        // UndoRTS option), before any forest is built.
         {
             const auto started = std::chrono::steady_clock::now();
             auto axes = route_way_axes(*content_.vfs(), route_, track_ ? &track_->network() : nullptr);
@@ -894,7 +894,7 @@ public:
         weather_stop(weather_out_);
         weather_stop(weather_in_);
         if (thunder_ && audio_) thunder_->stop(*audio_);
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         chat_.stop(audio_);
 #endif
         thunder_.reset();
@@ -933,7 +933,7 @@ public:
         SceneClock clock = given;
         apply_dynamic_weather(clock);
         last_clock_ = clock;
-        OPENRTS_ZONE("scene: update");
+        UNDORTS_ZONE("scene: update");
         if (input.toggle_labels) labels_ = !labels_;
         rebase_near(camera, input.game_camera);
         // Track control's "Teleport here": the camera at eye height over the
@@ -1037,7 +1037,7 @@ public:
                 inspector_.pick(last_eye_, *direction, inspector_world());
             click = false;
         }
-        // Ctrl+F (openRTS): from the engineer to the free camera where his
+        // Ctrl+F (UndoRTS): from the engineer to the free camera where his
         // eyes are, as the inspector's "fly to" leaves him; again, back by
         // the chair of the driving cab. In a cab with a DLL every letter may
         // be the cab's, F among them, and nothing let the player out but the
@@ -1122,7 +1122,7 @@ public:
                 net_->update(track_->network(), signals_ ? signals_->system() : nullptr, *train_,
                              renderer::route_position(camera.eye(), origin_));
             }
-            // OPENRTS_SPAWN_CHECK=<consist>: with no train, 3 s after the
+            // UNDORTS_SPAWN_CHECK=<consist>: with no train, 3 s after the
             // loading one put on the track as Track control would, and for 6 s
             // what holds the keyboard from the free camera, logged.
             spawn_check(clock, camera);
@@ -1148,11 +1148,11 @@ public:
         }
         if (signals_) {
             const auto trains = train_ ? train_->trains() : std::vector<const simulation::Train*>{};
-            OPENRTS_ZONE("signals");
+            UNDORTS_ZONE("signals");
             signals_->update(clock.elapsed, train_ ? train_->train() : nullptr, trains, camera.eye());
-            // OPENRTS_TEST_HELD_SIGNALS (automated runs): every 5 s the heads
+            // UNDORTS_TEST_HELD_SIGNALS (automated runs): every 5 s the heads
             // a scenario holds (SignalOverride), as they show.
-            if (static const bool trace = std::getenv("OPENRTS_TEST_HELD_SIGNALS") != nullptr; trace && signals_->system()) {
+            if (static const bool trace = std::getenv("UNDORTS_TEST_HELD_SIGNALS") != nullptr; trace && signals_->system()) {
                 static double since = 0.0;
                 since += clock.elapsed;
                 if (since >= 5.0) {
@@ -1230,7 +1230,7 @@ public:
         }
         update_lightning(clock, camera.eye(), camera.forward(), camera_position);
         if (native_sky_ && sky_state_) {
-            // openRTS's own sky: RTS's lighting satellite as its sun (well
+            // UndoRTS's own sky: RTS's lighting satellite as its sun (well
             // below the horizon while RTS hides it), the eye's place, the
             // weather's cover, the environment's lowest wind three times as
             // strong up at the clouds.
@@ -1324,10 +1324,10 @@ public:
                 library_->update();
             }
         }
-        // OPENRTS_TEST_FLASHLIGHT=<s> (automated runs): on at that second.
+        // UNDORTS_TEST_FLASHLIGHT=<s> (automated runs): on at that second.
         static const double flashlight_test = [] {
             // NOLINTNEXTLINE(concurrency-mt-unsafe): read once
-            const char* text = std::getenv("OPENRTS_TEST_FLASHLIGHT");
+            const char* text = std::getenv("UNDORTS_TEST_FLASHLIGHT");
             return text ? std::atof(text) : -1.0;
         }();
         static const auto started = std::chrono::steady_clock::now();
@@ -1362,12 +1362,12 @@ public:
             crossings_->update(clock.elapsed, streamer_->visible_instances(), trains, camera.eye(), audio_, outside_gain,
                                train_ ? &train_->speed_limits() : nullptr);
         }
-        // OPENRTS_TEST_RETARDERS=<%> (automated runs): every retarder's
+        // UNDORTS_TEST_RETARDERS=<%> (automated runs): every retarder's
         // point set so at the start, each point's place on the track logged.
         if (static bool retarders_tested = false; !retarders_tested && track_ && track_->network().retarders()) {
             retarders_tested = true;
             // NOLINTNEXTLINE(concurrency-mt-unsafe): read once
-            if (const char* text = std::getenv("OPENRTS_TEST_RETARDERS")) {
+            if (const char* text = std::getenv("UNDORTS_TEST_RETARDERS")) {
                 if (auto* retarders = track_->network().retarders()) {
                     for (const auto& p : retarders->points()) {
                         retarders->set(p.retarder, p.index, static_cast<float>(std::atof(text)));
@@ -1541,7 +1541,7 @@ public:
         lighting.fog_end = sky_state_->fog_end;
         glm::vec4 clear{glm::vec3{sky_state_->clear_colour}, 1.0f};
         if (native_sky_on()) {
-            // The land fogs into openRTS's sky's horizon behind it (FogRing;
+            // The land fogs into UndoRTS's sky's horizon behind it (FogRing;
             // RTS's fog strength kept: its colour's alpha). RTS's fog ends at
             // its dome's edge (Novokuznetsk: 2000 m), the land beyond the dome
             // hidden; without the dome only the land's end is to hide, the
@@ -1553,7 +1553,7 @@ public:
             // Black under the sky: it adds itself over the moon drawn first.
             clear = glm::vec4{0.0f, 0.0f, 0.0f, 1.0f};
         }
-        // A light fog while it rains or snows (openRTS): the farther land
+        // A light fog while it rains or snows (UndoRTS): the farther land
         // greyed, the nearer the heavier it falls.
         if (effects_.fog && effects_.precipitation && precipitation_ && precipitation_->drops() > 0) {
             // Past a downpour's the fog closes in fast: a blizzard's (3) some 70 m.
@@ -1584,7 +1584,7 @@ public:
 
     // Sky first (no depth test), then terrain; models follow.
     void draw_background(const WGPURenderPassEncoder pass, const FrameView& frame) override {
-        // openRTS's own sky is drawn after the opaque objects instead
+        // UndoRTS's own sky is drawn after the opaque objects instead
         // (draw_before_translucent), where only the sky is left; the RTS
         // moon goes first, on the far plane, the clouds then over it.
         if (sky_renderer_ && sky_state_) {
@@ -1614,7 +1614,7 @@ public:
     }
 
     void submit(ModelRenderer& renderer, const FrameView& frame) override {
-        OPENRTS_ZONE("scene: submit");
+        UNDORTS_ZONE("scene: submit");
         // The terrain is drawn before (draw_background): it takes the path from the next frame.
         if (terrain_) terrain_->set_shading_path(renderer.shading_path());
         experimental_ = renderer.shading_path() == renderer::ShadingPath::experimental;
@@ -1815,8 +1815,8 @@ public:
     // after the solid models, before the glass (which writes depth: anything
     // drawn after it vanished behind the windows).
     void draw_before_translucent(const WGPURenderPassEncoder pass, const FrameView& frame) override {
-        // openRTS's own sky where the opaque objects left the far plane
-        // (over the RTS moon, drawn there first); then the openRTS water over
+        // UndoRTS's own sky where the opaque objects left the far plane
+        // (over the RTS moon, drawn there first); then the UndoRTS water over
         // the opaque models (what stands in it shows through), before the
         // translucent ones.
         if (native_sky_on()) native_sky_->render(pass, frame.projection, frame.view, renderer::NativeSky::frame_slot);
@@ -2062,17 +2062,17 @@ public:
         }
         std::erase_if(lightning_channels_, [&alive](const auto& entry) { return !alive.contains(entry.first); });
         flash_light_ = glm::vec4{encoded * ((std::min)(land, 1.5f) * 0.45f * sky_open_), 0.0f};
-        // OPENRTS_LIGHTNING_TRACE: each strike as it begins, and its
+        // UNDORTS_LIGHTNING_TRACE: each strike as it begins, and its
         // brightest moment's light on the scene and the channel drawn.
         static const bool trace = [] {
 #ifdef _WIN32
             char* value = nullptr;
             std::size_t size = 0;
-            const bool set = _dupenv_s(&value, &size, "OPENRTS_LIGHTNING_TRACE") == 0 && value != nullptr;
+            const bool set = _dupenv_s(&value, &size, "UNDORTS_LIGHTNING_TRACE") == 0 && value != nullptr;
             std::free(value);
             return set;
 #else
-            return std::getenv("OPENRTS_LIGHTNING_TRACE") != nullptr;
+            return std::getenv("UNDORTS_LIGHTNING_TRACE") != nullptr;
 #endif
         }();
         if (trace) {
@@ -2190,7 +2190,7 @@ public:
     [[nodiscard]] bool seated_in_cab() const override { return train_ && train_->seated_in_cab(); }
     [[nodiscard]] bool has_train_panel() const override { return true; }
     void draw_train_panel() const override {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (train_) {
             train_->draw_panel();
         } else {
@@ -2199,7 +2199,7 @@ public:
 #endif
     }
 
-    // openRTS's own sky's clouds for this frame's view (half its size); the
+    // UndoRTS's own sky's clouds for this frame's view (half its size); the
     // cab screens' images (supersampled).
     void before_main_pass(const WGPUCommandEncoder encoder, const FrameView& frame) override {
         // Snow in the wind's eddies: the flakes moved before they are drawn.
@@ -2216,9 +2216,9 @@ public:
 
     void after_main_pass(const WGPUCommandEncoder encoder) override {
         if (probe_) probe_->resolve(encoder);
-        // openRTS's own sky's atmosphere, for the next frame.
+        // UndoRTS's own sky's atmosphere, for the next frame.
         if (native_sky_on()) native_sky_->render_table(encoder);
-        // The sky the openRTS water reflects, and the sky's light is made
+        // The sky the UndoRTS water reflects, and the sky's light is made
         // from (PBR stage 2, the window's SkyLight), for the next frame.
         const bool water_sky = terrain_ && terrain_->draws_native_water();
         if (sky_renderer_ && sky_state_ && (water_sky || renderer::frame_sky_light())) {
@@ -2301,7 +2301,7 @@ public:
         if (train_->loading_game()) return tr("the saved game is still being put back");
         std::ostringstream out;
         out << std::setprecision(17);
-        out << "# openRTS saved game\nversion=1\nroute=" << route_.filename() << '\n';
+        out << "# UndoRTS saved game\nversion=1\nroute=" << route_.filename() << '\n';
         if (activity_) out << "activity=" << activity_->activity().name << "\nactivity_file=" << content_.activity_name() << '\n';
         out << "time=" << last_clock_.time_of_day_exact << "\nseason=" << static_cast<int>(last_clock_.season) << "\nweather="
             << static_cast<int>(last_clock_.weather) << "\nstorm=" << (last_clock_.storm ? 1 : 0) << '\n';
@@ -2452,13 +2452,13 @@ public:
                     std::uint32_t hash = 2166136261u;
                     for (const auto c : address) hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
                     char party[32];
-                    std::snprintf(party, sizeof party, "openrts-%08x", hash);
+                    std::snprintf(party, sizeof party, "undorts-%08x", hash);
                     // The server's count of its players and its places
                     // (none: no limit, the party shown without them).
                     presence.party_id = party;
                     presence.party_max = join->places;
                     presence.party_size = (std::max)(join->players, 1);
-                    presence.join_secret = "openrts1 " + address;
+                    presence.join_secret = "undorts1 " + address;
                 }
             }
         } else if (content_.activity() && !content_.activity()->name.empty()) {
@@ -2472,7 +2472,7 @@ public:
     [[nodiscard]] std::string world_report() const override {
         std::string report = "water " + std::to_string(terrain_ ? terrain_->water_quads() : 0) + " quads";
         if (terrain_ && terrain_->draws_native_water()) {
-            report += " (openRTS water: " + std::to_string(terrain_->water_surface_draws()) + " tiles drawn, sky probe "
+            report += " (UndoRTS water: " + std::to_string(terrain_->water_surface_draws()) + " tiles drawn, sky probe "
                 + (sky_renderer_ && sky_renderer_->reflection_probe() ? "on" : "off") + ")";
         }
         std::size_t forests = 0, crossings = 0, pickups = 0;
@@ -2682,7 +2682,7 @@ public:
     }
 
     void draw_overlay([[maybe_unused]] const ViewerCamera& camera) const override {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // The player's: the world's extras, on foot, the windows.
         if (ImGui::Checkbox(tr("Cars on the roads"), &effects_.traffic)) remember("world_traffic", effects_.traffic ? "1" : "0");
         ImGui::SameLine();
@@ -2699,7 +2699,7 @@ public:
         if (ImGui::Checkbox(tr("Raindrops on the cab's glass"), &effects_.rain_glass))
             remember("world_rain_glass", effects_.rain_glass ? "1" : "0");
         ImGui::SameLine();
-        if (ImGui::Checkbox(tr("Rain and snow: openRTS's"), &renderer::own_precipitation()))
+        if (ImGui::Checkbox(tr("Rain and snow: UndoRTS's"), &renderer::own_precipitation()))
             remember("world_own_precipitation", renderer::own_precipitation() ? "1" : "0");
         ImGui::SameLine();
         if (ImGui::Checkbox(tr("Fog in rain and snow"), &effects_.fog)) remember("world_precipitation_fog", effects_.fog ? "1" : "0");
@@ -2796,14 +2796,14 @@ public:
         }
         if (net_ && net_->console() && train_) console_panel_.draw(*net_, *train_, track_control_.get(), *content_.vfs());
         // The approach bell (0x45DC): once a frame however many came. The
-        // content's SOUND/OPENRTS/CONSOLE/approach_bell.wav (a mod's) when
+        // content's SOUND/UNDORTS/CONSOLE/approach_bell.wav (a mod's) when
         // there, else console_bell.cpp's.
         if (net_ && net_->console()) {
             bool ring = false;
             for (const auto& a : net_->take_approaches()) ring = console_panel_.approach(a) || ring;
             if (ring && audio_) {
                 if (!approach_bell_) {
-                    const auto path = core::VirtualPath::parse("SOUND/OPENRTS/CONSOLE/approach_bell.wav");
+                    const auto path = core::VirtualPath::parse("SOUND/UNDORTS/CONSOLE/approach_bell.wav");
                     if (path && assets::exists(*content_.vfs(), *path)) approach_bell_ = audio::SoundBank(content_.vfs()).get(*path);
                     if (!approach_bell_) approach_bell_ = make_approach_bell();
                 }
@@ -2854,8 +2854,8 @@ public:
 private:
     static constexpr int tile_radius = 1;
 
-#ifdef OPENRTS_HAS_IMGUI
-    // A route built from an openRTS project (docs/editor.md, 2.4): its
+#ifdef UNDORTS_HAS_IMGUI
+    // A route built from an UndoRTS project (docs/editor.md, 2.4): its
     // build here and the server's compared once the server answered the
     // hello; another build is said in the chat (the world may differ).
     void check_route_build() const {
@@ -2868,9 +2868,9 @@ private:
             line = trf("The route %s here is another build than the server's (here build %u): update it to play the same world.",
                        here->id.c_str(), here->build);
         else if (here && !there)
-            line = trf("The route %s here is built from an openRTS project, the server's is not.", here->id.c_str());
+            line = trf("The route %s here is built from an UndoRTS project, the server's is not.", here->id.c_str());
         else if (!here && there)
-            line = tr("The server's route is built from an openRTS project, the one here is not.");
+            line = tr("The server's route is built from an UndoRTS project, the one here is not.");
         if (line.empty()) return;
         std::cout << line << std::endl;
         chat_.note(line, ImGui::GetTime());
@@ -3010,7 +3010,7 @@ private:
     // In the cab RTS plays the outside sound too, through the room's doors
     // and windows: rain_in / snow_in list only CabCam and PassengerCam, which
     // RTS starts for the player's train's objects, never for the weather's
-    // (0x44AB7C), so they stay silent (docs/sound.md). openRTS (the "Rain on
+    // (0x44AB7C), so they stay silent (docs/sound.md). UndoRTS (the "Rain on
     // the body inside" sound setting, on by default): in the train's cab or
     // salon they play as well, the drops on the roof, at the listener.
     struct WeatherSound {
@@ -3221,7 +3221,7 @@ private:
         const auto resolved = resolver.resolve(assets::AssetKind::shape, model, {.route_name = std::string(route_.filename())});
         if (!resolved.found()) return std::nullopt;
         const auto& shape = *resolved.resolved_path;
-        // As the game has them: a model drawn, else its .openrts's (or
+        // As the game has them: a model drawn, else its .undorts's (or
         // the inspector's held ones), else its .sd's.
         if (library_)
             if (const auto* drawn = library_->find(shape)) return std::pair{shape.str(), drawn->lights()};
@@ -3374,9 +3374,9 @@ private:
         const std::uint32_t c = lamp.colour;
         light.diffuse = glm::vec4{static_cast<float>((c >> 16) & 0xFFu) / 255.0f, static_cast<float>((c >> 8) & 0xFFu) / 255.0f,
                                   static_cast<float>(c & 0xFFu) / 255.0f, 1.0f};
-        // Its temperature's hue, its lightness kept (openRTS's ORTSKelvin).
+        // Its temperature's hue, its lightness kept (UndoRTS's ORTSKelvin).
         light.diffuse = glm::vec4{renderer::kelvin_tint(glm::vec3{light.diffuse}, lamp.kelvin), 1.0f};
-        // openRTS's photometric lamp: its cone's half angle by its widest radius.
+        // UndoRTS's photometric lamp: its cone's half angle by its widest radius.
         light.photometric = renderer::photometric_light(lamp.candela, lamp.lumens, lamp.kelvin, cone ? std::atan((std::max)(rx, rz) / reach) : 0.0f,
                                                         glm::pow(glm::vec3{light.diffuse}, glm::vec3{2.2f}));
         return light;
@@ -3481,7 +3481,7 @@ private:
             light.kind = 1.0f;
             light.spot_exponent = 90.0f;
             light.attenuation = glm::vec4{2.0f, 0.2f, 0.8f, 0.0f};
-            // openRTS: as strong by day as at night (flag 128, the shaders'
+            // UndoRTS: as strong by day as at night (flag 128, the shaders'
             // effects_lamp_by_day): the other lamps a quarter by day, and
             // the hand lamp was not seen in an engine room (testers
             // 2026-12-11, 2ТЭ10Л by day).
@@ -3712,11 +3712,11 @@ private:
             char* value = nullptr;
             std::size_t size = 0;
             std::string text;
-            if (_dupenv_s(&value, &size, "OPENRTS_SPAWN_CHECK") == 0 && value) text = value;
+            if (_dupenv_s(&value, &size, "UNDORTS_SPAWN_CHECK") == 0 && value) text = value;
             std::free(value);
             return text;
 #else
-            const char* value = std::getenv("OPENRTS_SPAWN_CHECK");
+            const char* value = std::getenv("UNDORTS_SPAWN_CHECK");
             return std::string(value ? value : "");
 #endif
         }();
@@ -3733,7 +3733,7 @@ private:
                     break;
                 }
             }
-            // OPENRTS_SPAWN_CHECK=load:<consist>[:cold|on]: the Train window's
+            // UNDORTS_SPAWN_CHECK=load:<consist>[:cold|on]: the Train window's
             // "Load on the path" instead, in that start state.
             // drive:<consist>: put down cold far off, then "Drive" it (Track control).
             if (consist.starts_with("drive:")) {
@@ -3768,7 +3768,7 @@ private:
             const auto error = train_->spawn(consist.substr(0, consist.find('@')), where, TrainView::Role::standing, std::nullopt, -1);
             std::cout << "spawn check: " << consist << " at node " << where.node << ": " << (error.empty() ? "put down" : error) << std::endl;
         }
-        // OPENRTS_SPAWN_CHECK=...@<switch id>: at 12 s the engineer sits in
+        // UNDORTS_SPAWN_CHECK=...@<switch id>: at 12 s the engineer sits in
         // the cab and the mouse clicks that switch (a ray at its Position).
         if (const auto at = consist.find('@'); at != std::string::npos && spawn_check_done_ && !click_check_seated_ && spawn_check_time_ > 12.0) {
             click_check_seated_ = true;
@@ -3808,21 +3808,21 @@ private:
     // held a spell, then the cycle's.
     void apply_dynamic_weather(SceneClock& clock) {
         auto& cycle = weather_cycle();
-        // OPENRTS_WEATHER_CHECK set: on for this run, 600 times as fast,
+        // UNDORTS_WEATHER_CHECK set: on for this run, 600 times as fast,
         // what it shows logged every game hour.
         static const bool check = [] {
 #ifdef _WIN32
             char* value = nullptr;
             std::size_t size = 0;
-            const bool set = _dupenv_s(&value, &size, "OPENRTS_WEATHER_CHECK") == 0 && value != nullptr;
+            const bool set = _dupenv_s(&value, &size, "UNDORTS_WEATHER_CHECK") == 0 && value != nullptr;
             std::free(value);
             return set;
 #else
-            return std::getenv("OPENRTS_WEATHER_CHECK") != nullptr;
+            return std::getenv("UNDORTS_WEATHER_CHECK") != nullptr;
 #endif
         }();
         if (check) cycle.settings.dynamic = true;
-        // A network game: the server's weather (openrts_weather), one that
+        // A network game: the server's weather (undorts_weather), one that
         // stands or its dynamic one, the same for everyone by its seed and
         // clock (2026-11-21: the server could not change it while it ran).
         if (net_ && net_->server_weather()) {
@@ -3943,7 +3943,7 @@ private:
     std::uint64_t sky_flash_id_ = 0;    // NativeSkyFrame's flash
     glm::vec3 sky_flash_at_{0.0f};
     float sky_flash_ = 0.0f;
-    // OPENRTS_LIGHTNING_TRACE: each strike's brightest light and pieces.
+    // UNDORTS_LIGHTNING_TRACE: each strike's brightest light and pieces.
     std::unordered_map<std::uint64_t, std::pair<float, std::size_t>> lightning_traced_;
     float lightning_traced_peak_ = 0.0f;
 
@@ -3980,7 +3980,7 @@ private:
             for (const auto& line : lines) pending_lines_.push_back({line.a, line.b, line.colour, line.thickness});
             return;
         }
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // On the game's picture (the window, or the map editor's panel).
         const auto view = ui::game_view();
         const auto size = view.size;
@@ -4007,7 +4007,7 @@ private:
     // Labels at points of the scene, the far ones first (near ones on top);
     // the background follows the text's alpha.
     void draw_world_labels(std::vector<WorldLabel> labels) const {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         const auto view = ui::game_view();
         const auto size = view.size;
         auto* list = ui::game_background();
@@ -4060,7 +4060,7 @@ private:
     std::optional<renderer::rts::SkySimulation> sky_simulation_;
     std::optional<renderer::rts::SkyState> sky_state_;
     std::unique_ptr<renderer::SkyRenderer> sky_renderer_;
-    std::unique_ptr<renderer::NativeSky> native_sky_; // openRTS's own sky (renderer::native_sky())
+    std::unique_ptr<renderer::NativeSky> native_sky_; // UndoRTS's own sky (renderer::native_sky())
     [[nodiscard]] bool native_sky_on() const { return native_sky_ && sky_state_ && renderer::native_sky(); }
     std::unique_ptr<renderer::RouteStreamer> streamer_;
     std::unique_ptr<renderer::ModelLibrary> library_;
@@ -4102,7 +4102,7 @@ private:
     SceneClock last_clock_;                // the last update's (a save takes it)
     bool start_game_loaded_ = false;        // --load's save put back
     std::optional<SavedClock> saved_clock_; // a loaded game's, for the window's clock
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     mutable ConsolePanel console_panel_; // --mp-console: the dispatcher's window
     mutable ChatWindow chat_;            // a network game's chat and radio
 #endif
@@ -4133,14 +4133,14 @@ private:
     std::unique_ptr<audio::SoundBank> weather_bank_;
     mutable std::shared_ptr<const audio::AudioClip> approach_bell_; // the console's (make_approach_bell)
     WeatherSound weather_out_; // rain_ex / snow_ex
-    WeatherSound weather_in_;  // rain_in / snow_in (openRTS)
+    WeatherSound weather_in_;  // rain_in / snow_in (UndoRTS)
     // The world's extras the viewer panel turns on and off (remembered).
     struct WorldEffects {
         bool traffic = true;
         bool precipitation = true;
         bool smoke = true;
         int snow_dust = 2; // the snow from under the wheels: 0 none, 1 little, 2 normal
-        bool rain_glass = true; // raindrops on the cab's glass, the wipers wiping them (openRTS)
+        bool rain_glass = true; // raindrops on the cab's glass, the wipers wiping them (UndoRTS)
         // How hard it rains or snows: 0 the weather's, 1 a drizzle, 2 rain,
         // 3 a downpour, 4 the player's (`strength_custom`, 0.1..3), 5 a
         // blizzard (3: half again a downpour's flakes, the fog some 200 m).
@@ -4270,5 +4270,5 @@ SceneLoadResult load_route_scene(SceneContent content, const core::VirtualPath& 
                                                   std::move(network))};
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

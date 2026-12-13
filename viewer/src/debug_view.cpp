@@ -6,9 +6,9 @@
 #include <iomanip>
 #include <map>
 #include <sstream>
-#include <openrts/core/core.hpp>
+#include <undorts/core/core.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 [[nodiscard]] std::string trim(std::string text) {
@@ -76,7 +76,7 @@ bool save_debug_view(const std::filesystem::path& file, const DebugView& view, s
     std::filesystem::create_directories(file.parent_path(), ignored);
     std::ostringstream out;
     out << std::setprecision(10);
-    out << "# openRTS viewer debug view: openrts_viewer --window --view " << core::path_text(file.filename()) << '\n'
+    out << "# UndoRTS viewer debug view: undorts_viewer --window --view " << core::path_text(file.filename()) << '\n'
         << "root = " << view.root << '\n'
         << "mode = " << view.mode << '\n'
         << "content = " << view.content << '\n'
@@ -120,4 +120,4 @@ std::filesystem::path resolve_debug_view(const std::string& argument) {
     return inside;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

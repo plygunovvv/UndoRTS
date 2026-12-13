@@ -7,16 +7,16 @@
 #include <string>
 #include <vector>
 
-#include <openrts/simulation/tape.hpp>
+#include <undorts/simulation/tape.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
-// The tape window (Ctrl+F9, docs/tape.md "The tape window"), openRTS's own
+// The tape window (Ctrl+F9, docs/tape.md "The tape window"), UndoRTS's own
 // (RTS has none; its tapes are read in lenta.xls): a tape file drawn as a
 // speed recorder's paper, in the manner of the 3СЛ-2М: the speed and the
 // limit in force, the time pen's ten-minute teeth, the cab signal, the
 // brake pressures, the path and the kilometre posts; below it the values
-// of the line under the cursor. It lists the tapes of RTS_TAPES (openRTS's
+// of the line under the cursor. It lists the tapes of RTS_TAPES (UndoRTS's
 // folder and the RTS installation's) and reads the one rolling as it grows.
 class TapeView {
 public:
@@ -67,4 +67,4 @@ private:
     std::size_t hovered_ = SIZE_MAX;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

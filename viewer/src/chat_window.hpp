@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -9,16 +9,16 @@
 #include <string>
 #include <vector>
 
-#include <openrts/audio/audio_engine.hpp>
-#include <openrts/audio/voice.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/net/voice.hpp>
+#include <undorts/audio/audio_engine.hpp>
+#include <undorts/audio/voice.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/net/voice.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class NetSession;
 
-// The chat and the radio of a network game (openRTS's own, 2026-12-06;
+// The chat and the radio of a network game (UndoRTS's own, 2026-12-06;
 // docs/net.md, "Chat and voice"), the players' and the dispatcher's alike:
 // a window with the chat's lines and a line to write (Tab), who is on the
 // air, "Talk" held or the talk key held (the mouse's forward side button
@@ -135,10 +135,10 @@ private:
     double hold_until_ = 0.0; // the key let go: the talk goes on 0.2 s (its last syllable)
     std::uint16_t sequence_ = 0;
     float meter_ = 0.0f;
-    // A test (OPENRTS_VOICE_TONE): a 440 Hz tone talks 2 s in every 6
+    // A test (UNDORTS_VOICE_TONE): a 440 Hz tone talks 2 s in every 6
     // instead of the microphone and the key.
     bool tone_ = false;
-    bool tone_aloud_ = false; // OPENRTS_VOICE_TONE=aloud: the tone talks aloud
+    bool tone_aloud_ = false; // UNDORTS_VOICE_TONE=aloud: the tone talks aloud
     double tone_at_ = -1.0;
     std::uint64_t tone_phase_ = 0;
     // The talks heard, by speaker (the server's user id). While we talk
@@ -155,5 +155,5 @@ private:
     std::vector<float> self_samples_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

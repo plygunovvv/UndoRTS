@@ -2,7 +2,7 @@
 
 Step 0 of `docs/brakes-dll-replacement.md`: what the library is, the
 objects and calls it uses, its variable stack, and how the locomotives'
-own DLLs read and write it. Nothing of its code goes into openRTS; this
+own DLLs read and write it. Nothing of its code goes into UndoRTS; this
 note gives offsets and behaviour only.
 
 **Sources** (2026-11-18). IDA 9.0 with Hex-Rays, run headless
@@ -77,8 +77,8 @@ docs/train.md).
 A name given twice counts by its first value (CONFIRMED by a run,
 2026-12-09): the ТЭМ2s give `BR_FLIPCABS ( 1 )` and further down
 `BR_FLIPCABS ( 0 )`, and Brakes.dll's 254 at state 2 gives 1 atm, its 395
-at state 1 II, the numbering with I first (`openrts-train-check --dll`).
-openRTS's cab devices took the last until then, and the ТЭМ2's 254 worked
+at state 1 II, the numbering with I first (`undorts-train-check --dll`).
+UndoRTS's cab devices took the last until then, and the ТЭМ2's 254 worked
 the wrong way round. No other stock of the install gives a `BR_` name
 twice with different values.
 
@@ -147,7 +147,7 @@ end of its `Run`, so they last one step):
 |---|---|---|
 | `0x4` | nearly all, from their own switches (the ВЛ80Т: cab switches 30, 31 = 2 and 83); `updateKLUB` also, from `KLUB_PIT` | the КОН or УКБМ switched on (CONFIRMED: the BTO's own description, V5.0.0, in MRC-Inc/rts-docs) |
 | `0x10`, `0x20` | ЭД2Т, ЭД4М(new), ЭД9М, ЭП2Д, ЭР9П, ЭР9Т | ЭПТ hold, apply: the EP pressure built in `var + 40`, up to 4.3 atm at the rates `var + 236` / `var + 232` (CONFIRMED) |
-| `0x40` | the same, ЧС7, 2ЭС6 | forced emergency, set each step it is wanted (CONFIRMED: the BTO's description); Brakes.dll's TrainPipeRate −1.2 and EPTValue −1; openRTS's brakes take it as an emergency (2026-12-02) |
+| `0x40` | the same, ЧС7, 2ЭС6 | forced emergency, set each step it is wanted (CONFIRMED: the BTO's description); Brakes.dll's TrainPipeRate −1.2 and EPTValue −1; UndoRTS's brakes take it as an emergency (2026-12-02) |
 | `0x100` | 2ТЭ10, 2ТЭ10Л, 2ТЭ10У | its triggers to the locomotive's sounds (§1) |
 | `0x200`, `0x400` | ВЛ10, ЭП2К, ВЛ85, 2ЭС6; `0x400` also ЭП1М, 2ЭС4К | UNKNOWN |
 | `0x1000`, `0x2000` | ВЛ85 | UNKNOWN |
@@ -210,7 +210,7 @@ traction: "bits 1, 2 or 8", the 2ТЭ10's also "bit 4 off"):
 **The order inside `_Run`** (CONFIRMED): САУТ (`PB_SETUP` 1), then
 `updateKLUB` (2), then `0x40D2B4` (4). So САУТ reads `+80`, `+116` and
 `+120` as `_ALSN` gave them this step, and the КЛУБ puts its own there
-after. openRTS's КЛУБ (`set_own_klub`) writes those three after
+after. UndoRTS's КЛУБ (`set_own_klub`) writes those three after
 Brakes.dll's `Run` for that reason, the rest before it.
 
 The rest (`+16` .. `+76`, `+92` .. `+112`, `+188` .. `+220`, `+228`, `+248` ..
@@ -240,7 +240,7 @@ The rest (`+16` .. `+76`, `+92` .. `+112`, `+188` .. `+220`, `+228`, `+248` ..
 
 ## 9. Golden runs (step 1, 2026-11-18)
 
-**Recording.** `openrts-train-check <root> --dll ... --script <file>
+**Recording.** `undorts-train-check <root> --dll ... --script <file>
 --record <file.tsv>` records every step (20 a second). For every car with
 the library (`--record-library`, `BRAKES` by default) it writes a row:
 - the car's air;
@@ -488,7 +488,7 @@ Instead of RTS's triple valve (AuxilaryRate 0, EngineFlags 1):
 Matches the golden runs' sequences. The valve's (124 .. 133) are the 395's
 only: with the ЭП2Д's КПТ moved last Brakes.dll posts none of them (the
 harness: at I only the gauge's 136 / 137), and the train's DLL sounds the
-КПТ itself (its cab SMS's 25 / 26, `kptR1` / `kptR2`). openRTS's devices
+КПТ itself (its cab SMS's 25 / 26, `kptR1` / `kptR2`). UndoRTS's devices
 the same since 2026-11-22 (`CabBrakeControls::by_controller`; testers had
 both at I).
 
@@ -507,7 +507,7 @@ Read in `_ALSN` (`0x402828`), `updateKLUB` (`0x406658`), `SwitchKLUB`
   `BLOCK_MODE`). The ЭД9М is a КЛУБ-У without the БЛОК. Without bit 2 none
   of the КЛУБ runs: `updateKLUB`, `SwitchKLUB` (from `_CanSwitch`), the ЭПК
   part of `_Run`, the РБ's beep; `_ALSN` and the ALSN delay still do
-  (openRTS's КЛУБ switches Brakes.dll's off so, step 3.4).
+  (UndoRTS's КЛУБ switches Brakes.dll's off so, step 3.4).
 - **Powered** (`0x4015A4`, CONFIRMED): none of `KLUB_PIT1 ..
   KLUB_PIT<KLUB_PCOUNT>` at 0 (the ЭД9М's 58 and 59). Each id is read by
   name (`0x401530`: the name and the number, -1 when not given) and the
@@ -811,7 +811,7 @@ with САУТ on, the train mode, no 799 and no 809 on Б, the КЛУБ-У takes
 `+256` + 5 when that is below the permitted speed and shows "С" in 16; the
 БЛОК takes `+256` itself when the permitted speed is above it and shows
 "САУТ". The code reads as doing it in the first cab drawn only, yet the
-ЭП1's run shows "С" on both cabs: openRTS shows it on every cab.
+ЭП1's run shows "С" on both cabs: UndoRTS shows it on every cab.
 
 The КЛУБ-У's:
 
@@ -872,8 +872,8 @@ with `TRANS_SOUND` 1 or the train's DLL's `var + 32` bit `0x100`: the
 
 ### The БЛОК's screen (`PB_SETUP` 8; the ЭП20, the 2ЭС6)
 
-CONFIRMED (updateKLUB's drawing; openRTS's matches Brakes.dll's on the
-2ЭС6's and the ЭП20's runs, `openrts.content.klub_2es6`, `_ep20`). The
+CONFIRMED (updateKLUB's drawing; UndoRTS's matches Brakes.dll's on the
+2ЭС6's and the ЭП20's runs, `undorts.content.klub_2es6`, `_ep20`). The
 КЛУБ-У's objects where not said otherwise; `BLOCK_MODE` 1 makes its bars
 150 km/h, else 300.
 
@@ -908,7 +908,7 @@ No ALSN lights of its own on the screen (2 .. 9 as above); `KLUB_DPOM`,
 
 ### `KLUB_BILTYPE` 2 (the ЭП2К)
 
-CONFIRMED (`openrts.content.klub_ep2k`). The КЛУБ-У's screen and:
+CONFIRMED (`undorts.content.klub_ep2k`). The КЛУБ-У's screen and:
 - 35 .. 127 cleared at each redraw;
 - 35, or 36 with the second set (command 46);
 - 37 and 38 .. 37 + speed / 5: the speed as a bar;
@@ -932,5 +932,5 @@ route.
   `KLUB_YLSPD` / 20 km/h over `KLUB_BLUCH` metres after a yellow / КЖ.
 - **`RTSGetTrackItems`** is used for the screen only: the station's name,
   the platforms, the crossings and the speed posts' values.
-- **So openRTS needs no track numbers** to do what it does: its signal
+- **So UndoRTS needs no track numbers** to do what it does: its signal
   pass and limits along the set path are enough.

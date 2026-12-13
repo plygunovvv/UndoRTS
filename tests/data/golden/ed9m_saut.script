@@ -1,6 +1,6 @@
 # САУТ (PB_SETUP 1) on a
 # six-car ЭД9М (G M P M MR GR), docs/brakes-dll-replacement.md "The rest",
-# stage 3: set against openRTS's step by step (--klub shadow). Its switch
+# stage 3: set against UndoRTS's step by step (--klub shadow). Its switch
 # (147) on: the aspects announced; КОМ (140), ГР (142) and УК (141) on its
 # screen; a braking in V and lap for its coefficient; stopped within 560 m
 # of a Ж: ОТП (145), on past it; stopped within 300 m of a КЖ: ПОД (144)
@@ -9,7 +9,7 @@
 # 395 switch 2 (II 1, III 2, V 5), the controller 0 (5 zero, 7 the first
 # notch), the reverser 1. RTS's air.
 #
-#   openrts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
+#   undorts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
 #       mdd_ED9M-0060_M mdd_ED9M-0060_MR mdd_ED9M-0060_GR --script tests/data/golden/ed9m_saut.script
 #       --klub shadow
 0    voltage 25000 50

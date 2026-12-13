@@ -1,4 +1,4 @@
-#include <openrts/formats/environment.hpp>
+#include <undorts/formats/environment.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -8,7 +8,7 @@
 
 #include "text_tokenizer.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::equals_ignore_case;
@@ -325,4 +325,4 @@ EnvironmentDefinition parse_environment(const std::string_view bytes) {
     return result;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

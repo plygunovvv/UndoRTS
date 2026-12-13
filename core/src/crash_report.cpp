@@ -1,4 +1,4 @@
-#include <openrts/core/crash_report.hpp>
+#include <undorts/core/crash_report.hpp>
 
 #include <atomic>
 
@@ -23,9 +23,9 @@
 #include <typeinfo>
 #include <vector>
 
-#include <openrts/core/core.hpp>
+#include <undorts/core/core.hpp>
 
-namespace openrts::core {
+namespace undorts::core {
 namespace {
 
 // ntdll's record of the modules unloaded lately (RtlGetUnloadEventTrace).
@@ -145,7 +145,7 @@ const char* exception_name(const DWORD code) {
     }
 }
 
-// "openrts-server.exe+0x1a2b3" for a code address, or "?" outside modules.
+// "undorts-server.exe+0x1a2b3" for a code address, or "?" outside modules.
 void module_text(const DWORD64 address, char* out, const std::size_t size) {
     HMODULE module = nullptr;
     if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -572,14 +572,14 @@ void name_this_thread(const char* name) {
     set(GetCurrentThread(), wide);
 }
 
-} // namespace openrts::core
+} // namespace undorts::core
 
 #else
 
-namespace openrts::core {
+namespace undorts::core {
 void install_crash_report(CrashReportOptions) {}
 void set_crash_notes(CrashNotes) {}
 void name_this_thread(const char*) {}
-} // namespace openrts::core
+} // namespace undorts::core
 
 #endif

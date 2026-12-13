@@ -1,12 +1,12 @@
 --!strict
--- ВР 292 for openRTS's realistic air model, the built-in one written in
+-- ВР 292 for UndoRTS's realistic air model, the built-in one written in
 -- Luau (simulation/src/distributor.cpp does the same in C++): a sample to
 -- start your own distributor from. docs/scripting.md describes the table.
 --
 -- Put it next to a .wag / .eng and name it there:
 --     ORTSBrakeDistributor ( "vr292.luau" )
 -- Try it on the stand first:
---     openrts-brake-stand --script vr292.luau
+--     undorts-brake-stand --script vr292.luau
 
 -- What the car's table holds (pressures in atm, volumes in m³).
 type Car = {

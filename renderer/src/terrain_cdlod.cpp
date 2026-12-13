@@ -6,9 +6,9 @@
 
 #include <glm/glm.hpp>
 
-#include <openrts/assets/terrain_tile.hpp>
+#include <undorts/assets/terrain_tile.hpp>
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 namespace {
 
@@ -241,9 +241,9 @@ glm::vec3 cdlod_vertex(const CdlodHeights& heights, const CdlodArea& area, const
     return {static_cast<float>(x), static_cast<float>(height), static_cast<float>(z)};
 }
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <array>
 #include <cstring>
 #include <future>
@@ -251,22 +251,22 @@ glm::vec3 cdlod_vertex(const CdlodHeights& heights, const CdlodArea& area, const
 #include <numbers>
 #include <set>
 
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/core/profile.hpp>
-#include <openrts/formats/material.hpp>
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/frustum.hpp>
-#include <openrts/renderer/model_renderer.hpp>
-#include <openrts/renderer/pbr.hpp>
-#include <openrts/renderer/ray_scene.hpp>
-#include <openrts/renderer/scene_effects.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/core/profile.hpp>
+#include <undorts/formats/material.hpp>
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/frustum.hpp>
+#include <undorts/renderer/model_renderer.hpp>
+#include <undorts/renderer/pbr.hpp>
+#include <undorts/renderer/ray_scene.hpp>
+#include <undorts/renderer/scene_effects.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
+#include <undorts/ui/text.hpp>
 
 #include "shader_code.hpp"
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 namespace {
 
@@ -1216,7 +1216,7 @@ void CdlodTerrain::update() {
 }
 
 void CdlodTerrain::select(const std::function<glm::dvec3(TileKey)>& eye_local) {
-    OPENRTS_ZONE("terrain: own tiles' nodes");
+    UNDORTS_ZONE("terrain: own tiles' nodes");
     auto& impl = *impl_;
     auto& entries = impl.entries;
     entries.clear();
@@ -1419,5 +1419,5 @@ std::size_t CdlodTerrain::pending_loads() const noexcept {
     return count;
 }
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail
 #endif

@@ -1,9 +1,9 @@
-#include <openrts/simulation/train_lights.hpp>
+#include <undorts/simulation/train_lights.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 bool light_condition(const formats::LightDefinition& light, const LightUnit unit, const TrainKind kind, const bool cold_engine,
                      const LightWorld& world) {
@@ -91,4 +91,4 @@ void LightRunner::step(const formats::LightDefinition& light, const bool on, con
     }
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

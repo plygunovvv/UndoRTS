@@ -20,7 +20,7 @@ struct Frame {
     surface: vec4<f32>,             // the ground: roughness, metallic, a dielectric's F0, specular factor (SurfaceMaterial)
 };
 
-// The experimental path (openRTS's shading, as the models': linear light,
+// The experimental path (UndoRTS's shading, as the models': linear light,
 // lamps added) and the HDR frame (no soft clip, the tone pass does it).
 override experimental: bool = false;
 override hdr_output: bool = false;
@@ -28,7 +28,7 @@ override hdr_output: bool = false;
 @group(0) @binding(0) var base_texture: texture_2d<f32>;
 @group(0) @binding(1) var micro_texture: texture_2d<f32>;
 @group(0) @binding(2) var terrain_sampler: sampler;
-// The ground texture's material (openRTS, docs/pbr-materials.md): its
+// The ground texture's material (UndoRTS, docs/pbr-materials.md): its
 // normal map, ORM map and numbers; a flat map, a white one and no file
 // without one.
 struct TerrainMaterial {
@@ -90,7 +90,7 @@ fn vs_main(input: VertexIn) -> VertexOut {
     return out;
 }
 
-// openRTS's grass (docs/grass.md): a blade a instance, 15 vertices (three
+// UndoRTS's grass (docs/grass.md): a blade a instance, 15 vertices (three
 // quads and the tip), bent by its lean and the wind, coloured by the ground
 // under its root (the fragment shader samples the ground texture at its
 // uv). The draw's uv_mode: the clock (s), the reach (m), 1 to grow only on

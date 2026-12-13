@@ -8,11 +8,11 @@
 #include <string_view>
 #include <vector>
 
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/shape_override.hpp>
-#include <openrts/formats/shape_description.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/shape_override.hpp>
+#include <undorts/formats/shape_description.hpp>
 
 namespace {
 
@@ -204,7 +204,7 @@ shape (
 
 // A text shape's distance levels keep their distances.
 void level_checks() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     const auto bytes = utf16_file(two_level_shape);
     const auto body = load_binary_shape_body(std::string_view(bytes));
     check(body.ok(), "a two-level text shape transcodes");
@@ -218,7 +218,7 @@ void level_checks() {
 // An empty triangle list (exporters leave them: a route's Vishka.s has one in
 // its far level) is read as nothing to draw, not as a broken shape.
 void empty_list_checks() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     std::string text = two_level_shape;
     const auto replace_all = [&](const std::string& from, const std::string& to) {
         std::size_t found = 0;
@@ -246,7 +246,7 @@ void empty_list_checks() {
 // back; applied, a primitive state gets a vertex state of its own, the one
 // sharing the old keeps it; a shape whose image changed is left alone.
 void override_checks() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     ShapeOverride data;
     data.set_light_material(1, "TEXTURES/Platform.ACE", -5);
     data.set_light_material(0, "sign.ace", -5);
@@ -326,7 +326,7 @@ void override_checks() {
 // LightArray ( n dx dy dz ) of an ESD_LightSources lamp: the Novokuznetsk
 // platform's platf_fonar_9.sd has two rows, 4 and 5 lamps 50.118 m apart.
 void light_array_checks() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     const auto result = parse_shape_description(
         "SIMISA@@@@@@@@@@JINX0t1t______\nShape ( platf_fonar_9.s\n ESD_LightSources ( 2\n"
         "  LightSource ( Position ( -75.323 7.339 -0.903 ) PointsTo ( -75.323 -1.428 -3.207 ) Radius ( 20 20 )\n"
@@ -348,7 +348,7 @@ void light_array_checks() {
 // picture on it; and a circle drawn 2 cm above its axle (the ЧС7's rear
 // wheels: 0.605 m below the axle, 0.645 above, rolling about 0.625).
 void wheel_checks() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     ShapeModel model;
     const auto node = [&](const char* name, const float y, const float z) {
         ShapeMatrix m;
@@ -429,7 +429,7 @@ int main() {
     level_checks();
     empty_list_checks();
     wheel_checks();
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     const auto bytes = utf16_file(quad_shape);
     const std::string_view file = bytes;
     check(probe_shape_file(file).representation == ShapeRepresentation::text, "probe sees a text shape");
@@ -500,7 +500,7 @@ int main() {
 
     // A block closed with `}` for `)` (VL80T's CabTEPT.sd Animations): RTS
     // counts only ( and ), and finds InteriorGeometryInfo inside the block
-    // left open, at any depth; so does openRTS (its chairs).
+    // left open, at any depth; so does UndoRTS (its chairs).
     {
         const auto cab = parse_cab_description(utf16_file(
             "SIMISA@@@@@@@@@@JINX0t1t______\nShape ( cab.s\n ESD_Interior ( Switches ( 1 Switch ( ID ( 0 ) Name ( C_MAIN ) ) )\n"

@@ -9,21 +9,21 @@
 #include <string>
 #include <vector>
 
-#include <openrts/assets/terrain_tile.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/depth_export.hpp>
-#include <openrts/renderer/model_renderer.hpp>
-#include <openrts/renderer/screen_quads.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
-#include <openrts/renderer/tone_map.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/webgpu_texture.hpp>
+#include <undorts/assets/terrain_tile.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/depth_export.hpp>
+#include <undorts/renderer/model_renderer.hpp>
+#include <undorts/renderer/screen_quads.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
+#include <undorts/renderer/tone_map.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
 #include <webgpu/wgpu.h>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 int failures = 0;
 
@@ -153,7 +153,7 @@ int main() {
             if (route) {
                 renderer::TerrainRenderer terrain(device, format, vfs, *route, {});
                 check(terrain.ready(), "terrain renderer (" + what + ")");
-                // openRTS's own tiles (CDLOD): their pipelines made with the
+                // UndoRTS's own tiles (CDLOD): their pipelines made with the
                 // first one, the levels' debug view with the HDR frame's.
                 renderer::terrain_lod_view() = hdr;
                 auto own = assets::flat_terrain_tile(0, 0, 12.0);

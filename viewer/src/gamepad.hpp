@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-// A gamepad as the keyboard and the mouse (openRTS's own, 2026-12-06): its
+// A gamepad as the keyboard and the mouse (UndoRTS's own, 2026-12-06): its
 // buttons press keys the cabs' AssignKey and the game know, the right stick
 // moves the mouse (the view in the mouse lock, else the cursor), A is the
 // left button. So every cab works with it as with the keyboard and the
@@ -24,7 +24,7 @@
 // (Caps Lock), Menu Esc; the left stick the arrows (walk).
 // viewer_state.ini's gamepad_<control> (gamepad_rt=A, gamepad_y=Ctrl+F5,
 // gamepad_x=none) changes one; F1's help lists them as they are.
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // GLFW's gamepad (glfwGetGamepadState): 15 buttons, 6 axes.
 struct PadState {
@@ -123,4 +123,4 @@ private:
 [[nodiscard]] std::uint8_t windows_virtual_key(int glfw_key) noexcept;
 [[nodiscard]] std::uint8_t windows_virtual_button(int glfw_button) noexcept;
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

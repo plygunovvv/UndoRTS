@@ -4,7 +4,7 @@
 #include <array>
 #include <cstddef>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The mouse's moves the view has yet to take (pixels, y down), taken up
 // smoothly: each frame's move spread evenly over the next `window` seconds.
@@ -84,4 +84,4 @@ private:
     std::array<Spread, 32> spreads_{}; // the frames' moves still being spread
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

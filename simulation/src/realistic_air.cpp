@@ -1,6 +1,6 @@
 #include "realistic_air.hpp"
 
-#include <openrts/simulation/auto_mode.hpp>
+#include <undorts/simulation/auto_mode.hpp>
 
 #include <algorithm>
 #include <iterator>
@@ -9,7 +9,7 @@
 #include <mutex>
 #include <set>
 
-namespace openrts::simulation::detail {
+namespace undorts::simulation::detail {
 
 namespace {
 
@@ -26,7 +26,7 @@ constexpr float pipe_area = 0.0008f;
 // train's tail never released in II.
 // Since 2026-12-04 (the testers' note on an open end cock) the friction is
 // R·q plus a turbulent part (below); with it a 100-car loaded freight train
-// with ВР 483 (openrts-train-check --charge, docs/train.md): full service
+// with ВР 483 (undorts-train-check --charge, docs/train.md): full service
 // fills the first car's cylinder to 90 % in 18.6 s and the last's in 45.0 s
 // (Крылов, table 9: 18 and 48 s to 0.35 MPa; 46.8 with r 0.025 alone); II
 // releases the last in 42.4 s (60 s; 40.9); its pipe charges from empty in
@@ -56,7 +56,7 @@ constexpr float pipe_turbulence = 4.0f;    // atm²·s²/m⁶ per metre of pipe
 // hoses' inner layers part and narrow them, dust catchers fill), by
 // 1 + joint_wear·leak²: about 1.6 at condition 6, 3.3 at 1. Fitted to the
 // testers' practice for 300 axles in II (75 tank cars behind a ВЛ10,
-// openrts-train-check --charge, four draws): head to tail 0.10-0.15 at
+// undorts-train-check --charge, four draws): head to tail 0.10-0.15 at
 // condition 6 (0.116-0.135), 0.31-0.35 at 1 (0.310-0.354), 0.04 at 10;
 // 0.013, 0.025 and 0.003 with the pipe's friction alone; 100 cars 0.18-0.22
 // at 6, 0.47-0.56 at 1. The tail charges the slower and its reservoirs to
@@ -75,7 +75,7 @@ constexpr float max_substep = 1.0f / 600.0f; // s
 // The emergency front, m/s, by the distributor of the car it reaches: a
 // train of 483s 290, of 292s 190 (Крылов, table 9 and §31; the length over
 // the time from the handle in VI to the last car's cylinder filling, 300
-// and 200 in openrts-train-check). 280 for every car until 2026-12-04.
+// and 200 in undorts-train-check). 280 for every car until 2026-12-04.
 float emergency_wave_speed(const DistributorKind kind) { return kind == DistributorKind::vr483 ? 290.0f : 190.0f; }
 // A 292's emergency accelerator: it vents its car's pipe through an orifice
 // of this bore, mm (95 mm²), while it is open (accelerator_time). Until
@@ -765,4 +765,4 @@ void RealisticAir::step(std::vector<CarState>& cars, const AirInputs& inputs, co
     for (std::size_t i = 0; i < n; ++i) cars[i].control = air_[i].type == DistributorKind::vr483 ? air_[i].reference : cars[i].auxiliary;
 }
 
-} // namespace openrts::simulation::detail
+} // namespace undorts::simulation::detail

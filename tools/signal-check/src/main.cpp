@@ -1,11 +1,11 @@
-// openrts-signal-check <installation root> [route...] [--asm <file>] [--dump <file>] [--run [consist]]
+// undorts-signal-check <installation root> [route...] [--asm <file>] [--dump <file>] [--run [consist]]
 //
 // For each route (all routes by default): reads sigcfg.dat, compiles its
 // script files as RTS does, and checks the world signals against the
 // configuration and the track database. With --asm the compiled scripts of
 // the (single) route are compared line by line with RTS's own text assembly
 // (sigscr.dat.asm, written by RTS with SignalScriptsGenerateAsm); --dump
-// writes openRTS's assembly for comparison. --run builds the signal system
+// writes UndoRTS's assembly for comparison. --run builds the signal system
 // on the track network, evaluates every head with no train, then drives a
 // consist from each route path's start and reports the signals it meets.
 #include <algorithm>
@@ -21,26 +21,26 @@
 #include <tuple>
 #include <vector>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/formats/signal_script.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/train_path.hpp>
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/formats/signal_script.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/train_path.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 // RTS writes UTF-16 LE without a BOM; ASCII is all the assembly contains.
 std::string read_utf16_ascii(const std::string& path) {
@@ -81,7 +81,7 @@ int compare_assembly(const std::string& ours, const std::string& reference_path)
         const auto& x = i < a.size() ? a[i] : std::string("<end>");
         const auto& y = i < b.size() ? b[i] : std::string("<end>");
         if (x == y) continue;
-        if (differences < 10) std::printf("  line %zu: openRTS '%s' | RTS '%s'\n", i + 1, x.c_str(), y.c_str());
+        if (differences < 10) std::printf("  line %zu: UndoRTS '%s' | RTS '%s'\n", i + 1, x.c_str(), y.c_str());
         ++differences;
     }
     std::printf("  assembly vs RTS: %zu lines, %zu differ\n", b.size(), differences);
@@ -237,7 +237,7 @@ int main(int argc, char** argv) {
     core::Utf8CommandLine command_line(argc, argv);
     core::utf8_console();
     if (argc < 2) {
-        std::fprintf(stderr, "usage: openrts-signal-check <installation root> [route...] [--asm <file>] [--dump <file>]\n");
+        std::fprintf(stderr, "usage: undorts-signal-check <installation root> [route...] [--asm <file>] [--dump <file>]\n");
         return 2;
     }
     const std::filesystem::path root = core::utf8_path(argv[1]);

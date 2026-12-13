@@ -12,10 +12,10 @@
 #include <string_view>
 #include <vector>
 
-#include <openrts/renderer/auto_exposure.hpp>
-#include <openrts/renderer/scene_effects.hpp>
+#include <undorts/renderer/auto_exposure.hpp>
+#include <undorts/renderer/scene_effects.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // MSAA samples as the menu offers them: 1 (off), 2, 4, 8; anything else to
 // the nearest below (at least 1).
@@ -59,7 +59,7 @@ struct GraphicsSettings {
     float headlight_reach = 1.0f;   // times the .eng's
     float night_ambient = 1.0f;     // the sky's light at night, a factor
     bool lamp_own_model = true;     // a lamp throws no shadow of its own model
-    // Sky and water (openRTS's own, not as in RTS).
+    // Sky and water (UndoRTS's own, not as in RTS).
     bool native_sky = true;
     bool cloud_cover_weather = true;
     float cloud_cover = 42.0f;            // %
@@ -70,7 +70,7 @@ struct GraphicsSettings {
     // The world.
     bool forest_clearance = true;
     float forest_clearance_distance = 3.0f; // m
-    bool grass = true;           // openRTS's grass (docs/grass.md)
+    bool grass = true;           // UndoRTS's grass (docs/grass.md)
     float grass_density = 1.0f;  // 0.25..2
     float grass_reach = 45.0f;   // m, 20..120
     float world_draw_distance = 1800.0f; // m, 500..4000 (world_draw_distance)
@@ -83,14 +83,14 @@ struct GraphicsSettings {
     bool screen_supersampling = true;
     bool reshade_depth = false;
     // The trains' DXT1 textures smoothed and kept as BC7 (renderer/bc7.hpp,
-    // smooth_train_textures; openRTS's own, not as in RTS).
+    // smooth_train_textures; UndoRTS's own, not as in RTS).
     bool smooth_train_textures = false;
     // RTS's uncompressed textures and the materials' maps in BC7 / BC5
-    // (renderer/bc7.hpp: a quarter of the video memory; openRTS's own):
+    // (renderer/bc7.hpp: a quarter of the video memory; UndoRTS's own):
     // 0 not (as RTS), 1 encoded each load, 2 kept on disk too.
     int compress_textures = 2;
     // The models' textures at most so many texels a side
-    // (renderer::texture_size_limit; openRTS's own): 0 as the files give
+    // (renderer::texture_size_limit; UndoRTS's own): 0 as the files give
     // them, 1 1024, 2 512, 3 256.
     int texture_size = 0;
 
@@ -122,14 +122,14 @@ void apply_graphics_preset(GraphicsSettings& settings, GraphicsPreset preset);
 // A preset of one's own, to pass to other players: a name and every setting
 // above. Kept in graphics_presets/ in user_data_directory() as <name>.ini
 // (viewer_state.ini's keys, one key=value a line, "name=" first), and passed
-// as a line of text, its code: "openRTS-graphics:1:" and the file's text
+// as a line of text, its code: "UndoRTS-graphics:1:" and the file's text
 // deflated, in base64url (about 600 characters: a Discord message holds it).
 struct OwnGraphicsPreset {
     std::string name;
     GraphicsSettings settings;
     std::filesystem::path file; // where it was read from (empty: not from a file)
 };
-inline constexpr std::string_view graphics_preset_code_prefix = "openRTS-graphics:";
+inline constexpr std::string_view graphics_preset_code_prefix = "UndoRTS-graphics:";
 // The folder, made when missing.
 [[nodiscard]] std::filesystem::path graphics_presets_directory();
 // Every *.ini there that reads as a preset, by name (a file without
@@ -147,4 +147,4 @@ bool delete_own_graphics_preset(const OwnGraphicsPreset& preset);
 // version). None when it reads as neither.
 [[nodiscard]] std::optional<OwnGraphicsPreset> read_graphics_preset(std::string_view text, const GraphicsSettings& base);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

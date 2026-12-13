@@ -1,4 +1,4 @@
-#include "openrts/renderer/opacity_micromap.hpp"
+#include "undorts/renderer/opacity_micromap.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <string>
 #include <thread>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 namespace {
 
@@ -196,4 +196,4 @@ std::shared_ptr<MicromapJob> bake_opacity_micromaps_async(std::vector<float> uvs
     return job;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

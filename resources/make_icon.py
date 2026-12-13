@@ -1,4 +1,4 @@
-"""Makes resources/openrts.ico, the programs' icon, from resources/logo.png.
+"""Makes resources/undorts.ico, the programs' icon, from resources/logo.png.
 
 python resources/make_icon.py
 
@@ -13,5 +13,5 @@ here = os.path.dirname(os.path.abspath(__file__))
 logo = Image.open(os.path.join(here, "logo.png")).convert("RGBA")
 sizes = [(s, s) for s in (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)]
 # BMP frames: every Windows icon loader reads them.
-logo.save(os.path.join(here, "openrts.ico"), sizes=sizes, bitmap_format="bmp")
-print("openrts.ico:", ", ".join(str(s[0]) for s in sizes))
+logo.save(os.path.join(here, "undorts.ico"), sizes=sizes, bitmap_format="bmp")
+print("undorts.ico:", ", ".join(str(s[0]) for s in sizes))

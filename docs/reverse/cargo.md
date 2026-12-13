@@ -1,6 +1,6 @@
 # Cargo and loading (RTS)
 
-What RTS has for cargo, pickups and loading, and what openRTS takes from
+What RTS has for cargo, pickups and loading, and what UndoRTS takes from
 it. Sources: RTS's own file reference (`RTS\RTSFileReference.html`, shipped
 with the game), the strings and tables of `rts1.exe`, the files of RTS
 0.44.1 and the routes of the current build, and what testers told of the
@@ -147,7 +147,7 @@ area.
 ### Elsewhere
 
 - Consist: `FreightAnim` with `FreightAnimCargoID`, `FreightAnimCargoType`,
-  `CargoObjectID`, `ServiceObjectID`, `FreightAnimRemove` (openRTS reads
+  `CargoObjectID`, `ServiceObjectID`, `FreightAnimRemove` (UndoRTS reads
   it: `ConsistFreight`, the car's mass, the cargo dialog).
 - Activity: the `PickupEvent` condition (`Location`, `Radius`,
   `WagonList`, `CargoMassLoad`, `CargoMassUnload`, `CargoType`,
@@ -254,16 +254,16 @@ is animated.
   does not fit is refused.
 - A pickup's stock has no limit.
 
-## openRTS
+## UndoRTS
 
 Done 2026-11-25..26 (`cargo.md`): stages 1–6 (with fuel and sand,
 sounds, the network, the cranes' lowering and nodes, the cars'
 LoadingAnimation); left: stage 7.
 
-Plan (request 2026-11-25-1: twelve bulk cargos of openRTS's own and the
+Plan (request 2026-11-25-1: twelve bulk cargos of UndoRTS's own and the
 loading itself, animated):
 
-1. Formats: `RTSCargo.dat` + `RTSCargoCustom.dat` + openRTS's own (in a
+1. Formats: `RTSCargo.dat` + `RTSCargoCustom.dat` + UndoRTS's own (in a
    mod), `RTSObjects.dat` (global and the route's), `ESD_Pickup_Object`,
    `WagonCargoDescription` and `WagonTypes` matched to a car.
 2. Simulation (`simulation/`, so the server runs it): a car's load (kind,
@@ -274,16 +274,16 @@ loading itself, animated):
    cargo's texture), cargo objects placed and stacked, hatches and
    tipping (`LoadingAnimation`).
 4. The menu (Num3) as RTS's, in Russian first.
-5. openRTS's own: animated loaders (a stream from the hopper, a crane's
+5. UndoRTS's own: animated loaders (a stream from the hopper, a crane's
    bridge, cabin, winch and hook moving when the shape names them),
    sounds.
-6. openRTS's cargos: ASH, CLAY, GYPSUM, SHALE, GLASSSHARDS, WOODCHIPS,
+6. UndoRTS's cargos: ASH, CLAY, GYPSUM, SHALE, GLASSSHARDS, WOODCHIPS,
    SALT, PORODA, COKE (RTS has one), SLAG, CASTIRON, SINTER, OILCAKE; textures
    `oRTSCargo_<cargo><n>.ace`, found as RTS finds `RTSCargo_`. The
    testers' densities, kg/m³: ash 1000, clay 1500, gypsum 2300, shale
    2700, glass shards 1500, wood chips 400, salt 2100, ore-bearing rock
    3000, coke 450, slag 750, cast iron 7200, sinter 2300, oilcake 600.
-7. Industries that process (openRTS's own, as in Trainz; RTS's pickups
+7. Industries that process (UndoRTS's own, as in Trainz; RTS's pickups
    stay unlimited): an industry has a stock of each cargo it takes and
    gives, consumes what is brought and makes its products in set
    proportions at a set period (oil 1000 l in, every so often: 450 l

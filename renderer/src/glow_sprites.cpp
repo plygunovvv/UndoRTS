@@ -1,7 +1,7 @@
-#include <openrts/renderer/glow_sprites.hpp>
+#include <undorts/renderer/glow_sprites.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <glm/matrix.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 struct FrameUniform {
@@ -304,5 +304,5 @@ void GlowSpriteRenderer::set_size_factor(const float factor) noexcept {
     if (impl_) impl_->size_factor = factor;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

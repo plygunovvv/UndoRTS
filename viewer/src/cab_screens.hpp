@@ -17,13 +17,13 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/dllhost/protocol.hpp>
-#include <openrts/formats/cab_description.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/dllhost/protocol.hpp>
+#include <undorts/formats/cab_description.hpp>
 
 #include "screen_glyphs.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct ScreenVertex {
     glm::vec3 position{};              // cab shape coordinates (or scene, once placed)
@@ -124,4 +124,4 @@ private:
     std::vector<GlyphPiece> one_glyph_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

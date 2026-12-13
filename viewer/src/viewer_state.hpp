@@ -5,12 +5,12 @@
 #include <string>
 #include <string_view>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
-// Where openRTS keeps what it writes for the player: viewer_state.ini, the
-// game's log (openrts.log), imgui.ini, saved views (debug_views) and Track
-// control's paths (user_paths). %LOCALAPPDATA%\openRTS on Windows
-// ($XDG_DATA_HOME/openRTS elsewhere), made on first use, with the settings
+// Where UndoRTS keeps what it writes for the player: viewer_state.ini, the
+// game's log (undorts.log), imgui.ini, saved views (debug_views) and Track
+// control's paths (user_paths). %LOCALAPPDATA%\UndoRTS on Windows
+// ($XDG_DATA_HOME/UndoRTS elsewhere), made on first use, with the settings
 // an older version kept next to the program or in the working directory
 // copied in once; next to the program instead when a file `portable.txt`
 // lies there.
@@ -23,8 +23,8 @@ namespace openrts::viewer {
 void remember(std::string_view key, std::string_view value);
 
 // Once per player (2026-11-22, testers: most new players asked why the
-// train does not go): the brakes set to openRTS's realistic preset with
-// openRTS's brakes and КЛУБ and no Brakes.dll where all of it is openRTS's,
+// train does not go): the brakes set to UndoRTS's realistic preset with
+// UndoRTS's brakes and КЛУБ and no Brakes.dll where all of it is UndoRTS's,
 // over whatever was remembered; later choices are kept. Called by the
 // launcher and the viewer before they read the settings.
 void apply_settings_defaults();
@@ -43,7 +43,7 @@ void set_capture_panel(int tab) noexcept;
 // keep false: this run only (--developer, captures).
 void set_developer_mode(bool on, bool keep = true);
 
-// openRTS's own sounds, beyond RTS (2026-11-22, testers): each on by
+// UndoRTS's own sounds, beyond RTS (2026-11-22, testers): each on by
 // default, remembered ("sound_rain_inside", "sound_doppler", "sound_echo",
 // "sound_brake_squeal", "sound_pantograph_arcs").
 struct SoundExtras {
@@ -54,7 +54,7 @@ struct SoundExtras {
     // The pantographs' arcs' snap and buzz (pantograph_arcs.hpp; the arcs
     // still seen without them, testers 2026-12-02).
     bool pantograph_arcs = true;
-    // The track retarders' squeal and release, openRTS's own sound where a
+    // The track retarders' squeal and release, UndoRTS's own sound where a
     // retarder has none (retarder_sounds.hpp; a mod's clips).
     bool track_retarders = true;
 };
@@ -64,4 +64,4 @@ void set_sound_extras(const SoundExtras& extras);
 [[nodiscard]] std::filesystem::path remembered_folder(std::string_view key);
 void remember_folder(std::string_view key, const std::filesystem::path& folder);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

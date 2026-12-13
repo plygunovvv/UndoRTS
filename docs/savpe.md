@@ -1,8 +1,8 @@
-# openRTS's САВПЭ
+# UndoRTS's САВПЭ
 
 The САВПЭ (the electric trains' automatic announcer and driving aid) of the
 installed content is MaDaDev's `Usavp.dll` with its sound script
-`Usavp.sms`. openRTS is making its own in its place, as it did the КЛУБ and
+`Usavp.sms`. UndoRTS is making its own in its place, as it did the КЛУБ and
 САУТ in place of `Brakes.dll` (docs/brakes-dll-replacement.md). The real
 device keeps a base of stops and the distances between them, counts the way
 by its path sensor, and the "Пуск" key before leaving clears what it has
@@ -18,14 +18,14 @@ gathered; it does not know the train's coordinate.
    закрываются" some 15 s after stopping, the welcome, "со всеми
    остановками", "конечная". No keyed route nor hidden key presses: the
    stops come from the train's path, the number from its timetable. A
-   setting as the КЛУБ's: openRTS's, or the installed one.
+   setting as the КЛУБ's: UndoRTS's, or the installed one.
 3. Its screen (`USAVP_DISP`), lamp and keys on the ЭД4М and ЭД2Т as the
    installed САВПЭ shows them, nothing added.
 4. The timetable maker at the spawn: the running times by the limits with
    speeding up and slowing down ("strict" Vmax − 10 km/h, "easy" Vmax − 20),
    stops by ticks, standing times in steps of 30 s, the start time, the
    train's number (four digits from 6 or 7, even or odd by the direction).
-   Made in the game, run at once (no restart); kept by openRTS, single
+   Made in the game, run at once (no restart); kept by UndoRTS, single
    player for now. One speeding up and slowing down for every train.
 5. Tests and documentation; checked on the lines with voices.
 
@@ -58,13 +58,13 @@ The installed script has six lines: 2 (Pavlovsk), 14, 20 (Moscow), 29, 33
 (Western Siberia), 37. Elsewhere the stops have no voice until name files
 are given.
 
-`openrts-path-check <root> <route> x [path...] --savpe` prints the lines
+`undorts-path-check <root> <route> x [path...] --savpe` prints the lines
 and each path's stops with their voices. Novokuznetsk "Прокопьевск п.3
 (пасс)": 14 stops, all voiced from line 33 (`о.п. 343 км` →
 `сл343км.wav` / `343км.wav`, `Зеньково`, `Калачёво` → `Калачево.wav`, ...).
 
-Tests: `openrts.savpe` (a script of both kinds, the matching),
-`openrts.content.savpe_novokuznetsk`.
+Tests: `undorts.savpe` (a script of both kinds, the matching),
+`undorts.content.savpe_novokuznetsk`.
 
 ## Stage 2: the device and its voice
 
@@ -91,9 +91,9 @@ milepost of the leading end against the stops' pickets
 (`SavpeDevice::along_by_km`).
 
 In the game (`viewer/src/savpe_voice.*`, TrainView): the Train window's
-setting "САВПЭ: openRTS / installed (Usavp.dll)" (remembered as
+setting "САВПЭ: UndoRTS / installed (Usavp.dll)" (remembered as
 `own_savpe`, installed by default until the screen of stage 3 is there).
-With openRTS's the next train's `Usavp.dll` (an AuxLibrary, not the
+With UndoRTS's the next train's `Usavp.dll` (an AuxLibrary, not the
 locomotives' `Usavpl.dll`) is not loaded, and the driven train's route
 gives the stops: the dispatcher's (an activity, a timetable, Track
 control's path), else the path the player was put on. The voice files are
@@ -106,6 +106,6 @@ Checked on Novokuznetsk, ЭД9М-0032 on "Прокопьевск п.3(приг)"
 voiced from line 33; standing at the start, "следующая о.п. 343 км" after
 15 s.
 
-Tests: `openrts.savpe` (`device_checks`: welcome and departure at the
+Tests: `undorts.savpe` (`device_checks`: welcome and departure at the
 start, arrival, departure, the terminus, a stop passed without standing, a
 stop without a voice, the way by km).

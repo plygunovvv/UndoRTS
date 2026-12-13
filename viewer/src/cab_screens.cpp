@@ -6,9 +6,9 @@
 
 #include <glm/geometric.hpp>
 
-#include <openrts/formats/ace_file.hpp>
+#include <undorts/formats/ace_file.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 using formats::ScreenObject;
@@ -361,7 +361,7 @@ void CabScreens::build(const dllhost::CarOutput* state, const float elapsed, std
                 }
                 if (count == 0) break;
                 // The glyphs of a character: its own as RTS draws them, else
-                // a stand-in (openRTS, screen_glyphs.hpp).
+                // a stand-in (UndoRTS, screen_glyphs.hpp).
                 const auto pieces_of = [&](const char16_t c) -> const std::vector<GlyphPiece>& {
                     const auto code = static_cast<char32_t>(c);
                     if (glyph_has_stand_in(code)) return glyph(def, o.textures[o.texture], t.x0, t.y0, code);
@@ -609,4 +609,4 @@ std::optional<CabScreens::Picked> CabScreens::pick(const dllhost::CarOutput* sta
     return best;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

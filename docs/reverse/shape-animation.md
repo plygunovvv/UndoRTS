@@ -3,7 +3,7 @@
 Status: structure checked on content (`A1tPnt3dBLft.s` and 900 sampled shapes
 from GLOBAL, TRAINSET and Kuban); RTS loading read from `0x43A944`, wagon
 bindings from `0x4F0BC8`. The RTS function that evaluates a frame is not
-traced. Implemented in openRTS: `formats/shape_binary` (parsing, binding by
+traced. Implemented in UndoRTS: `formats/shape_binary` (parsing, binding by
 name), `formats/shape_animation` (evaluation), per-instance frames in the
 renderer, switch blades driven by junctions in the viewer.
 
@@ -74,7 +74,7 @@ parents), and vertices stay bound to one matrix through their vertex state.
   - position keys: x is negated;
   - rotation keys: quaternion y and z are negated.
 
-  This is the same reflection RTS applies to geometry. openRTS keeps MSTS
+  This is the same reflection RTS applies to geometry. UndoRTS keeps MSTS
   axes and mirrors in the camera.
 - **Errors:** missing keys or a frame out of range are reported
   (`log_and_show_message`: "anim node #%i doesn't have all the keys",
@@ -96,7 +96,7 @@ parents), and vertices stay bound to one matrix through their vertex state.
 
 - **Interpolation:** whether RTS uses slerp or nlerp, and how it clamps or
   wraps frames between keys (the evaluation function is not found yet).
-  openRTS uses slerp and clamps.
+  UndoRTS uses slerp and clamps.
 
 ## What drives the frame
 
@@ -130,7 +130,7 @@ fn ) ... ) )` in a shape's `.sd`.
 - **Content:** 36 cab `.sd` files use it (ChS4t, ChS7). The ChS7's
   `C_MAIN` (`Shortcut ( 2 2 12 )`, `Shortcut ( 2 10 4 )`, 15 states) moves
   between 0 (12) and +1 (1) without crossing the field-weakening frames.
-- **openRTS:** the trainplugin converts the frames to switch positions from
+- **UndoRTS:** the trainplugin converts the frames to switch positions from
   the cab shape's keys, and the DLL host moves the switch through them. So
   `State` arrives as early as in RTS.
 
@@ -144,9 +144,9 @@ fn ) ... ) )` in a shape's `.sd`.
 - **PROBABLE:** RTS selects the frame from the TDB junction's selected
   branch (`0x47ECD0`).
 - **UNKNOWN:** whether RTS animates the movement over time, and its speed.
-  openRTS moves at the shape frame rate (30 fps), i.e. almost at once.
+  UndoRTS moves at the shape frame rate (30 fps), i.e. almost at once.
 
-## For openRTS
+## For UndoRTS
 
 1. **Parser:** read block 29 into `ShapeModel` — animations with frame
    count and rate; nodes bound to matrices by name; position and rotation

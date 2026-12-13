@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace openrts::audio {
+namespace undorts::audio {
 
 namespace {
 
@@ -116,4 +116,4 @@ void EchoNode::process(const float* in, float* out, const std::uint32_t frames) 
     }
 }
 
-} // namespace openrts::audio
+} // namespace undorts::audio

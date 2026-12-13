@@ -1,4 +1,4 @@
-#include <openrts/renderer/lightning.hpp>
+#include <undorts/renderer/lightning.hpp>
 
 #include <algorithm>
 #include <array>
@@ -7,12 +7,12 @@
 
 #include <glm/geometric.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
 #include "shader_code.hpp"
 #endif
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 // Hashes and a small generator of their own: the same numbers on every
@@ -220,7 +220,7 @@ std::vector<LightningSegment> lightning_channel(const LightningStrike& strike, c
     return segments;
 }
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 namespace {
 
 struct FrameUniform {
@@ -382,4 +382,4 @@ void LightningRenderer::render_bloom(const WGPURenderPassEncoder pass, const glm
 }
 #endif
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

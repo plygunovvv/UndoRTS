@@ -2,16 +2,16 @@
 
 // MSTS / RTS forests: world `Forest` objects, trees RTS builds itself as a
 // shape (rts1.exe 0x41B6D0 reads the object, 0x4B3C40 builds it). Internal
-// to openrts_renderer.
+// to undorts_renderer.
 
 #include <cstdint>
 #include <optional>
 #include <string>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/shape_binary.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/shape_binary.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 // The path a forest is loaded by, as if it were a shape:
 // `<world file stem>.<UiD>.forest` next to the world file.
@@ -29,8 +29,8 @@ struct ForestShape {
 // terrain, placed by RTS's fixed pattern over Area (no random numbers;
 // ScaleRange is not used), BlendATexDiff alpha-tested, lit as Circumference
 // (-9: the normal up), the texture's mip bias -3, nothing past 1500 m. With
-// openRTS's clearance on (forest_clearance.hpp), trees too near a track or
+// UndoRTS's clearance on (forest_clearance.hpp), trees too near a track or
 // road are left out.
 [[nodiscard]] ForestShape build_forest_shape(const core::Vfs& vfs, const core::VirtualPath& path);
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

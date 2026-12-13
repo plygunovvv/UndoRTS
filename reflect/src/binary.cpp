@@ -1,4 +1,4 @@
-#include <openrts/reflect/binary.hpp>
+#include <undorts/reflect/binary.hpp>
 
 #include <bit>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <string_view>
 #include <unordered_map>
 
-namespace openrts::reflect::binary {
+namespace undorts::reflect::binary {
 
 namespace json5 = core::json5;
 
@@ -126,11 +126,11 @@ public:
     Decoded run() {
         Decoded out;
         if (bytes_.size() < 5 || std::memcmp(bytes_.data(), magic, 4) != 0) {
-            out.error = "not an openRTS built file (no ORTB at its start)";
+            out.error = "not an UndoRTS built file (no ORTB at its start)";
             return out;
         }
         if (bytes_[4] > version) {
-            out.error = "made by a newer openRTS (its version " + std::to_string(bytes_[4]) + ", this one reads up to " +
+            out.error = "made by a newer UndoRTS (its version " + std::to_string(bytes_[4]) + ", this one reads up to " +
                         std::to_string(version) + ")";
             return out;
         }
@@ -267,4 +267,4 @@ Decoded decode(const std::span<const std::uint8_t> bytes) {
     return Reader(bytes).run();
 }
 
-} // namespace openrts::reflect::binary
+} // namespace undorts::reflect::binary

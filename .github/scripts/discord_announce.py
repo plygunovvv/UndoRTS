@@ -13,7 +13,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 tag, url, download, when = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 test = '--test' in sys.argv[5:]
 unreleased = '--unreleased' in sys.argv[5:]
-logo = 'https://raw.githubusercontent.com/SmileDoge/openRTS/master/resources/logo.png'
+logo = 'https://raw.githubusercontent.com/noudoski-debug/UndoRTS/master/resources/logo.png'
 
 lines = open('CHANGELOG.md', encoding='utf-8').read().split('\n')
 subtitle, intro, sections, brief = '', [], [], None
@@ -146,13 +146,13 @@ fields = [
     {'name': 'Вышла', 'value': '<t:%d:D>\n<t:%d:R>' % (when, when), 'inline': True},
     {'name': 'Скачать', 'value': 'после выпуска' if unreleased else '[архив для Windows](' + download + ')', 'inline': True},
 ]
-title = ('Проба · ' if test else '') + 'openRTS ' + tag + (' — ' + subtitle if subtitle else '')
+title = ('Проба · ' if test else '') + 'UndoRTS ' + tag + (' — ' + subtitle if subtitle else '')
 embed = {
     'title': title[:256],
     'url': url,
     'description': description,
     'fields': fields,
     'footer': {'text': 'Нужны своя сборка RTS и Visual C++ (x64)'},
-    'color': 0x3F86D8,  # the blue of the openRTS logo
+    'color': 0x3F86D8,  # the blue of the UndoRTS logo
 }
-print(json.dumps({'username': 'openRTS', 'avatar_url': logo, 'embeds': [embed]}, ensure_ascii=False))
+print(json.dumps({'username': 'UndoRTS', 'avatar_url': logo, 'embeds': [embed]}, ensure_ascii=False))

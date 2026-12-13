@@ -341,7 +341,7 @@ its own train and the parts cut off from it. Per car:
   (group 7, else the first), a cold one and a wagon group 0 only
   (`../sound.md`, "Groups by owner"; static, PROBABLE). Testers hear
   another player's cars in RTS (2026-12-10), so the object is probably
-  made again elsewhere; that is not traced. openRTS plays them as another
+  made again elsewhere; that is not traced. UndoRTS plays them as another
   train's.
 
 **Slots on the receiving side** (`0x4C3DE0`):
@@ -398,15 +398,15 @@ thread, connected to a server or to a player's mini-server. PROBABLE: every
 sender above queues to that thread when it is set. A mini-server's host
 sends its own train straight to its peers.
 
-**For openRTS:**
+**For UndoRTS:**
 - **Legacy on:** send and take these as RTS does. A remote car needs:
   - its exterior `.sms` with the owner's variables and triggers;
   - its lights from `0x4617`;
   - its pantographs from `0x463C`.
 
-  openRTS's own trains take the same things from the DLL host; a remote
+  UndoRTS's own trains take the same things from the DLL host; a remote
   train takes them from the packages instead.
-- **Legacy off:** the same data in openRTS's own packages, and the library
+- **Legacy off:** the same data in UndoRTS's own packages, and the library
   sounds can be added.
 
 ## The player mini-server (`rts1.exe`) — CONFIRMED
@@ -532,11 +532,11 @@ A sender thread does the sending (`0x5CEA84`).
    - no dispatcher rights;
    - none of the console's server-side logic (routes, interlocking, train forms).
 
-## A data channel between openRTS clients over an RTS server — CONFIRMED (code), not yet tested
+## A data channel between UndoRTS clients over an RTS server — CONFIRMED (code), not yet tested
 
-Two openRTS clients on an original `rts_server.exe` can exchange data of their own:
+Two UndoRTS clients on an original `rts_server.exe` can exchange data of their own:
 - Use a package the server relays unread to audience 2: `0x461D` or `0x463F`, world object state. Up to 15 360 bytes of the server's limit, over TCP.
-- Start the payload with 20 bytes that name no world object (u32 id, 12 bytes of position, u32), then put openRTS's own data after them.
+- Start the payload with 20 bytes that name no world object (u32 id, 12 bytes of position, u32), then put UndoRTS's own data after them.
 
 How everyone else treats it:
 - **Original clients** look the object up by those 20 bytes within 50 m (`0x4E0E4C`). They find nothing, read nothing more and log nothing.
@@ -553,7 +553,7 @@ How everyone else treats it:
 - `0x461B` would also do (car ids below zero and action 1 do nothing), but it is a real action and best left alone.
 - Audience 4 ids need a real train and reach only players near it.
 
-## For openRTS (step 6)
+## For UndoRTS (step 6)
 
 **Legacy mode** means speaking this protocol:
 - TCP and the framing above;
@@ -562,11 +562,11 @@ How everyone else treats it:
 - train positions every 1.5 s, extrapolated on the receiving side;
 - junctions, signals and time decided by the server.
 
-**One server, both roles.** The openRTS server can take players and dispatchers in one program, as `rts_server.exe` does. A player-hosted game is the same server running inside the game; then the dispatcher can join it too.
+**One server, both roles.** The UndoRTS server can take players and dispatchers in one program, as `rts_server.exe` does. A player-hosted game is the same server running inside the game; then the dispatcher can join it too.
 
 **Helpers without an open port:**
-- **openRTS clients (Legacy off).** There is no peer link at all. The helper's and the engineer's packages go over their normal server connections, and the server forwards them by train. The cost is one more hop of delay and the server's traffic (`0x4620` twice a second).
-- **An RTS helper.** It always connects out. The openRTS server can give it its own address and a relay port in `0x461F` type 1 and forward the bytes. A helper never needed an open port.
+- **UndoRTS clients (Legacy off).** There is no peer link at all. The helper's and the engineer's packages go over their normal server connections, and the server forwards them by train. The cost is one more hop of delay and the server's traffic (`0x4620` twice a second).
+- **An RTS helper.** It always connects out. The UndoRTS server can give it its own address and a relay port in `0x461F` type 1 and forward the bytes. A helper never needed an open port.
 - **An RTS engineer.** It always listens, but it can be told to connect out instead: the server sends it a `0x461F` type 1 in place of type 2, pointing at a relay. The relay pairs the two outgoing connections by the session of their `0x1700` hellos and pipes them together. Streaming and the helper's packages do not depend on the link direction. CONFIRMED by a test, below.
 
 **Test, 2026-11-03.**
@@ -600,12 +600,12 @@ How everyone else treats it:
   - the player whose train was taken in chooses: stay in the merged train as
     a helper, or uncouple and take their engine back.
 
-**What the live capture of 2026-11-05 asks of openRTS** (Legacy off; with
+**What the live capture of 2026-11-05 asks of UndoRTS** (Legacy off; with
 Legacy on, RTS clients keep what they do):
 - **Remote trains** are drawn about one package period in the past and
   interpolated between known points, not extrapolated. With RTS senders
   that is 1.5–2 s. When a client must predict, the acceleration fades out
-  instead of being carried on. openRTS senders send on every control
+  instead of being carried on. UndoRTS senders send on every control
   change and 10–20 times a second.
 - **Doors and the joints** (hoses, cocks, cables, chocks, handbrakes) are
   part of the car state the server holds and sends to everyone. A car menu

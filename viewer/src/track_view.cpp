@@ -3,16 +3,16 @@
 #include "ui_text.hpp"
 #include "viewer_state.hpp"
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 using renderer::debug_colour;
@@ -266,7 +266,7 @@ void TrackView::collect_labels(std::vector<WorldLabel>& labels, const glm::vec3&
 }
 
 void TrackView::draw_overlay() const {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!ImGui::CollapsingHeader(tr("Track"), ImGuiTreeNodeFlags_DefaultOpen)) return;
     ImGui::Text(tr("Network: %zu nodes, %zu data issues%s"), network_->node_count() - 1, network_->issues().size(),
                 visible_ ? "" : tr(" (hidden: T)"));
@@ -300,5 +300,5 @@ void TrackView::draw_overlay() const {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

@@ -132,7 +132,7 @@ its own key.
 `ServiceStarts` `SINGLE`, `SERIAL` (and `NONE`). `PHYSX` PROBABLE: a
 traffic train with its physics (not traced).
 
-## In openRTS
+## In UndoRTS
 
 `docs/traffic.md`: the kinematic train (`Train::set_kinematic`), the
 controller (`simulation/traffic`), the block points in the dispatcher.
@@ -142,7 +142,7 @@ controller (`simulation/traffic`), the block points in the dispatcher.
 - Which of +104 / +108 / +116..+128 / +144 is which limit.
 - The scheduler of starts and removals (`TrainStartTime`,
   `TrainRemoveTime`, `ServiceTrainStartupTime`, the flags): not found
-  yet; openRTS follows activity.pdf.
+  yet; UndoRTS follows activity.pdf.
 - How near the player a train is not removed without `FORCE_REMOVAL`.
 - How the activity tick (`0x530D4C`, timed objects) and the event engine
   (`0x4027F0`, "Executing activity event") give traffic its orders

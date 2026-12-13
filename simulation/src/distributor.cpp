@@ -1,13 +1,13 @@
-#include <openrts/simulation/distributor.hpp>
+#include <undorts/simulation/distributor.hpp>
 
-#include <openrts/script/luau.hpp>
+#include <undorts/script/luau.hpp>
 
 #include <algorithm>
 #include <cmath>
 
 #include <lua.h>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 // Distributor values (docs/train.md, the research table).
@@ -488,4 +488,4 @@ bool ScriptDistributor::step(DistributorState& s, const DistributorCar& car, con
     return true;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

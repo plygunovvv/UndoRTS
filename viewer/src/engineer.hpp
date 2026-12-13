@@ -31,13 +31,13 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/core/vfs.hpp>
+#include <undorts/core/vfs.hpp>
 
 #include "cab_view.hpp"
 #include "camera.hpp"
 #include "walk_rules.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A car's outside he walks on (RTS mode 6) this frame: its shape .sd's
 // ESD_Exterior_Details (ExteriorPlanes, ExteriorLedges, ExteriorLadders,
@@ -290,4 +290,4 @@ private:
     Event event_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

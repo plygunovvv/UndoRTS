@@ -9,12 +9,12 @@
 
 #include <glm/vec3.hpp>
 
-#include <openrts/formats/material.hpp>
-#include <openrts/renderer/model_renderer.hpp>
+#include <undorts/formats/material.hpp>
+#include <undorts/renderer/model_renderer.hpp>
 
 namespace {
 
-using openrts::renderer::LabelTriangle;
+using undorts::renderer::LabelTriangle;
 
 int failures = 0;
 
@@ -47,10 +47,10 @@ void box(std::vector<LabelTriangle>& out, const glm::vec3& at) {
 } // namespace
 
 int main() {
-    using openrts::formats::cutoff_byte;
-    using openrts::formats::shows_through;
-    using openrts::renderer::lies_on_surface;
-    using openrts::renderer::rain_glass_opaque_alpha;
+    using undorts::formats::cutoff_byte;
+    using undorts::formats::shows_through;
+    using undorts::renderer::lies_on_surface;
+    using undorts::renderer::rain_glass_opaque_alpha;
     const std::uint8_t opaque = cutoff_byte(rain_glass_opaque_alpha);
     check(opaque == 229, "opaque from 230 (rain_on_glass: none over 0.9)");
 

@@ -1,7 +1,7 @@
 #pragma once
 
 // ZDS's textures (BMP, TGA) as ACE files, packed as tightly as each allows:
-//  - for openRTS: DXT1 (BC1, 4 bits a texel) when the image has no partly
+//  - for UndoRTS: DXT1 (BC1, 4 bits a texel) when the image has no partly
 //    clear texels and BC1 keeps it close enough (its PSNR against the image
 //    at least `bc1_psnr`), else BC7 (8 bits a texel); zlib over the blocks;
 //  - for RTS too (an RTS installation's ROUTES): DXT1, or plain RGBA where
@@ -12,11 +12,11 @@
 #include <filesystem>
 #include <string>
 
-#include <openrts/formats/ace_writer.hpp>
+#include <undorts/formats/ace_writer.hpp>
 
-namespace openrts::zds {
+namespace undorts::zds {
 
-enum class TextureTarget { openrts, rts };
+enum class TextureTarget { undorts, rts };
 enum class TextureAlpha { opaque, cutout, blended };
 
 struct TextureResult {
@@ -48,4 +48,4 @@ inline constexpr double default_bc1_psnr = 33.0;
 // height: none seen) turns it (PROBABLE: ZDS ignores which way it is stored).
 [[nodiscard]] bool zds_v_from_bottom(const std::filesystem::path& image);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

@@ -1,6 +1,6 @@
 #pragma once
 
-// The start menu of openrts_game, in tabs:
+// The start menu of undorts_game, in tabs:
 // - Single player: a route, a consist and its path, the time of day, season,
 //   weather and how the train starts;
 // At its start it asks GitHub for the latest release (update.hpp) and offers
@@ -11,9 +11,9 @@
 // - Graphics: presets, then every graphics setting of the game's panel in
 //   groups, each with its load on the processor and the video card.
 // All kept in viewer_state.ini. "Start" / "Connect" runs the game
-// (openrts_viewer) as a process of its own; the menu waits for it and comes
+// (undorts_viewer) as a process of its own; the menu waits for it and comes
 // back. A network game's steps (connecting, waiting for a train, loading)
-// are read from its "status:" lines in openrts.log and shown here.
+// are read from its "status:" lines in undorts.log and shown here.
 
 #include <filesystem>
 #include <memory>
@@ -22,15 +22,15 @@
 
 #include "viewer_scene.hpp"
 
-namespace openrts::game {
+namespace undorts::game {
 
 class Launcher final : public viewer::ViewerScene {
 public:
-    // `exe_dir`: where openrts_game.exe is (the game is looked for next to it).
+    // `exe_dir`: where undorts_game.exe is (the game is looked for next to it).
     explicit Launcher(std::filesystem::path exe_dir);
     ~Launcher() override;
 
-    [[nodiscard]] std::string_view title() const override { return "openRTS"; }
+    [[nodiscard]] std::string_view title() const override { return "UndoRTS"; }
     [[nodiscard]] std::string attach(const viewer::SceneGpu&, viewer::ViewerCamera&) override { return {}; }
     void detach() override {}
     void update(renderer::ModelRenderer&, viewer::ViewerCamera&, const viewer::SceneClock&, const viewer::SceneInput&) override;
@@ -67,4 +67,4 @@ private:
     std::unique_ptr<State> state_;
 };
 
-} // namespace openrts::game
+} // namespace undorts::game

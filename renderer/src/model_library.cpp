@@ -1,10 +1,10 @@
-#include <openrts/renderer/model_library.hpp>
+#include <undorts/renderer/model_library.hpp>
 
-#include <openrts/renderer/bc7.hpp>
-#include <openrts/renderer/depth.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/renderer/bc7.hpp>
+#include <undorts/renderer/depth.hpp>
+#include <undorts/ui/text.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <chrono>
 #include <deque>
@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 struct ReloadBatch {
@@ -343,5 +343,5 @@ ModelLibraryStats ModelLibrary::stats() const {
     return result;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include <openrts/simulation/track_profile.hpp>
+#include <undorts/simulation/track_profile.hpp>
 
 // The profile strip at the top of the screen (Ctrl+F4; testers' request
 // 2026-11-19-4): the track's profile along the train's way ahead and a
@@ -15,7 +15,7 @@
 // the stations on it, and the train as a stroke of its length with its
 // mass and cars. The wheel over it changes the span (2, 5, 10, 20 km), a
 // drag shifts it, a double click puts it back.
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct ProfileMark {
     enum class Kind : std::uint8_t { kilometre, limit, signal, station, siding };
@@ -55,4 +55,4 @@ private:
     bool changed_ = true;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

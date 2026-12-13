@@ -12,12 +12,12 @@
 #include <string>
 #include <thread>
 
-#include <openrts/net/connection.hpp>
-#include <openrts/net/packages.hpp>
-#include <openrts/net/play.hpp>
-#include <openrts/net/snapshot.hpp>
-#include <openrts/net/voice.hpp>
-#include <openrts/net/wire.hpp>
+#include <undorts/net/connection.hpp>
+#include <undorts/net/packages.hpp>
+#include <undorts/net/play.hpp>
+#include <undorts/net/snapshot.hpp>
+#include <undorts/net/voice.hpp>
+#include <undorts/net/wire.hpp>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -41,7 +41,7 @@ using TestSocket = int;
 
 namespace {
 
-using namespace openrts::net;
+using namespace undorts::net;
 
 int failures = 0;
 
@@ -547,21 +547,21 @@ void connection_loopback() {
           "addresses");
 }
 
-// openRTS's own packages: players and helpers (docs/net.md).
+// UndoRTS's own packages: players and helpers (docs/net.md).
 void helper_packages() {
-    check(decode_openrts_hello(encode_openrts_hello()) == openrts_features, "openrts_hello round trip");
+    check(decode_undorts_hello(encode_undorts_hello()) == undorts_features, "undorts_hello round trip");
     // The route's build hash (docs/editor.md, 2.4), with and without the
     // Discord part before it; an older answer has none.
     {
         const RouteHash hash{0x0123456789abcdefull, 0xfedcba9876543210ull};
-        const OpenrtsDiscord discord{.address = u"host:1", .players = 3, .places = 8};
-        const auto both = encode_openrts_hello(openrts_features, true, discord, hash);
-        const auto alone = encode_openrts_hello(openrts_features, false, std::nullopt, hash);
-        check(openrts_hello_route_hash(both) == hash && openrts_hello_discord(both) == discord && openrts_hello_storm(both),
-              "openrts_hello: the route hash after the Discord part");
-        check(openrts_hello_route_hash(alone) == hash && !openrts_hello_discord(alone), "openrts_hello: the route hash alone");
-        check(!openrts_hello_route_hash(encode_openrts_hello(openrts_features, false, discord)) && !openrts_hello_route_hash(encode_openrts_hello()),
-              "openrts_hello: no route hash");
+        const UndoRTSDiscord discord{.address = u"host:1", .players = 3, .places = 8};
+        const auto both = encode_undorts_hello(undorts_features, true, discord, hash);
+        const auto alone = encode_undorts_hello(undorts_features, false, std::nullopt, hash);
+        check(undorts_hello_route_hash(both) == hash && undorts_hello_discord(both) == discord && undorts_hello_storm(both),
+              "undorts_hello: the route hash after the Discord part");
+        check(undorts_hello_route_hash(alone) == hash && !undorts_hello_discord(alone), "undorts_hello: the route hash alone");
+        check(!undorts_hello_route_hash(encode_undorts_hello(undorts_features, false, discord)) && !undorts_hello_route_hash(encode_undorts_hello()),
+              "undorts_hello: no route hash");
     }
     const HelperNote note{.kind = HelperKind::helping, .train = 7, .user = 3, .value = static_cast<std::uint8_t>(HelperState::helping),
                           .nick = u"Машинист"};
@@ -626,22 +626,22 @@ void content(const std::filesystem::path& root) {
 } // namespace
 
 void car_cargo_round_trip() {
-    OpenrtsCarCargo cargo{.train = 7, .car = 3};
+    UndoRTSCarCargo cargo{.train = 7, .car = 3};
     cargo.loads.push_back({.cargo = 10, .area = 1, .volume = 30.5f, .mass = 45750.0f});
     cargo.loads.push_back({.cargo = 304, .object = "Container1_1", .area = 0, .volume = 88.0f, .mass = 5000.0f, .count = 2,
                            .position = {0.0f, 1.3f, 6.2f}, .extent = {2.6f, 2.8f, 12.1f}});
-    const auto body = encode_openrts_car_cargo(cargo);
+    const auto body = encode_undorts_car_cargo(cargo);
     WireReader head(body);
     check(head.u32() == 7 && head.u32() == 3, "car_cargo: the server's train and car first");
-    const auto back = decode_openrts_car_cargo(body);
+    const auto back = decode_undorts_car_cargo(body);
     check(back && back->loads.size() == 2 && back->loads[1].object == "Container1_1" && back->loads[1].count == 2
               && std::abs(back->loads[1].position[2] - 6.2f) < 1e-4f && std::abs(back->loads[0].volume - 30.5f) < 1e-4f,
-          "car_cargo: openRTS's loads back");
+          "car_cargo: UndoRTS's loads back");
     WireWriter rts;
     rts.u32(7);
     rts.u32(3);
     rts.u16(4);
-    check(!decode_openrts_car_cargo(rts.take()), "car_cargo: RTS's own body is not openRTS's");
+    check(!decode_undorts_car_cargo(rts.take()), "car_cargo: RTS's own body is not UndoRTS's");
 }
 
 // The chat and the voice (net/voice.hpp, 2026-12-06).
@@ -692,9 +692,9 @@ void chat_and_voice() {
     check(std::abs(direct_voice_gain(50) - voice_direct_far_gain) < 1e-6f && direct_voice_gain(30) < 1.0f
               && direct_voice_gain(30) > voice_direct_far_gain && direct_voice_gain(500) == voice_direct_far_gain,
           "a voice heard directly: down to 30% at 50 m");
-    check(package_name(id(Package::openrts_chat), 0) == "openrts_chat" && package_name(id(Package::openrts_voice), 0) == "openrts_voice",
+    check(package_name(id(Package::undorts_chat), 0) == "undorts_chat" && package_name(id(Package::undorts_voice), 0) == "undorts_voice",
           "chat and voice package names");
-    check((openrts_player_features & openrts_feature_chat) != 0 && (openrts_player_features & openrts_feature_voice) != 0,
+    check((undorts_player_features & undorts_feature_chat) != 0 && (undorts_player_features & undorts_feature_voice) != 0,
           "a player says it has the chat and the voice");
 }
 

@@ -2,7 +2,7 @@
 
 #include <vector>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A key going down or up, for cab keys bound by the content (AssignKey).
 struct KeyEvent {
@@ -14,7 +14,7 @@ struct KeyEvent {
 // Cab keys held down work their switch again, as RTS's do (0x414340, which
 // polls the keys every frame): once per key delay (config.ini KeyDelay, ms;
 // 600 without it, the installations here 200). A press works at once, a
-// held key again each delay after its last step (openRTS: RTS also lets a
+// held key again each delay after its last step (UndoRTS: RTS also lets a
 // press of the same key within the delay do nothing; here a quick tap
 // always counts).
 class KeyRepeat {
@@ -35,4 +35,4 @@ private:
     std::vector<Held> held_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

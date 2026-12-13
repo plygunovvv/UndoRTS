@@ -1,4 +1,4 @@
-#include <openrts/formats/train_path.hpp>
+#include <undorts/formats/train_path.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -6,7 +6,7 @@
 
 #include "rts_text.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::rts_find;
@@ -191,4 +191,4 @@ std::vector<TrainPath> load_train_paths_in(const core::Vfs& vfs, const core::Vir
     return paths;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

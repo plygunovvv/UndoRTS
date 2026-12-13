@@ -2,7 +2,7 @@
 
 A placement is a set of trains, or parts of them, picked on the route and
 kept to be put down again beside the trains there: two long freight trains
-standing at a station, a few cars in a siding. openRTS's own (RTS has
+standing at a station, a few cars in a siding. UndoRTS's own (RTS has
 situations of the whole route only). Since 2026-11-21 one file for the
 single player, the server and the dispatcher's console alike (The file,
 below): a player's placement sent to the organiser is put in the console's
@@ -44,7 +44,7 @@ can be put down more than once.
 UTF-8 lines (`net/placement.hpp`):
 
 ```
-openRTS placement 1
+UndoRTS placement 1
 route <the route's folder name>
 include <another placement's name>
 train <number> <kind> <subtype> <state> <top speed m/s> <node> <offset> <forward 0|1>
@@ -79,14 +79,14 @@ end
   (`formats::brake_shoe_name`). The server's records do not carry them:
   a placement put by the server gives the cars their own.
 - `owner`, `state` (the server's): whose train it is and its own state
-  as its owner's openRTS last sent it (docs/server.md, "Placements").
+  as its owner's UndoRTS last sent it (docs/server.md, "Placements").
 - `cargo` (the server's, 2026-12-12): the car's loads, the `car_cargo`
   body after the train and the car; put again, the car is loaded so.
 - `lifted` (2026-12-12): only in the server's file of the trains lifted
   off the track (docs/server.md, "Placements"): its key, when and by whom.
 
-Older files are read as well: the header `openRTS server placement 1`
-(the server's first days) and the single player's `# openRTS placement`
+Older files are read as well: the header `UndoRTS server placement 1`
+(the server's first days) and the single player's `# UndoRTS placement`
 files of before (their trains STATIC and running, the number the
 server's).
 
@@ -132,12 +132,12 @@ Track control's train menu (single player and the dispatcher, 2026-11-21):
   here": the lifted train's cars as the preview, put as a moved one
   (docs/server.md, "Placements"); "Add an owner (a player)".
 
-Checked (`OPENRTS_PLACEMENT_CHECK`, 2026-11-18): an ЭД4М of six cars on
+Checked (`UNDORTS_PLACEMENT_CHECK`, 2026-11-18): an ЭД4М of six cars on
 Kuban, its second car dropped: saved as two trains of one and four cars,
 shown where it stands (the track taken, as it is by itself), each shown
 car within 0.66 m of the car it came from (the preview's spacing from the
 files' sizes; once put down the shapes are fitted as for any train).
 Again 2026-11-21 with an ЭД9М of eight cars in the common format: the
-file `openRTS placement 1`, the chocks under both ends saved and back in
+file `UndoRTS placement 1`, the chocks under both ends saved and back in
 the preview, 7 cars within 0.70 m, the train moved 40 m back (0 m off)
 and back again.

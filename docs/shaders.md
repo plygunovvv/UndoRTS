@@ -10,7 +10,7 @@ Since 2026-11-23 the renderer's WGSL lives in files of its own under
 | `common/` | pieces several shaders take: `light_shapes` (RTS's light shapes), `effects_struct` and `effects_main` (the new renderer's frame data and its functions: shadows, clusters, aerial perspective), `pbr`, `fog_ring` |
 | `model/` | models: `interface` (bindings, the frame, the raindrops on the cab's glass), `rts` (the RTS path), `experimental` (the new renderer), `depth` |
 | `terrain/` | the ground, the water, their depth |
-| `sky/` | RTS's sky, openRTS's sky, the sky's light, lightning |
+| `sky/` | RTS's sky, UndoRTS's sky, the sky's light, lightning |
 | `effects/` | GTAO, the light clusters, the sun shadows' cache, the sky's prefilter, light shafts |
 | `post/` | tone map, bloom, auto exposure, depth export |
 | `screens/` | the cab's screens |
@@ -41,7 +41,7 @@ them all: nothing to ship beside it.
 ## Editing without a build
 
 `--shader-dir <folder>` (the viewer), or the environment's
-`OPENRTS_SHADER_DIR` (any program, the game's too): the renderer reads a
+`UNDORTS_SHADER_DIR` (any program, the game's too): the renderer reads a
 shader from that folder where it finds its file there, and takes the
 built-in copy for the rest. Point it at the source tree's
 `renderer/shaders` and an edited shader takes effect at the next start,
@@ -74,7 +74,7 @@ Vulkan: 2.5 s, 0.1 s once its driver has them cached.
 `dxcompiler.dll` and `dxil.dll` beside the program (`wgpu_context.cpp`,
 `dxc_beside_program`) make Direct3D 12 use DXC: 1.0-2.2 s, the frames the
 same within a few pixels' rounding. The release carries them (CI downloads
-DirectXShaderCompiler v1.9.2609; CMake's `OPENRTS_DXC_ROOT` copies them
+DirectXShaderCompiler v1.9.2609; CMake's `UNDORTS_DXC_ROOT` copies them
 beside the programs), their terms in `licenses/dxc`, the GPL's additional
 permission in `LICENSE-EXCEPTIONS.md`. The log says which:
 `graphics: Direct3D 12's shaders by DXC` (or FXC), then

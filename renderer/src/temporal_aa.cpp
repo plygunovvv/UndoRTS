@@ -1,16 +1,16 @@
-#include <openrts/renderer/temporal_aa.hpp>
+#include <undorts/renderer/temporal_aa.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <array>
 #include <cmath>
 #include <optional>
 
 #include <glm/geometric.hpp>
 #include <glm/matrix.hpp>
-#include <openrts/renderer/depth.hpp>
+#include <undorts/renderer/depth.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] WGPUStringView wgsl_name(const char* name) {
@@ -261,5 +261,5 @@ WGPUTextureView TemporalAA::resolve(const WGPUCommandEncoder encoder, const WGPU
     return frame.view != 0 ? impl.shown_view : impl.views[write];
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

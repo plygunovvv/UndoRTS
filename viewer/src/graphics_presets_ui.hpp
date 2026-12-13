@@ -10,7 +10,7 @@
 
 #include "graphics_settings.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct OwnPresetsUi {
     std::vector<OwnGraphicsPreset> presets;
@@ -25,4 +25,4 @@ struct OwnPresetsUi {
 // `width`: the buttons' (and the name field's) width.
 bool draw_own_graphics_presets(OwnPresetsUi& ui, GraphicsSettings& settings, float width);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

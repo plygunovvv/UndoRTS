@@ -1,8 +1,8 @@
-// openrts-track-check: loads the track network of installed routes and
+// undorts-track-check: loads the track network of installed routes and
 // reports what docs/track.md asks for: parse results, strict topology checks,
 // traversal on cyclic networks, and measured (not enforced) geometry joints.
 //
-//   openrts-track-check <installation root> [route...]
+//   undorts-track-check <installation root> [route...]
 
 #include <algorithm>
 #include <chrono>
@@ -17,27 +17,27 @@
 #include <string>
 #include <vector>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/formats/train_path.hpp>
-#include <openrts/simulation/train_route.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/formats/train_path.hpp>
+#include <undorts/simulation/train_route.hpp>
 
 namespace {
 
 namespace fs = std::filesystem;
-using namespace openrts;
+using namespace undorts;
 using simulation::TrackNetwork;
 
 int failures = 0;
 
-// An openRTS bug: semantics broken on data that is fine.
+// An UndoRTS bug: semantics broken on data that is fine.
 void fail(const std::string& route, const std::string& what) {
     ++failures;
     std::cout << "  FAIL " << route << ": " << what << '\n';
@@ -461,7 +461,7 @@ void check_route(const core::Vfs& vfs, const std::string& name) {
     std::printf("); %zu track sections, %zu track shapes; %.0f ms\n", network->sections().sections.size(),
                 network->sections().shapes.size(), load_ms);
 
-    // Data defects are reported; strict checks fail only on openRTS bugs.
+    // Data defects are reported; strict checks fail only on UndoRTS bugs.
     for (const auto& issue : network->issues()) {
         data_issue("node " + std::to_string(issue.node) + ": " + issue.message);
     }
@@ -545,7 +545,7 @@ void check_route(const core::Vfs& vfs, const std::string& name) {
                     joint.between_nodes ? " -> " : " #", joint.between_nodes ? joint.other : static_cast<std::uint32_t>(joint.section),
                     joint.gap);
     }
-    // Gross-error guard (an openRTS bug, not data gaps): most joints apart.
+    // Gross-error guard (an UndoRTS bug, not data gaps): most joints apart.
     if (joints.count > 0 && joints.median > 0.05) fail(name, "median joint gap above 5 cm");
 
     // Measured: sections against the TrackObj they belong to (the shape
@@ -588,7 +588,7 @@ int main(int argc, char* argv[]) {
     core::Utf8CommandLine command_line(argc, argv);
     core::utf8_console();
     if (argc < 2) {
-        std::cout << "usage: openrts-track-check <installation root> [route...]\n";
+        std::cout << "usage: undorts-track-check <installation root> [route...]\n";
         return 64;
     }
     const fs::path root = core::utf8_path(argv[1]);

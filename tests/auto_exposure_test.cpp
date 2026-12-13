@@ -8,11 +8,11 @@
 #include <string>
 #include <vector>
 
-#include <openrts/renderer/auto_exposure.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/auto_exposure.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 #include <webgpu/wgpu.h>
 
-using namespace openrts;
+using namespace undorts;
 
 namespace {
 

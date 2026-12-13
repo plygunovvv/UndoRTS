@@ -1,15 +1,15 @@
-#include <openrts/audio/sound_bank.hpp>
+#include <undorts/audio/sound_bank.hpp>
 
 #include <algorithm>
 #include <cstring>
 #include <iostream>
 
-#include <openrts/formats/sound.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/formats/sound.hpp>
+#include <undorts/ui/text.hpp>
 
 #include "miniaudio_config.hpp"
 
-namespace openrts::audio {
+namespace undorts::audio {
 namespace {
 
 [[nodiscard]] std::uint32_t u32(const std::string_view bytes, const std::size_t offset) {
@@ -127,4 +127,4 @@ std::shared_ptr<const AudioClip> SoundBank::get(const core::VirtualPath& file) {
     return clip;
 }
 
-} // namespace openrts::audio
+} // namespace undorts::audio

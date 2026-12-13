@@ -1,6 +1,6 @@
 // The track retarders' sound (viewer/src/retarder_sounds.hpp): RTS's
-// triggers 1..6 and openRTS's 7 from the setting and the cars braked, the
-// cars a retarder brakes and its variables, and openRTS's own script: its
+// triggers 1..6 and UndoRTS's 7 from the setting and the cars braked, the
+// cars a retarder brakes and its variables, and UndoRTS's own script: its
 // loop while a car is braked, its release once let go to 0.
 #include <cmath>
 #include <iostream>
@@ -8,18 +8,18 @@
 #include <string>
 #include <vector>
 
-#include <openrts/audio/audio_engine.hpp>
-#include <openrts/audio/sound_instance.hpp>
-#include <openrts/formats/object_index.hpp>
-#include <openrts/formats/sound.hpp>
-#include <openrts/simulation/retarders.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/audio/audio_engine.hpp>
+#include <undorts/audio/sound_instance.hpp>
+#include <undorts/formats/object_index.hpp>
+#include <undorts/formats/sound.hpp>
+#include <undorts/simulation/retarders.hpp>
+#include <undorts/simulation/train.hpp>
 
 #include "../viewer/src/retarder_sounds.hpp"
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 int failures = 0;
 
@@ -104,14 +104,14 @@ void test_hearing() {
     const std::vector<viewer::RetarderCar> edge{{.node = node, .offset = 313.0, .speed = 2.0f}, {.node = node, .offset = 315.0, .speed = 2.0f}};
     check(viewer::hear_retarder(retarders, retarders.retarders()[0], edge).braked == 2, "RTS's: any force brakes");
     check(viewer::hear_retarder(retarders, retarders.retarders()[0], edge, viewer::own_script_braked_share).braked == 1,
-          "openRTS's script: at least half the force");
+          "UndoRTS's script: at least half the force");
     const auto idle = viewer::hear_retarder(retarders, retarders.retarders()[1], cars);
     check(idle.braked == 0 && idle.set_force == 0.0f, "one at 0 % brakes none");
 }
 
 void test_own_script() {
     auto script = std::make_shared<formats::SoundScript>(formats::parse_sound_script(viewer::default_retarder_script()));
-    check(script->ok(), "openRTS's retarder script reads: " + script->error);
+    check(script->ok(), "UndoRTS's retarder script reads: " + script->error);
     const auto* group = script->select_group(formats::SoundOwner::world);
     check(group != nullptr && group->streams.size() == 2, "a world object's group, two streams");
     if (!group) return;

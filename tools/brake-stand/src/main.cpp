@@ -1,9 +1,9 @@
-// openrts-brake-stand: a brake distributor (ВР) on the test stand
+// undorts-brake-stand: a brake distributor (ВР) on the test stand
 // (simulation::run_stand, docs/scripting.md): the built-in 292 / 483 / 305
 // or one in Luau, through the standard program; its figures and, with
 // --table, the pressures every 10 s.
 //
-//   openrts-brake-stand [--kind 292|483|305|305-001] [--script file.luau]
+//   undorts-brake-stand [--kind 292|483|305|305-001] [--script file.luau]
 //                       [--mass kg] [--ratio r] [--full atm] [--table]
 //                       [--load empty|medium|loaded] [--mountain] [--plug К|Д|УВ]
 #include <algorithm>
@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-#include <openrts/simulation/distributor.hpp>
+#include <undorts/simulation/distributor.hpp>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -55,7 +55,7 @@ int main(int raw_argc, char** raw_argv) {
     const auto args = utf8_arguments(raw_argc, raw_argv);
     const int argc = static_cast<int>(args.size());
     const auto argv = [&args](const int i) { return args[static_cast<std::size_t>(i)].c_str(); };
-    using namespace openrts::simulation;
+    using namespace undorts::simulation;
     DistributorCar car;
     car.kind = DistributorKind::vr292;
     car.mass = 50000.0f;
@@ -95,7 +95,7 @@ int main(int raw_argc, char** raw_argv) {
                        : value == "УВ" || value == "UV" || value == "uv" || value == "YB" ? DistributorPlug::no_accelerator
                                                                                           : DistributorPlug::short_train;
         } else {
-            std::cerr << "usage: openrts-brake-stand [--kind 292|483|305|305-001] [--script file.luau] [--mass kg] [--ratio r] [--full atm] [--table]\n"
+            std::cerr << "usage: undorts-brake-stand [--kind 292|483|305|305-001] [--script file.luau] [--mass kg] [--ratio r] [--full atm] [--table]\n"
                          "                           [--load empty|medium|loaded] [--mountain] [--plug К|Д|УВ]\n";
             return 2;
         }

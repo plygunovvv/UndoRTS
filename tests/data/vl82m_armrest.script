@@ -4,7 +4,7 @@
 # none, and the DLL crashed on it. The armrest opens with the window open,
 # not with it shut.
 #
-#   openrts-train-check <RTS root> --dll ev_VL82m-032 vl82m-032a vl82m-032b
+#   undorts-train-check <RTS root> --dll ev_VL82m-032 vl82m-032a vl82m-032b
 #       --start on --seconds 8 --script tests/data/vl82m_armrest.script
 # Switches: 78 the engineer's armrest (PODLOKM), 18 the control circuits.
 1    switch 78 1

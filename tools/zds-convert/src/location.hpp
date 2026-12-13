@@ -3,7 +3,7 @@
 // Where on the MSTS world a converted route lies: a place's latitude and
 // longitude as MSTS's tile, by MSTS's map (the interrupted Goode
 // homolosine projection of a sphere of 6370997 m, 2048 m tiles; the
-// formulas as Open Rails's WorldLatLon reads them back). openRTS puts the sun
+// formulas as Open Rails's WorldLatLon reads them back). UndoRTS puts the sun
 // by the latitude (renderer/src/rts_sky.cpp); every player of a network game
 // needs the route made for the same place.
 
@@ -12,7 +12,7 @@
 #include <span>
 #include <string_view>
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 struct Place {
     const char* key;  // remembered, given on the command line (--place)
@@ -37,4 +37,4 @@ struct LatitudeLongitude {
 // A tile's centre on the globe (nothing off the map).
 [[nodiscard]] std::optional<LatitudeLongitude> msts_place(Tile tile);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

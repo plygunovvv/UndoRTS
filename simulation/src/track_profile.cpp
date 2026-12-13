@@ -1,9 +1,9 @@
-#include <openrts/simulation/track_profile.hpp>
+#include <undorts/simulation/track_profile.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -104,4 +104,4 @@ std::vector<TrackProfileElement> TrackProfile::elements(const double tolerance) 
     return result;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

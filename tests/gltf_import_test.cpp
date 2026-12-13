@@ -1,5 +1,5 @@
 // The glTF importer (docs/editor.md 3.1, assets/gltf_import.hpp): a small
-// glTF made here (no outside files) read as openRTS's model: the axes turned
+// glTF made here (no outside files) read as UndoRTS's model: the axes turned
 // to MSTS's, the winding reversed, a distance level by its node's name, the
 // metallic-roughness material as the model's PBR layer, a double-sided one's
 // back, an embedded JPEG, a rotation animation; the model through the .orc
@@ -12,13 +12,13 @@
 #include <string>
 #include <vector>
 
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/gltf_import.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/assets/thumbnail.hpp>
-#include <openrts/formats/png_file.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/gltf_import.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/assets/thumbnail.hpp>
+#include <undorts/formats/png_file.hpp>
 
-using namespace openrts;
+using namespace undorts;
 
 namespace {
 

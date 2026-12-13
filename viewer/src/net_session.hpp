@@ -11,24 +11,24 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/route_world.hpp>
-#include <openrts/net/connection.hpp>
-#include <openrts/net/placement.hpp>
-#include <openrts/net/play.hpp>
-#include <openrts/net/snapshot.hpp>
-#include <openrts/net/voice.hpp>
-#include <openrts/net/world.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/net/connection.hpp>
+#include <undorts/net/placement.hpp>
+#include <undorts/net/play.hpp>
+#include <undorts/net/snapshot.hpp>
+#include <undorts/net/voice.hpp>
+#include <undorts/net/world.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 class SignalSystem;
 class TrackNetwork;
-} // namespace openrts::simulation
+} // namespace undorts::simulation
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class TrainView;
 
-// openRTS watching a game on an RTS server (--mp-connect, docs/net.md,
+// UndoRTS watching a game on an RTS server (--mp-connect, docs/net.md,
 // "Observer"): the server's world (time of day, junctions, signal aspects)
 // and its trains, which other clients and the server drive. They are drawn
 // one package interval behind and interpolated along the track, with the
@@ -75,7 +75,7 @@ public:
     // The dispatcher paused the game (0x4616): time and trains stand.
     [[nodiscard]] bool paused() const noexcept { return paused_; }
 
-    // The dispatcher's console (openRTS's server, docs/server.md).
+    // The dispatcher's console (UndoRTS's server, docs/server.md).
     [[nodiscard]] bool console() const noexcept { return console_; }
     // A command line for the server, as typed at its console.
     void send_command(std::string_view line);
@@ -88,17 +88,17 @@ public:
     // (console_route): its answer comes in take_route_answer().
     void send_console_route(const net::ConsoleRouteAsk& ask);
     [[nodiscard]] std::optional<net::ConsoleRouteAnswer> take_route_answer() { return std::exchange(route_answer_, std::nullopt); }
-    // The build hash of the server's route when it is built from an openRTS
+    // The build hash of the server's route when it is built from an UndoRTS
     // project (its hello's answer; docs/editor.md, 2.4).
     [[nodiscard]] const std::optional<net::RouteHash>& server_route_hash() const noexcept { return server_route_hash_; }
     [[nodiscard]] bool hello_answered() const noexcept { return hello_answered_; }
     [[nodiscard]] const std::optional<net::ConsoleNext>& next_routes() const noexcept { return next_routes_; }
-    // The game's weather as the server last told it (openrts_weather), and
+    // The game's weather as the server last told it (undorts_weather), and
     // how many times it has: nothing from an older server.
-    [[nodiscard]] const std::optional<net::OpenrtsWeather>& server_weather() const noexcept { return server_weather_; }
-    // The server's clock pace and season (openrts_clock); none from a server
+    [[nodiscard]] const std::optional<net::UndoRTSWeather>& server_weather() const noexcept { return server_weather_; }
+    // The server's clock pace and season (undorts_clock); none from a server
     // without it (its clock runs as real time).
-    [[nodiscard]] const std::optional<net::OpenrtsClock>& server_clock() const noexcept { return server_clock_; }
+    [[nodiscard]] const std::optional<net::UndoRTSClock>& server_clock() const noexcept { return server_clock_; }
     [[nodiscard]] std::uint32_t weather_serial() const noexcept { return weather_serial_; }
     // Placements (docs/server.md, "Placements"): the server's list
     // ("placement list") and a placement's file ("placement get [name]"),
@@ -117,9 +117,9 @@ public:
     void note(std::string line) { console_log_.push_back(std::move(line)); }
     // The game as the server last told the console (every second).
     [[nodiscard]] const std::optional<net::ConsoleState>& console_state() const noexcept { return console_state_; }
-    // Each train's head and way, apart (openrts_console_heads, 2026-11-29);
+    // Each train's head and way, apart (undorts_console_heads, 2026-11-29);
     // none from a server before 0.53.
-    // The routes by signals waiting for their junctions (openrts_console_waiting).
+    // The routes by signals waiting for their junctions (undorts_console_waiting).
     [[nodiscard]] const std::vector<net::ConsoleWaitingRoute>& console_waiting() const noexcept { return console_waiting_; }
     // A console: what the players' trains draw from each substation phase
     // (key substation << 32 | phase, W), from the reports of the last 2.5 s
@@ -131,7 +131,7 @@ public:
         return nullptr;
     }
     // The routes given up as their train approached, their junctions still
-    // held (openrts_console_releasing, 2026-12-03): `why` the junctions,
+    // held (undorts_console_releasing, 2026-12-03): `why` the junctions,
     // `waited` the seconds left, the spans the stretch held.
     [[nodiscard]] const std::vector<net::ConsoleWaitingRoute>& console_releasing() const noexcept { return console_releasing_; }
     [[nodiscard]] const net::ConsoleWaitingRoute* console_releasing(const std::uint32_t train) const {
@@ -196,7 +196,7 @@ public:
 
     // --- Chat and voice (net/voice.hpp, docs/net.md, "Chat and voice").
     // The server takes them (its hello's answer; a dispatcher's console:
-    // any openRTS server).
+    // any UndoRTS server).
     [[nodiscard]] bool chat_server() const noexcept { return console_ || chat_server_; }
     [[nodiscard]] bool voice_server() const noexcept { return console_ || voice_server_; }
     // The server records the talks (its hello; a console hears it in the chat).
@@ -217,16 +217,16 @@ public:
     [[nodiscard]] const std::vector<net::DispatcherZone>& radio_zones() const noexcept { return radio_zones_; }
 
     // --- Players and helpers (docs/net.md, "Players and helpers").
-    // The server is openRTS's: it answered openrts_hello (helpers need it).
-    [[nodiscard]] bool openrts_server() const noexcept { return openrts_server_; }
-    // The server keeps trains' owners (net::openrts_feature_owners): nobody
+    // The server is UndoRTS's: it answered undorts_hello (helpers need it).
+    [[nodiscard]] bool undorts_server() const noexcept { return undorts_server_; }
+    // The server keeps trains' owners (net::undorts_feature_owners): nobody
     // asks to be a helper.
     [[nodiscard]] bool owners_server() const noexcept { return owners_server_; }
-    // The server takes routes without a train (openrts_feature_free_routes,
-    // 2026-12-03), and those it holds (openrts_console_free_routes).
+    // The server takes routes without a train (undorts_feature_free_routes,
+    // 2026-12-03), and those it holds (undorts_console_free_routes).
     [[nodiscard]] bool free_routes_server() const noexcept { return free_routes_server_; }
     [[nodiscard]] const std::vector<net::ConsoleFreeRoute>& console_free_routes() const noexcept { return console_free_routes_; }
-    // Why a queued segment waits (openrts_console_segment_waits,
+    // Why a queued segment waits (undorts_console_segment_waits,
     // 2026-12-05); none when it does not, or from a server before it.
     [[nodiscard]] const net::ConsoleSegmentWait* segment_wait(const std::uint32_t segment) const {
         const auto it = segment_waits_.find(segment);
@@ -236,7 +236,7 @@ public:
     // stage 2; net::rights_*), kept on this computer and told to the server.
     [[nodiscard]] std::uint8_t rights_for(const std::string& nick) const;
     void set_rights(const std::string& nick, std::uint8_t rights);
-    // Its game is a thunderstorm (its answer to openrts_hello).
+    // Its game is a thunderstorm (its answer to undorts_hello).
     [[nodiscard]] bool server_storm() const noexcept { return server_storm_; }
     // The server lets its game be joined from Discord: the address it gives
     // (empty: the one we connected to), its players and places (0 no
@@ -300,7 +300,7 @@ private:
         // player's place, which is the camera's).
         bool far = false;
         double next_relay = 0.0; // laid again from its head now and then (move_trains)
-        // Its owner's motion 10 times a second (openrts_train_motion): the
+        // Its owner's motion 10 times a second (undorts_train_motion): the
         // sender's clock put on ours. `least`: ours minus theirs at the
         // earliest arrival seen (let rise 0.1 ms a second: the clocks
         // drift); `base`: what the samples are put at, eased towards it at
@@ -326,7 +326,7 @@ private:
 
     void apply(const net::ReceivedPackage& package, simulation::TrackNetwork& network, simulation::SignalSystem* signals,
                TrainView& trains, double now);
-    // `timed`: from openrts_train_motion, at that time (our clock) and
+    // `timed`: from undorts_train_motion, at that time (our clock) and
     // acceleration; else an RTS position, which moves the train only while
     // no timed ones come.
     struct Timed {
@@ -347,13 +347,13 @@ private:
         bool announced = false;     // stood still once since it was placed here
         bool waiting = false;       // a part cut off: no server id yet (0x4610 brings it)
         double next_position = 0.0; // train_pos due while it moves
-        double next_motion = 0.0;   // openrts_train_motion due while it moves (the server's fast positions)
+        double next_motion = 0.0;   // undorts_train_motion due while it moves (the server's fast positions)
         double next_look = 0.0;     // car_state at most every 250 ms
         double next_sound = 0.0;    // sound_values at most every 200 ms
         std::vector<std::array<float, 9>> sound_sent;          // by car: Var1..8, travelled
         std::vector<std::vector<std::uint8_t>> lights_sent;    // by car, by light
         std::vector<std::pair<std::uint8_t, bool>> looks_sent; // by car: pantographs, running
-        // openrts_car_view (2026-11-29): by car, the lights and the sound's
+        // undorts_car_view (2026-11-29): by car, the lights and the sound's
         // streams last sent; a change at most every 250 ms, the whole every 5 s.
         std::vector<std::pair<std::vector<std::uint8_t>, std::vector<std::uint16_t>>> views_sent;
         std::vector<int> ends_sent; // each car's pipe ends last sent in its view (-1 none)
@@ -390,7 +390,7 @@ private:
     void send_own(TrainView& trains, double now);
     double last_push_ = -1.0; // the pushes sent last (send_own)
     void send_look(std::uint32_t id, Owned& own, TrainView& trains, bool all);
-    // Its cars' lights and looping sounds as a whole (openrts_car_view), to
+    // Its cars' lights and looping sounds as a whole (undorts_car_view), to
     // a server that relays them; `whole`: every car now (asked, or due).
     void send_view(std::uint32_t id, Owned& own, TrainView& trains, double now, bool whole);
     void send_sound(std::uint32_t id, Owned& own, TrainView& trains, double now);
@@ -452,7 +452,7 @@ private:
     std::map<std::size_t, const void*> cab_doors_view_; // the cab's view last seen per car
     void send_states(TrainView& trains, double t);
     void put_back_state(std::uint32_t id, TrainView& trains);
-    // A car's cargo from the network (0x461C, openRTS's body): on its train
+    // A car's cargo from the network (0x461C, UndoRTS's body): on its train
     // here, else kept with the train's record till it is placed.
     void apply_cargo(net::ByteView body, TrainView& trains);
     // The cargo the server kept for a train (its snapshot record), on it.
@@ -504,7 +504,7 @@ private:
     bool console_ = false;
     // Players and helpers.
     bool hello_sent_ = false;
-    bool openrts_server_ = false;
+    bool undorts_server_ = false;
     bool owners_server_ = false;
     bool free_routes_server_ = false;
     bool chat_server_ = false;
@@ -521,9 +521,9 @@ private:
     void send_rights_load();
     bool server_storm_ = false;
     // The server's hello says its players send their trains' motion 10
-    // times a second (net::openrts_feature_fast_positions).
+    // times a second (net::undorts_feature_fast_positions).
     bool fast_positions_ = false;
-    // The server's hello says it relays openrts_car_view (2026-11-29).
+    // The server's hello says it relays undorts_car_view (2026-11-29).
     bool car_views_ = false;
     std::set<std::uint32_t> views_heard_; // remote trains whose views came (logged once)
     bool udp_live_ = false; // the positions by UDP get through (RtsConnection::datagrams_live)
@@ -547,16 +547,16 @@ private:
     std::map<std::uint32_t, SentCab> cab_sent_;        // by car: the last stream
     std::map<std::uint32_t, double> cab_watched_;      // by car: until when a helper is in it
     bool helping_view_ = false;                        // TrainView::help done for help_
-    // Tests (environment): OPENRTS_MP_HELP=<nick> asks to help him,
-    // OPENRTS_MP_TAKE_HELPERS takes every helper, OPENRTS_MP_HELP_SWITCH=
+    // Tests (environment): UNDORTS_MP_HELP=<nick> asks to help him,
+    // UNDORTS_MP_TAKE_HELPERS takes every helper, UNDORTS_MP_HELP_SWITCH=
     // <id>:<state> works that switch of the engineer's cab once it is here.
     bool test_asked_ = false, test_switched_ = false;
     std::map<std::uint32_t, std::pair<std::size_t, std::uint32_t>> cab_seen_; // by car: packages, the test switch's state
     std::map<std::uint32_t, std::pair<float, bool>> routes_; // by server train: 0x4619
     std::map<std::uint32_t, TrainNames> names_;             // by server train: 0x461A
     std::vector<std::string> placement_names_;
-    std::optional<net::OpenrtsWeather> server_weather_;
-    std::optional<net::OpenrtsClock> server_clock_;
+    std::optional<net::UndoRTSWeather> server_weather_;
+    std::optional<net::UndoRTSClock> server_clock_;
     std::uint32_t weather_serial_ = 0;
     std::optional<std::string> placement_text_;
     std::vector<net::PlacementTrain> lifted_;
@@ -581,4 +581,4 @@ private:
     std::vector<std::string> console_log_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

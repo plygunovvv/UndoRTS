@@ -14,7 +14,7 @@
 #include "key_layout.hpp"
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -203,7 +203,7 @@ Footing footing(const CabView& cab, const float x, const float z, const float be
     return best;
 }
 
-// openRTS: the plane (or open door's plane) nearest (x, z), within
+// UndoRTS: the plane (or open door's plane) nearest (x, z), within
 // `within` metres, under `below` there: the point brought into it. 43 of
 // the chairs' Pos3 lie up to 0.3 m off every plane (the VL10k's 0.034 m),
 // and where one climbs in is not RTS's (it runs the door's Trajectory).
@@ -424,13 +424,13 @@ void Engineer::walk_planes(const CabView& cab, const glm::vec3& step) {
     // Off the planes: from a plane, along its edge (0x4350E0 brings the point
     // into its rectangle); from a door's plane he stays (an outer door's or a
     // passage's: out through it, update()); from nowhere (a Pos3 off the
-    // planes, openRTS) onto the nearest plane.
+    // planes, UndoRTS) onto the nearest plane.
     glm::vec3 next = feet_;
     const auto from = footing(cab, feet_.x, feet_.z, below);
     if (from.kind == Footing::Kind::door) {
         // RTS 0x4322F0 -> 0x431E00: off an open door's plane to the car's
         // outside (EXT_WAG), outside every InteriorArea: onto it, where it
-        // holds him (the scene's to tell; the ChME3's cab doors). openRTS
+        // holds him (the scene's to tell; the ChME3's cab doors). UndoRTS
         // looks 0.1 m on: the ChME3's door plane ends 0.036 m short of its
         // area's edge, more than a step at a walk (RTS's steps are longer).
         const auto& door = cab.description().doors[from.index];
@@ -449,7 +449,7 @@ void Engineer::walk_planes(const CabView& cab, const glm::vec3& step) {
         next = {std::clamp(to.x, p.a[0], p.b[0]), 0.0f, std::clamp(to.z, p.b[2], p.a[2])};
         next.y = plane_height(p, next.z);
     } else if (from.kind == Footing::Kind::ledge) {
-        // Off a ledge's 0.3 m: along it (openRTS; RTS keeps him where he was).
+        // Off a ledge's 0.3 m: along it (UndoRTS; RTS keeps him where he was).
         next = nearest_on_ledge(cab.description().ledges[from.index], to.x, to.z).first;
     } else if (from.kind == Footing::Kind::none) {
         if (const auto near = nearest_plane_point(cab, to.x, to.z, below, 0.3f)) next = *near;
@@ -670,7 +670,7 @@ Engineer::Choice Engineer::choose(const CabView& cab, const glm::mat4& car) cons
     if (mode_ == Mode::standing) {
         // A salon's seat or a window he looks at (RTS picks the nearest on
         // the screen within its Radius, 0x414D24; among a salon's hundreds
-        // of seats openRTS takes the one most in the middle of the view,
+        // of seats UndoRTS takes the one most in the middle of the view,
         // within 2.2 m).
         Choice looked;
         float middle = 0.75f;
@@ -802,7 +802,7 @@ void Engineer::update(CabView& cab, const EngineerControls& controls, const glm:
         look_pitch_ = camera.pitch;
     }
 
-    // Num0 / Num1 in a chair (RTS 0x4121BC; other keys in the openRTS layout,
+    // Num0 / Num1 in a chair (RTS 0x4121BC; other keys in the UndoRTS layout,
     // key_layout.hpp): the chair's window, the head out of it.
     if (mode_ == Mode::seated) {
         const auto window = chair_window(cab);
@@ -1374,4 +1374,4 @@ void Engineer::update_on_car(const CarOutside& car, const EngineerControls& cont
     camera_set_ = true;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

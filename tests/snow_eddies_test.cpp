@@ -10,7 +10,7 @@
 
 #include <glm/geometric.hpp>
 
-#include <openrts/renderer/weather_particles.hpp>
+#include <undorts/renderer/weather_particles.hpp>
 
 namespace {
 
@@ -26,7 +26,7 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    using namespace openrts::renderer;
+    using namespace undorts::renderer;
     constexpr std::uint32_t size = 32;
     const auto field = eddy_noise(size);
     check(field.size() == static_cast<std::size_t>(size) * size * size, "a texel for each of 32^3");

@@ -1,4 +1,4 @@
-#include <openrts/simulation/auto_driver.hpp>
+#include <undorts/simulation/auto_driver.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <optional>
 #include <vector>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 AutoDriver::AutoDriver(std::shared_ptr<DriverHandles> handles) : handles_(std::move(handles)) {}
 
@@ -189,4 +189,4 @@ DriveOrders path_orders(const Train& train, Dispatcher& dispatcher, const Signal
     return orders;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

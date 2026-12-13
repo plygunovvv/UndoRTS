@@ -1,4 +1,4 @@
-#include <openrts/renderer/forest_clearance.hpp>
+#include <undorts/renderer/forest_clearance.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -7,7 +7,7 @@
 
 #include "forest_clearance_internal.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 namespace {
 
@@ -91,4 +91,4 @@ void count_forest_trees(const std::uint64_t planted, const std::uint64_t cleared
 
 ForestTreeCounts forest_tree_counts() { return {planted_trees.load(), cleared_trees.load()}; }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

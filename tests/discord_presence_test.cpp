@@ -14,7 +14,7 @@
 #include <string>
 #include <thread>
 
-#include <openrts/platform/discord_presence.hpp>
+#include <undorts/platform/discord_presence.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -40,8 +40,8 @@ void check(const bool condition, const std::string& what) {
 [[nodiscard]] bool has(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
 
 void test_command() {
-    using openrts::platform::DiscordActivity;
-    using openrts::platform::discord_activity_command;
+    using undorts::platform::DiscordActivity;
+    using undorts::platform::discord_activity_command;
     check(discord_activity_command(std::nullopt, 42, 7) == R"({"cmd":"SET_ACTIVITY","args":{"pid":42},"nonce":"7"})",
           "no activity: the command clears it");
 
@@ -49,15 +49,15 @@ void test_command() {
     a.details = "Ведёт \"ВЛ80с\"\\606\n";
     a.state = "x"; // too short for Discord: left out
     a.large_image = "logo";
-    a.large_text = "openRTS 0.13.0";
+    a.large_text = "UndoRTS 0.13.0";
     a.start = 1763200000;
-    a.buttons = {{"openRTS на GitHub", "https://github.com/SmileDoge/openRTS"}, {"", "https://x"}, {"Два", "https://y"}, {"Три", "https://z"}};
+    a.buttons = {{"UndoRTS на GitHub", "https://github.com/noudoski-debug/UndoRTS"}, {"", "https://x"}, {"Два", "https://y"}, {"Три", "https://z"}};
     const auto json = discord_activity_command(a, 1, 2);
     check(has(json, R"("details":"Ведёт \"ВЛ80с\"\\606\n")"), "quotes, backslashes and new lines escaped: " + json);
     check(!has(json, R"("state")"), "a text of one character is left out");
     check(has(json, R"("timestamps":{"start":1763200000})"), "the start time");
-    check(has(json, R"("assets":{"large_image":"logo","large_text":"openRTS 0.13.0"})"), "the image and its text");
-    check(has(json, R"("buttons":[{"label":"openRTS на GitHub","url":"https://github.com/SmileDoge/openRTS"},{"label":"Два","url":"https://y"}])"),
+    check(has(json, R"("assets":{"large_image":"logo","large_text":"UndoRTS 0.13.0"})"), "the image and its text");
+    check(has(json, R"("buttons":[{"label":"UndoRTS на GitHub","url":"https://github.com/noudoski-debug/UndoRTS"},{"label":"Два","url":"https://y"}])"),
           "two buttons, one without a label skipped: " + json);
     check(has(json, R"("instance":false}},"nonce":"2"})"), "the end");
 
@@ -72,13 +72,13 @@ void test_command() {
     // A game others may join: its party and secret, no buttons, an instance.
     DiscordActivity joinable;
     joinable.details = "Ведёт ЭД9М";
-    joinable.party_id = "openrts-1a2b";
+    joinable.party_id = "undorts-1a2b";
     joinable.party_size = 3;
     joinable.party_max = 32;
-    joinable.join_secret = "openrts1 203.0.113.7:800";
-    joinable.buttons = {{"openRTS на GitHub", "https://github.com/SmileDoge/openRTS"}};
+    joinable.join_secret = "undorts1 203.0.113.7:800";
+    joinable.buttons = {{"UndoRTS на GitHub", "https://github.com/noudoski-debug/UndoRTS"}};
     const auto join = discord_activity_command(joinable, 1, 4);
-    check(has(join, R"("party":{"id":"openrts-1a2b","size":[3,32]})") && has(join, R"("secrets":{"join":"openrts1 203.0.113.7:800"})"),
+    check(has(join, R"("party":{"id":"undorts-1a2b","size":[3,32]})") && has(join, R"("secrets":{"join":"undorts1 203.0.113.7:800"})"),
           "the party and the join secret: " + join);
     check(!has(join, "buttons") && has(join, R"("instance":true})"), "no buttons with a join secret, an instance");
     joinable.party_size = 40;
@@ -148,9 +148,9 @@ private:
 
 void test_talk() {
     using namespace std::chrono_literals;
-    using openrts::platform::DiscordActivity;
-    using openrts::platform::DiscordPresence;
-    const std::string prefix = R"(\\.\pipe\openrts-test-discord-)" + std::to_string(GetCurrentProcessId()) + "-";
+    using undorts::platform::DiscordActivity;
+    using undorts::platform::DiscordPresence;
+    const std::string prefix = R"(\\.\pipe\undorts-test-discord-)" + std::to_string(GetCurrentProcessId()) + "-";
     FakeClient client(prefix + "0");
     check(client.ok(), "the stand-in's pipe");
     if (!client.ok()) return;
@@ -228,9 +228,9 @@ void test_talk() {
 // an "Ask to Join" answered yes while the activity has a secret.
 void test_join() {
     using namespace std::chrono_literals;
-    using openrts::platform::DiscordActivity;
-    using openrts::platform::DiscordPresence;
-    const std::string prefix = R"(\\.\pipe\openrts-test-discord-join-)" + std::to_string(GetCurrentProcessId()) + "-";
+    using undorts::platform::DiscordActivity;
+    using undorts::platform::DiscordPresence;
+    const std::string prefix = R"(\\.\pipe\undorts-test-discord-join-)" + std::to_string(GetCurrentProcessId()) + "-";
     FakeClient client(prefix + "0");
     check(client.ok(), "the join stand-in's pipe");
     if (!client.ok()) return;
@@ -245,7 +245,7 @@ void test_join() {
     game.party_id = "p";
     game.party_size = 1;
     game.party_max = 8;
-    game.join_secret = "openrts1 198.51.100.2:800";
+    game.join_secret = "undorts1 198.51.100.2:800";
     presence.set(game);
     check(client.accept(), "the join presence connects");
     (void)client.receive(); // the handshake
@@ -255,10 +255,10 @@ void test_join() {
         if (auto frame = client.receive()) seen += frame->second + "\n";
     }
     check(has(seen, R"({"cmd":"SUBSCRIBE","evt":"ACTIVITY_JOIN","args":{})") && has(seen, R"("evt":"ACTIVITY_JOIN_REQUEST")") &&
-              has(seen, R"("secrets":{"join":"openrts1 198.51.100.2:800"})"),
+              has(seen, R"("secrets":{"join":"undorts1 198.51.100.2:800"})"),
           "both subscriptions and the joinable activity: " + seen);
     client.send(1, R"({"cmd":"SUBSCRIBE","data":{"evt":"ACTIVITY_JOIN"},"evt":null,"nonce":"1"})");
-    client.send(1, R"({"cmd":"DISPATCH","data":{"secret":"openrts1 192.0.2.9:801"},"evt":"ACTIVITY_JOIN"})");
+    client.send(1, R"({"cmd":"DISPATCH","data":{"secret":"undorts1 192.0.2.9:801"},"evt":"ACTIVITY_JOIN"})");
     client.send(1, R"({"cmd":"DISPATCH","data":{"user":{"id":"777","username":"friend","avatar":null}},"evt":"ACTIVITY_JOIN_REQUEST"})");
     const auto answer = client.receive();
     check(answer && has(answer->second, R"({"cmd":"SEND_ACTIVITY_JOIN_INVITE","args":{"user_id":"777"})"),
@@ -268,7 +268,7 @@ void test_join() {
         joins = presence.take_joins();
         if (joins.empty()) std::this_thread::sleep_for(20ms);
     }
-    check(joins.size() == 1 && joins.front() == "openrts1 192.0.2.9:801", "the join's secret taken");
+    check(joins.size() == 1 && joins.front() == "undorts1 192.0.2.9:801", "the join's secret taken");
     check(presence.take_joins().empty(), "taken once");
     const auto status = presence.status();
     check(status.subscribed == 1 && status.joins == 1 && status.join_requests == 1, "the join counts");

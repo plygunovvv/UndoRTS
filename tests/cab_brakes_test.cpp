@@ -1,19 +1,19 @@
-// openRTS's cab brake devices (simulation/cab_brakes.hpp, the
+// UndoRTS's cab brake devices (simulation/cab_brakes.hpp, the
 // replacement of Brakes.dll's, docs/brakes-dll-replacement.md): each does
 // what docs/reverse/brakes-dll.md §10 says Brakes.dll's does, with its
-// numbers, and the openRTS numbers differ where the books say.
+// numbers, and the UndoRTS numbers differ where the books say.
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
 
-#include <openrts/simulation/cab_brakes.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/cab_brakes.hpp>
+#include <undorts/simulation/train.hpp>
 
 namespace {
 
-using namespace openrts::simulation;
+using namespace undorts::simulation;
 
 int failures = 0;
 
@@ -48,12 +48,12 @@ void valve() {
     // II charges the УР to the charging pressure: Brakes.dll's 0.1 below it.
     for (const bool books : {false, true}) {
         Rig rig(0.0f);
-        if (books) rig.numbers = CabBrakeNumbers::openrts();
+        if (books) rig.numbers = CabBrakeNumbers::undorts();
         rig.controls.charging = 4.6f;
         rig.run(60.0f);
         const float expected = books ? 4.6f : 4.5f;
         check(near(rig.out.equalising, expected, 0.02f), std::string("II charges the УР to ") + std::to_string(expected) +
-                                                              " (" + (books ? "openRTS" : "Brakes.dll") + "): " +
+                                                              " (" + (books ? "UndoRTS" : "Brakes.dll") + "): " +
                                                               std::to_string(rig.out.equalising));
     }
     {
@@ -65,7 +65,7 @@ void valve() {
         check(rig.out.equalising_kept <= 1.26f && rig.out.equalising_kept > 1.2f,
               "II: the УР up 0.25 atm/s: " + std::to_string(rig.out.equalising_kept));
         Rig books(0.0f);
-        books.numbers = CabBrakeNumbers::openrts();
+        books.numbers = CabBrakeNumbers::undorts();
         books.run(5.0f);
         // The books' at one rate, 0 to the charge in 40 s (testers
         // 2026-12-10: a straight line, not quick to 4 and creeping on).
@@ -101,7 +101,7 @@ void valve() {
         // wrong), after a full service 3.5 to 4.9.
         const auto fill = [](const float main_reservoir) {
             Rig rig(3.5f);
-            rig.numbers = CabBrakeNumbers::openrts();
+            rig.numbers = CabBrakeNumbers::undorts();
             rig.air.main_reservoir = main_reservoir;
             float t = 0.0f;
             while (rig.state.valve.equalising < 4.9f && t < 120.0f) {
@@ -120,7 +120,7 @@ void valve() {
         // charge (the УР there, II set again).
         const auto peak = [](const float from) {
             Rig rig(from);
-            rig.numbers = CabBrakeNumbers::openrts();
+            rig.numbers = CabBrakeNumbers::undorts();
             rig.run(dt);
             return rig.out.equalising - 5.0f;
         };
@@ -354,23 +354,23 @@ void independent() {
         rig.run(dt);
         check(near(rig.out.independent_brake, 2.5f), "the higher valve, at most the main reservoir");
     }
-    // II lets it off: Brakes.dll's 0.1 a step, openRTS's at once (the air
+    // II lets it off: Brakes.dll's 0.1 a step, UndoRTS's at once (the air
     // lets the cylinder out at its own rate).
     for (const bool books : {false, true}) {
         Rig rig;
-        if (books) rig.numbers = CabBrakeNumbers::openrts();
+        if (books) rig.numbers = CabBrakeNumbers::undorts();
         rig.controls.independent = IndependentPosition::step4;
         rig.run(dt);
         rig.controls.independent = IndependentPosition::running;
         rig.run(dt);
         check(books ? near(rig.out.independent_brake, 0.0f) : near(rig.out.independent_brake, 3.9f),
-              std::string("254 II lets the brake off (") + (books ? "openRTS" : "Brakes.dll") + ")");
+              std::string("254 II lets the brake off (") + (books ? "UndoRTS" : "Brakes.dll") + ")");
         check(!rig.out.release_train_brake, "254 II leaves the train brake");
         // I lets the engine's own train brake off: Brakes.dll only with BR_BUFERKVT.
         rig.controls.independent = IndependentPosition::release;
         rig.run(dt);
         check(near(rig.out.independent_brake, 0.0f), "254 I: the independent brake off at once");
-        check(rig.out.release_train_brake == books, std::string("254 I and the train brake (") + (books ? "openRTS" : "Brakes.dll") + ")");
+        check(rig.out.release_train_brake == books, std::string("254 I and the train brake (") + (books ? "UndoRTS" : "Brakes.dll") + ")");
         rig.controls.buffer_kvt = true;
         rig.run(dt);
         check(rig.out.release_train_brake, "254 I with BR_BUFERKVT lets the train brake off");
@@ -402,13 +402,13 @@ void independent() {
 void gauges() {
     for (const bool books : {false, true}) {
         Rig rig;
-        if (books) rig.numbers = CabBrakeNumbers::openrts();
+        if (books) rig.numbers = CabBrakeNumbers::undorts();
         rig.run(dt);
         rig.air.cylinder = 3.5f;
         rig.air.pipe = 3.5f;
         rig.run(1.0f);
         if (books) {
-            check(near(rig.out.gauge_cylinder, 3.5f) && near(rig.out.gauge_pipe, 3.5f), "openRTS: the gauges show the air");
+            check(near(rig.out.gauge_cylinder, 3.5f) && near(rig.out.gauge_pipe, 3.5f), "UndoRTS: the gauges show the air");
         } else {
             check(near(rig.out.gauge_cylinder, 1.0f, 0.04f), "Brakes.dll: the ТЦ needle 1 atm/s: " + std::to_string(rig.out.gauge_cylinder));
             check(near(rig.out.gauge_pipe, 4.8f, 0.04f),
@@ -637,7 +637,7 @@ void sounds() {
     // some 42 s with the books' numbers.
     for (const auto position : {ValvePosition::service, ValvePosition::emergency}) {
         Rig cut(5.0f);
-        cut.numbers = CabBrakeNumbers::openrts();
+        cut.numbers = CabBrakeNumbers::undorts();
         cut.controls.cut_off = true;
         cut.air.pipe = 0.0f;
         std::vector<std::uint16_t> got;
@@ -660,7 +660,7 @@ void sounds() {
               std::string(name) + " cut off the pipe: its sound over with the УР empty (" + std::to_string(cut.out.equalising_kept) + ")");
         if (vi) {
             Rig empty(5.0f);
-            empty.numbers = CabBrakeNumbers::openrts();
+            empty.numbers = CabBrakeNumbers::undorts();
             empty.controls.valve = ValvePosition::emergency;
             empty.run(40.0f);
             const float at40 = empty.out.equalising_kept;
@@ -669,7 +669,7 @@ void sounds() {
                   "VI (books): the УР 5 to 0 in 40-45 s (" + std::to_string(at40) + " at 40 s)");
         }
     }
-    // openRTS's САУТ braking in II: the V sound while it vents, off after.
+    // UndoRTS's САУТ braking in II: the V sound while it vents, off after.
     {
         Rig saut(5.0f);
         saut.controls.charging = 5.1f;
@@ -777,7 +777,7 @@ void valve334() {
 void ur_from_empty() {
     const auto fill = [](const float charge, const float main_reservoir, const float to) {
         Rig rig(0.0f);
-        rig.numbers = CabBrakeNumbers::openrts();
+        rig.numbers = CabBrakeNumbers::undorts();
         rig.controls.charging = charge;
         rig.air.main_reservoir = main_reservoir;
         float t = 0.0f;
@@ -811,7 +811,7 @@ void equalising_leaks() {
     for (const int condition : {5, 1}) {
         for (const auto position : {ValvePosition::lap_feed, ValvePosition::lap, ValvePosition::running}) {
             Rig rig(5.0f);
-            rig.numbers = CabBrakeNumbers::openrts();
+            rig.numbers = CabBrakeNumbers::undorts();
             rig.controls.charging = 5.0f;
             rig.controls.valve = position;
             rig.air.equalising_leak = Train::equalising_leak(condition);

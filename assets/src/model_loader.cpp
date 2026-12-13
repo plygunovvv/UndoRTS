@@ -1,5 +1,5 @@
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/gltf_import.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/gltf_import.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -9,11 +9,11 @@
 #include <sstream>
 #include <thread>
 
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/msts_shape_import.hpp>
-#include <openrts/formats/shape_file.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/msts_shape_import.hpp>
+#include <undorts/formats/shape_file.hpp>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
@@ -173,4 +173,4 @@ LoadedModel load_msts_shape(const core::Vfs& vfs, const core::VirtualPath& shape
     return result;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

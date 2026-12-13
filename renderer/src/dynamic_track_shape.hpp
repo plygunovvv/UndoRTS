@@ -4,21 +4,21 @@
 // sections, straights and arcs, with no shape file. RTS draws it by bending
 // a piece of track along them: GLOBAL/SHAPES/dyntrack.s, whose .sd gives
 // ESD_Dyntrack ( ShapeLength ( 20 ) CurveSubdivision ( 5 ) ): the piece is
-// 20 m long along +z and is cut every 5 m to follow a curve. openRTS does
+// 20 m long along +z and is cut every 5 m to follow a curve. UndoRTS does
 // the same; the bent model is an ordinary model then (materials, shadows,
-// rays). Internal to openrts_renderer.
+// rays). Internal to undorts_renderer.
 
-#include <openrts/assets/model.hpp>
+#include <undorts/assets/model.hpp>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/shape_binary.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/shape_binary.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 // The path a dynamic track is loaded by, as if it were a shape:
 // `<world file stem>.<UiD>.dyntrack` next to the world file.
@@ -44,4 +44,4 @@ struct DynamicTrackObject {
 [[nodiscard]] assets::Model bend_dynamic_track(const assets::Model& piece, const std::vector<formats::DynamicTrackSection>& sections,
                                                float length, float subdivision);
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

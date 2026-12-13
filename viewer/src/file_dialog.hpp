@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The system's "Open" dialog (Windows: the Explorer one; elsewhere nothing),
 // starting in `folder`, showing files that match `pattern` (e.g. "*.con")
@@ -19,4 +19,4 @@ namespace openrts::viewer {
 // cancelled.
 [[nodiscard]] std::optional<std::filesystem::path> open_folder_dialog(const std::filesystem::path& folder, std::wstring_view title);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

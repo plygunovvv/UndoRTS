@@ -1,4 +1,4 @@
-#include <openrts/formats/rolling_stock.hpp>
+#include <undorts/formats/rolling_stock.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -7,7 +7,7 @@
 
 #include "rts_text.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::rts_atof;
@@ -731,7 +731,7 @@ WagonDefinition stand_in_wagon(const float width, const float height, const floa
     const float t = mass > 0.0f ? mass / 1000.0f : 60.0f;
     char text[640];
     std::snprintf(text, sizeof(text),
-                  "Wagon ( openrts_stand_in\n"
+                  "Wagon ( undorts_stand_in\n"
                   " Type ( Freight )\n"
                   " Size ( %.3fm %.3fm %.3fm )\n"
                   " Mass ( %.3ft )\n"
@@ -748,7 +748,7 @@ WagonDefinition stand_in_wagon(const float width, const float height, const floa
                   ")\n",
                   w, h, l, t);
     auto wagon = parse_wagon(text);
-    wagon.display_name = "openRTS stand-in";
+    wagon.display_name = "UndoRTS stand-in";
     return wagon;
 }
 
@@ -770,9 +770,9 @@ WagonDefinition load_wagon(const core::Vfs& vfs, const std::string_view folder, 
             }
         }
     }
-    // The distributor the file itself names (before openRTS's companion).
+    // The distributor the file itself names (before UndoRTS's companion).
     const auto file_distributor = brake_distributor_from(values(*main, "ortsbrakedistributor").token());
-    // openRTS's own companion (a mod's), over RTS's: its values come first.
+    // UndoRTS's own companion (a mod's), over RTS's: its values come first.
     bool own_distributor = false, own_compressor = false, own_capacity = false, own_gear = false;
     const bool file_gear = draft_gear_from(values(*main, "ortsdraftgear").token()).has_value();
     if (const auto own = wagon_override_path(folder, name, engine); vfs.exists(own)) {
@@ -794,7 +794,7 @@ WagonDefinition load_wagon(const core::Vfs& vfs, const std::string_view folder, 
     // first token is no longer the name; the file name is.
     wagon.name = std::string(name);
     wagon.display_name = written_name(*bytes);
-    // openRTS's stock rules (Luau): the file < the rules < the companion.
+    // UndoRTS's stock rules (Luau): the file < the rules < the companion.
     auto& brakes_now = wagon.brakes;
     brakes_now.distributor_in_companion = own_distributor;
     brakes_now.default_distributor = file_distributor.value_or(BrakeDistributor::inferred);
@@ -812,7 +812,7 @@ WagonDefinition load_wagon(const core::Vfs& vfs, const std::string_view folder, 
         if (wagon.engine && !own_capacity && given.compressor_capacity) wagon.engine->compressor_capacity = *given.compressor_capacity;
         if (!file_gear && !own_gear && given.draft_gear) wagon.draft_gear = *given.draft_gear;
     }
-    // openRTS: a distributor script, next to the file.
+    // UndoRTS: a distributor script, next to the file.
     if (auto& brakes = wagon.brakes; !brakes.distributor_script.empty()) {
         const auto script = core::VirtualPath::parse(path.parent().str() + "/" + brakes.distributor_script);
         std::string script_error;
@@ -891,7 +891,7 @@ const char* draft_gear_name(const DraftGear gear) noexcept {
 }
 
 core::VirtualPath wagon_override_path(const std::string_view folder, const std::string_view name, const bool engine) {
-    return core::VirtualPath::parse(wagon_path(folder, name, engine).str() + ".openrts").value_or(core::VirtualPath{});
+    return core::VirtualPath::parse(wagon_path(folder, name, engine).str() + ".undorts").value_or(core::VirtualPath{});
 }
 
 namespace {
@@ -900,7 +900,7 @@ namespace {
 // blanks) replaced by `entry`, or taken out for an empty one; the rest kept.
 // Empty when nothing is left in it.
 std::string set_override_line(const std::string_view text, const std::string_view key, const std::string& entry) {
-    // Line by line: the companion is openRTS's own small file, a block a line.
+    // Line by line: the companion is UndoRTS's own small file, a block a line.
     std::vector<std::string> lines;
     {
         std::size_t from = 0;
@@ -1162,4 +1162,4 @@ ConsistDefinition load_consist(const core::Vfs& vfs, const std::string_view name
     return consist;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

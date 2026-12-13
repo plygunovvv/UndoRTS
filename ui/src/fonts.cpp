@@ -1,4 +1,4 @@
-#include <openrts/ui/fonts.hpp>
+#include <undorts/ui/fonts.hpp>
 
 #include <filesystem>
 #include <string>
@@ -6,7 +6,7 @@
 
 #include <imgui.h>
 
-namespace openrts::ui {
+namespace undorts::ui {
 
 // A system monospace font with Cyrillic (content names are often Russian);
 // ImGui's built-in font, Latin only, when none is found.
@@ -61,4 +61,4 @@ void load_fonts() {
     }
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

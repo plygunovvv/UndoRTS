@@ -1,6 +1,6 @@
 #include "chat_window.hpp"
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -12,15 +12,15 @@
 
 #include <imgui.h>
 
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 
 #include "net_session.hpp"
 #include "sound_mixer.hpp"
 #include "ui_text.hpp"
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -62,7 +62,7 @@ std::u16string trimmed(std::u16string text) {
 
 ChatWindow::ChatWindow() {
     // NOLINTNEXTLINE(concurrency-mt-unsafe): read once, at the start
-    if (const char* tone = std::getenv("OPENRTS_VOICE_TONE")) {
+    if (const char* tone = std::getenv("UNDORTS_VOICE_TONE")) {
         tone_ = true;
         tone_aloud_ = std::string_view(tone) == "aloud";
     }
@@ -514,7 +514,7 @@ void ChatWindow::draw(NetSession& net, audio::AudioEngine* sound, const double n
         // The radio's state, in words.
         const bool can_talk = voice_on_ && sound && net.voice_server();
         if (!net.chat_server()) {
-            ui::wrapped_hint(tr("The server has no chat (an older openRTS)."));
+            ui::wrapped_hint(tr("The server has no chat (an older UndoRTS)."));
         } else if (!sound) {
             ui::wrapped_hint(tr("Voice: the game runs without sound."));
         } else if (!net.voice_server()) {
@@ -741,5 +741,5 @@ void ChatWindow::draw_settings(const double now, audio::AudioEngine* sound) {
     ImGui::End();
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

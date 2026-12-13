@@ -4,16 +4,16 @@
 // sees them, a folder at a time, each file with the layer and the source
 // it comes from (a folder of the installation, a pack, a mod).
 
-#include <openrts/core/vfs.hpp>
+#include <undorts/core/vfs.hpp>
 
 #include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
 
-#include <openrts/editor/host.hpp>
+#include <undorts/editor/host.hpp>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 class ProjectWork;
 
@@ -65,4 +65,4 @@ struct AssetsBrowser {
 // tab beside the installation's files.
 void draw_assets_window(const char* title, bool* open, AssetsBrowser& browser, const core::Vfs* vfs, ProjectWork* work = nullptr);
 
-} // namespace openrts::editor
+} // namespace undorts::editor

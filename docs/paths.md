@@ -10,12 +10,12 @@ queues), `reverse/track.md` (junction release).
 ## Using it
 
 ```text
-openrts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS --consist <name> [--path <name>] [--track-control]
+undorts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS --consist <name> [--path <name>] [--track-control]
     Ctrl+Alt+F7   the Track control window (also a checkbox in the debug panel)
-openrts-path-check <installation root> <route> <consist> [path... | #N...] [--seconds N] [--together] [--following M]
-openrts-path-check <installation root> <route> x --replan        (each path planned from its ends, compared with the .pat)
-openrts-path-check <installation root> <route> x --junction N    (a junction, its tracks and their signals)
-openrts-track-check <installation root> [route...]    (now also: every .pat resolved, speed post directions)
+undorts-path-check <installation root> <route> <consist> [path... | #N...] [--seconds N] [--together] [--following M]
+undorts-path-check <installation root> <route> x --replan        (each path planned from its ends, compared with the .pat)
+undorts-path-check <installation root> <route> x --junction N    (a junction, its tracks and their signals)
+undorts-track-check <installation root> [route...]    (now also: every .pat resolved, speed post directions)
 ```
 
 **Information keys** (as RTS's, `reverse/dispatcher.md`; for the followed
@@ -42,7 +42,7 @@ train, else the driven one):
 - **Ctrl+F5** — the kilometre and picket (from the nearest kilometre post
   behind, counting the way the posts ahead go), the limit now, the limits
   ahead within 10 km with their distances, the next signal;
-- **Ctrl+F4** — the profile strip at the top (openRTS; the testers' request,
+- **Ctrl+F4** — the profile strip at the top (UndoRTS; the testers' request,
   2026-11-19): the track's height along the junctions as set, ahead and a
   little behind, at every joint of the track's sections (each section is of
   one grade, its placement's pitch: the line between two joints is
@@ -79,7 +79,7 @@ train, else the driven one):
   75–97 % of the named units find their TDB signal item as RTS matches it
   (x/y/z within 0.2 m); every other one stands 19–29 m from its signal (a
   systematic shift, median about 20 m on every route; why is UNKNOWN), where
-  RTS draws its name. openRTS gives each such unit the nearest signal item
+  RTS draws its name. UndoRTS gives each such unit the nearest signal item
   no other unit has, within 30 m, and puts the name over that signal's place
   on the track;
 - **F7** — platform and siding names as RTS shows them: a thick line along
@@ -147,7 +147,7 @@ train, else the driven one):
     forward at 0.01 m/s (docs/reverse/train-dll.md: the ЭП1 readied no cab
     before 2026-11-18). With no train of the player's own, the first one put down
     becomes his and the camera stays the free one it was put down from
-    (`OPENRTS_SPAWN_CHECK=<consist>` puts one down 3 s after the loading and
+    (`UNDORTS_SPAWN_CHECK=<consist>` puts one down 3 s after the loading and
     logs what holds the keyboard; until 2026-11-18 the camera followed it
     from behind and could only turn);
   - **placing a consist** (after choosing it) shows a preview first:
@@ -167,8 +167,8 @@ train, else the driven one):
       placed);
   - **path point:** change the start direction, change a waiting time,
     remove the point;
-- saved paths go to `user_paths/<route>/<name>.pat` in the user's openRTS
-  folder (`%LOCALAPPDATA%\openRTS`; next to the program with `portable.txt`),
+- saved paths go to `user_paths/<route>/<name>.pat` in the user's UndoRTS
+  folder (`%LOCALAPPDATA%\UndoRTS`; next to the program with `portable.txt`),
   never into the route, and appear in the path lists as `user/<name>`; the
   route's own `PATHS/*.pat` are listed too (a file that does not read as a
   path is left out).
@@ -185,7 +185,7 @@ train, else the driven one):
   its MainRoute. With the bare shortest way a planned path out of
   Krasnodar-1 left by the diverging branch of junction 1416 onto the other
   track of the double line (marginally shorter); RTS's re-routing shows the
-  same kind of mistake. Measured with `openrts-path-check --replan` (every
+  same kind of mistake. Measured with `undorts-path-check --replan` (every
   installed .pat planned again from its ends only, compared junction by
   junction with the author's): 2 457 of 4 781 passes the same without the
   cost, 3 401 with 25 m, 3 409 with 100 m, 3 427 with 300 m; the rest are
@@ -202,14 +202,14 @@ train, else the driven one):
   start, the last the end; the start direction is the one that reaches the
   second point. Where a junction's branches both reach the next point (a
   passing loop with no point on it), RTS takes the last matching branch (its
-  loop does not stop at the first match); openRTS does the same.
+  loop does not stop at the first match); UndoRTS does the same.
 - **Node flags** (wait / reverse, the wait in the high word) follow the MSTS
   convention as Open Rails reads it — PROBABLE: no installed path uses them.
 - **To a .pat:** the start, every junction passed, every plan point; where
   RTS would read a junction's branch differently, a point on the branch
-  taken is added, so RTS and openRTS read the file the same way.
+  taken is added, so RTS and UndoRTS read the file the same way.
 - **Checked:** all 109 installed paths on the 7 routes resolve
-  (`openrts-track-check`), about 4 800 junction passes.
+  (`undorts-track-check`), about 4 800 junction passes.
 
 ## Reservations
 
@@ -267,14 +267,14 @@ or mph (flag 0x100), passenger / freight / both (0x20 / 0x40 / 0x80).
   player's `rts1.exe` sends `0x4605` only as a mini-server host (role 2,
   `0x4D249C`, after a split and a type change), so on a dedicated server
   the dispatcher sets it in "Редактирование поезда", traffic and players
-  alike. Where single player takes it from is not traced yet. openRTS
+  alike. Where single player takes it from is not traced yet. UndoRTS
   does the same with the server's category in a network game
   (`simulation::TrainCategory`, `SpeedLimits::applies`); in single player
   a train with no passenger cars is freight and any other passenger.
 - **In force:** the nearest applicable post behind the train's front; a
   higher limit only once the rear has passed its post too.
 - **Ahead:** the next applicable post within 3 km.
-- **Without the route's +3 km/h** (openRTS, 2026-11-18, testers; the Train
+- **Without the route's +3 km/h** (UndoRTS, 2026-11-18, testers; the Train
   window's "Ограничения скорости без допуска маршрута +3 км/ч", off by
   default, remembered as `limits_without_tolerance`). Many routes give a
   limit 3 km/h over the order's: Pavlovsk's posts say 123, 103, 83, 63, 28,
@@ -283,7 +283,7 @@ or mph (flag 0x100), passenger / freight / both (0x20 / 0x40 / 0x80).
   electronic map has the order's 100 where these routes say 103. With the
   option a post's speed of 5n + 3 km/h is 3 less (`without_tolerance`:
   103 is 100, 28 is 25, 8 is 5), any other as it is, so a route with round
-  limits does not change. It goes for every limit openRTS gives: the
+  limits does not change. It goes for every limit UndoRTS gives: the
   monitor, F5 and Ctrl+F5, the drivers and the traffic, the speed in force
   a DLL reads, and the speed posts of `RTSGetTrackItems`, from which a
   КЛУБ builds its map (`LegacyWorld::limits_without_tolerance`). Not a
@@ -325,7 +325,7 @@ player's handles on the full physics.
   limit at that signal, and curves: 0.85 of the speed at which a car's
   m·v²/R reaches its DerailRailForce (the derailment rule), for the curves
   under the train and within braking distance ahead.
-- **Checked** with `openrts-path-check`:
+- **Checked** with `undorts-path-check`:
   - TestRoute_RTS, all 3 paths: every train arrives (58 km, 58 km, 47 km);
   - Kuban_RTS, all 12 paths alone (62–64 km each in 40 minutes);
   - four Kuban trains together, two opposing trains on one line, and a

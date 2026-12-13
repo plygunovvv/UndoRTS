@@ -1,11 +1,11 @@
-#include <openrts/renderer/route_space.hpp>
+#include <undorts/renderer/route_space.hpp>
 
 #include <cmath>
 #include <cstdint>
 
 #include <glm/gtc/quaternion.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 glm::mat4 placement_transform(const formats::WorldObjectPlacement& object, const formats::RoutePosition& origin) {
     constexpr double tile_size = formats::route_tile_size;
@@ -16,7 +16,7 @@ glm::mat4 placement_transform(const formats::WorldObjectPlacement& object, const
     // the conjugate. Checked on Kuban_RTS: oblique straight track pieces end
     // at the next piece's origin only with the conjugate.
     auto result = glm::mat4_cast(glm::quat{q[3], -q[0], -q[1], -q[2]});
-    // An openRTS scene's object may be scaled (1 for every MSTS one).
+    // An UndoRTS scene's object may be scaled (1 for every MSTS one).
     if (object.scale != std::array<float, 3>{1.f, 1.f, 1.f}) {
         result[0] *= object.scale[0];
         result[1] *= object.scale[1];
@@ -49,4 +49,4 @@ formats::RoutePosition route_position(const glm::vec3& local, const formats::Rou
     };
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

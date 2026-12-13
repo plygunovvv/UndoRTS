@@ -12,7 +12,7 @@ what the DLLs post play in the viewer (the sections below).
 | script runner (activation, triggers, curves) | `audio/sound_instance` |
 | output: miniaudio engine and node graph | `audio/audio_engine` |
 | route world sounds around the listener | `audio/world_sounds` |
-| checks over an installation | `openrts-sound-check <root>` |
+| checks over an installation | `undorts-sound-check <root>` |
 
 - **Runner and output are separate.** The runner drives voices through a
   `VoiceSink`. Tests use a recording sink and the offline engine, which
@@ -33,12 +33,12 @@ what the DLLs post play in the viewer (the sections below).
 - **Viewer:**
   - flags `--no-sound` and `--volume <0..1>` (default 0.5);
     `--sound-offline` runs the sounds without a device (nothing is heard,
-    voices do not advance): with `OPENRTS_SOUND_TRACE` it shows which groups
+    voices do not advance): with `UNDORTS_SOUND_TRACE` it shows which groups
     go on;
   - a volume slider and a voice count in the panel (all, and those heard);
   - world-sound counters in the route section.
   - Automated runs use `--no-sound`.
-- **Check tool:** `openrts-sound-check` prints what RTS ignores in the
+- **Check tool:** `undorts-sound-check` prints what RTS ignores in the
   installed content.
 
 ## Content (installed)
@@ -46,7 +46,7 @@ what the DLLs post play in the viewer (the sections below).
 - **Scripts:** 1056 `.sms`, all read; one of them is a RAR archive named
   `.sms` and is silent.
   - Streams: 13 269; triggers: 60 263.
-- **Ignored by RTS** (and by openRTS):
+- **Ignored by RTS** (and by UndoRTS):
   - 817 triggers, mostly `Dist_Travelled_Trigger`, which RTS does not know;
   - 101 actions with a misspelt keyword:
     - `ReleaseLoopReleasep` in 79 scripts;
@@ -105,7 +105,7 @@ what the DLLs post play in the viewer (the sections below).
   skips; n at or past the number does nothing). The installed content
   numbers both ways (2026-12-03: 79 streams name trigger 0, 131 an index
   equal to the number of triggers, which RTS ignores, 610 either); RTS's
-  count is the one that plays. Before 2026-12-03 openRTS counted from 1
+  count is the one that plays. Before 2026-12-03 UndoRTS counted from 1
   unless a stream named trigger 0: the VL10's radio (its cab `.sms`, six
   triggers, the `Random_Trigger` the sixth, `DisableTrigger ( 5 )` at the
   start, `EnableTrigger ( 5 )` on 261) talked with the battery off
@@ -119,7 +119,7 @@ what the DLLs post play in the viewer (the sections below).
   each frame): the speed is the wagon's without its sign (`fabs`, object
   `+204`); the acceleration has the sign of the way the wagon moves
   (`+292`: as it is at a speed of 0 or more, turned below), speeding up
-  positive. openRTS gave both with the car's own sign until 2026-11-15: a
+  positive. UndoRTS gave both with the car's own sign until 2026-11-15: a
   turned section or running back gave a speed below 0, so `Speed_Inc_Past`
   loops never started there (the 3СЛ2М's, testers 2026-11-15) and curves
   read their speed-0 value.
@@ -127,14 +127,14 @@ what the DLLs post play in the viewer (the sections below).
   `0x44247C` and `0x515434`): what stands at the start of the word, so
   `CurvePoints ( 9 0.0, 0.0 0.2, 0.7 … )` gives 0.2. 113 scripts of the
   new build write curves so (181 curves: the 3СЛ2М of the VL80s, VL80k and
-  VL82m cabs, `SOUND\GenPassWag14.sms`, …). openRTS read such a word as no
+  VL82m cabs, `SOUND\GenPassWag14.sms`, …). UndoRTS read such a word as no
   number until 2026-11-15: every x of the curve was 0, the curve stayed at
   its last value (0) and the stream silent.
 - **CONFIRMED `radius`** (`0x4F6DA9`, the car's step): the car's curve
   radius (Wagon `+0xC4`) without its sign, the straight (0) as 10 000 000,
   written to the car's sound objects (`+0x12C`). The VL80's cab curve
   squeal (`vl80s-cabr.sms`: StartLoop at `Radius_Dec_Past 680`, release at
-  `Radius_Inc_Past 680`, volume by radius, 0 beyond 870) needs it: openRTS
+  `Radius_Inc_Past 680`, volume by radius, 0 beyond 870) needs it: UndoRTS
   gave 0 on the straight until 2026-11-08, and the squeal went on at full
   volume after the curve, at a stop too.
 
@@ -157,7 +157,7 @@ The action of a trigger is the first keyword found in this order:
   2ЭС4К's typhon `StartLoopRelease ( 1 StartLoopRelease ( 1 File (
   "tifon.wav" -1 ) ... ) )`, the ВЛ82м, ЭС1, ВЛ85, ЭП20, ЭП1М, 2ЭС6, ВЛ10):
   a player without files of its own plays the inner one's (PROBABLE: RTS
-  plays these horns; its File search not traced). openRTS since
+  plays these horns; its File search not traced). UndoRTS since
   2026-11-14; before, those sounds were silent.
 
 ### How RTS plays a sound (CONFIRMED 2026-11-04)
@@ -188,7 +188,7 @@ The action of a trigger is the first keyword found in this order:
 - **Content (ChS4t):** `ezda`, `al4545`, `transform`, the fans and the
   compressors have `smpl` loops, and most of them begin quiet: by the code
   above RTS's loop falls to near silence at each pass (`chs4t_comp`,
-  `vent_vu`, `al4545`). openRTS loops the `smpl` region instead (level even
+  `vent_vu`, `al4545`). UndoRTS loops the `smpl` region instead (level even
   across the seam); `vent_vu`'s seam steps 3.3 times the wave's usual step.
 
 ### How a stream runs its actions (`0x4A8C00`, CONFIRMED 2026-11-04)
@@ -201,7 +201,7 @@ The action of a trigger is the first keyword found in this order:
     another, from the first each time, the stream busy till the last has
     played (a missing file ends it); selected at random, one file. The
     САВПЭ's announcements are made so (`Usavp.sms`: "следующая", the
-    station, "двери закрываются"); openRTS played one file a trigger, the
+    station, "двери закрываются"); UndoRTS played one file a trigger, the
     next one the next time, until 2026-11-28 (testers: the station names
     lost, later in a jumble).
   - `StartLoop` / `StartLoopRelease`: ignored while the stream's loop is
@@ -255,13 +255,13 @@ The action of a trigger is the first keyword found in this order:
 - **A script that fails as a whole** (any other exception) is caught in
   0x4A72D4: message 0x23, "Failed to load sms-file %s"; that object has no
   sound.
-- **openRTS:** a stream with a bad reference has no sources and plays at
+- **UndoRTS:** a stream with a bad reference has no sources and plays at
   its own volume. The cab script's sources set its streams' volumes
   ("Rooms and sound proofing", below).
 
 ### Unknown to RTS
 
-RTS ignores these, and so does openRTS:
+RTS ignores these, and so does UndoRTS:
 - `Dist_Travelled_Trigger`;
 - `Mono`, `Ignore3d`, `LoadAllWaves`;
 - `TrackType` (an Open Rails extension);
@@ -287,7 +287,7 @@ out): an engine neither cold nor AI (`LocoFlags & 0x88` = 0) gets kind 5,
 like the player's own; any other engine that is not cold kind 7; a cold
 engine and a wagon keep their script as loaded, kind 0. So another
 player's ED9M sounds its horn and whistle, which only its head cars'
-group 7 has. openRTS does the same for remote engines, deciding when the
+group 7 has. UndoRTS does the same for remote engines, deciding when the
 car's sound is made. Its wagons play as another train's (kind 7, group 5
 or 0), not kind 0 (2026-12-10, testers: in RTS another player's cars are
 heard). Kind 0 left the cars whose script has group 5 alone silent: 260
@@ -314,7 +314,7 @@ for variables no owner sends: only its wheels were heard.
     the cab and from outside alike.
   - Not traced: the RTS runtime code that tests the camera flags.
 
-## openRTS runtime (PROBABLE where not stated)
+## UndoRTS runtime (PROBABLE where not stated)
 
 ### Activation
 
@@ -330,7 +330,7 @@ for variables no owner sends: only its wheels were heard.
   - So `rain_in.sms` / `snow_in.sms` (CabCam, PassengerCam) never start:
     the weather belongs to no train. In the cab `rain_ex.sms` plays through
     the room's share ("Rooms and sound proofing", below).
-  - openRTS (`TrainView::sound_camera`): the engineer in the driven car:
+  - UndoRTS (`TrainView::sound_camera`): the engineer in the driven car:
     cab; in another car of the train: passenger (the ED9M's scripts list
     PassengerCam); on foot outside or the head out of a window: external;
     other trains, the world and the weather: external.
@@ -353,7 +353,7 @@ for variables no owner sends: only its wheels were heard.
   runs for the player's exterior object while the camera is in the cab is
   not traced. Either way a loop let go at a threshold its variable passed
   meanwhile is off when the object comes on.
-- openRTS (`audio::SoundInstance`):
+- UndoRTS (`audio::SoundInstance`):
   - the first activation enables every trigger, runs the streams at volume
     1 and fires the `Initial_Trigger`s;
   - later ones resume the remembered loops (the position from the loop's
@@ -378,7 +378,7 @@ for variables no owner sends: only its wheels were heard.
     again and the loops a DLL had started were lost after a trip into the
     cab.
 - The free camera of the viewer counts as `ExternalCam`.
-- **A margin going off** (openRTS, 2026-11-24): an active group whose
+- **A margin going off** (UndoRTS, 2026-11-24): an active group whose
   deactivation distance is not beyond its activation one goes off only 5 %
   (at least 2 m) past it. RTS tests the
   same distance every frame (`0x44AB7C`) without one; the ЭР9П's motor
@@ -397,7 +397,7 @@ for variables no owner sends: only its wheels were heard.
   RTS chooses for kinds 5 and 7. A car whose script has no such group is
   silent, e.g. the ED4M head cars on a train that is not the player's. A
   train that changes role gets its sounds rebuilt.
-- **Heard from outside (openRTS, 2026-12-10):** a train that is not the
+- **Heard from outside (UndoRTS, 2026-12-10):** a train that is not the
   player's, and his own while he is not in it, is heard by the external
   camera only. Of the groups its kind may use, in the same order, it takes
   the first that camera activates; a group listing no camera counts. Only
@@ -410,7 +410,7 @@ for variables no owner sends: only its wheels were heard.
   clips first, then the updates. Before, the first car of a kind decoded its
   files while the cars before it already played; the same loops then ran a
   fraction of a second apart and sounded like an echo.
-- **Random loop phase (openRTS choice, on by default, "Car loops start at
+- **Random loop phase (UndoRTS choice, on by default, "Car loops start at
   random points" in the train panel):** `StartLoop` voices begin at a random
   frame. The same loop on twelve cars otherwise adds up in phase: one loud
   point with comb filtering instead of a train-long sound.
@@ -450,7 +450,7 @@ for variables no owner sends: only its wheels were heard.
   `reverse/train-dll.md` §19).
 - **`Event_Trigger`:** `WagonOnJoint` / `WagonOnJunction` /
   `WagonOnAnyJoint` events from the train.
-- **`ORTSDay_Trigger` / `ORTSNight_Trigger`** (openRTS, 2026-11-18): a
+- **`ORTSDay_Trigger` / `ORTSNight_Trigger`** (UndoRTS, 2026-11-18): a
   trigger with actions like any other, fired when day or night comes, and
   as the sound comes on, the one of the time it is. Night is as the night
   textures have it: from the environment's sunset to its sunrise
@@ -484,7 +484,7 @@ for variables no owner sends: only its wheels were heard.
   its car: the exterior script (Wagon `+0x178`), `+0x174`'s `+0xCC`, an
   engine's cab script (`+0x1BC`'s `+0x10`) and each library's. The VL80's
   cab scripts play `door_open.wav` / `door_close.wav` on 48 / 49 and
-  `win_open.wav` / `win_close.wav` on 200 / 201. openRTS
+  `win_open.wav` / `win_close.wav` on 200 / 201. UndoRTS
   (`CabView::take_sounds`, `TrainView::post_cab_sounds`) did not read them
   before 2026-11-08: the cab doors and windows were silent.
 
@@ -511,7 +511,7 @@ for variables no owner sends: only its wheels were heard.
 - **`Fade`:** a started loop fades in, a released loop fades out and stops.
   A one-shot starts at its volume (CONFIRMED, `0x4A8C00`: `PlayOneShot`
   sets no fade timer, `StartLoop` and `StartLoopRelease` set both to the
-  action's `Fade`). openRTS faded one-shots in until 2026-11-18: the ЭД9М's
+  action's `Fade`). UndoRTS faded one-shots in until 2026-11-18: the ЭД9М's
   doors (`PlayOneShot ( ... Fade ( 2.0 ) )`) swelled for two seconds
   (testers).
 - **`EnableStream` / `DisableStream` / `SuspendStream` (index from 1):** a
@@ -527,7 +527,7 @@ for variables no owner sends: only its wheels were heard.
   The stream's volume (RTS stream state +36) starts as its `Volume`;
   `SetStreamVolume` and a random trigger's `Volume_Min_Max` replace it
   (`0x4A8284`, `0x4A7C64`), they do not multiply it. Until 2026-11-23
-  openRTS multiplied them: the ЭД4М / ЭД9М motor cars' gear streams
+  UndoRTS multiplied them: the ЭД4М / ЭД9М motor cars' gear streams
   (`Volume ( 0.1 )`, `SetStreamVolume ( 0.3 )` by the speed) were all but
   silent.
 - **Curves:** `VolumeCurve` / `FrequencyCurve` are linear between points and
@@ -535,7 +535,7 @@ for variables no owner sends: only its wheels were heard.
 - **Frequency:** the frequency curve gives Hz; pitch = Hz / the file's sample
   rate.
 - **Positional voices:**
-  - they are panned by direction (openRTS, 2026-11-12: by its own balance
+  - they are panned by direction (UndoRTS, 2026-11-12: by its own balance
     law, `audio::pan_depth`: ahead and behind both sides at full level, as
     RTS plays every sound; fully to one side the other side at 0.3);
   - before, miniaudio's spatializer panned them: a sound straight ahead got
@@ -545,7 +545,7 @@ for variables no owner sends: only its wheels were heard.
     RTS: outside or with the head out of the window the train sounded
     quieter than in the cab;
   - distance attenuation is off, because scripts carry their own distance
-    curves (rolling stock: reference / distance beyond 15 m, openRTS);
+    curves (rolling stock: reference / distance beyond 15 m, UndoRTS);
   - weather and environment sounds are not positioned (`Ignore3d` itself
     is unknown to RTS);
   - nor are the sounds heard at the listener: the cab's own script inside
@@ -556,7 +556,7 @@ for variables no owner sends: only its wheels were heard.
     0.5 per channel. RTS places no sound at all (above).
 - **CONFIRMED, ported (2026-11-12):** `0x4A78A0` sets DirectSound's volume
   to 3000 × log10(v) hundredths of a dB: 30 dB a decade, an amplitude of
-  v^1.5; from v = 1 up −1 (0 dB, full), at most −10000. openRTS
+  v^1.5; from v = 1 up −1 (0 dB, full), at most −10000. UndoRTS
   (`AudioEngine::set`) plays v^1.5, 1 from v = 1 up; before, v (so the
   quieter streams, volume 0.25 say, were twice as loud as in RTS: 0.25
   against 0.125).
@@ -566,11 +566,11 @@ for variables no owner sends: only its wheels were heard.
   controlled (`0x4A78A0`). Rolling stock has no such flag.
   - **Which objects:** `.ws` sources (`0x41B6D0`); level crossings
     (`0x4210D9` gives crossing.sms's object 0x22); `AuxLibrarySoundExternal`
-    (`0x56DC3C`, not yet in openRTS).
-  - **openRTS:** `SoundInputs::fades_with_distance`, by the distance
+    (`0x56DC3C`, not yet in UndoRTS).
+  - **UndoRTS:** `SoundInputs::fades_with_distance`, by the distance
     variable. Before, a crossing's bell (Novokuznetsk's crossing.sms has no
     curves) was as loud at 300 m as beside it.
-- **Stereo files in space (openRTS, 2026-11-08):** a voice placed in space
+- **Stereo files in space (UndoRTS, 2026-11-08):** a voice placed in space
   (panned or positional) plays a stereo file as its mono mix.
   - **Why:** miniaudio pans a stereo source's channels only weakly.
     Novokuznetsk's crossing bell (`sig_us_d.wav`, stereo 44.1 kHz) sounded
@@ -584,13 +584,13 @@ for variables no owner sends: only its wheels were heard.
   miniaudio. A source on the camera's right (+X while looking along +Z) is
   louder in the right channel.
 
-### Files and openRTS variants
+### Files and UndoRTS variants
 
 - **Lookup order:** a `File ( "name" )` is looked up next to the script,
   then in the global `SOUND` folder.
-- **Compressed variants:** openRTS prefers a file with the same name and a
+- **Compressed variants:** UndoRTS prefers a file with the same name and a
   compressed extension (`.ogg`, `.flac`, `.mp3`) next to the WAV. Content can
-  ship WAV for MSTS/RTS and a smaller file for openRTS with one script.
+  ship WAV for MSTS/RTS and a smaller file for UndoRTS with one script.
 - **Other formats:** a script may also name such a file directly; MSTS/RTS
   then cannot play it.
 - **Decoding:** miniaudio decodes WAV, MP3 and FLAC; Ogg Vorbis goes through
@@ -601,7 +601,7 @@ for variables no owner sends: only its wheels were heard.
 - **Script-level variant, possible now:** the group selection above shows
   that RTS picks by number only 7, 5 and 0, otherwise the first group in the
   file. A group with another number placed after the RTS groups is never
-  chosen by RTS. openRTS can use it for its own variant — the number and
+  chosen by RTS. UndoRTS can use it for its own variant — the number and
   the rule are still to be agreed.
 
 ## In the background (2026-11-14)
@@ -613,7 +613,7 @@ for variables no owner sends: only its wheels were heard.
   the program loses the focus (CONFIRMED for the buffers made there).
   Its world runs on, so one misses a vigilance device's whistle (ТСКБМ,
   ЭПК) and gets the brakes (a tester, 2026-11-14).
-- **openRTS** plays on. Its output is miniaudio's (WASAPI, shared), which
+- **UndoRTS** plays on. Its output is miniaudio's (WASAPI, shared), which
   no window's focus touches. The main loop steps the world, the DLLs and
   the sound whether the window is in front, behind or minimised (at most
   30 frames/s in the background). `--capture-minimise` minimises the
@@ -719,7 +719,7 @@ and two more things keep them heard:
   engine's); `AuxLibrarySoundSingleWagon` plays only while the player is in
   that car.
 
-- `openrts-train-check --triggers` prints every trigger a DLL posts, per
+- `undorts-train-check --triggers` prints every trigger a DLL posts, per
   car and SMS (ext, cab, aux n).
 
 ### Library sounds (CONFIRMED, 2026-11-05)
@@ -746,11 +746,11 @@ and two more things keep them heard:
 - So a part cut off from the player's train keeps its libraries' sounds:
   `Usavp.sms` (`Activation ( ExternalCam () PassengerCam () CabCam () )`,
   200 m) speaks, `Brakes.sms` (`CabCam` only, `SingleWagon`) is silent.
-- openRTS (`TrainView::update_aux_sounds`): the same for every train of the
+- UndoRTS (`TrainView::update_aux_sounds`): the same for every train of the
   DLL host; the other trains take the external camera, as their exterior
   sounds. `SingleWagon` waits for the engineer in the cab car (RTS: the
   current engine, then the camera rules).
-- openRTS, 2026-12-05: a `SingleWagon` library's sound out of its car,
+- UndoRTS, 2026-12-05: a `SingleWagon` library's sound out of its car,
   and the copy of its ЭПК whistle streams heard in the F3 view (codes 56,
   57, 106, 3956, 3957) out of that view, are held
   (`SoundInstance::hold`): stopped, the codes their group hears kept in
@@ -763,7 +763,7 @@ and two more things keep them heard:
 
 Static analysis of `rts1.exe`, CONFIRMED unless marked: `0x44AB7C`,
 `0x44B6B4`, `0x51434C`, `0x5143DC`, `0x513E8C`, `0x4D47A4`, `0x51CD88`,
-`0x4A78A0`, `0x4A7764`. openRTS: `audio::InteriorAcoustics`,
+`0x4A78A0`, `0x4A7764`. UndoRTS: `audio::InteriorAcoustics`,
 `CabView::sound_transmission`, `TrainView::update_listener`.
 
 ### The data
@@ -807,7 +807,7 @@ no room.
 - **Windows:** towards the open air, the windows of the room the sound is in
   count too.
 - **The result** is the best way.
-- **ChS4t** (`openrts-train-check D:\Games\MDDRTS --cab ev_CHS4t-563
+- **ChS4t** (`undorts-train-check D:\Games\MDDRTS --cab ev_CHS4t-563
   ev_chs4t-563`): CABIN1 hears 0.50 of the outside shut, 0.80 with its
   windows open, 0.81 with everything open. MACHINE to CABIN1: 0.60.
 
@@ -838,15 +838,15 @@ no room.
   - any other type: 0.5 × (2 − d / k) up to k, then 0.5 × k / d. Here k is
     50 m, or a fifth of the deactivation distance when that is below 250 m.
 
-### openRTS
+### UndoRTS
 
 - **The listener:** `TrainView::update_listener` takes the camera's
-  position in the engineer's cab or salon (openRTS choice; RTS takes the
+  position in the engineer's cab or salon (UndoRTS choice; RTS takes the
   player's position, PROBABLY the same while he sits or walks). Doors and
   windows count as far as their nodes have opened (`CabView`).
 - **The cab script's points** are taken as written: the listener is in the
   cab's own frame, where a turned cab's turn already is. Until 2026-11-18
-  openRTS turned them once more, and a turned cab (the ЭД9М's rear one)
+  UndoRTS turned them once more, and a turned cab (the ЭД9М's rear one)
   heard its reverser, controller and switches from its back wall, muffled.
 - **The share** goes to every car's sound, the library sounds, the world
   sounds, crossings and the weather. The cab script gets its sources and
@@ -854,9 +854,9 @@ no room.
 - **Checked live:** the capture report's `trains:` line gives `listener
   room <name> outside <share>`. In the ChS4t's cab it is CABIN1, 0.50.
 - **Not traced:** where RTS's `pos_in_train` is while the head is out of the
-  window. openRTS uses the eye, which is mostly outside the rooms.
+  window. UndoRTS uses the eye, which is mostly outside the rooms.
 
-## openRTS's own sounds, beyond RTS (2026-11-22)
+## UndoRTS's own sounds, beyond RTS (2026-11-22)
 
 Each has its checkbox in the sound settings (the launcher's and the
 panel's General tab), all on by default (`viewer_state.hpp`,
@@ -906,9 +906,9 @@ panel's General tab), all on by default (`viewer_state.hpp`,
     band, air following its loudness), its loudest stretch looped with a
     little grit; without any recording no squeal (a made one sounded
     cheap);
-  - the stop's moan (`SOUND/OPENRTS/BRAKES/stop_moan.wav`, when there is
-    one: openRTS ships none, a player's mod may lay one down in
-    `MODS_OPENRTS/<mod>/SOUND/OPENRTS/BRAKES`) once, begun when the stop (speed over
+  - the stop's moan (`SOUND/UNDORTS/BRAKES/stop_moan.wav`, when there is
+    one: UndoRTS ships none, a player's mod may lay one down in
+    `MODS_UNDORTS/<mod>/SOUND/UNDORTS/BRAKES`) once, begun when the stop (speed over
     deceleration) is its length away, the squeal giving way under it; let
     go if the train runs on;
   - a quiet squeak from about 3 km/h to the stop (`stop_squeak.wav`, the
@@ -918,5 +918,5 @@ panel's General tab), all on by default (`viewer_state.hpp`,
   heard, those burning are cut off at once; the arcs are still seen.
 - **Track retarders** (2026-12-12; `track.md`, "Track retarders"): where a
   retarder has no `Sound` of its own, the squeal of the cars braked in it
-  and its release, from a mod's `SOUND/OPENRTS/RETARDER` (openRTS ships
+  and its release, from a mod's `SOUND/UNDORTS/RETARDER` (UndoRTS ships
   none). Off: silent; a retarder's own `Sound` plays either way.

@@ -1,4 +1,4 @@
-#include <openrts/trainplugin/dll_world.hpp>
+#include <undorts/trainplugin/dll_world.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -6,10 +6,10 @@
 #include <iostream>
 #include <optional>
 
-#include <openrts/simulation/klub.hpp>
-#include <openrts/simulation/track_traveller.hpp>
+#include <undorts/simulation/klub.hpp>
+#include <undorts/simulation/track_traveller.hpp>
 
-namespace openrts::trainplugin {
+namespace undorts::trainplugin {
 
 void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrainPlace& place) {
     world.route_speed_limit = route.limits ? route.limits->route_limit() : 0.0f;
@@ -113,7 +113,7 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
         for (const auto& p : signals->positions(train, false))
             if (p.distance <= passing && (p.flags & 1u)) passed.push_back(p.object);
     }
-    // openRTS's КЛУБ's map: the entered track's target from the front.
+    // UndoRTS's КЛУБ's map: the entered track's target from the front.
     if (const auto* map = route.electronic_map; map && !map->empty()) {
         std::optional<simulation::TrackTraveller> front = train.front_end();
         if (from_rear) {
@@ -160,8 +160,8 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
     }
     for (const auto& p : signals->positions(train, false)) (p.distance > passing ? world.alsn_behind : rear_passing).push_back(to_input(p));
     world.alsn_passing.insert(world.alsn_passing.end(), rear_passing.begin(), rear_passing.end());
-    // OPENRTS_ALSN_TRACE=1 (automated runs): what ALSN gets each step.
-    if (static const bool trace = std::getenv("OPENRTS_ALSN_TRACE") != nullptr; trace) {
+    // UNDORTS_ALSN_TRACE=1 (automated runs): what ALSN gets each step.
+    if (static const bool trace = std::getenv("UNDORTS_ALSN_TRACE") != nullptr; trace) {
         std::cout << "alsn trace: v " << train.speed() << " ahead";
         for (std::size_t k = 0; k < world.alsn_ahead.size() && k < 2; ++k)
             std::cout << " [" << world.alsn_ahead[k].distance << " f" << world.alsn_ahead[k].flags << " a" << world.alsn_ahead[k].aspect[0] << "]";
@@ -220,4 +220,4 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
     world.signal = {.limit = -1.0f, .next_limit = next.speed, .distance = static_cast<float>(next.distance)};
 }
 
-} // namespace openrts::trainplugin
+} // namespace undorts::trainplugin

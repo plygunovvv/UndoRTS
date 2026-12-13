@@ -1,5 +1,5 @@
-#include <openrts/formats/png_file.hpp>
-#include <openrts/core/core.hpp>
+#include <undorts/formats/png_file.hpp>
+#include <undorts/core/core.hpp>
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 
 #include <zlib.h>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 constexpr std::string_view png_signature{"\x89PNG\r\n\x1a\n", 8};
@@ -307,4 +307,4 @@ std::string encode_png_grey16(const std::uint32_t width, const std::uint32_t hei
     return encode_rows(width, height, bytes.data(), 2, 16, 0);
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

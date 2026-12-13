@@ -1,4 +1,4 @@
-#include <openrts/formats/activity.hpp>
+#include <undorts/formats/activity.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 
 #include "text_tree.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::TextNode;
@@ -450,4 +450,4 @@ std::optional<ActivityFile> load_activity(const core::Vfs& vfs, const core::Virt
     return file;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

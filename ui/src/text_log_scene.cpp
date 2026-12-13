@@ -5,7 +5,7 @@
 
 #include <iterator>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
@@ -62,8 +62,8 @@ constexpr TextPair texts[] = {
      "сценарий: восстановлен на %s, ожидающих скриптов %zu, сервисов в игре %zu"},
     {"activity: traffic train %u %u started at %s", "сценарий: поезд трафика %u %u запущен в %s"},
     {"activity: train %u %u uncoupled: %zu + %zu cars", "сценарий: поезд %u %u расцеплен, вагонов: %zu + %zu"},
-    {"activity: WagonState %s not known here", "сценарий: WagonState %s openRTS пока не знает"},
-    {"activity: condition %s not run yet", "сценарий: условие %s openRTS пока не выполняет"},
+    {"activity: WagonState %s not known here", "сценарий: WagonState %s UndoRTS пока не знает"},
+    {"activity: condition %s not run yet", "сценарий: условие %s UndoRTS пока не выполняет"},
     {"activity: signal at %d %d %g %g held", "сценарий: светофор в %d %d %g %g удерживается"},
     {"activity: signal at %d %d %g %g let go", "сценарий: светофор в %d %d %g %g отпущен"},
     {"activity: SignalOverride: no signal at %d %d %g %g", "сценарий: SignalOverride: нет светофора в %d %d %g %g"},
@@ -74,14 +74,14 @@ constexpr TextPair texts[] = {
     {"activity: cuts from train %u %u become unnamed", "сценарий: отцепы от поезда %u %u станут безымянными"},
     {"activity: spawn train %u %u at %s", "сценарий: появление поезда %u %u в %s"},
     {"activity: service %u starts %s", "сценарий: сервис %u, запуск: %s"},
-    {"activity: ModifyWagons %s not run yet", "сценарий: ModifyWagons %s openRTS пока не выполняет"},
+    {"activity: ModifyWagons %s not run yet", "сценарий: ModifyWagons %s UndoRTS пока не выполняет"},
     {"activity: completed at %s", "сценарий: выполнен в %s"},
     {"activity: failed at %s", "сценарий: провален в %s, пройти не удалось"},
-    {"activity: outcome %s not run yet", "сценарий: действие %s openRTS пока не выполняет"},
+    {"activity: outcome %s not run yet", "сценарий: действие %s UndoRTS пока не выполняет"},
 
     // viewer/src/cargo_view.cpp
-    {"cargo: %zu kinds (%zu openRTS's), %zu wagon types, %zu cargo objects",
-     "груз: видов %zu (своих openRTS %zu), типов вагонов %zu, грузовых объектов %zu"},
+    {"cargo: %zu kinds (%zu UndoRTS's), %zu wagon types, %zu cargo objects",
+     "груз: видов %zu (своих UndoRTS %zu), типов вагонов %zu, грузовых объектов %zu"},
     {"cargo model '%s': %s", "модель груза '%s': %s"},
     {"cargo: Num3 on pickup %u: %s", "груз: Num3 у пункта погрузки %u: %s"},
 
@@ -95,7 +95,7 @@ constexpr TextPair texts[] = {
     // viewer/src/thunder_view.cpp
     {"thunder: %s: %s", "гром: %s: %s"},
     {"thunder: %zu near, %zu middle, %zu far claps", "гром: раскатов вблизи %zu, на среднем расстоянии %zu, вдали %zu"},
-    {" (no SOUND/OPENRTS/THUNDER: the openrts-thunder pack is missing)", " (нет SOUND/OPENRTS/THUNDER: не хватает пакета openrts-thunder)"},
+    {" (no SOUND/UNDORTS/THUNDER: the undorts-thunder pack is missing)", " (нет SOUND/UNDORTS/THUNDER: не хватает пакета undorts-thunder)"},
 
     // viewer/src/road_traffic.cpp, particle_effects.cpp
     {"road traffic: %s", "движение на дорогах: %s"},
@@ -106,7 +106,7 @@ constexpr TextPair texts[] = {
     {"brake squeal: %s", "скрип тормозов: %s"},
     {"none (no recorded squeal in the content: silent)", "нет (в контенте нет записи скрипа: без звука)"},
     {", the stop's moan", ", стон при остановке"},
-    {", no stop's moan (no SOUND/OPENRTS/BRAKES/stop_moan.wav)", ", без стона при остановке (нет SOUND/OPENRTS/BRAKES/stop_moan.wav)"},
+    {", no stop's moan (no SOUND/UNDORTS/BRAKES/stop_moan.wav)", ", без стона при остановке (нет SOUND/UNDORTS/BRAKES/stop_moan.wav)"},
     {", the stop's squeak", ", писк при остановке"},
 
     // renderer/src/model_renderer.cpp
@@ -162,4 +162,4 @@ std::span<const TextPair> log_scene_texts() {
     return {texts, std::size(texts)};
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

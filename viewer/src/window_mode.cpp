@@ -2,7 +2,7 @@
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 std::optional<WindowMode> parse_window_mode(const std::string_view key) noexcept {
     if (key == "windowed" || key == "window") return WindowMode::windowed;
@@ -29,4 +29,4 @@ const char* window_mode_name(const WindowMode mode) {
     return tr("In a window");
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -1,7 +1,7 @@
 // Projects and building them into routes (docs/editor.md, 2.3): the
 // project file, the build's rules, skipping what has not changed, a new
 // rule version, deleted sources, import settings, the manifest, the atomic
-// write, the mounting of ROUTES_OPENRTS. With an RTS root: a real shape
+// write, the mounting of ROUTES_UNDORTS. With an RTS root: a real shape
 // built with its .sd and loaded back through the VFS.
 
 #include <algorithm>
@@ -11,22 +11,22 @@
 #include <iostream>
 #include <string>
 
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/height_field.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/terrain_tile.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/png_file.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/project/build.hpp>
-#include <openrts/project/project.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/height_field.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/terrain_tile.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/png_file.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/project/build.hpp>
+#include <undorts/project/project.hpp>
 #include "test_temp.hpp"
 
-using namespace openrts;
+using namespace undorts;
 namespace fs = std::filesystem;
 
 namespace {
@@ -55,7 +55,7 @@ std::size_t count(const project::BuildReport& r, project::SourceState::State sta
 
 void project_file_checks(const fs::path& work) {
     std::string error;
-    check(project::valid_route_id("Kuban_openrts") && !project::valid_route_id("a/b") && !project::valid_route_id(".x") && !project::valid_route_id(""),
+    check(project::valid_route_id("Kuban_undorts") && !project::valid_route_id("a/b") && !project::valid_route_id(".x") && !project::valid_route_id(""),
           "route ids");
     const auto made = project::create_project(work / "p", "Проект", "Test_route", error);
     check(made.has_value(), "a project is made: " + error);
@@ -73,7 +73,7 @@ void project_file_checks(const fs::path& work) {
         check(again && again->start_tile_x == -6085 && again->start_tile_z == 14945 && again->mounts.size() == 1 && again->converted_from == "ROUTES/Kuban_RTS",
               "its fields read back");
     }
-    write(work / "bad" / "project.json5", "{ format: \"openrts-project/1\", id: \"x\", colour: 3 }");
+    write(work / "bad" / "project.json5", "{ format: \"undorts-project/1\", id: \"x\", colour: 3 }");
     check(!project::load_project(work / "bad", error).has_value() && error.find("line 1") != std::string::npos, "an unknown field is told with its place: " + error);
 }
 
@@ -295,7 +295,7 @@ void route_content_checks(const fs::path& work) {
     check(!plain->world_tile(5, 5), "no tile, nothing");
 
     const auto other = assets::RouteContent::open(vfs, *core::VirtualPath::parse("ROUTES/Built_route"));
-    check(other->kind() == assets::RouteContent::Kind::openrts && other->content_hash() == built.hash, "a built route: its manifest's hash");
+    check(other->kind() == assets::RouteContent::Kind::undorts && other->content_hash() == built.hash, "a built route: its manifest's hash");
     check(other->manifest() && other->manifest()->id == "Built_route" && other->manifest()->build == 1, "its manifest's id and build");
     const auto definition = other->definition();
     check(definition && definition->name == "Built", "its description: " + (definition ? definition->name : std::string("none")));
@@ -304,22 +304,22 @@ void route_content_checks(const fs::path& work) {
 void mount_checks(const fs::path& work) {
     const auto root = work / "install";
     write(root / "ROUTES" / "Installed" / "Installed.trk", "rts");
-    write(root / "ROUTES_OPENRTS" / "Built" / "route.orc", "built");
-    write(root / "ROUTES_OPENRTS" / "Installed" / "route.orc", "clash");
-    write(root / "ROUTES_OPENRTS" / "Packed" / "x.txt", "packed");
+    write(root / "ROUTES_UNDORTS" / "Built" / "route.orc", "built");
+    write(root / "ROUTES_UNDORTS" / "Installed" / "route.orc", "clash");
+    write(root / "ROUTES_UNDORTS" / "Packed" / "x.txt", "packed");
     std::string error;
-    check(project::pack_built_route(root / "ROUTES_OPENRTS" / "Packed", error), "a built route is packed: " + error);
-    fs::remove_all(root / "ROUTES_OPENRTS" / "Packed");
+    check(project::pack_built_route(root / "ROUTES_UNDORTS" / "Packed", error), "a built route is packed: " + error);
+    fs::remove_all(root / "ROUTES_UNDORTS" / "Packed");
     core::Vfs vfs;
     core::mount_installation(vfs, root, core::load_installation_config(root));
-    check(vfs.exists(*core::VirtualPath::parse("ROUTES/Built/route.orc")), "ROUTES_OPENRTS/<id> shows as ROUTES/<id>");
+    check(vfs.exists(*core::VirtualPath::parse("ROUTES/Built/route.orc")), "ROUTES_UNDORTS/<id> shows as ROUTES/<id>");
     check(!vfs.exists(*core::VirtualPath::parse("ROUTES/Installed/route.orc")), "never over an installed route");
     const auto packed = vfs.read(*core::VirtualPath::parse("ROUTES/Packed/x.txt"));
     check(packed && *packed == "packed", "a packed route is mounted as well");
     // A project built while the game or the launcher runs: mounted then,
     // once, the watched index seeing it.
     check(core::mount_new_built_routes(vfs, root) == 0, "nothing new: nothing mounted");
-    write(root / "ROUTES_OPENRTS" / "Later" / "route.orc", "later");
+    write(root / "ROUTES_UNDORTS" / "Later" / "route.orc", "later");
     check(core::mount_new_built_routes(vfs, root) == 1, "a route built later is mounted");
     const auto later = vfs.read(*core::VirtualPath::parse("ROUTES/Later/route.orc"));
     check(later && *later == "later", "the route built later shows as ROUTES/<id>");
@@ -342,8 +342,8 @@ void content_checks(const fs::path& work, const fs::path& rts) {
     fs::create_directories(root / "ROUTES");
     const auto r = project::build_project(p, {.installation = root});
     check(r.ok() && count(r, project::SourceState::State::built) == 1, "the shape built: " + r.error);
-    check(fs::exists(root / "ROUTES_OPENRTS" / "Real_route" / "SHAPES" / "JKU15_1Lamp.s.orc") && !fs::exists(root / "ROUTES_OPENRTS" / "Real_route" / "SHAPES" / "JKU15_1Lamp.s"),
-          "into ROUTES_OPENRTS, the .s left out");
+    check(fs::exists(root / "ROUTES_UNDORTS" / "Real_route" / "SHAPES" / "JKU15_1Lamp.s.orc") && !fs::exists(root / "ROUTES_UNDORTS" / "Real_route" / "SHAPES" / "JKU15_1Lamp.s"),
+          "into ROUTES_UNDORTS, the .s left out");
     core::Vfs vfs;
     core::mount_installation(vfs, root, core::load_installation_config(root));
     const auto path = *core::VirtualPath::parse("ROUTES/Real_route/SHAPES/JKU15_1Lamp.s");
@@ -359,7 +359,7 @@ void content_checks(const fs::path& work, const fs::path& rts) {
 } // namespace
 
 int main(const int argc, char* argv[]) {
-    const auto work = openrts::tests::test_temp_folder("openrts-project-test");
+    const auto work = undorts::tests::test_temp_folder("undorts-project-test");
     fs::remove_all(work);
     fs::create_directories(work);
     project_file_checks(work);

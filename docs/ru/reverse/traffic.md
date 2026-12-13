@@ -135,7 +135,7 @@ IDA 9.0 без окна + Hex-Rays, 2026-11-10) вместе с `activity.pdf` R
 `SINGLE`, `SERIAL` (и `NONE`). `PHYSX` — PROBABLE: поезд трафика со своей
 физикой (не прослежено).
 
-## В openRTS
+## В UndoRTS
 
 `docs/ru/traffic.md`: кинематический поезд (`Train::set_kinematic`),
 регулятор (`simulation/traffic`), блок-точки в диспетчере.
@@ -144,7 +144,7 @@ IDA 9.0 без окна + Hex-Rays, 2026-11-10) вместе с `activity.pdf` R
 
 - Какое из +104 / +108 / +116..+128 / +144 какое ограничение.
 - Планировщик запусков и удалений (`TrainStartTime`, `TrainRemoveTime`,
-  `ServiceTrainStartupTime`, флаги): пока не найден; openRTS следует
+  `ServiceTrainStartupTime`, флаги): пока не найден; UndoRTS следует
   activity.pdf.
 - Насколько близко к игроку поезд не удаляется без `FORCE_REMOVAL`.
 - Как тик сценария (`0x530D4C`, объекты по времени) и движок событий

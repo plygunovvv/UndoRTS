@@ -1,9 +1,9 @@
 # VL10k (tsrLoco_VL10k-1461, sections a + b as the consist has them: b is
 # not turned, its LibraryModule parameter 1 tells the DLL it is the rear
 # section). The legacy DLL drives the real train simulation through
-# openrts-dllhost32. Switch IDs are those of cab/cab.sd and vl10k_main.cpp.
+# undorts-dllhost32. Switch IDs are those of cab/cab.sd and vl10k_main.cpp.
 #
-#   openrts-train-check <RTS root> --dll tsrLoco_VL10k-1461 vl10k-1461a vl10k-1461b --script tests/data/vl10k.script
+#   undorts-train-check <RTS root> --dll tsrLoco_VL10k-1461 vl10k-1461a vl10k-1461b --script tests/data/vl10k.script
 0    expect panto == 3          # Init with a running start raises both pantographs
 0    expect main_switch == 1    # and closes the main breaker
 0.5  expect key38 == 2          # Init also turned the K_STR key to 2 with SetBoth: no Switched yet

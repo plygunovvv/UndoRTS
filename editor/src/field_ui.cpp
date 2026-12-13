@@ -1,6 +1,6 @@
 #include "field_ui.hpp"
 
-#include <openrts/ui/text.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -14,7 +14,7 @@
 
 #include <glm/gtc/quaternion.hpp>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 using ui::tr;
 
@@ -206,7 +206,7 @@ bool edit_value(const reflect::ValueType& type, std::span<void* const> addresses
         }
         // A file dropped from the Assets window.
         if (type.kind == Kind::asset && !options.read_only && ImGui::BeginDragDropTarget()) {
-            if (const auto* payload = ImGui::AcceptDragDropPayload("OPENRTS_ASSET")) {
+            if (const auto* payload = ImGui::AcceptDragDropPayload("UNDORTS_ASSET")) {
                 const std::string path(static_cast<const char*>(payload->Data), static_cast<std::size_t>(payload->DataSize));
                 set_all(type, addresses, reflect::Value{path}, options);
                 changed = true;
@@ -280,4 +280,4 @@ bool edit_members(const reflect::TypeInfo& type, const std::span<void* const> ob
     return changed;
 }
 
-} // namespace openrts::editor
+} // namespace undorts::editor

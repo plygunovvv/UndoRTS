@@ -1,4 +1,4 @@
-# openRTS roadmap: train movement, signals, routes, multiplayer
+# UndoRTS roadmap: train movement, signals, routes, multiplayer
 
 Snapshot as of 2026-11-01, with later notes dated. "Exists" means it is in the code and tested or seen
 on screen. Reverse notes live in `docs/reverse/`.
@@ -179,7 +179,7 @@ playable game. Order (the user's decisions, 2026-11-01):
      consist");
    - the existing notes (`reverse/legacy-dll-abi.md`, `train-dll.md`) are the
      start; the VL10k source (`vl10k_main.cpp`) shows the DLL side.
-1. **DLL host:** the 32-bit `openrts-dllhost32`, the probe of all installed
+1. **DLL host:** the 32-bit `undorts-dllhost32`, the probe of all installed
    DLLs, the mirror objects and shared memory, the harness (`train-dll.md`).
 2. **The `.eng` / `.wag` in full**, for both kinds of rolling stock:
    - **without a DLL** (AI trains, simple stock): traction and dynamic brake
@@ -194,13 +194,13 @@ playable game. Order (the user's decisions, 2026-11-01):
      objects (`Engine` fields, `LightObj`, cab switches), locomotives and
      wagons alike (`AuxLibraries`);
    - every RTS / MSTS keyword the installed stock uses is read; the rest is
-     listed by `openrts-train-check`.
+     listed by `undorts-train-check`.
 3. **CabModel and the 3-D cab** from the cab `.sd` (switches, displays,
    lights, animations, click areas), one model for both DLL kinds
    (`train-dll.md`, "One cab for both kinds of DLL").
 4. **Cab sound:** `RTSCabinSound` with `SoundSources`, DLL triggers and
    `VariableN`.
-5. **Brakes in detail:** the "realistic air" openRTS option (off in Legacy):
+5. **Brakes in detail:** the "realistic air" UndoRTS option (off in Legacy):
    real main reservoir volume and compressor, the pipe flowing from car to
    car, release by level as a 483, a 250–300 m/s emergency wave, the
    stabiliser at its real rate (`train.md`, the brake experiment).
@@ -218,9 +218,9 @@ playable game. Order (the user's decisions, 2026-11-01):
 - 0 done: `docs/reverse/train-dll.md` (load / bind / Init, the frame,
   masters and slaves, signals, switches, host functions, adapters, cab
   input, content details).
-- 1 done: `openrts-dllhost32` with probe, mirrors, adapters, shared memory,
-  the harness (`train-check --dll`), tests (`openrts.dllhost`,
-  `openrts.content.*`); 29 consists with DLLs run without a crash.
+- 1 done: `undorts-dllhost32` with probe, mirrors, adapters, shared memory,
+  the harness (`train-check --dll`), tests (`undorts.dllhost`,
+  `undorts.content.*`); 29 consists with DLLs run without a crash.
 - 2 partly: `EngExtended` in full (`LibraryModule` + parameter,
   `EngineParameters`, `AuxLibraries`, `LocomotiveSeries`, `NumEngines`,
   `SMECable`, `HVBus`, `MaxNumSlaveLoco`), `.repaint`, the exterior
@@ -272,8 +272,8 @@ and capture tooling do not depend on the simulation and can start earlier.
 yet. Each stage ends with something that runs and is checked:
 
 1. **The RTS protocol without a network** — done (2026-11-05, `net.md`):
-   `openrts_net`, `openrts-net-dump`, the viewer's `--mp-snapshot`.
-   - What: a library `openrts_net`: the framing (`u16` id, `u32` length,
+   `undorts_net`, `undorts-net-dump`, the viewer's `--mp-snapshot`.
+   - What: a library `undorts_net`: the framing (`u16` id, `u32` length,
      nested packages), a reader and writer, and the packages of the startup
      snapshot. Then the snapshot itself: time, junctions, signals,
      electrification, pickups, trains with their cars (`0x4607`,
@@ -283,7 +283,7 @@ yet. Each stage ends with something that runs and is checked:
    - Check: a tool prints `RTS/multdata` package by package; the viewer
      loads a world from it (time, junctions, signals, trains placed),
      still offline.
-2. **openRTS as a client of the original `rts_server.exe` (Legacy).**
+2. **UndoRTS as a client of the original `rts_server.exe` (Legacy).**
    - What: TCP, the login `0x4600` (version 101) and its replies, the
      network thread with a queue into the main loop.
    - In play:
@@ -294,26 +294,26 @@ yet. Each stage ends with something that runs and is checked:
      - the server decides junctions, signals and time;
      - car menu actions, couplings (as RTS does them,
        `reverse/multiplayer.md`), messages, pause, "Server down".
-   - Check: on one PC with `rts_server.exe`, an `rts1.exe` and openRTS see
+   - Check: on one PC with `rts_server.exe`, an `rts1.exe` and UndoRTS see
      each other's trains, as the test of 2026-11-03 did with two `rts1.exe`.
    - Done (2026-11-06, `docs/net.md`): the observer, own trains with their
      DLLs, look and sound both ways, couplings and cuts, taken-away trains
      frozen, the pause, speed post categories and the line from the server.
      Checked live with an `rts1.exe`, the couplings offline.
-3. **The openRTS server.** Legacy on is done (2026-11-09, `server.md`):
-   `openrts-server` takes `rts1.exe` and openRTS clients as
+3. **The UndoRTS server.** Legacy on is done (2026-11-09, `server.md`):
+   `undorts-server` takes `rts1.exe` and UndoRTS clients as
    `rts_server.exe` does, its login counts the live server's; it decides
    junctions, runs the signals' scripts with every train on its copy of the
    network, carries out couplings and cuts, and its console is the
    dispatcher's (trains, assignments, junctions, signals, time, pause,
-   messages). Checked with two openRTS clients; `rts1.exe` on it not yet.
+   messages). Checked with two UndoRTS clients; `rts1.exe` on it not yet.
    **Next (the user's call, 2026-11-09): the server as `rts_server.exe`,
    Legacy first, no extras.** `rts_server.exe` is itself the dispatcher's:
    its start form (route, season, weather, time, port), then its map
    console (`TfPult`, `reverse/dispatcher.md`). The remote console
-   (`rts_server_DSP.exe`, `0x4500`, and openRTS's in the game, hidden until
+   (`rts_server_DSP.exe`, `0x4500`, and UndoRTS's in the game, hidden until
    then) comes after. In order:
-   1. What `rts_server.exe` does that openRTS's does not, read from it (on
+   1. What `rts_server.exe` does that UndoRTS's does not, read from it (on
       a copy). **Signal modes done (2026-11-19, `server.md` "Signals",
       `reverse/dispatcher.md`):** the RTS server's signal objects with
       their modes (manual, open, automatic block) and defaults from the
@@ -353,8 +353,8 @@ yet. Each stage ends with something that runs and is checked:
      junctions and signals, pause, kick). What they do goes out as the
      packages already reversed, so `rts1.exe` clients see it too.
 4. **Helpers** through the relay (the scheme tested on 2026-11-03), and
-   for openRTS clients over the normal connection.
-5. **The dispatcher console** — in openRTS itself, on Track control (the
+   for UndoRTS clients over the normal connection.
+5. **The dispatcher console** — in UndoRTS itself, on Track control (the
    user's choice, 2026-11-09, in place of an HTML client); its first
    version is there, hidden until the server (stage 3) is done
    (`server.md`, "The dispatcher's console"). Left: the
@@ -382,8 +382,8 @@ yet. Each stage ends with something that runs and is checked:
 - a capture with the server's full data trace would check the counts and
   periods. The first live capture (2026-11-05, through the proxy) confirmed
   most of the catalogue and corrected a few fields
-  (`reverse/multiplayer-protocol.md`, "Live capture"); what openRTS should
-  do better is in `reverse/multiplayer.md`, "For openRTS".
+  (`reverse/multiplayer-protocol.md`, "Live capture"); what UndoRTS should
+  do better is in `reverse/multiplayer.md`, "For UndoRTS".
 
 **What the client lacks** (by stage 2):
 - remote trains (above) with their lights (`0x4617`), pantographs
@@ -393,7 +393,7 @@ yet. Each stage ends with something that runs and is checked:
 - the world from the server, not its own: signal aspects (there is an
   aspect override to build on), locked junctions, time and pause, brake
   pressures of other trains (`0x4613`), electrification, weather areas
-  (`0x4634`; openRTS has one weather for the whole route);
+  (`0x4634`; UndoRTS has one weather for the whole route);
 - the cab snapshot for a helper (`0x4624`).
 
 **Dispatcher console (Пульт ДСП)** — here, not in step 4 (see there):
@@ -418,28 +418,28 @@ yet. Each stage ends with something that runs and is checked:
 
 | | Legacy on | Legacy off |
 |---|---|---|
-| Clients | the original RTS client and openRTS | openRTS only |
-| Protocol | the RTS-compatible one | the openRTS one |
-| Simulation paths | RTS-compatible: 0.05 s step with one coupler sub-step, RTS physics and sound semantics, as the RTS clients have them | openRTS settings allowed (e.g. experimental coupler sub-steps) |
+| Clients | the original RTS client and UndoRTS | UndoRTS only |
+| Protocol | the RTS-compatible one | the UndoRTS one |
+| Simulation paths | RTS-compatible: 0.05 s step with one coupler sub-step, RTS physics and sound semantics, as the RTS clients have them | UndoRTS settings allowed (e.g. experimental coupler sub-steps) |
 
 - **Agreed settings:** the server fixes the simulation step and the
   behaviour paths for everyone. Clients cannot pick their own.
 - **Requirements this puts on the earlier steps:**
-  - every behaviour openRTS changes for its own path keeps an RTS-compatible
+  - every behaviour UndoRTS changes for its own path keeps an RTS-compatible
     path (physics step, sound, signals);
   - the server can tell clients which path is in force.
 
 **Helpers without open ports** (tested 2026-11-03, `reverse/multiplayer.md`):
-- **RTS clients (Legacy on).** The openRTS server relays the helper link. Both sides are told to connect out to it, the engineer only once per helper. Proven with two original `rts1.exe` and a proxy in front of `rts_server.exe`.
-- **openRTS clients.** There is no peer link at all: the helper's packages go over the normal server connection.
+- **RTS clients (Legacy on).** The UndoRTS server relays the helper link. Both sides are told to connect out to it, the engineer only once per helper. Proven with two original `rts1.exe` and a proxy in front of `rts_server.exe`.
+- **UndoRTS clients.** There is no peer link at all: the helper's packages go over the normal server connection.
 
-**A fun idea: the openRTS protocol tunnelled through an RTS server.**
+**A fun idea: the UndoRTS protocol tunnelled through an RTS server.**
 - **The channel.**
   - An original `rts_server.exe` relays `0x461D` / `0x463F` to everyone unread.
-  - Original clients drop them when the leading 20 bytes name no world object (`reverse/multiplayer.md`, "A data channel between openRTS clients").
-  - So openRTS clients on an RTS server could talk to each other in their own protocol, unseen by RTS players.
+  - Original clients drop them when the leading 20 bytes name no world object (`reverse/multiplayer.md`, "A data channel between UndoRTS clients").
+  - So UndoRTS clients on an RTS server could talk to each other in their own protocol, unseen by RTS players.
 - **One interface, two transports.** A `PeerChannel` interface would have two implementations:
-  - `NativeChannel` on an openRTS server;
+  - `NativeChannel` on an UndoRTS server;
   - `RtsTunnelChannel` (`new RTSLegacyKostylChannel()`) on an RTS server: a marker and version, the receiver inside, splitting and zstd, a small byte budget (the server copies every package to every player).
 - **What it could carry.** Only things that add to RTS, never what the RTS server decides:
   - smooth positions of each other's trains (5–10 Hz against RTS's 1.5 s);
@@ -493,7 +493,7 @@ glTF replacements of whole `.s` shapes with the same node names. The RTS
 path always draws the MSTS version; the choice is visual only and never
 affects simulation or multiplayer.
 
-### 9. openRTS's own tier (the final step, after RTS; plan, 2026-11-08)
+### 9. UndoRTS's own tier (the final step, after RTS; plan, 2026-11-08)
 
 The user's direction once RTS compatibility is as complete as it gets (it
 is close: going further means rules `rts1.exe` never had). One engine, two
@@ -502,19 +502,19 @@ tiers of content:
 - **The MSTS/RTS tier.** RTS routes and stock run by MSTS/RTS rules,
   faithful to `rts1.exe` (reverse engineering, as everything above). It
   stays as it is; nothing of the tier below changes it.
-- **The openRTS tier.** Closer to Train Sim World or Trainz 2022 (not a
+- **The UndoRTS tier.** Closer to Train Sim World or Trainz 2022 (not a
   copy): better models and graphics, track development, infrastructure. An
-  RTS route is described almost entirely by MSTS/RTS rules; an openRTS
+  RTS route is described almost entirely by MSTS/RTS rules; an UndoRTS
   route has the improved models, graphics, track and infrastructure.
 
 Both run on the same core: the track network, signals, the dispatcher, the
 physics, the network game. The core already works on an abstract track
-network, not on the TDB, so an openRTS route only builds the same network
+network, not on the TDB, so an UndoRTS route only builds the same network
 from its own files.
 
-What the openRTS tier means:
+What the UndoRTS tier means:
 
-| Area | MSTS/RTS | openRTS |
+| Area | MSTS/RTS | UndoRTS |
 |---|---|---|
 | Models | `.s`, textures with light painted in | glTF from Blender, PBR materials, proper levels of detail |
 | Track | `tsection.dat` sections, the track written twice (`.w` + TDB) | splines with transition curves and cant; the track graph the one source, rails, sleepers and ballast built from it |
@@ -523,29 +523,29 @@ What the openRTS tier means:
 | Rolling stock | `.eng` / `.wag` + DLL | the car as an entity with modules (`## Cars as entities`), PBR models |
 
 - **The track is the big gain.** The hardest part of an MSTS-style route
-  editor, keeping `.w` and the TDB in step, goes away: an openRTS route
+  editor, keeping `.w` and the TDB in step, goes away: an UndoRTS route
   editor (on the inspector, `docs/inspector.md`) is far simpler than a
   clone of the MSTS one. Train and cab editors build on the same base.
   The design (2026-12-04): objects and components, scenes in JSON5, the
-  map editor in the game, an RTS → openRTS route converter
+  map editor in the game, an RTS → UndoRTS route converter
   (`docs/scene.md`); assets and their hot reload (`docs/assets.md`).
   The plan (2026-12-05, `docs/editor.md`): the game docked among the
   editor's windows with Edit and Play tabs; imported formats (`.s`,
-  glTF, ACE, PNG) turned into one representation of openRTS's own; a
+  glTF, ACE, PNG) turned into one representation of UndoRTS's own; a
   project of sources built into a route, never converted back; terrain
   with layers and brushes; track laid with a magnet; MCP for AI clients.
-- **Hybrid on the way:** an RTS route plus an openRTS layer in a mod
+- **Hybrid on the way:** an RTS route plus an UndoRTS layer in a mod
   (grass masks, PBR maps beside its textures, replaced models, the
-  inspector's `.openrts` overrides): existing routes improve step by step
+  inspector's `.undorts` overrides): existing routes improve step by step
   without being rebuilt. Step 8's PBR is this layer for models.
-- **Multiplayer:** openRTS-tier content is for openRTS clients only, the
+- **Multiplayer:** UndoRTS-tier content is for UndoRTS clients only, the
   server's Legacy-off mode (`net.md`).
 - **Order (the user, 2026-12-05; `docs/editor.md`):** the editor's shell
   (docking, the game in a window of its own, Edit and Play); the
-  representation of its own, projects, building and the RTS → openRTS
+  representation of its own, projects, building and the RTS → UndoRTS
   converter; then terrain together with editing objects on the map (glTF
   import comes there); then track; then the objects on the track. Signals
-  keep RTS's logic (`sigcfg.dat`, `sigscr.dat`); signals of openRTS's own
+  keep RTS's logic (`sigcfg.dat`, `sigscr.dat`); signals of UndoRTS's own
   come later, as an experiment. GPU grass at any time (it needs no new
   content).
 - **The common order of the editor, the network and the mods** (the user,
@@ -554,13 +554,13 @@ What the openRTS tier means:
   1. The base: the reflection (`describe()`: fields and properties) and
      the `scene` module, the editor's 2.1; the cars' existing components
      (doors, lights, pantographs, cargo) described with it. **Built
-     2026-12-05** (`scene.md`, `openrts.scene`).
+     2026-12-05** (`scene.md`, `undorts.scene`).
   2. The editor's stages 1 and 2: the shell; the representation of its
      own with the render's parity; projects and building; `RouteContent`;
      the converter.
   3. The editor's stage 3: objects and terrain.
   4. The network's stage 2: replicated fields on the cars' components
-     (`scripting.md`, "Replication"), `openrts_car_view` its first user.
+     (`scripting.md`, "Replication"), `undorts_car_view` its first user.
      It needs only step 1, so it comes earlier if the network game asks
      for it.
   5. The editor's stages 4 and 5: track, the objects on the track.
@@ -601,8 +601,8 @@ None of it blocks multiplayer.
   of the `.trk`.
 
 **Rolling stock and the world:**
-- a report of the `.eng` keywords openRTS does not read
-  (`openrts-train-check`), promised in step 5;
+- a report of the `.eng` keywords UndoRTS does not read
+  (`undorts-train-check`), promised in step 5;
 - how RTS connects the hoses when trains couple (not traced);
 - RTS's solver for derailed trains (a simpler folding rule stands in);
 - deer (`Hazard`), the pickup animation, car sounds, drawing the wires
@@ -629,7 +629,7 @@ of bindings (`script/`, `docs/scripting.md`). Its sandbox and its interrupt
 (a script that hangs is stopped) are built in; speed is no issue at these
 loads. LuaJIT, planned before, is dropped. Done so far: the VM with its
 sandbox and time limit, and the first module, the brake distributor
-(`ORTSBrakeDistributor`) with its stand (`openrts-brake-stand`). The text
+(`ORTSBrakeDistributor`) with its stand (`undorts-brake-stand`). The text
 below still says LuaJIT where it was written for it; the plan carries over.
 
 **The mods' API as a whole** (2026-12-05): server and client mods, the
@@ -830,7 +830,7 @@ them together by hand:
   Couplings and cuts move entities from one train to another.
 - **Network.** An entity's state is what goes per car (look, sound,
   doors). Its owner computes it.
-- **Content stays as it is.** The entities are openRTS's inside, not a new
+- **Content stays as it is.** The entities are UndoRTS's inside, not a new
   content format:
   - `.eng` / `.wag` / `.sd` / `.con` are read as now; a car's class comes
     from what they already say (its kind, RTS type, a cab or none);
@@ -872,12 +872,12 @@ Recreating the protocol is feasible:
   Events cover new/remove/assign train, couple/uncouple, train id change,
   wagons and pickups.
 - Both ends can run locally, so traffic can be captured and replayed against
-  an openRTS implementation.
+  an UndoRTS implementation.
 
 Options:
 
-1. Own protocol between openRTS instances: simplest, no compatibility.
-2. RTS-compatible client: openRTS joins an RTS server. This needs the chunk
+1. Own protocol between UndoRTS instances: simplest, no compatibility.
+2. RTS-compatible client: UndoRTS joins an RTS server. This needs the chunk
    formats for trains, wagons, switches and signals, and the same simulation
    state semantics (IDs, consists, paths).
 3. RTS-compatible server/dispatcher: the most work.
@@ -895,10 +895,10 @@ the English text, a `label##id` keeps its id, unknown text passes through.
 New UI text needs a line in the Russian table there. MSVC compiles with
 `/utf-8` so the Russian literals stay UTF-8.
 
-Since 2026-12-03 the tables live in the library `openrts_text`
+Since 2026-12-03 the tables live in the library `undorts_text`
 (`ui/src/text*.cpp`, no ImGui) and the logs follow the language too:
 the server's log and answers (`text_server.cpp`, `text_console.cpp`) and
-the game's log, its console (Ctrl+F2) and `openrts.log` (`text_log_*.cpp`).
+the game's log, its console (Ctrl+F2) and `undorts.log` (`text_log_*.cpp`).
 A log line is `trf("English format", ...)`; its Russian keeps the format's
 `%` conversions in their order. `tests/ui_text_test.cpp` reads every
 `tr`/`trf` key in `server/src`, `viewer/src`, `renderer/src`, `audio/src`

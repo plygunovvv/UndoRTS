@@ -26,18 +26,18 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/audio/interior_acoustics.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/dllhost/protocol.hpp>
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/simulation/car_components.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/renderer/model_renderer.hpp>
+#include <undorts/audio/interior_acoustics.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/dllhost/protocol.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/simulation/car_components.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/renderer/model_renderer.hpp>
 
 #include "cab_screens.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The cab shape's surfaces: the nearest distance level's triangles in shape
 // coordinates, sorted into 0.25 m columns. `skip` marks nodes left out (open
@@ -154,7 +154,7 @@ public:
     // DTM (the brake pipe), DTC1 and DTC2 (the brake cylinders: the higher of
     // the train brake's and the independent brake's), DGR (the main
     // reservoir) and DURA (the equalising reservoir, the УР the driver's
-    // valve holds, openRTS's or the DLL's taken; testers 2026-11-20: it
+    // valve holds, UndoRTS's or the DLL's taken; testers 2026-11-20: it
     // was the DLL's own and went apart from the others): with them those
     // needles show the model's air, not what the DLL draws of its own (its
     // needles lag and run ahead of F5's air; testers 2026-11-17). Other
@@ -294,14 +294,14 @@ public:
     };
     [[nodiscard]] std::optional<Picked> pick(const glm::vec3& origin, const glm::vec3& direction, float reach) const;
     // The door (a node of its own) the ray meets before any other surface,
-    // within `reach`, as it is drawn now (openRTS: a click opens or shuts
+    // within `reach`, as it is drawn now (UndoRTS: a click opens or shuts
     // it; RTS works doors with Enter only).
     struct DoorPicked {
         std::size_t door{}; // in description().doors
         float distance{};
     };
     [[nodiscard]] std::optional<DoorPicked> pick_door(const glm::vec3& origin, const glm::vec3& direction, float reach) const;
-    // OPENRTS_DOOR_PICK: from `eye` (the chair's seat and 0.75 m) at the middle of each door's own
+    // UNDORTS_DOOR_PICK: from `eye` (the chair's seat and 0.75 m) at the middle of each door's own
     // surfaces as drawn now, what pick_door() finds (a line a door).
     [[nodiscard]] std::string door_pick_report(const glm::vec3& eye) const;
 
@@ -430,4 +430,4 @@ private:
     mutable std::vector<std::uint8_t> doors_locked_;      // the same for the cab's doors
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

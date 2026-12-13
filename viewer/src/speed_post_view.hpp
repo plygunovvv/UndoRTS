@@ -1,7 +1,7 @@
 #pragma once
 
 // The numbers on the route's speed posts and kilometre posts, as MSTS and
-// RTS write them (testers: openRTS drew the kilometre posts blank). A
+// RTS write them (testers: UndoRTS drew the kilometre posts blank). A
 // Speedpost of the world file names its digit texture (Speed_Digit_Tex,
 // 0-9 in a 4 x 4 grid), its plates (Speed_Sign_Shape: x y z in the shape
 // and the plate's turn about Y) and the digits' size (Speed_Text_Size:
@@ -27,15 +27,15 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/renderer/route_streamer.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/renderer/route_streamer.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 class TrackNetwork;
 }
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct PostDigitVertex {
     glm::vec3 position{}; // scene
@@ -83,4 +83,4 @@ private:
     std::map<Key, Post> posts_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

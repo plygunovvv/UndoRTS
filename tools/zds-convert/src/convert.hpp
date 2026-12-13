@@ -15,7 +15,7 @@
 #include "steam.hpp"
 #include "textures.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 // An installed RTS route whose sky and weather a converted route may take:
 // it has ENVFILES and an Environment block in its .trk.
@@ -25,12 +25,12 @@ struct EnvironmentSource {
 };
 [[nodiscard]] std::vector<EnvironmentSource> environment_routes(const std::filesystem::path& rts_root);
 
-// The openRTS mod converted routes go to: <RTS>/MODS_OPENRTS/zds_routes,
-// listed in <RTS>/openrts.ini's [Mods] (core/installation.cpp mounts it, the
+// The UndoRTS mod converted routes go to: <RTS>/MODS_UNDORTS/zds_routes,
+// listed in <RTS>/undorts.ini's [Mods] (core/installation.cpp mounts it, the
 // menu lists its routes). RTS itself does not see it.
 inline constexpr const char* mod_name = "zds_routes";
 [[nodiscard]] std::filesystem::path mod_routes_folder(const std::filesystem::path& rts_root);
-// Adds the mod to openrts.ini once (the file made when there is none).
+// Adds the mod to undorts.ini once (the file made when there is none).
 [[nodiscard]] bool register_mod(const std::filesystem::path& rts_root, std::string& error);
 
 // What is in a route's folder already: nothing, a route the converter made
@@ -72,9 +72,9 @@ struct ConvertRequest {
     // RTS's dynamic track along the track database as well (a check of it;
     // without the scenery it is the only track drawn).
     bool dynamic_track = false;
-    // The textures for openRTS (BC1 / BC7) or for RTS too (DXT1 / RGBA).
-    TextureTarget textures = TextureTarget::openrts;
-    // For openRTS: the game's library from ZDS_General beside the route
+    // The textures for UndoRTS (BC1 / BC7) or for RTS too (DXT1 / RGBA).
+    TextureTarget textures = TextureTarget::undorts;
+    // For UndoRTS: the game's library from ZDS_General beside the route
     // (converted first when it is not there or is of another ZDS build),
     // the route mounting it; else (and for RTS, which cannot mount) the
     // route takes the library's models and images it uses into its own.
@@ -122,4 +122,4 @@ struct ConvertResult {
 
 [[nodiscard]] ConvertResult convert(const ConvertRequest& request);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

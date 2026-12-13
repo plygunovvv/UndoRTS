@@ -3,7 +3,7 @@
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <openrts/renderer/frustum.hpp>
+#include <undorts/renderer/frustum.hpp>
 
 namespace {
 
@@ -19,7 +19,7 @@ void check(const bool condition, const char* what) {
 } // namespace
 
 int main() {
-    using openrts::renderer::Frustum;
+    using undorts::renderer::Frustum;
 
     // Same conventions as the viewer: mirrored X, right-handed look-at, depth 0..1.
     const auto mirror = glm::scale(glm::mat4{1.0f}, glm::vec3{-1.0f, 1.0f, 1.0f});

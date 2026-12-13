@@ -8,8 +8,8 @@
 #include <string>
 #include <vector>
 
-#include <openrts/renderer/snow_wind.hpp>
-#include <openrts/renderer/weather_particles.hpp>
+#include <undorts/renderer/snow_wind.hpp>
+#include <undorts/renderer/weather_particles.hpp>
 
 namespace {
 
@@ -25,7 +25,7 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    using namespace openrts::renderer;
+    using namespace undorts::renderer;
 
     // The wind near the ground: none at it, about half at half a metre, the
     // whole at 10 m, rising all the way, at most 1.15.

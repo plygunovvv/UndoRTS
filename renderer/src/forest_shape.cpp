@@ -7,13 +7,13 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/formats/route_world.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/formats/route_world.hpp>
 
 #include "forest_clearance_internal.hpp"
 #include "terrain_heights.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 std::optional<core::VirtualPath> forest_shape_path(const core::VirtualPath& world_file, const std::uint32_t uid) {
     const auto stem = world_file.with_extension("");
@@ -83,7 +83,7 @@ ForestShape build_forest_shape(const core::Vfs& vfs, const core::VirtualPath& pa
     const auto& q = object->rotation;
     const glm::quat rotation{q[3], -q[0], -q[1], -q[2]}; // as placement_transform
     TerrainHeights terrain(vfs, route.resolve(std::string_view("TILES")).value_or(route));
-    // openRTS's clearance (forest_clearance.hpp): a tree whose crown would
+    // UndoRTS's clearance (forest_clearance.hpp): a tree whose crown would
     // come nearer than the distance to a track's or road's edge is left out;
     // the others stand where RTS puts them (the pattern goes on unchanged).
     const auto clearance = forest_clearance_use();
@@ -193,4 +193,4 @@ ForestShape build_forest_shape(const core::Vfs& vfs, const core::VirtualPath& pa
     return result;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

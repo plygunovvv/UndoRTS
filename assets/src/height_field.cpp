@@ -1,12 +1,12 @@
-#include <openrts/assets/height_field.hpp>
+#include <undorts/assets/height_field.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <string>
 
-#include <openrts/assets/container.hpp>
+#include <undorts/assets/container.hpp>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
@@ -39,7 +39,7 @@ namespace {
     if (!neighbour) return std::nullopt;
     if (neighbour->cells == grid->cells && neighbour->spacing == grid->spacing)
         return neighbour->heights[static_cast<std::size_t>(r * samples + c)];
-    // A neighbour of another grid (MSTS's beside openRTS's): its own
+    // A neighbour of another grid (MSTS's beside UndoRTS's): its own
     // triangles' height at the same place.
     const double half = static_cast<double>(grid->cells) * grid->spacing * 0.5;
     return field.height(x, z, static_cast<double>(c) * grid->spacing - half, half - static_cast<double>(r) * grid->spacing);
@@ -324,4 +324,4 @@ TerrainTile terrain_tile_from_msts(const HeightField& msts_field, const formats:
     return own;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

@@ -1,6 +1,6 @@
--- openRTS's stock rules: the draft gear behind the СА-3 coupler (the pack
--- openrts-stock, docs/scripting.md "Stock rules"; docs/train.md
--- "Couplers"). It counts only under openRTS's couplers (the Train
+-- UndoRTS's stock rules: the draft gear behind the СА-3 coupler (the pack
+-- undorts-stock, docs/scripting.md "Stock rules"; docs/train.md
+-- "Couplers"). It counts only under UndoRTS's couplers (the Train
 -- window's setting); RTS's spring from the files stays otherwise.
 --
 -- Testers (2026-12-10): one СА-3 with the Ш-1-ТМ for every freight car

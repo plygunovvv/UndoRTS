@@ -1,8 +1,8 @@
-// openRTS's materials of a model (PBR stage 4, docs/pbr-materials.md): the
+// UndoRTS's materials of a model (PBR stage 4, docs/pbr-materials.md): the
 // layers over RTS's, their maps repacked for the GPU, MikkTSpace tangents.
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/renderer/model_assets.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/renderer/model_assets.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -13,13 +13,13 @@
 #include <set>
 
 #include <mikktspace.h>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/png_file.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/renderer/pbr.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/png_file.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/renderer/pbr.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 core::VirtualPath shape_material_path(const core::VirtualPath& shape) {
     return core::VirtualPath::parse(formats::shape_material_name(shape.str())).value_or(shape);
@@ -178,7 +178,7 @@ std::optional<Rgba> decode_map(const core::Vfs& vfs, const core::VirtualPath& fi
         error = file.str() + ": not found";
         return std::nullopt;
     }
-    // Through openRTS's textures (a built route keeps only `<file>.orc`).
+    // Through UndoRTS's textures (a built route keeps only `<file>.orc`).
     if (extension == ".png" || extension == ".ace" || extension == ".jpg" || extension == ".jpeg" || extension == ".tga" || extension == ".bmp") {
         auto ace = assets::load_texture_image(vfs, file);
         if (!ace.ok()) {
@@ -235,7 +235,7 @@ std::shared_ptr<const formats::AceDecodeResult> build_map(const core::Vfs& vfs, 
         }
         return decode_map(vfs, *file, error);
     };
-    // An ACE of blocks (openRTS's: openrts-ace to-ace --format bc7 / bc5 /
+    // An ACE of blocks (UndoRTS's: undorts-ace to-ace --format bc7 / bc5 /
     // bc4) of a format the map can be sampled from as it is goes to the GPU
     // as it is: neither decoded nor compressed again at each start (since
     // 2026-11-26 every map that needs no change; the snow's before).
@@ -259,7 +259,7 @@ std::shared_ptr<const formats::AceDecodeResult> build_map(const core::Vfs& vfs, 
     }
     case MaterialMapKind::snow: {
         // As painted: the snow's colour and where it lies (alpha). An ACE of
-        // blocks (an openRTS BC7 one: openrts-ace to-ace --format bc7) goes
+        // blocks (an UndoRTS BC7 one: undorts-ace to-ace --format bc7) goes
         // to the GPU as it is, not compressed again at each start.
         if (auto ready = prebuilt(*m.snow, {})) return ready;
         auto image = one(*m.snow);
@@ -548,7 +548,7 @@ void load_model_materials(const core::Vfs& vfs, StreamedModelAsset& asset, Textu
         // MATERIALS by the texture's name (its train folder: the one in
         // TRAINS/TRAINSET, else its own), under the one beside it. Not for
         // a season's own image (WINTER\, SNOW\...: the snow on it), which
-        // keeps its look: until 2026-11-26 the PBR rails (openrts-rails)
+        // keeps its look: until 2026-11-26 the PBR rails (undorts-rails)
         // put the summer's rails over the winter's snow.
         if (!variant || folder_name == "night") {
             std::string train = std::string(base_folder.filename());
@@ -733,4 +733,4 @@ TerrainMaterialAsset load_terrain_material(const core::Vfs& vfs, const core::Vir
     return out;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

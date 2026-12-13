@@ -1,4 +1,4 @@
-#include <openrts/project/build.hpp>
+#include <undorts/project/build.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -9,20 +9,20 @@
 #include <sstream>
 #include <thread>
 
-#include <openrts/assets/world_scene.hpp>
-#include <openrts/scene/components.hpp>
-#include <openrts/scene/scene_file.hpp>
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/gltf_import.hpp>
-#include <openrts/assets/msts_shape_import.hpp>
-#include <openrts/assets/terrain_tile.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/core/zip_archive.hpp>
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/formats/shape_file.hpp>
+#include <undorts/assets/world_scene.hpp>
+#include <undorts/scene/components.hpp>
+#include <undorts/scene/scene_file.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/gltf_import.hpp>
+#include <undorts/assets/msts_shape_import.hpp>
+#include <undorts/assets/terrain_tile.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/core/zip_archive.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/formats/shape_file.hpp>
 
-namespace openrts::project {
+namespace undorts::project {
 
 namespace fs = std::filesystem;
 namespace json5 = core::json5;
@@ -92,7 +92,7 @@ Database load_database(const fs::path& file) {
     const auto parsed = json5::parse(*text);
     if (!parsed.ok() || !parsed.value->is_object()) return db;
     const auto& v = *parsed.value;
-    if (const auto* f = v.find("format"); !f || f->string != "openrts-build-db/1") return db;
+    if (const auto* f = v.find("format"); !f || f->string != "undorts-build-db/1") return db;
     if (const auto* o = v.find("output")) db.output = o->string;
     if (const auto* b = v.find("build")) db.build = static_cast<std::uint32_t>(b->number);
     if (const auto* files = v.find("files"); files && files->is_array()) {
@@ -115,7 +115,7 @@ Database load_database(const fs::path& file) {
 
 std::string database_text(const Database& db) {
     std::ostringstream out;
-    out << "// openRTS's build database (docs/editor.md, 2.3): may be deleted.\n{\n  format: \"openrts-build-db/1\",\n";
+    out << "// UndoRTS's build database (docs/editor.md, 2.3): may be deleted.\n{\n  format: \"undorts-build-db/1\",\n";
     out << "  output: " << json5::quote(db.output) << ",\n  build: " << db.build << ",\n  files: [\n";
     for (const auto& [source, e] : db.entries) {
         out << "    { source: " << json5::quote(source) << ", key: \"" << hex(e.key) << "\", outputs: [";
@@ -282,7 +282,7 @@ bool write_file_atomically(const fs::path& file, const std::string_view bytes) {
 
 std::string manifest_bytes(const RouteManifest& m) {
     std::ostringstream out;
-    out << "{ format: \"openrts-route/1\", id: " << json5::quote(m.id) << ", name: " << json5::quote(m.name)
+    out << "{ format: \"undorts-route/1\", id: " << json5::quote(m.id) << ", name: " << json5::quote(m.name)
         << ", version: " << json5::quote(m.version) << ", build: " << m.build << ", hash: \"" << hex(m.hash) << "\", start_tile: ["
         << m.start_tile_x << ", " << m.start_tile_z << "], tiles: [";
     for (std::size_t i = 0; i < m.tiles.size(); ++i) out << (i ? ", " : "") << "[" << m.tiles[i].first << ", " << m.tiles[i].second << "]";
@@ -355,7 +355,7 @@ BuildReport build_project(const Project& project, const BuildOptions& options) {
         return report;
     }
     if (options.output.empty() && project.output.empty()) {
-        // ROUTES_OPENRTS/<id> shows as ROUTES/<id>: not over an RTS route.
+        // ROUTES_UNDORTS/<id> shows as ROUTES/<id>: not over an RTS route.
         if (fs::exists(options.installation / "ROUTES" / from_utf8(project.id), ec)) {
             report.error = "ROUTES/" + project.id + " is an installed route: give the project another id";
             return report;
@@ -822,4 +822,4 @@ bool pack_built_route(const fs::path& built, std::string& error) {
     return true;
 }
 
-} // namespace openrts::project
+} // namespace undorts::project

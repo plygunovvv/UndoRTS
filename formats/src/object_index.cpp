@@ -1,4 +1,4 @@
-#include <openrts/formats/object_index.hpp>
+#include <undorts/formats/object_index.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -6,7 +6,7 @@
 
 #include "text_tree.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::TextNode;
@@ -232,4 +232,4 @@ RouteRetarders load_route_retarders(const core::Vfs& vfs, const core::VirtualPat
     return out;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

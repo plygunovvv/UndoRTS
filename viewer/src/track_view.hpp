@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -11,15 +11,15 @@
 #include <glm/vec3.hpp>
 #include <webgpu/webgpu.h>
 
-#include <openrts/formats/route_world.hpp>
-#include <openrts/renderer/debug_lines.hpp>
-#include <openrts/renderer/route_streamer.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/track_traveller.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/renderer/debug_lines.hpp>
+#include <undorts/renderer/route_streamer.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/track_traveller.hpp>
 
 #include "viewer_scene.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The route's track network in the viewer: drawn as lines over the rails,
 // junctions thrown by key, and switch shapes animated from their junction
@@ -65,5 +65,5 @@ private:
     std::map<std::uint32_t, std::pair<std::uint32_t, double>> item_places_; // TDB item -> vector node, offset
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

@@ -11,18 +11,18 @@
 #include <glm/mat4x4.hpp>
 
 #include <imgui.h>
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 
-#include <openrts/renderer/cargo_shape.hpp>
-#include <openrts/renderer/model_assets.hpp>
+#include <undorts/renderer/cargo_shape.hpp>
+#include <undorts/renderer/model_assets.hpp>
 
 #include "train_view.hpp"
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -235,7 +235,7 @@ CargoView::CargoView(std::shared_ptr<const core::Vfs> vfs, core::VirtualPath rou
     : vfs_(vfs), route_(route), catalog_(vfs, route), bank_(vfs) {
     std::size_t own = 0;
     for (const auto& kind : catalog_.kinds.all()) own += kind.own ? 1 : 0;
-    std::cout << trf("cargo: %zu kinds (%zu openRTS's), %zu wagon types, %zu cargo objects", catalog_.kinds.all().size(), own,
+    std::cout << trf("cargo: %zu kinds (%zu UndoRTS's), %zu wagon types, %zu cargo objects", catalog_.kinds.all().size(), own,
                      catalog_.descriptions.wagons.size(), catalog_.objects.size())
               << std::endl;
 }
@@ -499,8 +499,8 @@ void CargoView::update(float elapsed, const std::vector<renderer::StreamedInstan
                 }
             }
         }
-        // OPENRTS_CARGO_DEBUG_SPEED (automated runs): the pickups' pace scaled.
-        static const float pace = std::getenv("OPENRTS_CARGO_DEBUG_SPEED") ? static_cast<float>(std::atof(std::getenv("OPENRTS_CARGO_DEBUG_SPEED"))) : 1.0f;
+        // UNDORTS_CARGO_DEBUG_SPEED (automated runs): the pickups' pace scaled.
+        static const float pace = std::getenv("UNDORTS_CARGO_DEBUG_SPEED") ? static_cast<float>(std::atof(std::getenv("UNDORTS_CARGO_DEBUG_SPEED"))) : 1.0f;
         const auto step = pickup.step(elapsed * pace, seen);
         if (step.car >= 0) {
             const auto& car = cars[static_cast<std::size_t>(step.car)];
@@ -547,8 +547,8 @@ void CargoView::update(float elapsed, const std::vector<renderer::StreamedInstan
             const bool working = step.volume != 0.0f;
             sound_step(pickup_sounds(pickup.description().type, pickup.cargo(), engine), working);
         }
-        // OPENRTS_CARGO_DEBUG: what a pickup switched on sees, each second.
-        static const bool debug = std::getenv("OPENRTS_CARGO_DEBUG") != nullptr;
+        // UNDORTS_CARGO_DEBUG: what a pickup switched on sees, each second.
+        static const bool debug = std::getenv("UNDORTS_CARGO_DEBUG") != nullptr;
         if (debug && since_scan_ == 0.0f) {
             std::cout << "cargo debug: pickup " << std::get<2>(key) << " state " << static_cast<int>(pickup.state()) << ", " << cars.size()
                       << " cars, step car " << step.car << " volume " << step.volume << std::endl;
@@ -786,9 +786,9 @@ std::optional<std::vector<renderer::NodeAdjustment>> CargoView::adjustments(cons
 std::optional<float> CargoView::pick(const glm::vec3& eye, const glm::mat4& view_projection, glm::vec2 aim) {
     picked_.reset();
     std::optional<float> best;
-    // OPENRTS_CARGO_DEBUG (automated runs): the screen's middle, not the
+    // UNDORTS_CARGO_DEBUG (automated runs): the screen's middle, not the
     // cursor wherever it was left.
-    if (std::getenv("OPENRTS_CARGO_DEBUG")) aim = glm::vec2{0.0f};
+    if (std::getenv("UNDORTS_CARGO_DEBUG")) aim = glm::vec2{0.0f};
     for (const auto& [key, place] : pickups_) {
         if (!place.seen) continue;
         std::vector<glm::vec3> spots{glm::vec3{place.transform[3]}};
@@ -801,7 +801,7 @@ std::optional<float> CargoView::pick(const glm::vec3& eye, const glm::mat4& view
                 const glm::vec4 clip = view_projection * glm::vec4{at, 1.0f};
                 if (!(clip.w > 0.0f && std::abs(clip.x) <= clip.w && std::abs(clip.y) <= clip.w)) continue;
                 const float score = glm::distance(glm::vec2{clip.x, clip.y} / clip.w, aim) + 0.01f * d;
-                static const bool debug = std::getenv("OPENRTS_CARGO_DEBUG") != nullptr;
+                static const bool debug = std::getenv("UNDORTS_CARGO_DEBUG") != nullptr;
                 if (debug) std::cout << "cargo debug: pick " << std::get<2>(key) << " lift " << lift << " distance " << d << " score " << score << std::endl;
                 if (!best || score < *best) {
                     best = score;
@@ -820,8 +820,8 @@ void CargoView::use(bool unload, TrainView& trains) {
     auto& place = found->second;
     auto& pickup = *place.pickup;
     const char* said = pickup.toggle(unload);
-    // OPENRTS_CARGO_DEBUG=active (automated runs): one Num3 switches it on.
-    if (const char* debug = std::getenv("OPENRTS_CARGO_DEBUG"); debug && (std::string_view(debug) == "active" || std::string_view(debug) == "load")
+    // UNDORTS_CARGO_DEBUG=active (automated runs): one Num3 switches it on.
+    if (const char* debug = std::getenv("UNDORTS_CARGO_DEBUG"); debug && (std::string_view(debug) == "active" || std::string_view(debug) == "load")
                                                                   && pickup.state() == simulation::PickupState::ready)
         said = pickup.toggle(false);
     place.window_shown = false;
@@ -1068,11 +1068,11 @@ void CargoView::draw_ui(TrainView& trains) {
     }
     ImGui::PushTextWrapPos(ui::wrap_pos_here());
     const auto all = offers(place);
-    // OPENRTS_CARGO_DEBUG=load (automated runs): the first offer loaded at once.
-    // (OPENRTS_CARGO_DEBUG_DELAY: that many seconds after the window opened.)
+    // UNDORTS_CARGO_DEBUG=load (automated runs): the first offer loaded at once.
+    // (UNDORTS_CARGO_DEBUG_DELAY: that many seconds after the window opened.)
     if (w.opened < 0.0) w.opened = ImGui::GetTime();
-    const char* delay = std::getenv("OPENRTS_CARGO_DEBUG_DELAY");
-    if (const char* debug = std::getenv("OPENRTS_CARGO_DEBUG"); debug && std::string_view(debug) == "load" && w.item < 0 && !all.empty()
+    const char* delay = std::getenv("UNDORTS_CARGO_DEBUG_DELAY");
+    if (const char* debug = std::getenv("UNDORTS_CARGO_DEBUG"); debug && std::string_view(debug) == "load" && w.item < 0 && !all.empty()
         && ImGui::GetTime() - w.opened >= (delay ? std::atof(delay) : 0.0)) {
         w.item = 0;
         w.weight_t = all.front().mass * 0.001f;
@@ -1198,4 +1198,4 @@ void CargoView::draw_ui(TrainView& trains) {
     if (!open) close_window();
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

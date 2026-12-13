@@ -8,7 +8,7 @@
 #include <functional>
 #include <utility>
 
-#include <openrts/core/zip_archive.hpp>
+#include <undorts/core/zip_archive.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -22,7 +22,7 @@
 #include <winhttp.h>
 #endif
 
-namespace openrts::update {
+namespace undorts::update {
 namespace {
 
 namespace fs = std::filesystem;
@@ -457,7 +457,7 @@ std::vector<VersionChanges> changes_between(const std::vector<VersionChanges>& a
 }
 
 std::string changelog_url(const std::string_view tag) {
-    return "https://raw.githubusercontent.com/SmileDoge/openRTS/" + std::string(tag) + "/CHANGELOG.md";
+    return "https://raw.githubusercontent.com/noudoski-debug/UndoRTS/" + std::string(tag) + "/CHANGELOG.md";
 }
 
 std::optional<Release> parse_release(const std::string_view json, std::string& error) {
@@ -531,7 +531,7 @@ bool install_archive(const fs::path& archive, const fs::path& folder, const fs::
             error = "a path outside the folder in the archive: " + entry.name;
             return false;
         }
-        if (lower(std::string(name)) == "openrts_game.exe") has_menu = true;
+        if (lower(std::string(name)) == "undorts_game.exe") has_menu = true;
         Item item;
         item.entry = &entry;
         item.target = folder / from_utf8(name);
@@ -539,7 +539,7 @@ bool install_archive(const fs::path& archive, const fs::path& folder, const fs::
         items.push_back(std::move(item));
     }
     if (!has_menu) {
-        error = "not an openRTS archive (no openrts_game.exe)";
+        error = "not an UndoRTS archive (no undorts_game.exe)";
         return false;
     }
 
@@ -640,11 +640,11 @@ void remove_old_files(const fs::path& old_list) {
 }
 
 bool folder_writable(const fs::path& folder) {
-    const auto probe = folder / ".openrts_write_test";
+    const auto probe = folder / ".undorts_write_test";
     {
         std::ofstream out(probe, std::ios::binary | std::ios::trunc);
         if (!out) return false;
-        out << "openRTS";
+        out << "UndoRTS";
         if (!out) return false;
     }
     std::error_code error;
@@ -691,8 +691,8 @@ std::optional<Release> release_from_page(const std::string_view html, std::strin
         error = "no release tag on the page";
         return std::nullopt;
     }
-    constexpr std::string_view base = "https://github.com/SmileDoge/openRTS/releases";
-    release.title = "openRTS " + release.tag;
+    constexpr std::string_view base = "https://github.com/noudoski-debug/UndoRTS/releases";
+    release.title = "UndoRTS " + release.tag;
     release.page = std::string(base) + "/tag/" + release.tag;
     release.archive_name = std::string(archive_prefix) + "-" + release.tag + ".zip";
     release.archive_url = std::string(base) + "/download/" + release.tag + "/" + release.archive_name;
@@ -764,9 +764,9 @@ bool get(const std::string& url, const std::function<bool(const char*, std::size
     if (parts.lpszExtraInfo) path.append(parts.lpszExtraInfo, parts.dwExtraInfoLength);
 
     // The system's proxy (Windows 8.1 on), else the older default.
-    Internet session(WinHttpOpen(L"openRTS-updater", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
+    Internet session(WinHttpOpen(L"UndoRTS-updater", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!session.handle)
-        session.handle = WinHttpOpen(L"openRTS-updater", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+        session.handle = WinHttpOpen(L"UndoRTS-updater", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session.handle) {
         error = winhttp_message(GetLastError());
         return false;
@@ -1046,4 +1046,4 @@ void Updater::install(fs::path folder, fs::path work, fs::path old_list) {
     });
 }
 
-} // namespace openrts::update
+} // namespace undorts::update

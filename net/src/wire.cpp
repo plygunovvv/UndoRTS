@@ -1,9 +1,9 @@
-#include <openrts/net/wire.hpp>
+#include <undorts/net/wire.hpp>
 
 #include <bit>
 #include <cstring>
 
-namespace openrts::net {
+namespace undorts::net {
 
 namespace {
 
@@ -244,4 +244,4 @@ std::u16string from_utf8(const std::string_view text) {
     return out;
 }
 
-} // namespace openrts::net
+} // namespace undorts::net

@@ -8,13 +8,13 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <openrts/renderer/moving_cars.hpp>
+#include <undorts/renderer/moving_cars.hpp>
 
 namespace {
 
-using openrts::renderer::MovingBox;
-using openrts::renderer::MovingCar;
-using openrts::renderer::MovingCars;
+using undorts::renderer::MovingBox;
+using undorts::renderer::MovingCar;
+using undorts::renderer::MovingCars;
 
 int failures = 0;
 

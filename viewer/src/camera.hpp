@@ -5,7 +5,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // How far the world's objects are drawn, m (the graphics settings' "World
 // draw distance", 500 .. 4000; RTS's 1800 by default). Read each frame; the
@@ -77,4 +77,4 @@ struct ViewerCamera {
     void move(const FlyMovement& movement, float seconds);
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

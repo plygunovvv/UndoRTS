@@ -2,7 +2,7 @@
 
 Состояние: прототип (2026-11-24), в игру не встроен.
 
-`tools/xr-probe` (`openrts-xr-probe.exe`, Windows): сцена, нарисованная
+`tools/xr-probe` (`undorts-xr-probe.exe`, Windows): сцена, нарисованная
 wgpu тем же способом создания устройства, что и в игре, показывается в
 шлеме через OpenXR.
 - Связка OpenXR с D3D11 (её поддерживают рантаймы Meta / Oculus и
@@ -25,12 +25,12 @@ OpenXR»). Другой на один запуск (загрузчик игно�
 процессе с правами администратора):
 
     set XR_RUNTIME_JSON=C:\Program Files\Oculus\Support\oculus-runtime\oculus_openxr_64.json
-    openrts-xr-probe.exe [--seconds N]
+    undorts-xr-probe.exe [--seconds N]
 
 ## Общая текстура (2026-11-24)
 
 Со своей сборкой wgpu-native (`third_party/wgpu-native`, CMake
-`OPENRTS_XR_WGPU_ROOT`): wgpu рисует в текстуру D3D11, общую с его
+`UNDORTS_XR_WGPU_ROOT`): wgpu рисует в текстуру D3D11, общую с его
 устройством Vulkan по NT-хэндлу (`wgpuDeviceImportD3D11SharedTexture`);
 когда видеокарта дорисовала (процессор ждёт), D3D11 копирует её в
 изображение swapchain на видеокарте. Через Steam Link: 1,4 мс на кадр для
@@ -38,7 +38,7 @@ OpenXR»). Другой на один запуск (загрузчик игно�
 
 ## В кабине (2026-11-24)
 
-`openrts_viewer --vr` (сборка с `OPENRTS_WGPU_ROOT` = пакет своей
+`undorts_viewer --vr` (сборка с `UNDORTS_WGPU_ROOT` = пакет своей
 wgpu-native; включается Vulkan): каждый глаз рисует рендер игры в свои
 цели и общую текстуру, поза головы накладывается на камеру места
 машиниста (мышь тоже крутит). На мониторе левый глаз и панели. Кивки и
@@ -48,8 +48,8 @@ wgpu-native; включается Vulkan): каждый глаз рисует р
 
 ## Без шлема: `--vr-fake` (2026-12-01)
 
-`openrts_viewer --vr-fake [ШxВ]` проводит весь путь VR игры через
-собственный «шлем» openRTS, без рантайма OpenXR: два глаза `ШxВ` (по
+`undorts_viewer --vr-fake [ШxВ]` проводит весь путь VR игры через
+собственный «шлем» UndoRTS, без рантайма OpenXR: два глаза `ШxВ` (по
 умолчанию рекомендованные Quest 3 2064 x 2208, умноженные на
 `--vr-scale`) с полями зрения Quest 3, голова неподвижна, первые 3 кадра
 не рисуются (рантайм ещё не показывает игру, как Virtual Desktop на
@@ -63,12 +63,12 @@ wgpu-native; включается Vulkan): каждый глаз рисует р
 ## В выпусках (2026-11-25)
 
 Своя wgpu-native лежит на github.com/SmileDoge/wgpu-native (ветка
-`openrts`: официальная v27.0.4.0 и патч импорта); её собственный GitHub
+`undorts`: официальная v27.0.4.0 и патч импорта); её собственный GitHub
 Actions собирает и выкладывает пакет для Windows x86_64 (тег
 `v27.0.4.0-openrts.4`). CI openRTS берёт этот выпуск вместо официального,
 поэтому в каждой сборке (ночной и версиях) есть VR и DLSS
 (docs/ru/experimental-effects.md); загрузчик OpenXR и DLL Streamline идут
-в архиве. Локально: `-DOPENRTS_WGPU_ROOT=<пакет своей wgpu-native>`,
+в архиве. Локально: `-DUNDORTS_WGPU_ROOT=<пакет своей wgpu-native>`,
 отдельная папка сборки не нужна.
 
 ## Дальше

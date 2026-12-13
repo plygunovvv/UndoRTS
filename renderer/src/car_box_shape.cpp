@@ -1,6 +1,6 @@
 #include "car_box_shape.hpp"
 
-#include <openrts/renderer/car_box_shape.hpp>
+#include <undorts/renderer/car_box_shape.hpp>
 
 #include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
@@ -10,7 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 namespace {
 
@@ -25,7 +25,7 @@ constexpr std::uint8_t alpha = 210;
 
 std::string car_box_path(const float width, const float height, const float length) {
     char name[128];
-    std::snprintf(name, sizeof(name), "TRAINS/TRAINSET/openrts-car-box@%.2fx%.2fx%.2f.carbox", width, height, length);
+    std::snprintf(name, sizeof(name), "TRAINS/TRAINSET/undorts-car-box@%.2fx%.2fx%.2f.carbox", width, height, length);
     return name;
 }
 
@@ -83,7 +83,7 @@ CarBoxShape build_car_box_shape(const core::VirtualPath& path) {
     identity.name = "CARBOX";
     model.matrices.push_back(identity);
     model.hierarchy.push_back(-1);
-    model.images.emplace_back("openrts-car-box");
+    model.images.emplace_back("undorts-car-box");
     model.filter_names.emplace_back("MipLinear");
     model.textures.push_back({.image_index = 0, .filter_mode_index = 0, .mipmap_lod_bias = 0.0f});
     // Blended, no depth written: what is behind it stays seen through it.
@@ -109,4 +109,4 @@ CarBoxShape build_car_box_shape(const core::VirtualPath& path) {
     return result;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

@@ -27,7 +27,7 @@ struct Frame {
     view_projection_eye: mat4x4<f32>,
 };
 
-// openRTS: raindrops on the cab's glass (ModelRainGlass). The blended
+// UndoRTS: raindrops on the cab's glass (ModelRainGlass). The blended
 // surfaces at the room box's walls facing out; the drops in cells of 6 to 27 mm
 // on the glass's plane, as many as the time since it was wiped and the
 // rain give, each cell's drop drawn anew by the wipe's time; on the move
@@ -341,7 +341,7 @@ struct Draw {
     matrix_index: i32,
     lod_bias: f32,
     surface: vec4<f32>, // roughness, metallic, a dielectric's F0, specular factor (SurfaceMaterial)
-    base_color: vec4<f32>, // openRTS's material: the base colour's factor (linear)
+    base_color: vec4<f32>, // UndoRTS's material: the base colour's factor (linear)
     emissive: vec4<f32>,   // rgb the emission (linear), w 1: an emissive map
     maps: vec4<f32>,       // x the occlusion map's strength, y the normal map's, z 1: an ORM map, w 1: a normal map
     height: vec4<f32>,     // x the height map's depth (m), y 1: a height map, z the map's level the surface lies at
@@ -478,7 +478,7 @@ fn coverage_alpha(alpha: f32, cutoff: f32, width: f32, mip: f32) -> f32 {
 @group(0) @binding(1) var source_sampler: sampler;
 // The model's primitives, by slot; each id says which one it draws.
 @group(0) @binding(2) var<storage, read> draws: array<Draw>;
-// openRTS's material maps (PBR stage 4): occlusion, roughness, metallic
+// UndoRTS's material maps (PBR stage 4): occlusion, roughness, metallic
 // (ORM); the normal map (green up); the emission (gamma 2.2). Without one a
 // 1 x 1 stand-in (white, flat, black), read only where the draw says so.
 @group(0) @binding(3) var orm_texture: texture_2d<f32>;
@@ -486,7 +486,7 @@ fn coverage_alpha(alpha: f32, cutoff: f32, width: f32, mip: f32) -> f32 {
 @group(0) @binding(5) var emissive_texture: texture_2d<f32>;
 // Its height map (white the surface; without one a white stand-in).
 @group(0) @binding(6) var height_texture: texture_2d<f32>;
-// openRTS's snow map (the material's `snow`): the snow's colour, its alpha
+// UndoRTS's snow map (the material's `snow`): the snow's colour, its alpha
 // where it lies; laid over the texture as much as frame.snow_cover says.
 @group(0) @binding(7) var snow_texture: texture_2d<f32>;
 fn with_snow(texel: vec4<f32>, uv: vec2<f32>, uv_dx: vec2<f32>, uv_dy: vec2<f32>) -> vec4<f32> {
@@ -584,7 +584,7 @@ struct VertexOut {
     @location(9) @interpolate(flat) alpha_cut: u32,
 };
 
-// openRTS: does the line from the eye to `world` pass through portal `p`
+// UndoRTS: does the line from the eye to `world` pass through portal `p`
 // (a doorway, ModelPortal) before it gets there?
 fn through_portal(p: mat4x4<f32>, world: vec3<f32>) -> bool {
     let centre = p[0].xyz;
@@ -652,7 +652,7 @@ fn ring_count(ring: u32) -> i32 {
 
 // RTS fog: linear in the eye's depth (clip w: under reversed Z clip z is
 // not a distance, and the fog had stopped), scaled by the fog colour alpha;
-// its colour by direction under openRTS's sky (fog_ring_colour).
+// its colour by direction under UndoRTS's sky (fog_ring_colour).
 fn fog_for(depth: f32, world: vec3<f32>) -> vec4<f32> {
     let fog_start = frame.fog_distance.x;
     let fog_end = frame.fog_distance.y;
@@ -667,14 +667,14 @@ fn fog_for(depth: f32, world: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(colour, frame.fog_colour.w);
 }
 
-// openRTS: a point inside the room the eye is in (the cab, a salon).
+// UndoRTS: a point inside the room the eye is in (the cab, a salon).
 fn in_eye_room(world: vec3<f32>) -> bool {
     if (frame.room_lower.w < 0.5) { return false; }
     let at = (frame.room * vec4<f32>(world, 1.0)).xyz;
     return all(at >= frame.room_lower.xyz) && all(at <= frame.room_upper.xyz);
 }
 
-// openRTS: a lamp outside that room (by more than 0.3 m): without a shadow of
+// UndoRTS: a lamp outside that room (by more than 0.3 m): without a shadow of
 // its own it would light the room through its walls, so a point inside the
 // room takes none of it (a window's light comes in by the shadowed lamps).
 fn lamp_outside_room(light: Light) -> bool {

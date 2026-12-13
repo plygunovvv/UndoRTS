@@ -3,11 +3,11 @@
 #include <filesystem>
 #include <fstream>
 
-#include <openrts/formats/environment.hpp>
+#include <undorts/formats/environment.hpp>
 #include <glm/geometric.hpp>
 
-#include <openrts/renderer/native_sky.hpp>
-#include <openrts/renderer/rts_sky.hpp>
+#include <undorts/renderer/native_sky.hpp>
+#include <undorts/renderer/rts_sky.hpp>
 
 namespace {
 
@@ -95,13 +95,13 @@ world (
 } // namespace
 
 int main() {
-    namespace rts = openrts::renderer::rts;
-    const auto file = std::filesystem::temp_directory_path() / "openrts-sky-test.env";
+    namespace rts = undorts::renderer::rts;
+    const auto file = std::filesystem::temp_directory_path() / "undorts-sky-test.env";
     {
         std::ofstream output(file, std::ios::binary);
         output << environment_text;
     }
-    const auto environment = openrts::formats::load_environment(file);
+    const auto environment = undorts::formats::load_environment(file);
     std::filesystem::remove(file);
 
     check(environment.ok(), "environment parsed");
@@ -171,7 +171,7 @@ int main() {
     // mixed in 0..1 just after the rise, and the physically based path
     // lights by them.
     {
-        openrts::formats::SkySatellite pavlovsk = sun;
+        undorts::formats::SkySatellite pavlovsk = sun;
         pavlovsk.rise_position = 166;
         pavlovsk.rise_time = 6 * 3600 + 27 * 60;
         pavlovsk.set_time = 20 * 3600 + 33 * 60;
@@ -211,29 +211,29 @@ int main() {
     check(near(midnight.layers[0].uv_offset[1], 0.004f), "uv scroll accumulates");
     check(near(midnight.fog_end, 1700.0f), "fog end from visible layers");
 
-    // openRTS's own sky (native_sky.hpp): a blue zenith at noon, the
+    // UndoRTS's own sky (native_sky.hpp): a blue zenith at noon, the
     // horizon under a low sun red, the night dark, the air letting through
     // less of the low sun's blue than of its red.
     {
         const glm::vec3 high_sun = glm::normalize(glm::vec3{0.0f, 0.77f, 0.64f});
-        const auto zenith = openrts::renderer::atmosphere_radiance(300.0f, {0.0f, 1.0f, 0.0f}, high_sun);
+        const auto zenith = undorts::renderer::atmosphere_radiance(300.0f, {0.0f, 1.0f, 0.0f}, high_sun);
         check(zenith.z > zenith.y && zenith.y > zenith.x && zenith.z > 0.1f && zenith.z < 2.0f, "native sky: blue zenith at noon");
         const glm::vec3 low_sun = glm::normalize(glm::vec3{0.0f, 0.05f, 1.0f});
-        const auto towards = openrts::renderer::atmosphere_radiance(300.0f, glm::normalize(glm::vec3{0.0f, 0.03f, 1.0f}), low_sun);
+        const auto towards = undorts::renderer::atmosphere_radiance(300.0f, glm::normalize(glm::vec3{0.0f, 0.03f, 1.0f}), low_sun);
         check(towards.x > towards.z, "native sky: the horizon red under a low sun");
-        const auto dark = openrts::renderer::atmosphere_radiance(300.0f, {0.0f, 1.0f, 0.0f}, glm::normalize(glm::vec3{0.0f, -0.5f, 1.0f}));
+        const auto dark = undorts::renderer::atmosphere_radiance(300.0f, {0.0f, 1.0f, 0.0f}, glm::normalize(glm::vec3{0.0f, -0.5f, 1.0f}));
         check(dark.x + dark.y + dark.z < 0.001f, "native sky: dark at night");
-        const auto through = openrts::renderer::atmosphere_transmittance(300.0f, low_sun);
+        const auto through = undorts::renderer::atmosphere_transmittance(300.0f, low_sun);
         check(through.x > through.z && through.x <= 1.0f && through.z >= 0.0f, "native sky: the low sun reddened");
         // The fog's ring: from the sun's way round to its back, crowded
         // towards the sun; under a low sun its horizon brighter than away.
-        using openrts::renderer::fog_ring_angle;
-        using openrts::renderer::FogRing;
+        using undorts::renderer::fog_ring_angle;
+        using undorts::renderer::FogRing;
         bool rising = fog_ring_angle(0) == 0.0f && near(fog_ring_angle(FogRing::count - 1), 3.14159265f);
         for (std::size_t i = 1; i < FogRing::count; ++i) rising = rising && fog_ring_angle(i) > fog_ring_angle(i - 1);
         check(rising && fog_ring_angle(1) < fog_ring_angle(FogRing::count - 1) - fog_ring_angle(FogRing::count - 2),
               "fog ring: angles crowded towards the sun");
-        const auto behind = openrts::renderer::atmosphere_radiance(300.0f, glm::normalize(glm::vec3{0.0f, 0.03f, -1.0f}), low_sun);
+        const auto behind = undorts::renderer::atmosphere_radiance(300.0f, glm::normalize(glm::vec3{0.0f, 0.03f, -1.0f}), low_sun);
         check(towards.x + towards.y + towards.z > behind.x + behind.y + behind.z, "fog ring: the horizon towards a low sun brighter");
     }
 

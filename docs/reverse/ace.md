@@ -2,7 +2,7 @@
 
 The layout of MSTS / RTS `.ace` textures as RTS's content has them, read by
 `formats/src/ace_file.cpp` and written by `formats/src/ace_writer.cpp`
-(`openrts-ace`, 2026-11-10). Survey: the headers of 6000 `.ace` files of
+(`undorts-ace`, 2026-11-10). Survey: the headers of 6000 `.ace` files of
 this installation (`GLOBAL`, `ROUTES`, `TRAINS`); the layouts checked
 byte by byte on `GLOBAL\TEXTURES\7bridge1.ace`, `7bridge2.ace`,
 `A1t27mTurntable.ace`. CONFIRMED (files) unless said otherwise.
@@ -55,7 +55,7 @@ and 1 x 1 levels are not blocks: they are rows as in a structured file
 mask 14 and 4. With a mask channel the three-colour blocks' fourth entry is
 transparent (1-bit alpha).
 
-**On the GPU** (openRTS, 2026-11-10): a DXT1 ACE with its own levels
+**On the GPU** (UndoRTS, 2026-11-10): a DXT1 ACE with its own levels
 (square, options 17 / 21) goes to the GPU as BC1, its file's blocks as they
 are, levels down to 4 x 4 (8x less than RGBA8; RTS gives OpenGL its DXT1
 levels the same way, `glCompressedTexImage2D`, `shape-rendering.md`). The GPU's BC1 makes the fourth entry of a three-colour block
@@ -66,7 +66,7 @@ go to the GPU as RGBA8. Other ACEs (83 % of the texels there, uncompressed)
 and devices without BC textures stay RGBA8. Novokuznetsk's "Скорый поезд 77"
 at its start: textures on the GPU 5.6 GB to 3.6 GB.
 
-## openrts-ace
+## undorts-ace
 
 Writes what the table above shows: RGB 0x0E, RGB + mask 0x10, RGBA 0x11
 (the mask from alpha >= 128 and the 8-bit alpha), DXT1 0x12 (a mask channel
@@ -79,9 +79,9 @@ reads back within 0.01 of 255 a channel on average
 (`tests/ace_png_test.cpp`). UNKNOWN: whether RTS reads options 16 (raw
 without a chain); every DXT1 file in the content has one.
 
-## openRTS's block formats (2026-11-17)
+## UndoRTS's block formats (2026-11-17)
 
-Not RTS's: openRTS reads and writes them, RTS cannot open such a file (keep
+Not RTS's: UndoRTS reads and writes them, RTS cannot open such a file (keep
 them out of content meant for RTS). Raw data (options bit 4) like DXT1,
 with new format codes:
 
@@ -118,9 +118,9 @@ with new format codes:
   (raw RGBA ACE) written as BC7: the trains' textures on the GPU 795 MB to
   325 MB, a capture beside them 64.8 dB from the originals.
 
-`openrts-ace to-ace --format bc7|dxt5|dxt3|bc5|bc4` writes them (also
+`undorts-ace to-ace --format bc7|dxt5|dxt3|bc5|bc4` writes them (also
 `bc1`, `bc2`, `bc3` for DXT1 / DXT3 / DXT5; asked in the console: 5-9), and
-says the file is openRTS's only. The encoders: BC7 mode 6 (one RGBA line,
+says the file is UndoRTS's only. The encoders: BC7 mode 6 (one RGBA line,
 16 levels) or mode 5 where a block's alpha varies (colour and alpha on
 lines of their own, the alpha's ends exact, so a cut-out edge stays), BC4
 between the block's least and most in 8 levels, BC1's colour as DXT1's.

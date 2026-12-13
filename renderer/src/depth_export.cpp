@@ -1,11 +1,11 @@
-#include <openrts/renderer/depth_export.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/depth_export.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] WGPUStringView wgsl_name(const char* name) {
@@ -132,5 +132,5 @@ void DepthExport::record(const WGPUCommandEncoder encoder, const WGPUTextureView
     wgpuBindGroupRelease(group);
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

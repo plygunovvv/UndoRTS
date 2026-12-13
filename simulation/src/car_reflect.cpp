@@ -2,14 +2,14 @@
 // "The reflection"; docs/car-architecture.md): one description the files,
 // later the network's replicated fields, the inspector and the Luau handles
 // use. The labels and units are English; each has its Russian
-// (ui/src/text_fields.cpp, checked by openrts.scene).
+// (ui/src/text_fields.cpp, checked by undorts.scene).
 
-#include <openrts/reflect/reflect.hpp>
-#include <openrts/simulation/car_components.hpp>
-#include <openrts/simulation/cargo.hpp>
-#include <openrts/simulation/train_lights.hpp>
+#include <undorts/reflect/reflect.hpp>
+#include <undorts/simulation/car_components.hpp>
+#include <undorts/simulation/cargo.hpp>
+#include <undorts/simulation/train_lights.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 void describe(reflect::Type<CarDoor>& type) {
     type.name("CarDoor");
@@ -78,4 +78,4 @@ void describe(reflect::Type<CarCargo>& type) {
     type.property("mass_limit", &CarCargo::mass_limit, {.label = "Mass limit", .unit = "kg"});
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

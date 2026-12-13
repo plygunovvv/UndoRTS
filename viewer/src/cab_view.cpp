@@ -1,6 +1,6 @@
 #include "cab_view.hpp"
 
-#include <openrts/assets/model_loader.hpp>
+#include <undorts/assets/model_loader.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -14,10 +14,10 @@
 #include <glm/geometric.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <openrts/formats/shape_animation.hpp>
-#include <openrts/formats/shape_file.hpp>
+#include <undorts/formats/shape_animation.hpp>
+#include <undorts/formats/shape_file.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -766,7 +766,7 @@ std::optional<glm::vec3> CabView::control_drawn_point(const std::size_t switch_i
 std::optional<CabView::Picked> CabView::pick(const glm::vec3& origin, const glm::vec3& direction, const float reach) const {
     if (!geometry_) return std::nullopt;
     // RTS 0x528EA0: a control answers only with the eye within its Radius of
-    // its .sd Position (no Radius: openRTS's reach).
+    // its .sd Position (no Radius: UndoRTS's reach).
     auto within = [&](const std::array<float, 3>& position, const float radius) {
         if (radius <= 0.0f) return true;
         const glm::vec3 p{position[0], position[1], position[2]};
@@ -1405,4 +1405,4 @@ void CabView::wiper_points(std::vector<glm::vec3>& out) const {
     }
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -1,6 +1,6 @@
-#include <openrts/server/voice_recorder.hpp>
+#include <undorts/server/voice_recorder.hpp>
 
-#include <openrts/ui/text.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <ctime>
 #include <system_error>
 
-namespace openrts::server {
+namespace undorts::server {
 
 using ui::tr;
 using ui::trf;
@@ -245,13 +245,13 @@ void VoiceRecorder::begin(Talk& t, const std::uint32_t speaker) {
         "ARTIST=" + nick,
         "TITLE=" + nick + ' ' + format_time("%Y-%m-%d ", t.started) + clock_time(t.started),
         "DATE=" + date,
-        "OPENRTS_GAME_TIME=" + game_clock(t.game_started),
-        std::string("OPENRTS_DISPATCHER=") + (t.dispatcher ? "1" : "0"),
-        std::string("OPENRTS_ALOUD=") + (t.aloud ? "1" : "0"),
+        "UNDORTS_GAME_TIME=" + game_clock(t.game_started),
+        std::string("UNDORTS_DISPATCHER=") + (t.dispatcher ? "1" : "0"),
+        std::string("UNDORTS_ALOUD=") + (t.aloud ? "1" : "0"),
     };
     net::Bytes tags;
     text(tags, "OpusTags");
-    const std::string vendor = "openRTS server";
+    const std::string vendor = "UndoRTS server";
     le32(tags, static_cast<std::uint32_t>(vendor.size()));
     text(tags, vendor);
     le32(tags, static_cast<std::uint32_t>(comments.size()));
@@ -310,4 +310,4 @@ void VoiceRecorder::close() {
     if (table_.is_open()) table_.close();
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

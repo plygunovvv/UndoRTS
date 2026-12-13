@@ -1,4 +1,4 @@
-#include <openrts/formats/cab_description.hpp>
+#include <undorts/formats/cab_description.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -11,7 +11,7 @@
 #include "text_tree.hpp"
 #include "text_tokenizer.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::TextNode;
@@ -343,7 +343,7 @@ CabScreen read_screen(const TextNode& node) {
         // window's black background (SubID 378) came at 366, shown as the
         // ЭПТ's current; before, the host made only the 371 and the DLL wrote
         // past them, its screen stuck on the event window (testers
-        // 2026-11-25). So an openRTS step beyond RTS: where every object
+        // 2026-11-25). So an UndoRTS step beyond RTS: where every object
         // has a SubID, all different, ascending, with gaps, the last the
         // n's last (the objects taken out, the n and the numbers kept),
         // each takes its SubID's place (the authors number them as their
@@ -895,4 +895,4 @@ CabDescription parse_cab_description(std::string_view bytes) {
     return cab;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

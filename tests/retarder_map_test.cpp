@@ -11,15 +11,15 @@
 
 #include <imgui.h>
 
-#include <openrts/formats/object_index.hpp>
-#include <openrts/simulation/retarders.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/trackmap/track_map.hpp>
+#include <undorts/formats/object_index.hpp>
+#include <undorts/simulation/retarders.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/trackmap/track_map.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 int failures = 0;
 

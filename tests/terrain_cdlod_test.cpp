@@ -1,11 +1,11 @@
-// openRTS's own terrain tiles drawn by CDLOD (renderer/src/terrain_cdlod.hpp,
+// UndoRTS's own terrain tiles drawn by CDLOD (renderer/src/terrain_cdlod.hpp,
 // docs/editor.md 3.2): the selection covers each cell once, neighbouring
 // areas differ by a level at most, no cracks where the levels meet (the
 // finer one's edge morphed onto the coarser one's); exact levels (a node
 // drawn whole where its level draws the heights as they are) without
 // cracks and worked out again after an edit; the grid's Morton order
 // (an aligned block a run of indices), the MSTS checkerboard; an MSTS tile
-// made openRTS's own (assets::terrain_tile_from_msts) the ground MSTS draws;
+// made UndoRTS's own (assets::terrain_tile_from_msts) the ground MSTS draws;
 // MSTS's tile names read back (a world file .w, not its sounds .ws);
 // the own tile's mesh for rays, grass, water.
 
@@ -19,16 +19,16 @@
 #include <string>
 #include <vector>
 
-#include <openrts/assets/height_field.hpp>
-#include <openrts/assets/terrain_tile.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/terrain.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
+#include <undorts/assets/height_field.hpp>
+#include <undorts/assets/terrain_tile.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/terrain.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
 
 #include "../renderer/src/terrain_cdlod.hpp"
 
-using namespace openrts;
-using namespace openrts::renderer::detail;
+using namespace undorts;
+using namespace undorts::renderer::detail;
 
 namespace {
 

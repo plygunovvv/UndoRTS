@@ -9,16 +9,16 @@
 #include <iostream>
 #include <limits>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
+#include <undorts/ui/game_view.hpp>
 #endif
 
-#include <openrts/formats/signal_config.hpp>
+#include <undorts/formats/signal_config.hpp>
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr float hint_seconds = 12.0f;
@@ -843,7 +843,7 @@ bool ActivityView::run_outcome(Script& script, const formats::ActivityNode& o, A
     }
     if (name == "startwagonstatetracking") {
         // activity.pdf 4.2 48: its WagonRange / WagonList, else every car
-        // (the Interval: openRTS looks every frame).
+        // (the Interval: UndoRTS looks every frame).
         if (number(o.child("enable"), 0, 1.0) != 0.0) {
             tracked_[train] = car_set(o, train);
         } else {
@@ -936,7 +936,7 @@ bool ActivityView::run_outcome(Script& script, const formats::ActivityNode& o, A
 }
 
 void ActivityView::draw() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The game's picture: the window, or the map editor's panel.
     const auto view = ui::game_view();
     const auto display = view.size;
@@ -1049,4 +1049,4 @@ void ActivityView::draw() {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

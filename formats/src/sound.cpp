@@ -1,4 +1,4 @@
-#include <openrts/formats/sound.hpp>
+#include <undorts/formats/sound.hpp>
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 // - counts written before lists limit how many entries are read;
 // - a trigger's action is the first action keyword in a fixed order.
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::TextNode;
@@ -267,7 +267,7 @@ struct Reader {
             min_max(find(node, "delay_min_max"), result.minimum, result.maximum);
             min_max(find(node, "volume_min_max"), result.volume_minimum, result.volume_maximum);
         } else if (node.name == "ortsday_trigger" || node.name == "ortsnight_trigger") {
-            // openRTS: fired when day or night comes (docs/sound.md).
+            // UndoRTS: fired when day or night comes (docs/sound.md).
             result.kind = SoundTriggerKind::time_of_day;
             result.night = node.name == "ortsnight_trigger";
         } else if (node.name == "event_trigger") {
@@ -297,7 +297,7 @@ struct Reader {
             // counted from 0; n past the last does nothing (RTS 0x4A8C00:
             // n < the triggers' number, then the trigger's flag 2 set or
             // cleared). Kept here counted from 1 (SoundAction::index). Before
-            // 2026-12-03 openRTS counted from 1 unless the stream named
+            // 2026-12-03 UndoRTS counted from 1 unless the stream named
             // trigger 0: the VL10's radio (6 triggers, its Random_Trigger
             // the sixth, DisableTrigger ( 5 ) at the start) talked with the
             // battery off (testers).
@@ -376,7 +376,7 @@ void collect_groups(const TextNode& node, std::vector<const TextNode*>& out) {
 
 const SoundGroup* SoundScript::select_group(const SoundOwner owner, const bool outside) const {
     if (outside && owner != SoundOwner::world && owner != SoundOwner::environment) {
-        // openRTS: another train is heard only by its outside groups (RTS
+        // UndoRTS: another train is heard only by its outside groups (RTS
         // 0x44AB7C); a group for the passenger view alone left it silent
         // where its next one is heard outside: plazkart.sms (the UZ
         // passenger cars) has 5 (PassengerCam), 3, 0 (ExternalCam), and
@@ -504,4 +504,4 @@ WorldSoundTile load_world_sounds(const core::Vfs& vfs, const core::VirtualPath& 
     return parse_world_sounds(*bytes, file.filename());
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

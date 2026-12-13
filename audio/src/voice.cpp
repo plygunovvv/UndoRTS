@@ -1,4 +1,4 @@
-#include <openrts/audio/voice.hpp>
+#include <undorts/audio/voice.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 
 #include "miniaudio_config.hpp"
 
-namespace openrts::audio {
+namespace undorts::audio {
 
 // --- Opus.
 
@@ -354,4 +354,4 @@ float voice_peak(const float* samples, const std::size_t count) {
     return (std::min)(peak, 1.0f);
 }
 
-} // namespace openrts::audio
+} // namespace undorts::audio

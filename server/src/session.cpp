@@ -1,4 +1,4 @@
-#include <openrts/server/session.hpp>
+#include <undorts/server/session.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -7,15 +7,15 @@
 #include <exception>
 #include <iostream>
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/user_data.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/net/packages.hpp>
-#include <openrts/server/console.hpp>
-#include <openrts/server/server_log.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/user_data.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/net/packages.hpp>
+#include <undorts/server/console.hpp>
+#include <undorts/server/server_log.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::server {
+namespace undorts::server {
 
 using ui::tr;
 using ui::trf;
@@ -51,7 +51,7 @@ std::unique_ptr<ServerSession> ServerSession::start(SessionSettings settings, st
     options.route_id = core::fold_case(route.route_id());
     options.description = game_description(route.route_id(), settings.season);
     options.season = settings.season;
-    // A thunderstorm is rain to RTS (the login's weather), a storm to openRTS.
+    // A thunderstorm is rain to RTS (the login's weather), a storm to UndoRTS.
     options.weather = settings.weather == 3 ? std::uint8_t{2} : settings.weather;
     options.storm = settings.weather == 3;
     options.weather_dynamic = settings.weather_dynamic;
@@ -180,7 +180,7 @@ void ServerSession::step(const double now) {
     }
     server_activity(ServerActivity::step);
     game_->tick(now);
-    // Trains lifted off the track once their player's openRTS sent their
+    // Trains lifted off the track once their player's UndoRTS sent their
     // state (lift_train; told in the journal and to the consoles).
     (void)finish_lifts(*game_, *route_);
     // The packet dump stopped by itself (its size limit, a write error).
@@ -242,4 +242,4 @@ std::uint16_t ServerSession::port() const {
     return tcp_->port();
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

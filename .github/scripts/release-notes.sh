@@ -21,7 +21,7 @@ range=HEAD
 [ -n "$prev" ] && range="$prev..HEAD"
 
 cat <<'EOF'
-Сборка openRTS для Windows x64. / openRTS build for Windows x64.
+Сборка UndoRTS для Windows x64. / UndoRTS build for Windows x64.
 
 ### Перед запуском / Before you start
 
@@ -34,7 +34,7 @@ cat <<'EOF'
 ### Запуск / Run
 
 ```
-openrts_viewer.exe --window --route Kuban_RTS --root D:\Games\RTS --consist "ED4M-0050 12vag"
+undorts_viewer.exe --window --route Kuban_RTS --root D:\Games\RTS --consist "ED4M-0050 12vag"
 ```
 
 Подробности — `README.md` в архиве. / Details: `README_EN.md` in the archive.

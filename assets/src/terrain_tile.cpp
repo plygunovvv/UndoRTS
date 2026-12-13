@@ -1,4 +1,4 @@
-#include <openrts/assets/terrain_tile.hpp>
+#include <undorts/assets/terrain_tile.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -7,12 +7,12 @@
 #include <limits>
 #include <sstream>
 
-#include <openrts/core/json5.hpp>
-#include <openrts/formats/png_file.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/formats/png_file.hpp>
 
 #include "binary_io.hpp"
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace json5 = core::json5;
 using detail::Reader;
@@ -37,7 +37,7 @@ constexpr std::uint32_t water_code = fourcc("WATR");
 constexpr std::uint32_t patch_shaders_code = fourcc("PSHD");
 constexpr std::uint32_t patches_code = fourcc("PTCH");
 
-constexpr std::string_view format_name = "openrts-terrain/1";
+constexpr std::string_view format_name = "undorts-terrain/1";
 
 [[nodiscard]] std::string lower(std::string_view text) {
     std::string out(text);
@@ -584,7 +584,7 @@ TerrainSources terrain_tile_sources(const TerrainTile& tile) {
     TerrainSources sources;
     const auto stem = std::to_string(tile.tile_x) + "_" + std::to_string(tile.tile_z);
     std::ostringstream out;
-    out << "// openRTS terrain tile " << tile.tile_x << ", " << tile.tile_z << " (docs/editor.md, 3.2): heights in " << stem
+    out << "// UndoRTS terrain tile " << tile.tile_x << ", " << tile.tile_z << " (docs/editor.md, 3.2): heights in " << stem
         << ".height.png (16-bit grey,\n// a sample's height floor + step * grey), layers' weights in " << stem << ".splat0.png and .splat1.png.\n";
     out << "{\n";
     out << "    format: " << json5::quote(format_name) << ",\n";
@@ -630,4 +630,4 @@ TerrainSources terrain_tile_sources(const TerrainTile& tile) {
     return sources;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

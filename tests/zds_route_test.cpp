@@ -11,7 +11,7 @@
 
 #include <glm/geometric.hpp>
 
-#include <openrts/formats/zds_route.hpp>
+#include <undorts/formats/zds_route.hpp>
 
 #include "../tools/zds-convert/src/layout.hpp"
 
@@ -47,7 +47,7 @@ std::string track(const double x) {
 
 int main() {
     namespace fs = std::filesystem;
-    const auto folder = fs::temp_directory_path() / "openrts_zds_route_test" / "Test-Route";
+    const auto folder = fs::temp_directory_path() / "undorts_zds_route_test" / "Test-Route";
     std::error_code ec;
     fs::remove_all(folder.parent_path(), ec);
     fs::create_directories(folder);
@@ -69,7 +69,7 @@ int main() {
     // before it (only there).
     write(folder / "start_kilometers_EMU_Russian.dat", "з.п.Платформа_5_км 6 5\nСтанция А 12 11\n");
 
-    const auto route = openrts::formats::load_zds_route(folder, "Russian");
+    const auto route = undorts::formats::load_zds_route(folder, "Russian");
     check(route.ok(), "the route reads: " + route.error);
     check(route.tracks[0].size() == 30 && route.tracks[1].size() == 30, "30 elements a track");
     check(route.tracks[0][9].command == "m:" && route.tracks[0][9].voltage == 3 && route.tracks[0][9].ordinate == 100900, "an element's columns");
@@ -97,12 +97,12 @@ int main() {
           "the Russian station list, a name with a space");
     check(route.stations.size() == 2 && route.stations[0].name == "з.п.Платформа_5_км" && route.stations[0].forward == 5 && route.stations[0].stop,
           "a stopping point from the EMU list, in its place before the station");
-    check(openrts::formats::zds_text("\xC0\xE1") == "Аб", "cp1251 text as UTF-8");
-    check(openrts::formats::zds_text("Аб") == "Аб", "UTF-8 text as it is");
+    check(undorts::formats::zds_text("\xC0\xE1") == "Аб", "cp1251 text as UTF-8");
+    check(undorts::formats::zds_text("Аб") == "Аб", "UTF-8 text as it is");
 
     // The layout: the side track 7.5 m to the right (+x) of track 1 between
     // its two changes, on track 1 at both ends.
-    const auto layout = openrts::zds::lay_out(route);
+    const auto layout = undorts::zds::lay_out(route);
     check(layout.branches.size() == 2, "two side tracks laid out");
     if (!layout.branches.empty()) {
         const auto& b = layout.branches.front();
@@ -143,7 +143,7 @@ int main() {
         write(other / "scenaries" / "Russian" / "2.sc2", "[timetable]\n30\tКонец\t09.00\t09.05\n21\tБереговая\t09.10\t09.11\n11\tПлатформа 1км\t09.20\t09.21\n");
         write(other / "scenaries" / "Russian" / "3.sc1", "[timetable]\n21\tБереговая\t10.00\t10.01\n");
         write(other / "scenaries" / "English" / "1.sc1", "[timetable]\n15\tBeregovaya\t08.20\t08.21\n");
-        const auto timetable = openrts::formats::load_zds_route(other, "Russian");
+        const auto timetable = undorts::formats::load_zds_route(other, "Russian");
         check(timetable.ok(), "the timetable route reads: " + timetable.error);
         std::string names;
         for (const auto& s : timetable.stations) names += s.name + " " + std::to_string(s.forward) + "/" + std::to_string(s.backward) + "; ";

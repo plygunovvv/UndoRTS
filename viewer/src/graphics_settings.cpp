@@ -14,7 +14,7 @@
 
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 // Where a key's value comes from: viewer_state.ini, or a preset's text.
@@ -300,7 +300,7 @@ std::filesystem::path graphics_presets_directory() {
 }
 
 std::string graphics_preset_text(const OwnGraphicsPreset& preset) {
-    std::string out = "; openRTS graphics preset\nname=" + preset.name + "\n";
+    std::string out = "; UndoRTS graphics preset\nname=" + preset.name + "\n";
     for (const auto& [key, value] : keys_of(preset.settings)) out += std::string(key) + "=" + value + "\n";
     return out;
 }
@@ -433,7 +433,7 @@ const char* graphics_preset_note(const GraphicsPreset preset) noexcept {
     case GraphicsPreset::medium:
         return "Shadows to 250 m, ambient occlusion at half resolution, one lamp shadow, cloud shadows, no ray shadows; the world to 1500 m.";
     case GraphicsPreset::high:
-        return "As openRTS starts: full ambient occlusion, three lamp shadows; the world to 1800 m.";
+        return "As UndoRTS starts: full ambient occlusion, three lamp shadows; the world to 1800 m.";
     case GraphicsPreset::ultra:
         return "For strong video cards: shadows to 500 m in 4096 maps, four cascades, eight lamp shadows; the world to 2500 m, denser grass.";
     case GraphicsPreset::watt_burning:
@@ -558,4 +558,4 @@ std::optional<GraphicsPreset> matching_graphics_preset(const GraphicsSettings& s
     return std::nullopt;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -11,11 +11,11 @@
 
 #include "msts_text.hpp"
 
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/signal_config.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/signal_config.hpp>
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 namespace fs = std::filesystem;
@@ -481,7 +481,7 @@ SignalSet zds_signal_set(const formats::ZdsRoute& route, const std::map<std::str
     // The lights' look: RTS's own (GLOBAL/TEXTURES/siglight.ace), the
     // colours as Kuban_RTS's.
     set.sigcfg = "SIMISA@@@@@@@@@@JINX0G0t______\r\n\r\n"
-                 "_Skip ( \"openrts-zds-convert: ZDSimulator's signals, their lenses from its configs (data/global/signals)\" )\r\n\r\n"
+                 "_Skip ( \"undorts-zds-convert: ZDSimulator's signals, their lenses from its configs (data/global/signals)\" )\r\n\r\n"
                  "LightTextures ( 1\r\n\tLightTex ( \"" + light_name + "\" \"" + light_name + "\" 0 0 1 1 )\r\n)\r\n" +
                  "LightsTab ( 5\r\n"
                  "\tLightsTabEntry ( \"Red Light\" colour ( 255 255 20 28 ) )\r\n"
@@ -492,7 +492,7 @@ SignalSet zds_signal_set(const formats::ZdsRoute& route, const std::map<std::str
                  ")\r\n" +
                  std::string("SignalTypes ( ") + std::to_string(type_count) + "\r\n" + types + ")\r\n" + "SignalShapes ( " + std::to_string(shape_count) + "\r\n" +
                  shapes_list + ")\r\n" + "ScriptFiles ( 1\r\n\tScriptFile ( sigscr.dat )\r\n)\r\n";
-    set.sigscr = "// openrts-zds-convert: the Russian automatic block for ZDSimulator's signals\r\n\r\n" + scripts;
+    set.sigscr = "// undorts-zds-convert: the Russian automatic block for ZDSimulator's signals\r\n\r\n" + scripts;
     return set;
 }
 
@@ -602,4 +602,4 @@ bool copy_signal_set(const SignalSet& set, const fs::path& route_folder, std::ve
     return ok;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

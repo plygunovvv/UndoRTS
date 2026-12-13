@@ -20,17 +20,17 @@ rts1.exe; findings from the decompiled code, on a copy of the database.
   (or `ReferenceCloseup`) shows another screen's objects instead of its own.
   `SubObjects ( n` allocates n objects of 204 bytes (ts.h
   `CloseUpSubObject`); `CopySubObjects ( ScreenID | SceneID StartFrom
-  NumObjects InsertBefore IncrementID )` copies others. openRTS (2026-11-13,
+  NumObjects InsertBefore IncrementID )` copies others. UndoRTS (2026-11-13,
   `formats/src/cab_description.cpp`): ScreenID copies, NumObjects 0 as all
   from StartFrom, InsertBefore (< 0 or none: at the end), parents and links
   moved with the objects; SceneID and IncrementID are not taken yet. The
   ЭП20's second cab copies all eight of the first cab's screens so (its
-  screens were dark in openRTS before).
+  screens were dark in UndoRTS before).
 - **CONFIRMED** RTS has no `SubID` token (its list of sub-object tokens
   in rts1.exe: `parentsub`, `valuesrange` .. `texid`, none for it): the
   objects take their places in the file's order, the n allocated past the
   last given stay zeroed (a FRAME of no area or texture, never drawn).
-  openRTS (2026-12-02) makes up the n the same way (it made only those
+  UndoRTS (2026-12-02) makes up the n the same way (it made only those
   given, and a DLL setting all n wrote past them: the 3ЭС4К's MPSU hung
   on its event window). Beyond RTS: where every object has a `SubID`, all
   different, ascending, with gaps, the last one n - 1 (objects taken out,
@@ -141,12 +141,12 @@ rts1.exe; findings from the decompiled code, on a copy of the database.
 - The ЧМЭ3эко's monitor stays dark until its «ВКЛ БИ» (`ID ( 100 )`, an
   invisible object at the screen's lower left) is clicked: its DLL turns
   the screen on in `Switched(100)`.
-- openRTS (2026-12-08): `CabScreens::pick` (depth: a switch nearer than
+- UndoRTS (2026-12-08): `CabScreens::pick` (depth: a switch nearer than
   the screen wins), the click goes to the host as a CanSwitch request
   with `dllhost::screen_click_flag` (the switches' road, the server's
   helpers too), `Host::screen_click`. Not done: held (dragged) objects
   and LINK.
-- openRTS (2026-12-08, testers: the ЭП20's БЛОК keypad did not answer):
+- UndoRTS (2026-12-08, testers: the ЭП20's БЛОК keypad did not answer):
   an object the click would not change (DISABLED, a LINK, dragged, or
   without frames: the ЭП20's lit overlay `DISP3` / `DISP4` over the
   keypad's `block*` buttons) leaves the click to a control under it
@@ -154,7 +154,7 @@ rts1.exe; findings from the decompiled code, on a copy of the database.
   there it goes to the screen as before. RTS gets the same by its depth
   test (its keys work).
 
-## openRTS
+## UndoRTS
 
 - `formats::CabScreen` / `ScreenObject` (cab_description) parse it; the
   host builds the `ActScreen` and `CloseUpSubObject`s (`build_screens`),
@@ -180,7 +180,7 @@ rts1.exe; findings from the decompiled code, on a copy of the database.
 - `CopySubObjects` by `ScreenID` (above). The screens are sampled
   anisotropically (16) and half a mip level sharper than RTS samples them
   (`renderer/src/screen_quads.cpp`; testers found the ЭП20's БЛОК blurry).
-- **Supersampled screens** (openRTS, 2026-11-14; on by default, "Sharp cab
+- **Supersampled screens** (UndoRTS, 2026-11-14; on by default, "Sharp cab
   screens" in the Graphics panel; off: every object straight onto the
   panel, as RTS). The ЭП2Д's БЛОК (`block1.ace`, 2048 x 2048) is the
   2ЭС6's (`block.ace`, 1024) at twice the size, the same layout (its
@@ -191,7 +191,7 @@ rts1.exe; findings from the decompiled code, on a copy of the database.
   light beige), so straight-alpha filtering darkened a line twice (its
   colour mixed with the black, then its alpha): a fifth covered, it showed
   about 4 % of its light. The ACE's own mipmaps are a plain 2 x 2 box
-  filter (within 0.0004 of openRTS's), not the cause. Now:
+  filter (within 0.0004 of UndoRTS's), not the cause. Now:
   - each screen drawn this frame (`CabScreens::build`'s `ScreenPlane`) is
     drawn into an image of its own (RGBA8UnormSrgb, 5000 pixels a metre
     of screen, 64 to 2048 a side; widened where an object reaches past the
@@ -210,7 +210,7 @@ rts1.exe; findings from the decompiled code, on a copy of the database.
   A line a fifth of a pixel wide now shows about half its brightness (a
   fifth of its light in linear light); turned needles and hard alpha edges
   lose their steps.
-- **Characters a font lacks** (openRTS, 2026-12-12; RTS leaves a gap).
+- **Characters a font lacks** (UndoRTS, 2026-12-12; RTS leaves a gap).
   A label's character not drawn in its alphabet's image (its cell empty,
   as І, Ї, Є, Ґ in the КЛУБ's `stanc.ace`, or not in the alphabet) is
   stood in for from the glyphs that are (`viewer/src/screen_glyphs`):
@@ -237,13 +237,13 @@ rts1.exe; findings from the decompiled code, on a copy of the database.
   its node stands as the shape has it, or where another control of the
   same node turned it. The ЧМЭ3's 3СЛ2М (`mdd_CHME3-Alias` `cab.s`) has
   the needle's glow `speezdel_l`, LAMP 29, as a child of the needle
-  `speezdel` with the needle's own keys 0..15; until 2026-12-12 openRTS
+  `speezdel` with the needle's own keys 0..15; until 2026-12-12 UndoRTS
   drew a lit glow at its last key: a second needle at 150 km/h (testers).
 - **CONFIRMED** a DISPLAY (type bit 4) has `StateNodes ( n "node" ... )`
   (`+52` names, `+56` nodes, `+68` count): node j is shown for bit j of the
   State, or, with flag `0x40000` (`DISPLAY_SEQUENCE`), when the State is
   j + 1; all hidden while blinked off. 202 DISPLAYs in the installed cabs
   (the ЧС4т's lamp groups among them).
-- openRTS: `CabView::adjustments` (show / hide; the fade is not done).
-- `openrts-train-check --screens` prints what every screen shows;
+- UndoRTS: `CabView::adjustments` (show / hide; the fade is not done).
+- `undorts-train-check --screens` prints what every screen shows;
   `--screens-image <dir>` writes them as PPM images.

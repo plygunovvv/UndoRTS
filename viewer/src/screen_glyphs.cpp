@@ -4,7 +4,7 @@
 #include <cmath>
 #include <optional>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 // Coverage from which a pixel counts as ink.
@@ -239,4 +239,4 @@ std::vector<GlyphPiece> glyph_pieces(const char32_t c, const GlyphGrid& grid, co
     return {};
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

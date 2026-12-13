@@ -12,7 +12,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace openrts::dllhost {
+namespace undorts::dllhost {
 
 namespace {
 
@@ -274,7 +274,7 @@ std::wstring choose_adapters(Module& module) {
 
 Host::Host() {
     g_host = this;
-    name_check_ = GetEnvironmentVariableW(L"OPENRTS_DLLHOST_NAME_CHECK", nullptr, 0) != 0;
+    name_check_ = GetEnvironmentVariableW(L"UNDORTS_DLLHOST_NAME_CHECK", nullptr, 0) != 0;
 }
 
 Host::~Host() {
@@ -296,7 +296,7 @@ std::wstring Host::take_log() { return std::exchange(log_, {}) + take_shell_aske
 void Host::prepare_fpu() {
     // RTS (C++ Builder) runs with 64-bit precision. Exceptions stay masked
     // here so a DLL's division by zero gives inf instead of killing the host
-    // (an openRTS choice, docs/reverse/train-dll.md section 9).
+    // (an UndoRTS choice, docs/reverse/train-dll.md section 9).
     unsigned int cw = 0;
     _controlfp_s(&cw, _PC_64 | _MCW_EM, _MCW_PC | _MCW_EM);
 }
@@ -323,7 +323,7 @@ Module* Host::stub_module(const std::wstring& path) {
     module->path = name;
     Module* m = module.get();
     modules_.push_back(std::move(module));
-    log(L"DLL " + path + L": not loaded (a stub: openRTS's devices or nothing in its place)");
+    log(L"DLL " + path + L": not loaded (a stub: UndoRTS's devices or nothing in its place)");
     return m;
 }
 
@@ -1490,9 +1490,9 @@ void Host::regroup() {
     if (player) regroup(*cars_[player_], true);
     // In the player's train a master outside his group too: an engine of
     // another player's train coupled on without the control cable, handed
-    // over running with its driver at its controls (openrts_handover). RTS
+    // over running with its driver at its controls (undorts_handover). RTS
     // keeps such an engine's group as it was; here its cars came from the
-    // other player's openRTS and get their group again (testers 2026-12-04:
+    // other player's UndoRTS and get their group again (testers 2026-12-04:
     // its second section stood dead).
     const auto players = player ? cable_span(*cars_[player_]) : std::pair<std::size_t, std::size_t>{};
     for (auto& c : cars_) {
@@ -1702,7 +1702,7 @@ void Host::run_car(CarMirror& car, float dt, float air_temperature) {
         if (crash) fail(*car.module, L"Run", crash);
     }
     // The cab's aspect as Brakes.dll's Run would read it (after the train's
-    // DLL), not openRTS's speed recorder's ВК write that comes after it.
+    // DLL), not UndoRTS's speed recorder's ВК write that comes after it.
     car.run_aspect = car.spec.cab.present ? car.cabin.signal.aspect[0] : 8u;
     for (std::size_t i = 0; i < car.aux.size(); ++i) {
         Module& am = *car.aux_info[i].module;
@@ -1721,7 +1721,7 @@ void Host::run_car(CarMirror& car, float dt, float air_temperature) {
         }
     }
     // A library without a Run this step still takes its writes. One not
-    // loaded (AuxLibrarySpec::stub: openRTS's devices in place of
+    // loaded (AuxLibrarySpec::stub: UndoRTS's devices in place of
     // Brakes.dll) has its exchange word read after the train's DLL ran and
     // its commands (0x10 .. 0x8000) cleared, as Brakes.dll's Run ends
     // (docs/reverse/brakes-dll.md 5): until 2026-11-21 the word was never
@@ -1877,7 +1877,7 @@ void Host::signals(const StepRequest& request) {
 
 void Host::switched(CarMirror& car, std::uint32_t id, std::uint32_t previous) {
     if (!car.module || car.module->failed) return;
-    if (GetEnvironmentVariableW(L"OPENRTS_DLLHOST_TRACE", nullptr, 0))
+    if (GetEnvironmentVariableW(L"UNDORTS_DLLHOST_TRACE", nullptr, 0))
         log(L"Switched " + std::to_wstring(id) + L" from " + std::to_wstring(previous) +
             (id < car.switches.size() ? L" to " + std::to_wstring(car.switches[id].state) : std::wstring(L" (a screen object)")));
     prepare_fpu();
@@ -1951,7 +1951,7 @@ bool Host::allows_switch(CarMirror& car, const std::uint32_t id, const std::uint
     // handle's State, and the ЭД9М's (the controller only with the reverser
     // at 1 or 3, the reverser only with the controller at 0) let both go at
     // once, the reverser to 0 and the controller to traction, and then
-    // neither could move again (testers 2026-11-18). openRTS's choice; RTS
+    // neither could move again (testers 2026-11-18). UndoRTS's choice; RTS
     // reads State as it is (PROBABLE: the same race there).
     struct Shown {
         abi::ActSwitch* sw;
@@ -2696,7 +2696,7 @@ void* Host::loco_object(const Module* caller, const abi::Locomotive* loco, int c
     case abi::ot_wagon:
         return car->wagon();
     case abi::ot_door:
-        if (i >= car->doors.size() && GetEnvironmentVariableW(L"OPENRTS_DLLHOST_TRACE", nullptr, 0))
+        if (i >= car->doors.size() && GetEnvironmentVariableW(L"UNDORTS_DLLHOST_TRACE", nullptr, 0))
             log(L"Door(" + std::to_wstring(index) + L") of car " + std::to_wstring(car->index) + L": it has " + std::to_wstring(car->doors.size()));
         return i < car->doors.size() ? &car->doors[i] : nullptr;
     case abi::ot_cabin:
@@ -2833,7 +2833,7 @@ void* Host::cab_object(const Module* caller, const abi::Cabin* cab, int code, in
     // cab's, to see whether it has one: a stand-in switch at 0 closed the
     // ВЛ10's combined valve).
     if (index < 0 || (cab && car_of_cabin(cab))) {
-        if (GetEnvironmentVariableW(L"OPENRTS_DLLHOST_TRACE", nullptr, 0) && index >= 0) {
+        if (GetEnvironmentVariableW(L"UNDORTS_DLLHOST_TRACE", nullptr, 0) && index >= 0) {
             const auto* known = car_of_cabin(cab);
             trace_once(L"cab_null" + std::to_wstring(code) + L" " + std::to_wstring(index),
                        L"RTSGetCabObject code " + std::to_wstring(code) + L" index " + std::to_wstring(index) + L" of car " +
@@ -2998,7 +2998,7 @@ void* Host::named(const std::int32_t where, const void* owner, const Module* cal
     return found;
 }
 
-// OPENRTS_DLLHOST_NAME_CHECK: the counts, and whether names asked by several
+// UNDORTS_DLLHOST_NAME_CHECK: the counts, and whether names asked by several
 // owners (the same parameter in each car) resolved to objects of their own.
 void Host::report_names() {
     struct Shared {
@@ -3027,7 +3027,7 @@ void Host::report_names() {
 }
 
 void Host::trace_once(const std::wstring& key, const std::wstring& line) const {
-    if (!GetEnvironmentVariableW(L"OPENRTS_DLLHOST_TRACE", nullptr, 0)) return;
+    if (!GetEnvironmentVariableW(L"UNDORTS_DLLHOST_TRACE", nullptr, 0)) return;
     for (const auto& k : traced_)
         if (k == key) return;
     traced_.push_back(key);
@@ -3202,4 +3202,4 @@ int Host::trigger_on(const abi::SMSObject* sound, const std::uint16_t code) cons
     return -4;
 }
 
-} // namespace openrts::dllhost
+} // namespace undorts::dllhost

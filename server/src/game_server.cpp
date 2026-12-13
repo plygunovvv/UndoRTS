@@ -1,10 +1,10 @@
-#include <openrts/server/game_server.hpp>
+#include <undorts/server/game_server.hpp>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/server/server_log.hpp>
-#include <openrts/server/voice_recorder.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/server/server_log.hpp>
+#include <undorts/server/voice_recorder.hpp>
 
-#include <openrts/net/datagram.hpp>
+#include <undorts/net/datagram.hpp>
 
 #include <algorithm>
 #include <array>
@@ -17,33 +17,33 @@
 #include <limits>
 #include <set>
 
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/net/packages.hpp>
-#include <openrts/net/play.hpp>
-#include <openrts/net/world.hpp>
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/electrification.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/simulation/train_route.hpp>
-#include <openrts/simulation/dispatcher.hpp>
-#include <openrts/simulation/speed_limits.hpp>
-#include <openrts/simulation/train_run.hpp>
-#include <openrts/simulation/train_lights.hpp>
-#include <openrts/trainplugin/legacy_driver.hpp>
-#include <openrts/formats/cargo.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/simulation/electronic_map.hpp>
-#include <openrts/simulation/state_text.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/net/packages.hpp>
+#include <undorts/net/play.hpp>
+#include <undorts/net/world.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/electrification.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/simulation/train_route.hpp>
+#include <undorts/simulation/dispatcher.hpp>
+#include <undorts/simulation/speed_limits.hpp>
+#include <undorts/simulation/train_run.hpp>
+#include <undorts/simulation/train_lights.hpp>
+#include <undorts/trainplugin/legacy_driver.hpp>
+#include <undorts/formats/cargo.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/simulation/electronic_map.hpp>
+#include <undorts/simulation/state_text.hpp>
+#include <undorts/ui/text.hpp>
 #include <sstream>
 
 #include <cstring>
 #include <zlib.h>
 
-namespace openrts::server {
+namespace undorts::server {
 
 namespace {
 
@@ -82,7 +82,7 @@ constexpr double look_range = 3000.0;
 // Without a place for this long a train's extrapolation stops (rts1.exe: 5 s).
 constexpr double place_timeout = 5.0;
 // The fast motion of a train the server runs: 10 times a second, as an
-// openRTS player sends his own by TCP (net_session.cpp).
+// UndoRTS player sends his own by TCP (net_session.cpp).
 constexpr double motion_every = 0.1;
 // rts_server.exe lowers a standing train's state: "Включен" 480 s after it
 // stopped, "Холодный" 1 200 s after (0x40DCDC, live capture 2026-11-05).
@@ -93,7 +93,7 @@ constexpr double cold_after = 1200.0;
 constexpr double flood_window = 5.0;
 // A train's owner asked for its look (state_request) at most so often.
 constexpr double look_ask_every = 2.0;
-// A push (openrts_push) taken only from a pusher's train with an end so near
+// A push (undorts_push) taken only from a pusher's train with an end so near
 // the pushed end (m, straight), by the server's copies: their positions lag
 // (RTS's every 1.5 s), a ghost kilometres off does not pass.
 constexpr double push_reach = 100.0;
@@ -225,15 +225,15 @@ struct GameServer::User {
     bool playing = false;      // has the snapshot
     bool played = false;       // had it once: may come back with no train (RTS +92 bit 1)
     std::optional<net::Bytes> position; // the last player_pos body (44 bytes)
-    bool openrts = false;      // said openrts_hello: takes openRTS's own packages
-    std::uint16_t features{};  // its hello's (net::openrts_feature_*)
-    [[nodiscard]] bool views() const noexcept { return openrts && (features & net::openrts_feature_car_view) != 0; }
-    // An owner of trains, not a helper (net::openrts_feature_owners).
-    [[nodiscard]] bool owners() const noexcept { return openrts && (features & net::openrts_feature_owners) != 0; }
-    // The train an owner was told stands with its openRTS away (owner_away), 0 none.
+    bool undorts = false;      // said undorts_hello: takes UndoRTS's own packages
+    std::uint16_t features{};  // its hello's (net::undorts_feature_*)
+    [[nodiscard]] bool views() const noexcept { return undorts && (features & net::undorts_feature_car_view) != 0; }
+    // An owner of trains, not a helper (net::undorts_feature_owners).
+    [[nodiscard]] bool owners() const noexcept { return undorts && (features & net::undorts_feature_owners) != 0; }
+    // The train an owner was told stands with its UndoRTS away (owner_away), 0 none.
     std::uint32_t away_told{};
     // His rights for other players on his trains, by nick (HelperKind::
-    // rights; his openRTS sends them again after each hello), and a guest's
+    // rights; his UndoRTS sends them again after each hello), and a guest's
     // aboard another's train (net::rights_*) with the car he came in by.
     std::map<std::u16string, std::uint8_t> grants;
     std::uint8_t guest_rights{};
@@ -258,9 +258,9 @@ struct GameServer::User {
     std::uint32_t voice_count{};
     std::uint32_t talk_frames{}, talk_heard{};
     std::map<std::uint32_t, double> hearing;
-    bool chat_told = false; // the chat's history sent (once: his openRTS says hello again in the game)
-    [[nodiscard]] bool chats() const noexcept { return console || (openrts && (features & net::openrts_feature_chat) != 0); }
-    [[nodiscard]] bool hears() const noexcept { return console || (openrts && (features & net::openrts_feature_voice) != 0); }
+    bool chat_told = false; // the chat's history sent (once: his UndoRTS says hello again in the game)
+    [[nodiscard]] bool chats() const noexcept { return console || (undorts && (features & net::undorts_feature_chat) != 0); }
+    [[nodiscard]] bool hears() const noexcept { return console || (undorts && (features & net::undorts_feature_voice) != 0); }
 
     [[nodiscard]] std::optional<Flat> where() const {
         if (!position || position->size() < 28) return std::nullopt;
@@ -300,7 +300,7 @@ struct GameServer::Train {
     bool by_server = false;
     // The dispatcher's choice for it (run_by_server's `chosen`): kept over
     // the setting when it is given to a player (2026-11-30: chosen "its
-    // player's openRTS", given again, the server took it).
+    // player's UndoRTS", given again, the server took it).
     std::optional<bool> run_choice;
     std::unique_ptr<trainplugin::LegacyDriver> dlls;
     double next_pos = 0.0;    // the server's clock: its next train_pos
@@ -317,7 +317,7 @@ struct GameServer::Train {
         double at = -1.0;
     };
     std::map<std::size_t, CabSent> cab_sent;
-    // Its sounds and look as an owner's openRTS sends them (6c): its cars'
+    // Its sounds and look as an owner's UndoRTS sends them (6c): its cars'
     // exterior triggers of the steps since the last sent; the values and
     // the views last sent; when the next are due.
     std::vector<std::vector<std::uint32_t>> ext_triggers;
@@ -339,21 +339,21 @@ struct GameServer::Train {
     double stood_at = -1.0;                 // when it last came to a stand
     bool count_warned = false;              // a position with another car count noted
     std::u16string waiting_owner;           // given to this nick when he logs in (a placement put back)
-    net::Bytes own_state;                   // its owner's openRTS's state of it (0x45FB), kept and given back
+    net::Bytes own_state;                   // its owner's UndoRTS's state of it (0x45FB), kept and given back
     std::uint32_t own_states = 0;           // how many have come (ask_train_state waits for the next)
     std::int8_t last_sign = 0;              // the way it last moved (-1 rear first, +1 ahead, 0 never)
     float motion_speed = 0.0f;              // its speed in its owner's last motion (0x45EE), along its car list
     double motion_at = -1.0;                // when that came (server clock), -1 never
-    std::uint8_t rear_cab = 0xFF;           // its openRTS driver's cab end (0x45EE), 0xFF unknown
+    std::uint8_t rear_cab = 0xFF;           // its UndoRTS driver's cab end (0x45EE), 0xFF unknown
     std::uint16_t cab_car = 0xFFFF;         // the car he drives from (0x45EE), 0xFFFF unknown
-    // Its other owners (docs/train-owners.md; besides `owner`, whose openRTS
+    // Its other owners (docs/train-owners.md; besides `owner`, whose UndoRTS
     // runs it, or the server for a train it runs): players whose trains it
     // took in (the handover, 2026-11-30), the ones the dispatcher added, the
     // players given a train the server runs. The car each sits in (its uid,
     // the last cab he was in), and his train's number and kind for the part
     // with it, should it be cut off (0: the train's). An owner with
-    // openrts_feature_owners stays one while away and is seated again when
-    // he and the train's openRTS are in the game; an older openRTS is a
+    // undorts_feature_owners stays one while away and is seated again when
+    // he and the train's UndoRTS are in the game; an older UndoRTS is a
     // helper and leaves the list with its help.
     struct Owner {
         std::uint32_t user{};
@@ -440,16 +440,16 @@ struct GameServer::Impl {
     // the world their step reads (made with the first), the step's clock.
     const core::Vfs* vfs = nullptr;
     core::VirtualPath route;
-    // The build hash of a route built from an openRTS project (its
+    // The build hash of a route built from an UndoRTS project (its
     // route.orc), told to the players in the hello's answer.
     std::optional<net::RouteHash> route_hash;
     std::unique_ptr<simulation::SpeedLimits> limits;
     std::unique_ptr<simulation::Dispatcher> dispatcher;
-    // The line for them on a route without sections (as a client's openRTS
+    // The line for them on a route without sections (as a client's UndoRTS
     // has it: Electrification::load), else the dispatcher's (electro).
     std::unique_ptr<simulation::Electrification> own_line;
     // The route database (the server's, set_content) for the DLLs' ALSN
-    // (its signal units by TDB item) and openRTS's КЛУБ's electronic map,
+    // (its signal units by TDB item) and UndoRTS's КЛУБ's electronic map,
     // made with the first train the server runs.
     const formats::RouteDatabase* route_database = nullptr;
     std::vector<std::int32_t> item_unit;
@@ -476,7 +476,7 @@ struct GameServer::Impl {
     double late_noted = -100.0;
     double run_due = 0.0;   // s not yet stepped
     // The world the trains it runs read, made with the first: the route's
-    // own limit (its .trk SpeedLimit, as a player's openRTS has it; without
+    // own limit (its .trk SpeedLimit, as a player's UndoRTS has it; without
     // it the limits ahead were 0, and the DLLs' КЛУБ and САУТ stood at 43 and
     // 0, 2026-11-30, Kuban) and the dispatcher step_world wants.
     void make_run_world() {
@@ -515,7 +515,7 @@ struct GameServer::Impl {
     std::map<std::pair<std::uint32_t, std::uint32_t>, float> retarder_told;
     std::map<std::pair<std::uint32_t, std::uint32_t>, double> retarder_changed;
     // The industry's statistics, and the cargo kinds that name the codes
-    // of the cars' loads (RTS's, then openRTS's own from the content).
+    // of the cars' loads (RTS's, then UndoRTS's own from the content).
     IndustryStats industry;
     formats::CargoKinds cargo_kinds;
     struct LoadTold {
@@ -533,7 +533,7 @@ struct GameServer::Impl {
         std::string note;
     };
     std::map<std::uint32_t, StateAsk> state_asks;
-    // Cars being handed over (openrts_handover_ask), by the train they go
+    // Cars being handed over (undorts_handover_ask), by the train they go
     // into: who from and to, why, the taken-in train's number and kind, the
     // packages as they came.
     struct Handover {
@@ -1512,7 +1512,7 @@ struct GameServer::Impl {
         bool again = false;
     };
     std::map<std::uint32_t, LookAsk> look_asks; // train -> its owner last asked
-    // Trains coupled or cut since the last step: their owners' openRTS asked
+    // Trains coupled or cut since the last step: their owners' UndoRTS asked
     // for their new state then (after the coupling's packages, the cars put
     // together there first).
     std::set<std::uint32_t> fresh_asks;
@@ -1549,7 +1549,7 @@ struct GameServer::Impl {
 
     // A car's loads for the industry's statistics: by its cargo object
     // (a crane's), else by its kind's id.
-    [[nodiscard]] std::vector<IndustryStats::Load> industry_loads(const net::OpenrtsCarCargo& cargo) const {
+    [[nodiscard]] std::vector<IndustryStats::Load> industry_loads(const net::UndoRTSCarCargo& cargo) const {
         std::vector<IndustryStats::Load> out;
         for (const auto& load : cargo.loads) {
             std::string id = load.object;
@@ -1567,11 +1567,11 @@ struct GameServer::Impl {
         for (const auto& body : t.record.cargo) {
             net::WireReader k(body);
             if (k.u32() != tid || k.u32() != car) continue;
-            if (const auto decoded = net::decode_openrts_car_cargo(body)) return industry_loads(*decoded);
+            if (const auto decoded = net::decode_undorts_car_cargo(body)) return industry_loads(*decoded);
         }
         return {};
     }
-    // Who drives train `id` for the statistics: its owner whose openRTS
+    // Who drives train `id` for the statistics: its owner whose UndoRTS
     // runs it; for one the server runs, the helper at its controls, else
     // its first owner; "" nobody.
     [[nodiscard]] std::string driver_of(const std::uint32_t id, const Train& t) const {
@@ -1590,7 +1590,7 @@ struct GameServer::Impl {
     }
     // The loaded cars' runs this tick (`dt` real seconds; the trains the
     // server runs step `pace` times faster): each moving train's speed,
-    // as its owner's openRTS last told it (stale after 3 s: no run).
+    // as its owner's UndoRTS last told it (stale after 3 s: no run).
     void count_runs(const double dt, const double pace) {
         std::vector<std::uint32_t> ids;
         for (const auto& [id, t] : trains) {
@@ -1730,7 +1730,7 @@ struct GameServer::Impl {
 
 GameServer::GameServer(Transport& transport, ServerOptions options, simulation::TrackNetwork& network, simulation::SignalSystem* signals)
     : impl_(std::make_unique<Impl>(network, signals)), transport_(transport), options_(std::move(options)), time_(options_.time_of_day) {
-    // The weather it starts with (the start form's, --weather; openrts_weather).
+    // The weather it starts with (the start form's, --weather; undorts_weather).
     weather_.weather = options_.storm ? 3 : options_.weather;
     // The switches stay where the dispatcher, a route or a player set them:
     // not back to MainRoute behind each train (TrackNetwork::set_switches_stay).
@@ -1896,7 +1896,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         std::u16string nick;
         for (std::uint16_t i = 0; i < length && r.ok(); ++i) nick.push_back(static_cast<char16_t>(r.u16()));
         if (!r.ok()) return refuse(P(Package::drop_bad), tr("a short login"));
-        // openRTS's console: its password after the nick's zero.
+        // UndoRTS's console: its password after the nick's zero.
         std::u16string password;
         if (console && r.remaining() >= 2) {
             r.u16();
@@ -1908,7 +1908,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
             impl.note(trf("%s: refused (a nickname of %zu characters)", address.c_str(), static_cast<std::size_t>(nick.size())));
             return;
         }
-        // A console: openRTS's (rts_server_DSP.exe expects 0x4501.. replies
+        // A console: UndoRTS's (rts_server_DSP.exe expects 0x4501.. replies
         // that are not read yet). From this computer any; from another with
         // the dispatcher password (and a nick allowed, when nicks are given).
         if (console && !options_.consoles) return refuse(P(Package::not_admitted), tr("a dispatcher console: not taken"));
@@ -1948,7 +1948,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         user->console = console;
         user->radio_zone = {};
         // Another program may log in under the name: it says hello again.
-        user->openrts = false;
+        user->undorts = false;
         impl.by_connection[connection] = user->id;
 
         net::WireWriter reply;
@@ -2015,9 +2015,9 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
 
     const auto relay = [&](const std::uint32_t except) { to_playing(framed(id, body), except); };
 
-    // The chat (net/voice.hpp, 2026-12-06): an openRTS player's or a
+    // The chat (net/voice.hpp, 2026-12-06): an UndoRTS player's or a
     // dispatcher's line to everyone or to one player, his nick put on it.
-    if (id == P(Package::openrts_chat)) {
+    if (id == P(Package::undorts_chat)) {
         auto message = net::decode_chat(body);
         if (!message || !user->chats() || message->kind == net::ChatKind::server) return;
         if (impl.now - user->chat_start >= chat_window) {
@@ -2040,10 +2040,10 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
             }
             if (!to) {
                 const auto none = trf("no player %s connected", utf8(message->to).c_str());
-                send_to(*user, framed(P(Package::openrts_chat), net::encode_chat({.kind = net::ChatKind::server, .text = net::from_utf8(none)})));
+                send_to(*user, framed(P(Package::undorts_chat), net::encode_chat({.kind = net::ChatKind::server, .text = net::from_utf8(none)})));
                 return;
             }
-            const auto bytes = framed(P(Package::openrts_chat), net::encode_chat(*message));
+            const auto bytes = framed(P(Package::undorts_chat), net::encode_chat(*message));
             send_to(*to, bytes);
             if (to != user) send_to(*user, bytes);
             // Not its text: the log is the organisers' to show.
@@ -2055,7 +2055,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         return;
     }
     // The voice (net/voice.hpp): a frame of a talk, to those who hear it.
-    if (id == P(Package::openrts_voice)) {
+    if (id == P(Package::undorts_voice)) {
         auto frame = net::decode_voice(body);
         if (!frame || !options_.voice || !(user->console || (user->playing && user->hears()))) return;
         if (impl.now - user->voice_start >= 1.0) {
@@ -2068,7 +2068,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
     }
     // A dispatcher's radio zone (net/voice.hpp), from his console: kept,
     // and every console told.
-    if (id == P(Package::openrts_radio_zone)) {
+    if (id == P(Package::undorts_radio_zone)) {
         auto zone = net::decode_radio_zone(body);
         if (!zone || !user->console || user->radio_zone == *zone) return;
         user->radio_zone = std::move(*zone);
@@ -2079,13 +2079,13 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         return;
     }
 
-    // An openRTS player (right after its login, in the menu): the answer
-    // tells it the server is openRTS's too.
-    if (id == P(Package::openrts_hello)) {
-        const auto features = net::decode_openrts_hello(body);
+    // An UndoRTS player (right after its login, in the menu): the answer
+    // tells it the server is UndoRTS's too.
+    if (id == P(Package::undorts_hello)) {
+        const auto features = net::decode_undorts_hello(body);
         if (!features || user->console) return;
-        if (!user->openrts) impl.note(trf("user %s plays openRTS", utf8(user->nick).c_str()));
-        user->openrts = true;
+        if (!user->undorts) impl.note(trf("user %s plays UndoRTS", utf8(user->nick).c_str()));
+        user->undorts = true;
         user->features = *features;
         send_to(*user, hello_answer());
         offer_udp(*user);
@@ -2094,21 +2094,21 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
             for (const auto& line : impl.chat_history) send_to(*user, line);
             if (options_.voice && impl.recorder.on()) send_to(*user, recording_notice());
         }
-        // Its trains' own states, for its openRTS to put back (0x45FB).
+        // Its trains' own states, for its UndoRTS to put back (0x45FB).
         for (const auto& [tid, t] : impl.trains) {
             if (t.owner != user->id || t.own_state.empty()) continue;
-            for (const auto& part : net::encode_train_state(tid, t.own_state)) send_to(*user, framed(P(Package::openrts_train_state), part));
+            for (const auto& part : net::encode_train_state(tid, t.own_state)) send_to(*user, framed(P(Package::undorts_train_state), part));
         }
         if (user->playing) {
-            send_to(*user, framed(P(Package::openrts_weather), net::encode_openrts_weather(weather_)));
-            send_to(*user, framed(P(Package::openrts_clock), net::encode_openrts_clock({.speed = speed_, .season = options_.season})));
+            send_to(*user, framed(P(Package::undorts_weather), net::encode_undorts_weather(weather_)));
+            send_to(*user, framed(P(Package::undorts_clock), net::encode_undorts_clock({.speed = speed_, .season = options_.season})));
         }
         return;
     }
 
     // A player's train pushing another (the pusher, 2026-12-07): the force
     // to the pushed train's owner, or on the train the server runs.
-    if (id == P(Package::openrts_push)) {
+    if (id == P(Package::undorts_push)) {
         net::WireReader r(body);
         const auto train = r.u32();
         const auto car = r.u32();
@@ -2135,14 +2135,14 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
             return;
         }
         const auto owner = impl.users.find(t->owner);
-        if (owner != impl.users.end() && owner->second.playing && owner->second.connection && owner->second.openrts)
-            transport_.send(owner->second.connection, framed(P(Package::openrts_push), body));
+        if (owner != impl.users.end() && owner->second.playing && owner->second.connection && owner->second.undorts)
+            transport_.send(owner->second.connection, framed(P(Package::undorts_push), body));
         return;
     }
 
-    // A player's train passed a signal at danger (openRTS players): the
+    // A player's train passed a signal at danger (UndoRTS players): the
     // journal and every console.
-    if (id == P(Package::openrts_signal_passed)) {
+    if (id == P(Package::undorts_signal_passed)) {
         net::WireReader r(body);
         const auto train = r.u32();
         const auto item = r.u32();
@@ -2163,11 +2163,11 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
     }
 
     // A train's motion 10 times a second (0x45EE, the fast positions): to
-    // the other openRTS players, for a PLAYER train the server knows; off,
+    // the other UndoRTS players, for a PLAYER train the server knows; off,
     // dropped (the players are told not to send it).
-    if (id == P(Package::openrts_train_motion)) {
+    if (id == P(Package::undorts_train_motion)) {
         if (!options_.fast_positions) return;
-        const auto m = net::decode_openrts_motion(body);
+        const auto m = net::decode_undorts_motion(body);
         auto* t = m ? impl.train(m->train) : nullptr;
         if (!t || t->record.kind != kind_player) return;
         // Its driver's cab end and the way it moves (the console's routes).
@@ -2189,21 +2189,21 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         }
         const auto bytes = framed(id, body);
         for (auto& [uid, other] : impl.users) {
-            if (uid == user->id || !other.playing || !other.connection || !other.openrts) continue;
+            if (uid == user->id || !other.playing || !other.connection || !other.undorts) continue;
             // By UDP while that player's hellos come (experimental), else TCP.
             if (options_.udp_positions && other.udp_token != 0 && transport_.send_datagram(other.connection, bytes)) continue;
             transport_.send(other.connection, bytes);
         }
         return;
     }
-    // A car menu item done (0x45FE): to the other openRTS players. An
+    // A car menu item done (0x45FE): to the other UndoRTS players. An
     // uncoupling (the coupling's item 1) of another's train is asked of the
-    // train's own openRTS, which cuts it as its own cut; a train the server
+    // train's own UndoRTS, which cuts it as its own cut; a train the server
     // runs the server cuts here (as the console's cut), a player at its
     // joint at its controls or not (testers 2026-12-04: a second driver's
     // uncoupling went nowhere).
-    if (id == P(Package::openrts_car_action)) {
-        if (const auto a = net::decode_openrts_car_action(body); a && a->coupling && a->item == 1) {
+    if (id == P(Package::undorts_car_action)) {
+        if (const auto a = net::decode_undorts_car_action(body); a && a->coupling && a->item == 1) {
             if (auto* t = impl.train(a->train); t && t->by_server) {
                 const std::uint32_t behind = a->front ? a->car : a->car + 1;
                 if (behind > 0 && behind < t->record.cars.size() && !t->moving()) {
@@ -2216,38 +2216,38 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         }
         const auto bytes = framed(id, body);
         for (auto& [uid, other] : impl.users)
-            if (uid != user->id && other.playing && other.connection && other.openrts) transport_.send(other.connection, bytes);
+            if (uid != user->id && other.playing && other.connection && other.undorts) transport_.send(other.connection, bytes);
         return;
     }
     // A cab's doors from the engineer or a helper (0x45FD): to the others at
     // that train, only from one at it (its owner, one of its owners, a
-    // helper). To every openRTS player before 2026-12-05: a train's number
+    // helper). To every UndoRTS player before 2026-12-05: a train's number
     // given anew (the lowest free) left another player's game on its old
     // train of that number, and the two cabs told each other their doors,
     // which flapped two to five times a second (testers).
-    if (id == P(Package::openrts_cab_doors)) {
-        const auto doors = net::decode_openrts_cab_doors(body);
+    if (id == P(Package::undorts_cab_doors)) {
+        const auto doors = net::decode_undorts_cab_doors(body);
         const auto* t = doors ? impl.train(doors->train) : nullptr;
         const auto at_train = [&](const User& u) { return t && (t->owner == u.id || t->owner_entry(u.id) || u.helping == doors->train); };
         if (!t || !at_train(*user)) return;
         const auto bytes = framed(id, body);
         for (auto& [uid, other] : impl.users)
-            if (uid != user->id && other.playing && other.connection && other.openrts && at_train(other)) transport_.send(other.connection, bytes);
+            if (uid != user->id && other.playing && other.connection && other.undorts && at_train(other)) transport_.send(other.connection, bytes);
         return;
     }
-    // A train's passenger doors from its owner's openRTS (0x45FC): to the
-    // other openRTS players and the consoles (not to rts1.exe).
-    if (id == P(Package::openrts_doors)) {
+    // A train's passenger doors from its owner's UndoRTS (0x45FC): to the
+    // other UndoRTS players and the consoles (not to rts1.exe).
+    if (id == P(Package::undorts_doors)) {
         net::WireReader r(body);
         const auto* t = impl.train(r.u32());
         if (!r.ok() || !t || t->owner != user->id) return;
         const auto bytes = framed(id, body);
         for (auto& [uid, other] : impl.users)
-            if (uid != user->id && other.playing && other.connection && (other.openrts || other.console)) transport_.send(other.connection, bytes);
+            if (uid != user->id && other.playing && other.connection && (other.undorts || other.console)) transport_.send(other.connection, bytes);
         return;
     }
-    // A train's own state from its owner's openRTS, in parts (0x45FB).
-    if (id == P(Package::openrts_train_state)) {
+    // A train's own state from its owner's UndoRTS, in parts (0x45FB).
+    if (id == P(Package::undorts_train_state)) {
         const auto part = net::decode_train_state(body);
         if (!part || part->parts > 64) return;
         auto* t = impl.train(part->train);
@@ -2266,12 +2266,12 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
     }
 
     // The startup data: only for a player with a train, or one coming back;
-    // an openRTS player walks in without one (to look round, to help another:
+    // an UndoRTS player walks in without one (to look round, to help another:
     // docs/server.md, "Helpers").
     if (id == P(Package::snapshot)) {
         bool owns = false;
         for (const auto& [_, t] : impl.trains) owns = owns || t.owner == user->id;
-        if (user->playing || (!owns && !user->played && !user->console && !user->openrts)) {
+        if (user->playing || (!owns && !user->played && !user->console && !user->undorts)) {
             send_to(*user, code_only(P(Package::snapshot_again)));
             return;
         }
@@ -2320,9 +2320,9 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         }
         if (paused_) s.pause = 1;
         send_to(*user, net::write_snapshot(s));
-        if (user->openrts || user->console) {
-            send_to(*user, framed(P(Package::openrts_weather), net::encode_openrts_weather(weather_)));
-            send_to(*user, framed(P(Package::openrts_clock), net::encode_openrts_clock({.speed = speed_, .season = options_.season})));
+        if (user->undorts || user->console) {
+            send_to(*user, framed(P(Package::undorts_weather), net::encode_undorts_weather(weather_)));
+            send_to(*user, framed(P(Package::undorts_clock), net::encode_undorts_clock({.speed = speed_, .season = options_.season})));
         }
         // A console gets every signal unit's 0x4618 and every segment's
         // 0x450B (rts_server.exe 0x41733C).
@@ -2489,7 +2489,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
                                                                .text = made ? std::u16string{} : net::from_utf8(error)})));
         return;
     }
-    // openRTS's console asks what a train can take next (the window's
+    // UndoRTS's console asks what a train can take next (the window's
     // "Станционные маршруты"): the answer is console_next_reply.
     if (user->console && id == P(Package::console_next)) {
         const auto ask = net::decode_console_next_ask(body);
@@ -2497,7 +2497,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         send_to(*user, framed(P(Package::console_next_reply), net::encode_console_next(next_routes(ask->train, ask->back))));
         return;
     }
-    // openRTS's console sets a route on its map as the server's own map does
+    // UndoRTS's console sets a route on its map as the server's own map does
     // (preview, set, fetch the request to edit): console_route_reply.
     if (user->console && id == P(Package::console_route)) {
         const auto ask = net::decode_console_route_ask(body);
@@ -2606,9 +2606,9 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         const auto tid = r.u32();
         const auto car = r.u32();
         if (auto* t = impl.train(tid); t && r.ok()) {
-            // The industry's statistics: what this player's openRTS loaded or
-            // unloaded (its loads against the car's last; openRTS's body only).
-            if (const auto now = net::decode_openrts_car_cargo(body); now && t->run.train && !user->console) {
+            // The industry's statistics: what this player's UndoRTS loaded or
+            // unloaded (its loads against the car's last; UndoRTS's body only).
+            if (const auto now = net::decode_undorts_car_cargo(body); now && t->run.train && !user->console) {
                 const auto ids = t->run.train->car_ids();
                 if (car < ids.size() && ids[car].value != 0) {
                     const auto before = impl.kept_loads(*t, tid, car);
@@ -2642,7 +2642,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         return;
     }
     // The looks, lights and sounds: to the players within 3 km of the train.
-    // A car's whole view (openrts_car_view) only to players who take it;
+    // A car's whole view (undorts_car_view) only to players who take it;
     // they have its lights from it alone, not light by light (car_light)
     // when its owner sends it (2026-11-29).
     case P(Package::car_light):
@@ -2650,13 +2650,13 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
     case P(Package::sound_state):
     case P(Package::car_state):
     case P(Package::sound_values):
-    case P(Package::openrts_car_view): {
+    case P(Package::undorts_car_view): {
         net::WireReader r(body);
         const auto* t = impl.train(r.u32());
         if (!t || !r.ok()) return; // RTS sends nothing for a train it does not know
         const auto at = impl.where(*t);
         const auto bytes = framed(id, body);
-        const bool view = id == P(Package::openrts_car_view);
+        const bool view = id == P(Package::undorts_car_view);
         const bool light = id == P(Package::car_light);
         for (auto& [uid, other] : impl.users) {
             if (uid == user->id || !other.playing || !other.connection) continue;
@@ -2672,7 +2672,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
     }
     case P(Package::helper): {
         const auto note = net::decode_helper_note(body);
-        if (!note || !user->openrts) return;
+        if (!note || !user->undorts) return;
         using net::HelperKind;
         using net::HelperState;
         if (note->kind == HelperKind::ask) {
@@ -2718,7 +2718,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
             }
             const auto engineer = t && t->owner ? impl.users.find(t->owner) : impl.users.end();
             if (!t || engineer == impl.users.end() || engineer->second.id == user->id || !engineer->second.playing
-                || !engineer->second.connection || !engineer->second.openrts) {
+                || !engineer->second.connection || !engineer->second.undorts) {
                 send_helper(*user, {.kind = HelperKind::helping, .train = note->train, .value = static_cast<std::uint8_t>(HelperState::cannot)});
                 impl.note(trf("user %s cannot help on train %u", utf8(user->nick).c_str(), static_cast<unsigned>(note->train)));
                 return;
@@ -2760,7 +2760,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         }
         return;
     }
-    case P(Package::openrts_helper_cars):
+    case P(Package::undorts_helper_cars):
     case P(Package::helper_cab): {
         // The engineer's cab, and his train's cars (0x45E5), to his helpers
         // on that train.
@@ -2774,8 +2774,8 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         }
         return;
     }
-    case P(Package::openrts_handover): {
-        // Cars handed over (openrts_handover_ask), in parts: on to their new
+    case P(Package::undorts_handover): {
+        // Cars handed over (undorts_handover_ask), in parts: on to their new
         // owner once all came. Taken in, the sender goes on as his helper,
         // in the cab he drove from.
         const auto part = net::decode_handover(body);
@@ -2797,7 +2797,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         impl.note(trf("user %s handed train %u's cars over (%zu bytes)", utf8(user->nick).c_str(), static_cast<unsigned>(part->into), bytes));
         if (handover.why == 1 && part->seat != 0) {
             auto* t = impl.train(part->into);
-            if (t && t->owner == handover.to && to != impl.users.end() && to->second.openrts) {
+            if (t && t->owner == handover.to && to != impl.users.end() && to->second.undorts) {
                 end_helping(*user, net::HelperState::ended);
                 std::erase_if(t->owners, [&](const Train::Owner& c) { return c.user == user->id; });
                 t->owners.push_back({.user = user->id, .seat = part->seat, .number = handover.number, .subtype = handover.subtype});
@@ -2819,7 +2819,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         if (t && input->kind == net::HelperInputKind::watch && input->car < t->record.cars.size())
             if (auto* o = t->owner_entry(user->id)) o->seat = t->record.cars[input->car].uid;
         // A train the server runs: the hand on its DLLs here, as an
-        // engineer's openRTS does a helper's.
+        // engineer's UndoRTS does a helper's.
         if (t && t->by_server) {
             if (!t->dlls || !t->run.train) return;
             const auto cars = t->run.train->cars().size();
@@ -2955,7 +2955,7 @@ void GameServer::received(const ConnectionId connection, const std::uint16_t id,
         const auto now_state = net::JunctionState{.index = index, .branch = state->selected,
                                                   .lock = static_cast<std::uint8_t>(impl.locked.contains(node) ? 1 : 0)};
         impl.told_branch[node] = state->selected;
-        // The sender is answered too: an openRTS client under a route asks
+        // The sender is answered too: an UndoRTS client under a route asks
         // without throwing the switch itself (0.52.0), and takes the next
         // package for the junction as the answer (review of 2026-11-29).
         if (state->selected == branch) to_playing(junction_package(now_state), user->id);
@@ -3203,7 +3203,7 @@ void GameServer::tick(const double now) {
     // told again every 30 s so the players' cycles stay with it.
     if (weather_.dynamic && !paused_) weather_.clock += dt * speed_;
     if (weather_.dynamic && now - weather_sent_ >= 30.0) set_weather(weather_);
-    // Discord's party: the openRTS players told again when their number
+    // Discord's party: the UndoRTS players told again when their number
     // changes (their profiles show it).
     if (options_.discord_join) {
         const auto count = players_connected();
@@ -3211,7 +3211,7 @@ void GameServer::tick(const double now) {
             impl.discord_players = count;
             const auto bytes = hello_answer();
             for (const auto& [_, user] : impl.users) {
-                if (user.openrts && user.connection && !user.console) transport_.send(user.connection, bytes);
+                if (user.undorts && user.connection && !user.console) transport_.send(user.connection, bytes);
             }
         }
     }
@@ -3284,7 +3284,7 @@ void GameServer::tick(const double now) {
                 traffic.push_back({.train = tid, .going = s->going, .couples = s->couples, .driven = s->driven, .own_speeds = s->own_speeds,
                                    .top_speed = s->top_speed, .acceleration = s->acceleration, .deceleration = s->deceleration});
             }
-            const auto head_bytes = framed(P(Package::openrts_console_heads), net::encode_console_heads(heads, traffic));
+            const auto head_bytes = framed(P(Package::undorts_console_heads), net::encode_console_heads(heads, traffic));
             // The routes by signals that wait, with their way (an empty list
             // clears them).
             std::vector<net::ConsoleWaitingRoute> waiting;
@@ -3293,7 +3293,7 @@ void GameServer::tick(const double now) {
                 for (const auto& span : w.leg.spans) out.spans.push_back({.node = span.node, .forward = span.forward, .from = span.from, .to = span.to});
                 waiting.push_back(std::move(out));
             }
-            const auto waiting_bytes = framed(P(Package::openrts_console_waiting), net::encode_console_waiting(waiting));
+            const auto waiting_bytes = framed(P(Package::undorts_console_waiting), net::encode_console_waiting(waiting));
             // The routes given up with their train approaching: the junctions
             // held, the seconds left, the stretch still held.
             std::vector<net::ConsoleWaitingRoute> releasing;
@@ -3305,7 +3305,7 @@ void GameServer::tick(const double now) {
                                      .waited = static_cast<std::uint32_t>(std::ceil(r.left)),
                                      .spans = route_spans(r.leg, r.from, r.to)});
             }
-            const auto releasing_bytes = framed(P(Package::openrts_console_releasing), net::encode_console_waiting(releasing));
+            const auto releasing_bytes = framed(P(Package::undorts_console_releasing), net::encode_console_waiting(releasing));
             // The routes without a train: the stretch each still holds.
             std::vector<net::ConsoleFreeRoute> free;
             for (const auto& f : free_routes()) {
@@ -3315,7 +3315,7 @@ void GameServer::tick(const double now) {
                                 .kind = static_cast<std::uint8_t>(f.kind),
                                 .spans = route_spans(f.leg, f.from, f.leg.length())});
             }
-            const auto free_bytes = framed(P(Package::openrts_console_free_routes), net::encode_console_free_routes(free));
+            const auto free_bytes = framed(P(Package::undorts_console_free_routes), net::encode_console_free_routes(free));
             // Why the queue's segments wait (2026-12-05: they waited without
             // a word, and the dispatchers took it for the signalling broken).
             std::vector<net::ConsoleSegmentWait> segment_waits;
@@ -3325,7 +3325,7 @@ void GameServer::tick(const double now) {
                         segment_waits.push_back({.segment = g.id, .kind = g.waits_kind, .why = net::from_utf8(g.waits)});
                 }
             }
-            const auto waits_bytes = framed(P(Package::openrts_console_segment_waits), net::encode_console_segment_waits(segment_waits));
+            const auto waits_bytes = framed(P(Package::undorts_console_segment_waits), net::encode_console_segment_waits(segment_waits));
             for (const auto& [_, user] : impl.users) {
                 if (!user.console || !user.playing || !user.connection) continue;
                 transport_.send(user.connection, bytes);
@@ -3664,13 +3664,13 @@ void GameServer::set_content(const core::Vfs* vfs, core::VirtualPath route, cons
     impl_->route = std::move(route);
     impl_->route_database = database;
     impl_->route_hash.reset();
-    // openRTS's own cargo kinds (their codes from 1000 as the players' openRTS numbers them).
+    // UndoRTS's own cargo kinds (their codes from 1000 as the players' UndoRTS numbers them).
     impl_->cargo_kinds = vfs ? formats::load_cargo_kinds(*vfs) : formats::CargoKinds{};
     if (vfs) {
         std::string error;
         if (const auto manifest = assets::read_route_manifest(*vfs, impl_->route, &error)) {
             impl_->route_hash = manifest->hash;
-            impl_->note(trf("the route is built from an openRTS project (build %u)", manifest->build));
+            impl_->note(trf("the route is built from an UndoRTS project (build %u)", manifest->build));
         } else if (!error.empty()) {
             impl_->note(trf("the route's manifest: %s", error.c_str()));
         }
@@ -3681,8 +3681,8 @@ void GameServer::set_content(const core::Vfs* vfs, core::VirtualPath route, cons
 // air as RTS's for a train just taken), or regrouped after a coupling or a
 // cut (the cars it lost leave the host, new ones start there); then the
 // DLLs' states by car key (`states`: the ones they had in another train's
-// host) put back. Run as a player's openRTS runs it by default
-// (TrainView::load_brake_choices): the realistic air, openRTS's valve over
+// host) put back. Run as a player's UndoRTS runs it by default
+// (TrainView::load_brake_choices): the realistic air, UndoRTS's valve over
 // the DLL's, its cab brake devices and КЛУБ, no Brakes.dll for them.
 bool GameServer::regroup_dlls(Train& t, const DllStates& states, const bool fresh) {
     auto& impl = *impl_;
@@ -3718,7 +3718,7 @@ bool GameServer::regroup_dlls(Train& t, const DllStates& states, const bool fres
         t.run.train->set_brake_model(simulation::BrakeModel::realistic);
         trainplugin::LegacyConsist::set_without_brakes_dll(true);
         // A train just taken starts as its record says (0 cold, 1 on, else
-        // running), as a player's openRTS starts it (NetSession, TrainView):
+        // running), as a player's UndoRTS starts it (NetSession, TrainView):
         // started running, its brakes came off and one put down on a grade
         // rolled away (2026-12-04). Cold: its main reservoirs empty, as there.
         const int start = !fresh ? -1 : t.record.state == 0 ? 0 : t.record.state == 1 ? 1 : -1;
@@ -3751,10 +3751,10 @@ bool GameServer::regroup_dlls(Train& t, const DllStates& states, const bool fres
     return true;
 }
 
-// A train the server runs as a player's openRTS hands its own over
+// A train the server runs as a player's UndoRTS hands its own over
 // (TrainView::own_state: its simulation's state lines, every DLL's saved
 // state by car), its cars named by uid: what goes to the player whose train
-// took it in (openrts_handover), his DLLs going on as these were.
+// took it in (undorts_handover), his DLLs going on as these were.
 std::string GameServer::own_state_text(Train& t) {
     std::string text = "cars=";
     for (const auto& car : t.record.cars) text += std::to_string(car.uid) + ' ';
@@ -3777,7 +3777,7 @@ std::string GameServer::own_state_text(Train& t) {
 }
 
 // The route database's signal units by TDB item (the DLLs' RTSSignalData)
-// and openRTS's КЛУБ's electronic map from its station tracks and the
+// and UndoRTS's КЛУБ's electronic map from its station tracks and the
 // train signals (as TrainView::electronic_map), once.
 void GameServer::make_route_data() {
     auto& impl = *impl_;
@@ -3959,7 +3959,7 @@ void GameServer::ring_approaches() {
         const auto where = station.empty() ? signal : station + ", " + signal;
         impl.note(section == 1 ? trf("train %s took the block section before home signal %s", label.c_str(), where.c_str())
                                : trf("train %s took the block section before the signal in front of home signal %s", label.c_str(), where.c_str()));
-        const auto bytes = framed(P(Package::openrts_console_approach),
+        const auto bytes = framed(P(Package::undorts_console_approach),
                                   net::encode_console_approach({.train = id,
                                                                 .number = t.number,
                                                                 .section = section,
@@ -4027,7 +4027,7 @@ void GameServer::step_own_trains(const double dt) {
         for (auto* t : own) {
             if (!t->dlls) continue;
             // The line at its pantographs (the DLLs' wish as they left it),
-            // as a client's openRTS gives its own train (TrainView::feed_line).
+            // as a client's UndoRTS gives its own train (TrainView::feed_line).
             if (auto* line = impl.electro ? impl.electro : impl.own_line.get()) {
                 const auto& states = t->run.train->cars();
                 std::vector<std::uint8_t> raised(states.size(), 0);
@@ -4169,9 +4169,9 @@ void GameServer::step_own_trains(const double dt) {
         };
         simulation::step_world(runs, {.dispatcher = *impl.dispatcher, .signals = impl.signals, .limits = *impl.limits, .others = players}, hooks);
     }
-    // OPENRTS_SERVER_RUN_TRACE: once a second, how each runs (its speed, the
+    // UNDORTS_SERVER_RUN_TRACE: once a second, how each runs (its speed, the
     // forces, the air, the line, its DLL's handles).
-    if (static const bool trace = std::getenv("OPENRTS_SERVER_RUN_TRACE") != nullptr; trace) {
+    if (static const bool trace = std::getenv("UNDORTS_SERVER_RUN_TRACE") != nullptr; trace) {
         static double next = 0.0;
         if (impl.run_clock >= next) {
             next = impl.run_clock + 1.0;
@@ -4197,7 +4197,7 @@ void GameServer::step_own_trains(const double dt) {
             }
         }
     }
-    // Their places to everyone, as an owner's openRTS sends them: the
+    // Their places to everyone, as an owner's UndoRTS sends them: the
     // motion 10 times a second while moving (and once standing), the RTS
     // position every 1.5 s; a TRAFFIC train's every 0.5 s, as RTS's server
     // sends the ones it drives.
@@ -4224,7 +4224,7 @@ void GameServer::step_own_trains(const double dt) {
         // player, the most of its traffic), and at once when it stops.
         if ((moving || was_moving) && options_.fast_positions && (!moving || impl.now >= t->next_motion)) {
             t->next_motion = impl.now + motion_every;
-            net::OpenrtsMotion m;
+            net::UndoRTSMotion m;
             m.train = t->record.id;
             // Rounded: the clock is a sum of 0.05 s steps, 0.35 is 0.34999..., cut
             // it was 349 ms, the speed drawn from the places 2 % off at each.
@@ -4243,9 +4243,9 @@ void GameServer::step_own_trains(const double dt) {
                     m.rear_cab = t->run.train->cars()[player].flipped ? 1 : 0;
                 }
             }
-            const auto bytes = framed(P(Package::openrts_train_motion), net::encode_openrts_motion(m));
+            const auto bytes = framed(P(Package::undorts_train_motion), net::encode_undorts_motion(m));
             for (auto& [uid, other] : impl.users)
-                if (other.playing && other.connection && other.openrts) transport_.send(other.connection, bytes);
+                if (other.playing && other.connection && other.undorts) transport_.send(other.connection, bytes);
         }
         if (impl.now >= t->next_pos || (was_moving && !moving)) {
             t->next_pos = impl.now + (t->traffic_driven() && moving ? 0.5 : 1.5);
@@ -4260,7 +4260,7 @@ void GameServer::step_own_trains(const double dt) {
 
 // The cabs of the trains the server runs, to their helpers (its engineer
 // one of them): what its DLLs show in each car a helper is in, as an
-// engineer's openRTS sends it (NetSession: zlib over the host's CarOutput,
+// engineer's UndoRTS sends it (NetSession: zlib over the host's CarOutput,
 // the exterior's sounds, lights and doors left to the trains' own packages).
 void GameServer::send_own_cabs() {
     auto& impl = *impl_;
@@ -4277,9 +4277,9 @@ void GameServer::send_own_cabs() {
             const auto* out = t.dlls->consist().output(car);
             if (!out) continue;
             dllhost::CarOutput copy = *out;
-            // openRTS's cab brake devices: its gauges and lamps show theirs
+            // UndoRTS's cab brake devices: its gauges and lamps show theirs
             // (TrainView::cab_state does so for a player's own train); its
-            // helpers' openRTS shows these, not its copy of the air, which
+            // helpers' UndoRTS shows these, not its copy of the air, which
             // comes twice a second without the УР (2026-11-30: "манометры
             // не синхронизируются").
             if (car < t.run.train->cars().size()) {
@@ -4343,11 +4343,11 @@ void GameServer::send_own_cabs() {
 }
 
 // What the others see and hear of the trains the server runs, as an owner's
-// openRTS sends it (NetSession's send_sound, send_view, the helpers' F5):
+// UndoRTS sends it (NetSession's send_sound, send_view, the helpers' F5):
 // every exterior trigger (sound_trigger, slot 3), the sounds' values every
 // 0.2 s when they changed, each car's lights and pipe ends on a change (at
 // most 4 times a second) and whole every 5 s, and to its helpers its cars'
-// air and forces every 0.5 s (openrts_helper_cars).
+// air and forces every 0.5 s (undorts_helper_cars).
 void GameServer::send_own_looks() {
     auto& impl = *impl_;
     const auto to_playing = [&](const net::Bytes& bytes, const bool views_only) {
@@ -4371,7 +4371,7 @@ void GameServer::send_own_looks() {
                 to_playing(framed(P(Package::sound_trigger), net::encode_sound_trigger({.train = id, .car = static_cast<std::uint32_t>(car), .code = code})), false);
             t.ext_triggers[car].clear();
         }
-        // 1b. Its passenger doors, as an owner's openRTS sends them (0x45FC,
+        // 1b. Its passenger doors, as an owner's UndoRTS sends them (0x45FC,
         // NetSession): the groups its DLLs open in each car (GM_DOOR_OPEN,
         // a door's GlobalID by its .sd index), when they change
         // (2026-11-30: a train the server ran never opened them).
@@ -4409,11 +4409,11 @@ void GameServer::send_own_looks() {
                 }
                 impl.note(trf("train %u's passenger doors by car: %s", static_cast<unsigned>(id), shown.c_str()));
                 t.doors_sent = groups;
-                to_playing(framed(P(Package::openrts_doors), net::encode_openrts_doors({.train = id, .groups = std::move(groups)})), false);
+                to_playing(framed(P(Package::undorts_doors), net::encode_undorts_doors({.train = id, .groups = std::move(groups)})), false);
             }
         }
         // 1c. Each car's pantographs as its DLL raises them and a diesel's
-        // engine running, as an owner's openRTS sends them (car_state, on a
+        // engine running, as an owner's UndoRTS sends them (car_state, on a
         // change and whole every 5 s; 2026-11-30: they stood down).
         if (consist) {
             const bool whole = impl.now >= t.next_looks_whole;
@@ -4469,7 +4469,7 @@ void GameServer::send_own_looks() {
             for (std::size_t car = 0; car < n; ++car) {
                 if (!states[car].definition) continue;
                 const auto& definition = *states[car].definition;
-                net::OpenrtsCarView view{.train = id, .car = static_cast<std::uint32_t>(car), .whole = whole};
+                net::UndoRTSCarView view{.train = id, .car = static_cast<std::uint32_t>(car), .whole = whole};
                 const auto* out = consist ? consist->output(car) : nullptr;
                 const bool dll = out && out->has_engine;
                 std::vector<bool> wanted;
@@ -4483,7 +4483,7 @@ void GameServer::send_own_looks() {
                 if (!whole && t.lights_sent[car] == view.lights && t.ends_sent[car] == ends) continue;
                 t.lights_sent[car] = view.lights;
                 t.ends_sent[car] = ends;
-                to_playing(framed(P(Package::openrts_car_view), net::encode_openrts_car_view(view)), true);
+                to_playing(framed(P(Package::undorts_car_view), net::encode_undorts_car_view(view)), true);
             }
         }
         // 4. Its cars for its helpers' F5.
@@ -4494,7 +4494,7 @@ void GameServer::send_own_looks() {
                 if (user.helping == id && user.playing && user.connection) helpers.push_back(&user);
             if (!helpers.empty()) {
                 const auto player = consist ? consist->player() : SIZE_MAX;
-                net::OpenrtsHelperCars out{.train = id, .driven = player < n ? static_cast<std::uint32_t>(player) : 0xFFFFFFFFu};
+                net::UndoRTSHelperCars out{.train = id, .driven = player < n ? static_cast<std::uint32_t>(player) : 0xFFFFFFFFu};
                 if (const auto* o = player < n && consist ? consist->output(player) : nullptr; o && o->has_engine && o->engine.equalising > 0.0f)
                     out.equalising = o->engine.equalising;
                 const auto joints = train.joint_forces();
@@ -4515,7 +4515,7 @@ void GameServer::send_own_looks() {
                                         .brake_force = s.brake_force,
                                         .joint = i < joints.size() ? joints[i] : 0.0f});
                 }
-                const auto bytes = framed(P(Package::openrts_helper_cars), net::encode_openrts_helper_cars(out));
+                const auto bytes = framed(P(Package::undorts_helper_cars), net::encode_undorts_helper_cars(out));
                 for (const auto* user : helpers) transport_.send(user->connection, bytes);
             }
         }
@@ -4630,20 +4630,20 @@ bool GameServer::assign(const std::uint32_t train, const std::string_view nick, 
         return false;
     }
     // The server runs the trains it gives out (ServerOptions::
-    // server_runs_trains), or runs this one: an openRTS player is its
+    // server_runs_trains), or runs this one: an UndoRTS player is its
     // engineer as the server's helper (its physics and DLLs stay here).
-    if (!t->by_server && options_.server_runs_trains && !t->run_choice && !t->owner && user->openrts) {
+    if (!t->by_server && options_.server_runs_trains && !t->run_choice && !t->owner && user->undorts) {
         std::string why;
         if (!run_by_server(train, true, why, false)) impl.note(trf("train %u: run by the player's client (%s)", static_cast<unsigned>(train), why.c_str()));
     }
     if (t->by_server) {
-        if (!user->openrts) {
-            error = tr("a train the server runs is driven from openRTS");
+        if (!user->undorts) {
+            error = tr("a train the server runs is driven from UndoRTS");
             return false;
         }
         give_shares_up(*user);
         end_helping(*user, net::HelperState::ended);
-        // An owner of it (openrts_feature_owners), in its first engine's cab.
+        // An owner of it (undorts_feature_owners), in its first engine's cab.
         if (user->owners() && !t->owner_entry(user->id)) t->owners.push_back({.user = user->id});
         start_helping(*user, train);
         impl.note(trf("train %u (run by the server) given to %s", static_cast<unsigned>(train), std::string(nick).c_str()));
@@ -4661,9 +4661,9 @@ bool GameServer::assign(const std::uint32_t train, const std::string_view nick, 
     const bool kind_changed = t->record.kind != kind_player;
     t->record.kind = kind_player;
     if (user->connection) transport_.send(user->connection, assign_package(train, true, t->number, t->record.subtype, kind_player));
-    if (user->connection && user->openrts && !t->own_state.empty()) {
+    if (user->connection && user->undorts && !t->own_state.empty()) {
         for (const auto& part : net::encode_train_state(train, t->own_state))
-            transport_.send(user->connection, framed(P(Package::openrts_train_state), part));
+            transport_.send(user->connection, framed(P(Package::undorts_train_state), part));
     }
     if (kind_changed) {
         const auto info = info_package(t->record, t->number);
@@ -4734,8 +4734,8 @@ void GameServer::ask_fresh_state(const std::uint32_t train) {
     const auto* t = impl.train(train);
     if (!t || !t->owner || t->by_server) return;
     const auto u = impl.users.find(t->owner);
-    if (u == impl.users.end() || !u->second.connection || !u->second.openrts) return;
-    transport_.send(u->second.connection, package(P(Package::openrts_state_ask), [&](net::WireWriter& w) { w.u32(train); }));
+    if (u == impl.users.end() || !u->second.connection || !u->second.undorts) return;
+    transport_.send(u->second.connection, package(P(Package::undorts_state_ask), [&](net::WireWriter& w) { w.u32(train); }));
 }
 
 bool GameServer::ask_train_state(const std::uint32_t train, std::string note) {
@@ -4743,8 +4743,8 @@ bool GameServer::ask_train_state(const std::uint32_t train, std::string note) {
     auto* t = impl.train(train);
     if (!t || !t->owner || t->by_server) return false;
     const auto u = impl.users.find(t->owner);
-    if (u == impl.users.end() || !u->second.connection || !u->second.openrts) return false;
-    const auto bytes = package(P(Package::openrts_state_ask), [&](net::WireWriter& w) { w.u32(train); });
+    if (u == impl.users.end() || !u->second.connection || !u->second.undorts) return false;
+    const auto bytes = package(P(Package::undorts_state_ask), [&](net::WireWriter& w) { w.u32(train); });
     transport_.send(u->second.connection, bytes);
     impl.state_asks[train] = {.at = impl.now, .states = t->own_states, .note = std::move(note)};
     return true;
@@ -4831,7 +4831,7 @@ bool GameServer::set_way(const std::uint32_t train, const std::optional<bool> ba
 namespace {
 
 // Its speeds: as the consoles set them, else its own (its engines' lowest
-// MaxVelocity, openRTS's rates; default_traffic_settings).
+// MaxVelocity, UndoRTS's rates; default_traffic_settings).
 simulation::TrafficSettings traffic_settings_of(const simulation::Train& train, const float route_limit, const float top, const float acceleration,
                                                 const float deceleration) {
     auto settings = simulation::default_traffic_settings(train, route_limit);
@@ -5166,12 +5166,12 @@ bool GameServer::couple_trains(const std::uint32_t a_id, const std::uint32_t b_i
     // train up came up too, though both move (testers 2026-12-04: a
     // coupling at walking pace, or on the move, kept the 0.3 m/s rule's
     // order of the messages). The sender then hears of it too, as when the
-    // other client was first. Only between openRTS players with the
+    // other client was first. Only between UndoRTS players with the
     // handover: an RTS client took the other train in itself and knows no
     // way back (rts_server.exe: A takes B).
     const auto handover_player = [&](const std::uint32_t uid) {
         const auto u = impl.users.find(uid);
-        return u != impl.users.end() && u->second.openrts && u->second.connection && (u->second.features & net::openrts_feature_handover) != 0;
+        return u != impl.users.end() && u->second.undorts && u->second.connection && (u->second.features & net::undorts_feature_handover) != 0;
     };
     const auto closing = [&](const Train& t, const std::uint8_t end) {
         float speed = t.record.pos ? t.record.pos->speed : 0.0f;
@@ -5190,7 +5190,7 @@ bool GameServer::couple_trains(const std::uint32_t a_id, const std::uint32_t b_i
     };
     const auto b_owner = b->owner;
     // A train the server runs taken into a player's: its state goes to him
-    // (as a player's openRTS hands its own over, openrts_handover), saved
+    // (as a player's UndoRTS hands its own over, undorts_handover), saved
     // before its cars leave it; its helpers go on at his train's controls.
     std::string server_handover;
     std::uint32_t server_seat = 0;
@@ -5198,7 +5198,7 @@ bool GameServer::couple_trains(const std::uint32_t a_id, const std::uint32_t b_i
         server_handover = own_state_text(*b);
         if (!b->owners.empty()) server_seat = b->owners.front().seat;
     }
-    // Its owners own A now, each in the cab he sat in (an older openRTS's
+    // Its owners own A now, each in the cab he sat in (an older UndoRTS's
     // helpers of it help on A).
     std::vector<std::uint32_t> server_helpers;
     if (b->by_server) {
@@ -5207,19 +5207,19 @@ bool GameServer::couple_trains(const std::uint32_t a_id, const std::uint32_t b_i
         for (const auto& [uid, user] : impl.users)
             if (user.helping == b_id && user.helping_owner == 0 && !a->owner_entry(uid)) server_helpers.push_back(uid);
     }
-    // Two openRTS players with the handover: B hands his cars over first,
+    // Two UndoRTS players with the handover: B hands his cars over first,
     // while they are still his (his DLLs run till he hears he lost them), and
-    // goes on as A's helper once they came (openrts_handover).
+    // goes on as A's helper once they came (undorts_handover).
     const auto a_user = a->owner ? impl.users.find(a->owner) : impl.users.end();
     const auto b_user = b_owner ? impl.users.find(b_owner) : impl.users.end();
     const auto hands_over = [&](const auto& u) {
-        return u != impl.users.end() && u->second.openrts && u->second.playing && u->second.connection &&
-               (u->second.features & net::openrts_feature_handover) != 0;
+        return u != impl.users.end() && u->second.undorts && u->second.playing && u->second.connection &&
+               (u->second.features & net::undorts_feature_handover) != 0;
     };
     if (b->record.kind == kind_player && b_owner && a->owner && b_owner != a->owner && hands_over(a_user) && hands_over(b_user)) {
         impl.handovers[a_id] = {.from = b_owner, .to = a->owner, .why = 1, .number = b->number, .subtype = b->record.subtype, .asked = impl.now};
         transport_.send(b_user->second.connection,
-                        framed(P(Package::openrts_handover_ask), net::encode_handover_ask({.train = b_id, .into = a_id, .why = 1})));
+                        framed(P(Package::undorts_handover_ask), net::encode_handover_ask({.train = b_id, .into = a_id, .why = 1})));
         // Helpers seated in B (B had taken others in) go on in A.
         for (const auto& c : b->owners) a->owners.push_back(c);
     }
@@ -5232,7 +5232,7 @@ bool GameServer::couple_trains(const std::uint32_t a_id, const std::uint32_t b_i
     a->record.cars = net::coupled_cars(a->record.cars, b->record.cars, end_a, end_b);
     // Its own state kept is of the train before (2026-12-12: put back over
     // the longer one at a player's coming back, its DLLs' by car index went
-    // to other cars): gone, and its owner's openRTS asked for the new one.
+    // to other cars): gone, and its owner's UndoRTS asked for the new one.
     a->own_state.clear();
     impl.fresh_asks.insert(a_id);
     // Another car list: its head and way as set, and its driver's cab car,
@@ -5266,7 +5266,7 @@ bool GameServer::couple_trains(const std::uint32_t a_id, const std::uint32_t b_i
     b = nullptr;
     if (!server_handover.empty()) {
         const auto to = impl.users.find(a->owner);
-        if (to != impl.users.end() && to->second.connection && to->second.openrts && (to->second.features & net::openrts_feature_handover) != 0) {
+        if (to != impl.users.end() && to->second.connection && to->second.undorts && (to->second.features & net::undorts_feature_handover) != 0) {
             net::Bytes packed(4 + compressBound(static_cast<uLong>(server_handover.size())));
             const auto size = static_cast<std::uint32_t>(server_handover.size());
             std::memcpy(packed.data(), &size, 4);
@@ -5274,7 +5274,7 @@ bool GameServer::couple_trains(const std::uint32_t a_id, const std::uint32_t b_i
             if (compress2(packed.data() + 4, &length, reinterpret_cast<const Bytef*>(server_handover.data()), size, Z_BEST_SPEED) == Z_OK) {
                 packed.resize(4 + length);
                 for (const auto& part : net::encode_handover(a_id, server_seat, packed))
-                    transport_.send(to->second.connection, framed(P(Package::openrts_handover), part));
+                    transport_.send(to->second.connection, framed(P(Package::undorts_handover), part));
                 impl.note(trf("train %u (run by the server) handed over to %s into train %u (%zu bytes)", static_cast<unsigned>(b_id),
                               utf8(to->second.nick).c_str(), static_cast<unsigned>(a_id), packed.size()));
             }
@@ -5298,7 +5298,7 @@ bool GameServer::couple_trains(const std::uint32_t a_id, const std::uint32_t b_i
     }
     if (a->record.pos && a->record.pos->cars.size() == a->record.cars.size()) to_playing(pos_package(a->record), sender);
     // Its helpers and owners at A's controls once they know A's cars (an
-    // owner's seat is one of them; told before, his openRTS sat him in its
+    // owner's seat is one of them; told before, his UndoRTS sat him in its
     // first cab).
     for (const auto uid : server_helpers) {
         if (const auto u = impl.users.find(uid); u != impl.users.end()) {
@@ -5421,7 +5421,7 @@ std::optional<std::uint32_t> GameServer::cut_train(const std::uint32_t train, co
             for (auto& [uid, user] : impl.users) {
                 if (user.helping != train || user.helping_owner != 0) continue;
                 const bool owner = p->owner_entry(uid) != nullptr;
-                // An older openRTS's helper: by the cab he watched.
+                // An older UndoRTS's helper: by the cab he watched.
                 const bool helper_in_part = !t->owner_entry(uid) && user.watch_car != 0xFFFFFFFFu &&
                                             (side == 0 ? user.watch_car >= car : user.watch_car < car);
                 if (!owner && !helper_in_part) continue;
@@ -5468,7 +5468,7 @@ std::optional<std::uint32_t> GameServer::cut_train(const std::uint32_t train, co
             const auto gone_id = left_back ? train : new_id;
             const auto kept_id = left_back ? new_id : train;
             // Others seated in the cars that go own them with him (an older
-            // openRTS's helpers there help no more: their train left); the
+            // UndoRTS's helpers there help no more: their train left); the
             // rest stay with the owner's part.
             std::vector<Train::Owner> along, rest;
             for (const auto& c : t->owners) (seated(gone, c.seat) ? along : rest).push_back(c);
@@ -5485,7 +5485,7 @@ std::optional<std::uint32_t> GameServer::cut_train(const std::uint32_t train, co
             if (taker != impl.users.end() && taker->second.playing && taker->second.connection) {
                 if (owner != impl.users.end() && owner->second.connection) {
                     impl.handovers[gone_id] = {.from = gone.owner, .to = back.user, .why = 2, .asked = impl.now};
-                    transport_.send(owner->second.connection, framed(P(Package::openrts_handover_ask),
+                    transport_.send(owner->second.connection, framed(P(Package::undorts_handover_ask),
                                                                      net::encode_handover_ask({.train = gone_id, .into = gone_id, .why = 2})));
                     transport_.send(owner->second.connection, assign_package(gone_id, false, gone.number, gone.record.subtype, gone.record.kind));
                 }
@@ -5503,7 +5503,7 @@ std::optional<std::uint32_t> GameServer::cut_train(const std::uint32_t train, co
                                           utf8(taker->second.nick).c_str()));
             }
             // Its owners along: at the controls of the cars they sit in
-            // (their openRTS now his; the ones left in the owner's part, his).
+            // (their UndoRTS now his; the ones left in the owner's part, his).
             for (const auto& c : gone.owners)
                 if (const auto u = impl.users.find(c.user); u != impl.users.end() && u->second.helping == train) start_helping(u->second, gone_id);
             if (kept_id != train)
@@ -5599,11 +5599,11 @@ void GameServer::set_clock(const float speed, const std::uint8_t season) {
     if (chosen != options_.season) impl.note(trf("season: %s", tr(seasons[chosen])));
     speed_ = pace;
     options_.season = chosen;
-    const auto clock = framed(P(Package::openrts_clock), net::encode_openrts_clock({.speed = speed_, .season = options_.season}));
+    const auto clock = framed(P(Package::undorts_clock), net::encode_undorts_clock({.speed = speed_, .season = options_.season}));
     const auto time = time_package(time_);
     for (auto& [_, user] : impl.users) {
         if (!user.playing || !user.connection) continue;
-        if (user.openrts || user.console) transport_.send(user.connection, clock);
+        if (user.undorts || user.console) transport_.send(user.connection, clock);
         transport_.send(user.connection, time);
     }
 }
@@ -6486,7 +6486,7 @@ bool GameServer::cancel_route(const std::uint32_t train, std::string& error) {
 
 void GameServer::send_route_left(const std::uint32_t train, const float left, const bool rear_first) {
     auto& impl = *impl_;
-    if (is_free_route(train)) return; // 0x4619 is a train's (a route without one: openrts_console_free_routes)
+    if (is_free_route(train)) return; // 0x4619 is a train's (a route without one: undorts_console_free_routes)
     if (auto* t = impl.train(train)) {
         if (left < 0.0f) t->record.route_left.reset();
         else t->record.route_left = std::pair<float, std::uint8_t>{left, static_cast<std::uint8_t>(rear_first ? 1 : 0)};
@@ -6560,15 +6560,15 @@ bool GameServer::lay_route(const std::uint32_t train, const double length, const
     return true;
 }
 
-void GameServer::set_weather(net::OpenrtsWeather weather) {
+void GameServer::set_weather(net::UndoRTSWeather weather) {
     auto& impl = *impl_;
     if (weather.weather > 3) weather.weather = 0;
     const bool changed = weather.dynamic != weather_.dynamic || weather.weather != weather_.weather || weather.seed != weather_.seed;
     weather_ = weather;
     weather_sent_ = impl.now;
-    const auto bytes = framed(P(Package::openrts_weather), net::encode_openrts_weather(weather_));
+    const auto bytes = framed(P(Package::undorts_weather), net::encode_undorts_weather(weather_));
     for (auto& [_, user] : impl.users) {
-        if ((user.openrts || user.console) && user.playing && user.connection) transport_.send(user.connection, bytes);
+        if ((user.undorts || user.console) && user.playing && user.connection) transport_.send(user.connection, bytes);
     }
     if (changed) {
         static constexpr const char* names[] = {"clear", "snow", "rain", "thunderstorm"};
@@ -6645,7 +6645,7 @@ std::vector<UserSummary> GameServer::users() const {
     for (const auto& [id, user] : impl_->users) {
         UserSummary s{.id = id, .nick = utf8(user.nick), .address = user.address, .connected = user.connection != 0, .playing = user.playing,
                       .console = user.console};
-        s.openrts = user.openrts;
+        s.undorts = user.undorts;
         s.helping = user.helping;
         s.asking = user.asking;
         for (const auto& [tid, t] : impl_->trains) {
@@ -6745,7 +6745,7 @@ std::vector<std::string> GameServer::take_log() { return std::exchange(impl_->lo
 void GameServer::log_line(std::string line) { impl_->note(std::move(line)); }
 
 void GameServer::send_helper(const User& user, const net::HelperNote& note) {
-    if (user.connection && user.openrts) transport_.send(user.connection, framed(P(Package::helper), net::encode_helper_note(note)));
+    if (user.connection && user.undorts) transport_.send(user.connection, framed(P(Package::helper), net::encode_helper_note(note)));
 }
 
 void GameServer::end_helping(User& helper, const net::HelperState why, const bool keep_owner) {
@@ -6759,7 +6759,7 @@ void GameServer::end_helping(User& helper, const net::HelperState why, const boo
     }();
     helper.helping = helper.asking = helper.helping_owner = 0;
     // A helper who helps no more has no seat in that train; an owner keeps
-    // his (away, or his train's openRTS away).
+    // his (away, or his train's UndoRTS away).
     if (!keep_owner)
         if (auto* t = impl.train(train)) std::erase_if(t->owners, [&](const Train::Owner& c) { return c.user == helper.id; });
     const auto engineer = impl.users.find(owner);
@@ -6778,7 +6778,7 @@ void GameServer::start_helping(User& helper, const std::uint32_t train) {
     const auto* t = impl.train(train);
     // A train the server runs: the server is its engineer (user 0); its
     // cab comes from here (send_own_cabs), the hand goes to its DLLs here.
-    // An owner (openrts_feature_owners): told so, with the cab he sits in.
+    // An owner (undorts_feature_owners): told so, with the cab he sits in.
     const auto* entry = t && helper.owners() ? impl.train(train)->owner_entry(helper.id) : nullptr;
     const bool guest = !entry && helper.owners();
     const auto state = static_cast<std::uint8_t>(entry ? net::HelperState::owner
@@ -6861,7 +6861,7 @@ bool GameServer::add_owner(const std::uint32_t train, const std::string_view nic
         return true;
     }
     if (!user->owners()) {
-        error = trf("%s: an owner plays openRTS 0.53.8 or newer (else: helper)", std::string(nick).c_str());
+        error = trf("%s: an owner plays UndoRTS 0.53.8 or newer (else: helper)", std::string(nick).c_str());
         return false;
     }
     if (!t->by_server && !t->owner) {
@@ -6884,7 +6884,7 @@ bool GameServer::add_owner(const std::uint32_t train, const std::string_view nic
 void GameServer::check_helpers() {
     auto& impl = *impl_;
     // A handover that did not come in a minute (the player left, an old
-    // openRTS): the cars stay as they are.
+    // UndoRTS): the cars stay as they are.
     std::erase_if(impl.handovers, [&](const auto& h) { return impl.now - h.second.asked > 60.0; });
     for (auto& [uid, user] : impl.users) {
         if (!user.helping && !user.asking) continue;
@@ -6900,8 +6900,8 @@ void GameServer::check_helpers() {
             if (owner) start_helping(user, train);
         }
     }
-    // Owners (openrts_feature_owners) in the game with nothing of their own
-    // to drive, their train's openRTS (or the server) running it: at its
+    // Owners (undorts_feature_owners) in the game with nothing of their own
+    // to drive, their train's UndoRTS (or the server) running it: at its
     // controls, in their cab; else told it stands (owner_away) once.
     std::set<std::uint32_t> hosts;
     for (const auto& [_, t] : impl.trains)
@@ -6909,7 +6909,7 @@ void GameServer::check_helpers() {
     for (auto& [tid, t] : impl.trains) {
         if (t.owners.empty()) continue;
         const auto host = t.owner ? impl.users.find(t.owner) : impl.users.end();
-        const bool runs = t.by_server || (host != impl.users.end() && host->second.connection && host->second.playing && host->second.openrts);
+        const bool runs = t.by_server || (host != impl.users.end() && host->second.connection && host->second.playing && host->second.undorts);
         for (const auto& o : t.owners) {
             const auto u = impl.users.find(o.user);
             if (u == impl.users.end()) continue;
@@ -6956,11 +6956,11 @@ bool GameServer::set_helper(const std::string_view nick, const std::optional<std
         error = trf("%s drives it", std::string(nick).c_str());
         return false;
     }
-    if (!user->openrts || !engineer->second.openrts) {
-        error = tr("helpers are openRTS's: both play openRTS (rts1.exe's helper link is not relayed yet)");
+    if (!user->undorts || !engineer->second.undorts) {
+        error = tr("helpers are UndoRTS's: both play UndoRTS (rts1.exe's helper link is not relayed yet)");
         return false;
     }
-    // A newer openRTS: an owner of it, not a helper.
+    // A newer UndoRTS: an owner of it, not a helper.
     if (user->owners()) return add_owner(*train, nick, true, error);
     end_helping(*user, net::HelperState::ended);
     start_helping(*user, *train);
@@ -7183,22 +7183,22 @@ std::uint32_t GameServer::players_connected() const {
 }
 
 net::Bytes GameServer::hello_answer() const {
-    std::optional<net::OpenrtsDiscord> discord;
+    std::optional<net::UndoRTSDiscord> discord;
     if (options_.discord_join) {
-        discord = net::OpenrtsDiscord{.address = net::from_utf8(options_.public_address),
+        discord = net::UndoRTSDiscord{.address = net::from_utf8(options_.public_address),
                                       .players = static_cast<std::uint16_t>((std::min)(players_connected(), 65535u)),
                                       .places = static_cast<std::uint16_t>((std::min)(options_.max_players, 65535u))};
     }
-    const auto features = static_cast<std::uint16_t>(net::openrts_features | net::openrts_feature_car_view | net::openrts_feature_handover |
-                                                     net::openrts_feature_owners | net::openrts_feature_free_routes |
-                                                     (options_.fast_positions ? net::openrts_feature_fast_positions : 0) |
-                                                     net::openrts_feature_chat | (options_.voice ? net::openrts_feature_voice : 0) |
-                                                     (options_.voice && impl_->recorder.on() ? net::openrts_feature_voice_recorded : 0));
-    return framed(P(Package::openrts_hello), net::encode_openrts_hello(features, options_.storm, discord, impl_->route_hash));
+    const auto features = static_cast<std::uint16_t>(net::undorts_features | net::undorts_feature_car_view | net::undorts_feature_handover |
+                                                     net::undorts_feature_owners | net::undorts_feature_free_routes |
+                                                     (options_.fast_positions ? net::undorts_feature_fast_positions : 0) |
+                                                     net::undorts_feature_chat | (options_.voice ? net::undorts_feature_voice : 0) |
+                                                     (options_.voice && impl_->recorder.on() ? net::undorts_feature_voice_recorded : 0));
+    return framed(P(Package::undorts_hello), net::encode_undorts_hello(features, options_.storm, discord, impl_->route_hash));
 }
 
 void GameServer::offer_udp(User& user) {
-    if (!options_.udp_positions || !user.openrts || user.console || !user.connection) return;
+    if (!options_.udp_positions || !user.undorts || user.console || !user.connection) return;
     const auto port = transport_.datagram_port();
     if (port == 0) return;
     if (user.udp_token == 0) {
@@ -7206,7 +7206,7 @@ void GameServer::offer_udp(User& user) {
         while (user.udp_token == 0) user.udp_token = random();
     }
     transport_.offer_datagrams(user.connection, user.udp_token);
-    transport_.send(user.connection, framed(P(Package::openrts_udp_offer), net::encode_openrts_udp_offer({.token = user.udp_token, .port = port})));
+    transport_.send(user.connection, framed(P(Package::undorts_udp_offer), net::encode_undorts_udp_offer({.token = user.udp_token, .port = port})));
 }
 
 void GameServer::chat(const std::u16string_view text) {
@@ -7215,7 +7215,7 @@ void GameServer::chat(const std::u16string_view text) {
 
 void GameServer::chat_to_all(const net::ChatMessage& message) {
     auto& impl = *impl_;
-    const auto bytes = framed(P(Package::openrts_chat), net::encode_chat(message));
+    const auto bytes = framed(P(Package::undorts_chat), net::encode_chat(message));
     for (auto& [_, user] : impl.users) {
         if (user.connection && user.chats()) transport_.send(user.connection, bytes);
     }
@@ -7292,7 +7292,7 @@ void GameServer::relay_voice(User& speaker, net::VoiceFrame frame) {
             sent.place = place;
             ++heard;
         }
-        const auto bytes = framed(P(Package::openrts_voice), net::encode_voice(sent));
+        const auto bytes = framed(P(Package::undorts_voice), net::encode_voice(sent));
         if (options_.udp_positions && other.udp_token != 0 && transport_.send_datagram(other.connection, bytes)) continue;
         transport_.send(other.connection, bytes);
     }
@@ -7319,7 +7319,7 @@ void GameServer::send_radio_zones(const User* to) {
     std::vector<net::DispatcherZone> zones;
     for (const auto& [_, user] : impl.users)
         if (user.console && user.connection) zones.push_back({.nick = user.nick, .zone = user.radio_zone});
-    const auto bytes = framed(P(Package::openrts_radio_zones), net::encode_radio_zones(zones));
+    const auto bytes = framed(P(Package::undorts_radio_zones), net::encode_radio_zones(zones));
     if (to) {
         if (to->connection) transport_.send(to->connection, bytes);
         return;
@@ -7330,24 +7330,24 @@ void GameServer::send_radio_zones(const User* to) {
 
 // The server's line in the chat to one who comes: the voice is recorded.
 net::Bytes GameServer::recording_notice() const {
-    return framed(P(Package::openrts_chat),
+    return framed(P(Package::undorts_chat),
                   net::encode_chat({.kind = net::ChatKind::server, .text = net::from_utf8(tr("This server records the voice of the game."))}));
 }
 
 void GameServer::set_voice(const bool on) {
     if (options_.voice == on) return;
     options_.voice = on;
-    impl_->note(on ? tr("voice on: openRTS players and dispatchers hear each other") : tr("voice off: the text chat alone"));
+    impl_->note(on ? tr("voice on: UndoRTS players and dispatchers hear each other") : tr("voice off: the text chat alone"));
     for (auto& [_, user] : impl_->users) {
         user.hearing.clear();
-        if (user.connection && user.openrts && !user.console) transport_.send(user.connection, hello_answer());
+        if (user.connection && user.undorts && !user.console) transport_.send(user.connection, hello_answer());
     }
 }
 
 void GameServer::set_udp_positions(const bool on) {
     if (options_.udp_positions == on) return;
     options_.udp_positions = on;
-    impl_->note(on ? tr("UDP positions on (experimental): openRTS players' fast positions by UDP where it gets through")
+    impl_->note(on ? tr("UDP positions on (experimental): UndoRTS players' fast positions by UDP where it gets through")
                    : tr("UDP positions off: the fast positions by TCP"));
     for (auto& [_, user] : impl_->users) {
         if (!user.connection) continue;
@@ -7363,11 +7363,11 @@ void GameServer::set_udp_positions(const bool on) {
 void GameServer::set_fast_positions(const bool on) {
     if (options_.fast_positions == on) return;
     options_.fast_positions = on;
-    impl_->note(on ? tr("fast positions on: openRTS players send their trains' motion 10 times a second")
+    impl_->note(on ? tr("fast positions on: UndoRTS players send their trains' motion 10 times a second")
                    : tr("fast positions off: positions as RTS's, every 1.5 s"));
     const auto answer = hello_answer();
     for (auto& [_, user] : impl_->users)
-        if (user.openrts && user.connection && !user.console) transport_.send(user.connection, answer);
+        if (user.undorts && user.connection && !user.console) transport_.send(user.connection, answer);
 }
 
 net::ConsoleNext GameServer::next_routes(const std::uint32_t train, const bool back) const {
@@ -7834,4 +7834,4 @@ void GameServer::step_segments() {
     }
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

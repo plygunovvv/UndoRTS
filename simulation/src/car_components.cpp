@@ -1,8 +1,8 @@
-#include <openrts/simulation/car_components.hpp>
+#include <undorts/simulation/car_components.hpp>
 
 #include <algorithm>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 void CarDoors::step(const std::size_t k, const bool target, const float elapsed) {
     if (k >= doors.size()) return;
@@ -59,4 +59,4 @@ void CarPantographs::step(const float elapsed, const float raise_time) {
     }
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

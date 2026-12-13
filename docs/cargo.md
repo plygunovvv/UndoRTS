@@ -1,6 +1,6 @@
 # Cargo and loading
 
-openRTS loads cars at pickups as RTS does (its rules in
+UndoRTS loads cars at pickups as RTS does (its rules in
 `reverse/cargo.md`): bulk loaders pour into the cars standing under
 them, racks fill tanks, a trestle empties hoppers and gondolas, and
 cranes put cargo objects on cars from their window. The car's mass
@@ -11,7 +11,7 @@ grows with its load, so the train feels it.
 - **Num3** on a pickup (off the cab, the pickup nearest the aim within
   30 m; a coupling or a bogie nearer the aim gets the car menu instead)
   switches it: off, ready, active, off. Ctrl+Num3 asks a rack or a
-  trestle to unload. In openRTS's keys: ` and Alt+`.
+  trestle to unload. In UndoRTS's keys: ` and Alt+`.
 - **A bulk loader** (PickupType 1–4, 6, 10) pours while a car's loading
   area (or intake point) stands under its point, the car within the
   pickup's SpeedRange (0: standing): at PickupSpeed m³/s, as long as the
@@ -56,24 +56,24 @@ grows with its load, so the train feels it.
   `RTSCargoCustom.dat` (their `WagonType` blocks matched to the car's
   file by pattern or name, the first that matches).
 - The cargo kinds: RTS's 24 built in (codes, densities, piles as
-  `rts1.exe`), and openRTS's own from
-  `TRAINS/TRAINSET/DEFAULT/openRTSCargo.dat` (its pack
-  `PACKS/openrts-cargo.zip`; a mod may hold another): `Cargo ( ID ( ASH )
+  `rts1.exe`), and UndoRTS's own from
+  `TRAINS/TRAINSET/DEFAULT/UndoRTSCargo.dat` (its pack
+  `PACKS/undorts-cargo.zip`; a mod may hold another): `Cargo ( ID ( ASH )
   Name ( "Ash" ) RussianName ( "Зола" ) Density ( 1000 ) Pile ( 0.3 )
   LoadingType ( PILE ) Texture ( oRTSCargo_ash ) )`. Thirteen come with
-  openRTS: ash, clay, gypsum, shale, glass shards, wood chips, salt,
+  UndoRTS: ash, clay, gypsum, shale, glass shards, wood chips, salt,
   ore-bearing rock, coke, slag, cast iron, sinter, oilcake (the testers'
   densities).
   A pickup and a CargoTable name such a kind by its ID, any case, as
   RTS's own (`CargoType ( ASH )`, `Item ( PILE ASH ASH -1 50000 )`); its
-  number (from 1000) is openRTS's alone, no file uses it. A car takes it
+  number (from 1000) is UndoRTS's alone, no file uses it. A car takes it
   when its WagonType's LoadingType has the kind's (ASH is PILE): every
   RTSCargo.dat / RTSCargoCustom.dat WagonType with PILE and a
   LoadingArea; no list of kinds per car.
 - A bulk cargo's texture: `GLOBAL/TEXTURES/<texture>1.ace`, else without
   the number, else `.png` / `.dds`; RTS's are `RTSCargo_coal1.ace` and
   the like. Without one a bulk cargo is drawn with RTS's gravel.
-  openRTS's thirteen have theirs in the same pack (by razvalik, 512 x
+  UndoRTS's thirteen have theirs in the same pack (by razvalik, 512 x
   512, `packs/cargo/CREDITS.txt`); one of the same name in the
   installation or a mod replaces it.
 - Cargo objects: `TRAINS/OBJECTS/RTSObjects.dat`, then the route's (one
@@ -85,7 +85,7 @@ grows with its load, so the train feels it.
 
 ## Drawing
 
-- A pile is openRTS's own model (`renderer/cargo_shape.hpp`): a heap over
+- A pile is UndoRTS's own model (`renderer/cargo_shape.hpp`): a heap over
   the area's footprint, its slopes by the cargo's pile factor, the
   texture every 2 m; a little cargo heaps in the middle, more spreads to
   the walls and rises, a full car is heaped over the rim a little. A car

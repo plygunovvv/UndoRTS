@@ -6,7 +6,7 @@
 # ППТ at «Головной» and the pipe above 4 (decompiled, 2026-11-18). Init
 # sets them in the cab the train starts in; the other cab is cold.
 #
-#   openrts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P mdd_ED9M-0060_M mdd_ED9M-0060_MR mdd_ED9M-0060_GR --script tests/data/ed9m_change_ends.script
+#   undorts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P mdd_ED9M-0060_M mdd_ED9M-0060_MR mdd_ED9M-0060_GR --script tests/data/ed9m_change_ends.script
 1    voltage 25000 50
 # The front cab: key to neutral and out, ППТ «Хвостовой».
 2    switch 1 2

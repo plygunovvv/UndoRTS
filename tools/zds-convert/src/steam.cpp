@@ -14,7 +14,7 @@
 #include <windows.h>
 #endif
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 namespace fs = std::filesystem;
@@ -203,4 +203,4 @@ std::optional<RouteSource> accepted_route(const SteamInstall& install, const fs:
     return std::nullopt;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

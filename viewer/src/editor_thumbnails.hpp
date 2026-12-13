@@ -14,11 +14,11 @@
 
 #include <webgpu/webgpu.h>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/editor/host.hpp>
-#include <openrts/renderer/webgpu_texture.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/editor/host.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class EditorThumbnails {
 public:
@@ -65,4 +65,4 @@ private:
     std::uint64_t frame_ = 0;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

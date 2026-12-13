@@ -6,7 +6,7 @@ Direct3D 12 and Vulkan.
 ## What it takes
 
 - openRTS's wgpu-native fork from `v27.0.4.0-openrts.6` (SmileDoge/wgpu-native,
-  branch `openrts`): ray queries over wgpu 27's `EXPERIMENTAL_RAY_QUERY`.
+  branch `undorts`): ray queries over wgpu 27's `EXPERIMENTAL_RAY_QUERY`.
   The C API (`ffi/wgpu.h`): `wgpuDeviceCreateBlas` / `wgpuDeviceCreateTlas`,
   `wgpuBlasRelease` / `wgpuTlasRelease`,
   `wgpuCommandEncoderBuildAccelerationStructures`, a TLAS bound through
@@ -17,19 +17,19 @@ Direct3D 12 and Vulkan.
   and carries wgpu-hal 27.0.4 with D3D12's ray tracing tier taken as at
   least 1.1 (NVIDIA's drivers report 1.2; upstream's equality refused them).
 - CMake finds the API in the fork's `wgpu.h` and defines
-  `OPENRTS_HAS_RAY_QUERY`; the device asks for `WGPUNativeFeature_RayQuery`
+  `UNDORTS_HAS_RAY_QUERY`; the device asks for `WGPUNativeFeature_RayQuery`
   where the adapter has it (`renderer::ray_queries()`).
 - Direct3D 12: Shader Model 6.5, so DXC (`dxcompiler.dll` beside the
   program, as the game ships it).
 - A GPU with ray tracing: GeForce RTX, Radeon RX 6000 and later, Intel Arc.
 
-`tools/rt-probe` (`openrts-rt-probe.exe [vulkan]`): one triangle in a BLAS,
+`tools/rt-probe` (`undorts-rt-probe.exe [vulkan]`): one triangle in a BLAS,
 a TLAS of it, a compute shader shooting a ray at it and one past it;
 "ray queries work" when the first hits and the second misses.
 
 ## The scene
 
-`renderer::detail::RayScene` (`include/openrts/renderer/ray_scene.hpp`): one
+`renderer::detail::RayScene` (`include/undorts/renderer/ray_scene.hpp`): one
 TLAS (65536 instances at most), built every frame on its own command buffer
 at the end of `ModelRenderer::prepare` (`build_ray_scene`), before the frame's
 passes.
@@ -228,7 +228,7 @@ cut-out solid; the forest view `Kuban_RTS_20261127_forest` (rows of poplars,
 firs) 1.05 against 0.98. Reading the alpha costs 0.5 ms at most, 0.07 in
 the forest: opacity micromaps would win no more than that.
 
-`OPENRTS_RAY_CUTOUT_LOG=1` prints each cut-out given a mask: its texture,
+`UNDORTS_RAY_CUTOUT_LOG=1` prints each cut-out given a mask: its texture,
 shader, alpha test, blend, cut-off (0..255), the share of its triangles over
 it and its texture's alpha (over 0.3, at least 0.9, any, partial).
 
@@ -253,7 +253,7 @@ takes the opaque and skips the transparent itself; only the unknown reach
 the shader's candidate loop and its mask. Equal micromaps shared, a
 triangle all one state a special index. Baked on a worker thread of its
 own: the model's BLAS is made the frame its micromaps are done. Not for a
-transmission (glass) or a solid geometry. `OPENRTS_OMM=0`: none, for a
+transmission (glass) or a solid geometry. `UNDORTS_OMM=0`: none, for a
 comparison. Near the eye the shadows are as without; past 60 m the
 transparent micro-triangles still let light by where the rays took every
 cut-out as solid (tests/opacity_micromap_test.cpp: the micro-triangles of
@@ -280,7 +280,7 @@ what is off the screen or hidden (kept in the world)" (`sky_bounce_world`,
 rays: on the screen, then through the scene (PBR)" (`sky_reflect`, 0 or 1,
 with the light thrown back only; `--effects ...,gi,reflect`), off by
 default, on in the Watt-burning preset.
-`OPENRTS_RAY_SHADOWS=0`: off for one run (a check beside the maps).
+`UNDORTS_RAY_SHADOWS=0`: off for one run (a check beside the maps).
 
 Checked on 2026-11-27 (RTX 4070 Ti SUPER, Direct3D 12, 1280 x 720): on
 Kuban beside a ВЛ80с at 15:00 and 19:00 the catenary's wires, the posts and
@@ -559,11 +559,11 @@ light first: what is off the screen or hidden throws its light as well.
   the world is off and the log says why. Its own bind group beside the
   sky's.
 - `--effects ...,sky2,gi` (on with the light thrown back); `giscreen` the
-  screen alone, as before. `OPENRTS_CACHE_CHECK=1`: what the rays find
+  screen alone, as before. `UNDORTS_CACHE_CHECK=1`: what the rays find
   shown as colour (green a cell with its light, brighter as it is; blue
   found with nothing yet, yellow facing away, magenta made now, red none
   and no room).
-- `OPENRTS_TEST_CAMERA_LATER="<s> ex ey ez tx ty tz"` (automated runs with
+- `UNDORTS_TEST_CAMERA_LATER="<s> ex ey ez tx ty tz"` (automated runs with
   `--capture-camera`): from that many seconds after loading, the camera at
   another pose in the car's space (the light seen first, then turned from).
 
@@ -707,7 +707,7 @@ the screen). The map editor's preview shows them too.
 **The switch.** `nohit` in `--effects` does not read the surfaces: the
 cells' old guesses, a check (`effects.cache.w` bit 1).
 
-**The test.** `openrts_ray_hit_test vulkan|dx12` (ctest `openrts.ray_hit.*`)
+**The test.** `undorts_ray_hit_test vulkan|dx12` (ctest `undorts.ray_hit.*`)
 traces rays at a scene of known surfaces on the GPU, with the renderer's
 own WGSL:
 
@@ -771,7 +771,7 @@ Now a cut-out takes them when its texture keeps most of its own surface:
   passed and their heads went white in dashes under the station's lamps
   at night, being one or two pixels wide, too thin for the rays' normals
   worked out from depth.
-- `--effects ...,show-ao` shows the same. `OPENRTS_RAY_CUTOUT_LOG=1`
+- `--effects ...,show-ao` shows the same. `UNDORTS_RAY_CUTOUT_LOG=1`
   prints each cut-out's share ("kept inside") and whether it is lit as
   solid.
 - Measured (Kuban, 1280×720, RTX 4070 Ti SUPER, uncapped, DLSS and TAA

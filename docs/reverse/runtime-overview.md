@@ -273,7 +273,7 @@ After the frame:
   - breaking uncouples (`0x469858`) and shows "Train damaged";
   - an activity counts it as failure 3.
 
-#### Consequences for openRTS
+#### Consequences for UndoRTS
 
 - **The step size matters** in the springs (explicit), in the static
   friction cut-off and in the equalisation, which works per sub-step.
@@ -322,7 +322,7 @@ interiors described by an RTS extension of the shape description:
   the last two are read only with an `InteriorFile`. Going to the next car
   (`0x4313FC`) RTS takes the car's cab when it has a door to that end, else
   its salon. 160 cars of the new build have one (`.rtswag`), 11 through a
-  `.repaint`; no engine does. openRTS (2026-11-15): `WagonDefinition`
+  `.repaint`; no engine does. UndoRTS (2026-11-15): `WagonDefinition`
   `interior`, `interior_flipped`, `interior_sound`,
   `keep_exterior_in_salon`; the salon is the car's room (`CabView`, as an
   engine's `Cabin`). Its `SoundInt` is not played yet.
@@ -393,7 +393,7 @@ impacts `0x589A14`, the 19 KB `0x581ECC`) is not ported.
   (target `F/m·t·0.04 + 0.1`, rate `|F/m·t/width|`), towards one end turns it;
   on the rails it adds to the body's motion.
 
-openRTS: the overturn and sliding rules above; hits (`Train::hit`: on the
+UndoRTS: the overturn and sliding rules above; hits (`Train::hit`: on the
 rails above DerailBufferForce the car comes off sliding, below it the body
 takes the shove; a derailed car hit from the side rolls by the formula
 above, a sliding one hit along folds); a train running off the end of the
@@ -405,7 +405,7 @@ both end cars. The viewer puts slid cars on the terrain (bilinear heights,
 never above the rails, at most 6 m down), lowers an overturning car onto
 lower ground beside the track, and stops a sliding car at a world object
 with CollideFlags (bit 2 clear) ahead within half its bounding radius.
-openRTS: the overturn and sliding rules above; a fallen car's hoses are
+UndoRTS: the overturn and sliding rules above; a fallen car's hoses are
 torn (the pipe vents); past 0.9 rad the coupler is damaged (flags 16/32) and
 the train stays one, as RTS (until 2026-11-07 it was cut there); the
 coupler-force break skips derailed cars, whose forces come from the

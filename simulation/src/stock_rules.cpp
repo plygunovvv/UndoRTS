@@ -1,6 +1,6 @@
-#include <openrts/simulation/stock_rules.hpp>
+#include <undorts/simulation/stock_rules.hpp>
 
-#include <openrts/script/luau.hpp>
+#include <undorts/script/luau.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 
 #include <lua.h>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 struct StockRules::Impl {
     struct Script {
@@ -28,7 +28,7 @@ StockRules::~StockRules() = default;
 std::shared_ptr<StockRules> StockRules::load(const core::Vfs& vfs, std::string& messages) {
     std::shared_ptr<StockRules> rules(new StockRules());
     rules->self_ = rules;
-    const auto folder = core::VirtualPath::parse("TRAINS/OPENRTS/STOCK");
+    const auto folder = core::VirtualPath::parse("TRAINS/UNDORTS/STOCK");
     if (!folder || !vfs.is_directory(*folder)) return rules;
     auto entries = vfs.list(*folder);
     std::sort(entries.begin(), entries.end(), [](const core::VfsEntry& a, const core::VfsEntry& b) { return a.path.key() < b.path.key(); });
@@ -217,4 +217,4 @@ formats::WagonRules StockRules::hook() {
     };
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

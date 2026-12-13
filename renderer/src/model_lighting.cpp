@@ -1,4 +1,4 @@
-#include <openrts/renderer/model_renderer.hpp>
+#include <undorts/renderer/model_renderer.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <glm/trigonometric.hpp>
 
 // Backend-independent part of the model renderer API.
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 glm::vec3 rts_sun_direction(const float azimuth_degrees, const float elevation_degrees) {
     const auto azimuth = glm::radians(azimuth_degrees);
@@ -116,4 +116,4 @@ bool lies_on_surface(const std::span<const LabelTriangle> own, const std::span<c
     return samples > 0 && hits * 10 >= samples * 6;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

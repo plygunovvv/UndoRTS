@@ -1,38 +1,38 @@
 # The start menu's updates (the latest release on GitHub, laid over the
 # program's folder): a library of its own, so the tests reach it.
-add_library(openrts_update STATIC src/update.cpp)
-openrts_configure_target(openrts_update)
-target_include_directories(openrts_update PUBLIC src)
-target_link_libraries(openrts_update PUBLIC openrts_core)
+add_library(undorts_update STATIC src/update.cpp)
+undorts_configure_target(undorts_update)
+target_include_directories(undorts_update PUBLIC src)
+target_link_libraries(undorts_update PUBLIC undorts_core)
 if(WIN32)
-    target_link_libraries(openrts_update PRIVATE winhttp bcrypt)
+    target_link_libraries(undorts_update PRIVATE winhttp bcrypt)
 endif()
 
-# openrts-updater: the update without the menu or the game (a dedicated
+# undorts-updater: the update without the menu or the game (a dedicated
 # server's computer): check, download, lay over its folder. A plain Windows
 # window (no GPU needed); --check / --yes without one.
-add_executable(openrts-updater WIN32 src/updater_main.cpp)
-openrts_configure_target(openrts-updater)
-openrts_add_icon(openrts-updater)
-target_link_libraries(openrts-updater PRIVATE openrts_update openrts_core)
+add_executable(undorts-updater WIN32 src/updater_main.cpp)
+undorts_configure_target(undorts-updater)
+undorts_add_icon(undorts-updater)
+target_link_libraries(undorts-updater PRIVATE undorts_update undorts_core)
 if(WIN32)
-    target_link_libraries(openrts-updater PRIVATE shell32 comctl32)
+    target_link_libraries(undorts-updater PRIVATE shell32 comctl32)
 endif()
 
-if(TARGET openrts_viewer_core)
+if(TARGET undorts_viewer_core)
     # The start menu: route, consist, path, time, settings; it runs the game
-    # (openrts_viewer) as a process of its own.
-    add_executable(openrts_game src/main.cpp src/launcher.cpp)
-    openrts_configure_target(openrts_game)
-    openrts_add_icon(openrts_game)
-    target_link_libraries(openrts_game PRIVATE openrts_viewer_core openrts_update)
-    openrts_copy_wgpu_runtime(openrts_game)
-    openrts_copy_streamline(openrts_game)
+    # (undorts_viewer) as a process of its own.
+    add_executable(undorts_game src/main.cpp src/launcher.cpp)
+    undorts_configure_target(undorts_game)
+    undorts_add_icon(undorts_game)
+    target_link_libraries(undorts_game PRIVATE undorts_viewer_core undorts_update)
+    undorts_copy_wgpu_runtime(undorts_game)
+    undorts_copy_streamline(undorts_game)
     # The game next to the menu, so that a build folder starts as is.
-    add_dependencies(openrts_game openrts_viewer)
+    add_dependencies(undorts_game undorts_viewer)
 else()
-    add_executable(openrts_game src/main.cpp)
-    openrts_configure_target(openrts_game)
-    openrts_add_icon(openrts_game)
-    target_link_libraries(openrts_game PRIVATE openrts_assets openrts_renderer openrts_platform openrts_simulation)
+    add_executable(undorts_game src/main.cpp)
+    undorts_configure_target(undorts_game)
+    undorts_add_icon(undorts_game)
+    target_link_libraries(undorts_game PRIVATE undorts_assets undorts_renderer undorts_platform undorts_simulation)
 endif()

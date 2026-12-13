@@ -16,7 +16,7 @@ fn vs_main(input: VertexIn) -> VertexOut {
     let from_eye = place.model * vec4<f32>(input.position, 1.0);
     out.clip = frame.view_projection_eye * from_eye;
     out.world = vec4<f32>(from_eye.xyz + frame.eye.xyz, from_eye.w);
-    // openRTS: a transfer lies in the terrain's own triangles' planes
+    // UndoRTS: a transfer lies in the terrain's own triangles' planes
     // (transfer_shape.cpp); the two transforms round apart by far less than
     // a ten-thousandth of the distance, so it is drawn that much nearer
     // (reversed Z: a larger depth) and does not flicker against the ground.
@@ -144,7 +144,7 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
         color = vec4<f32>(pow(max(color.xyz, vec3<f32>(0.0)), vec3<f32>(2.2)), color.w);
     }
 
-    // openRTS: raindrops on the cab's glass.
+    // UndoRTS: raindrops on the cab's glass.
     color = rain_on_glass(input.world.xyz, input.normal, color, blended, select(draw.extent.x, 0.0, draw.extent.z > 0.5));
 
     // Fixed-function alpha test of RTS: GL_GREATER 0.3 (draw.extent.w: a

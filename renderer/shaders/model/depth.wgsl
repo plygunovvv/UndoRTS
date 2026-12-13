@@ -48,7 +48,7 @@ struct Local {
 @group(0) @binding(0) var source_texture: texture_2d<f32>;
 @group(0) @binding(1) var source_sampler: sampler;
 @group(0) @binding(2) var<storage, read> draws: array<Draw>;
-// openRTS's material's ORM map (the surfaces' roughness and metallic,
+// UndoRTS's material's ORM map (the surfaces' roughness and metallic,
 // fs_surfaces*; read where draw.maps.z says it has one).
 @group(0) @binding(3) var orm_texture: texture_2d<f32>;
 @group(1) @binding(0) var<uniform> depth_frame: DepthFrame;

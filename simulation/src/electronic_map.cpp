@@ -1,4 +1,4 @@
-#include <openrts/simulation/electronic_map.hpp>
+#include <undorts/simulation/electronic_map.hpp>
 
 #include <algorithm>
 #include <set>
@@ -9,10 +9,10 @@
 #include <queue>
 #include <utility>
 
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/station_routes.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/station_routes.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -1330,7 +1330,7 @@ EkTarget ElectronicMap::update(EkState& state, const TrackNetwork& network, cons
 }
 
 // The table's way (testers 2026-12-04/05, docs/brakes-dll-replacement.md
-// "openRTS's electronic map"): the ЭК takes its way by the stations' routes
+// "UndoRTS's electronic map"): the ЭК takes its way by the stations' routes
 // of the route database's table, park by park, whatever way the switches
 // lie and the train runs.
 
@@ -2054,4 +2054,4 @@ EkWay ElectronicMap::way(const EkState& state, const TrackNetwork& network, cons
     return out;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

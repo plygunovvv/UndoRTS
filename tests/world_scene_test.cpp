@@ -8,13 +8,13 @@
 #include <iostream>
 #include <string>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/world_scene.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/scene/scene_file.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/world_scene.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/scene/scene_file.hpp>
 
-using namespace openrts;
+using namespace undorts;
 namespace fs = std::filesystem;
 
 namespace {
@@ -187,7 +187,7 @@ void route_checks(const fs::path& root) {
     check(tiles > 0, "no world tile found");
 }
 
-// A converted and built route (openrts-route-convert, openrts-build) against
+// A converted and built route (undorts-route-convert, undorts-build) against
 // its original: every tile through RouteContent, the same placements.
 void built_checks(const fs::path& root, const std::string& route, const fs::path& built) {
     core::Vfs original;
@@ -198,7 +198,7 @@ void built_checks(const fs::path& root, const std::string& route, const fs::path
     converted.build_index();
     const auto a = assets::RouteContent::open(original, *core::VirtualPath::parse("ROUTES/" + route));
     const auto b = assets::RouteContent::open(converted, *core::VirtualPath::parse("ROUTES/Built"));
-    check(b->kind() == assets::RouteContent::Kind::openrts, "the built route has no manifest");
+    check(b->kind() == assets::RouteContent::Kind::undorts, "the built route has no manifest");
     const auto tiles_a = a->world_tiles(), tiles_b = b->world_tiles();
     check(tiles_a.size() == tiles_b.size(), "tiles: " + std::to_string(tiles_a.size()) + " and " + std::to_string(tiles_b.size()));
     std::size_t objects = 0;

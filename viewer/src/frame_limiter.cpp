@@ -16,7 +16,7 @@
 #endif
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 int clamp_fps_limit(const int fps) noexcept {
     if (fps <= 0) return 0;
@@ -78,4 +78,4 @@ void FrameLimiter::sleep_until(const Clock::time_point when) {
     while (Clock::now() < when) std::this_thread::yield();
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

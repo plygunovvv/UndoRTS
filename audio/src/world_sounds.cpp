@@ -1,13 +1,13 @@
-#include <openrts/audio/world_sounds.hpp>
+#include <undorts/audio/world_sounds.hpp>
 
 #include <cmath>
 #include <iostream>
 
 #include <glm/geometric.hpp>
 
-#include <openrts/ui/text.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::audio {
+namespace undorts::audio {
 namespace {
 
 } // namespace
@@ -154,4 +154,4 @@ WorldSoundStats WorldSounds::stats() const {
     return result;
 }
 
-} // namespace openrts::audio
+} // namespace undorts::audio

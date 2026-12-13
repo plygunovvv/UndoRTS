@@ -11,22 +11,22 @@
 #include <string>
 #include <vector>
 
-#include <openrts/audio/audio_engine.hpp>
+#include <undorts/audio/audio_engine.hpp>
 #include <filesystem>
 #include <span>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/audio/interior_acoustics.hpp>
-#include <openrts/audio/sound_bank.hpp>
-#include <openrts/audio/sound_instance.hpp>
-#include <openrts/audio/voice.hpp>
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/sound.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/audio/interior_acoustics.hpp>
+#include <undorts/audio/sound_bank.hpp>
+#include <undorts/audio/sound_instance.hpp>
+#include <undorts/audio/voice.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/sound.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using formats::SoundVariable;
 
 int failures = 0;
@@ -469,7 +469,7 @@ Tr_SMS ( ScalabiltyGroup ( 7 Activation ( ExternalCam ( ) CabCam ( ) Distance ( 
     check(run(clip_with_region(), 1, 2) == 1, "the same clip started by another car in that instant: from a point in its attack");
 }
 
-// Another client's state set right (openrts_car_view, 2026-11-29): a horn
+// Another client's state set right (undorts_car_view, 2026-11-29): a horn
 // whose release was missed stops when the owner's stream is silent; a
 // stream left as it is stays; a silent one starts on the owner's trigger.
 void test_sync() {
@@ -537,7 +537,7 @@ Tr_SMS ( ScalabiltyGroup ( 7 Activation ( ExternalCam ( ) Distance ( 500 ) ) Str
     check(loop && loop->volume < 0.2f, ("a loop with Fade comes in over it (" + std::to_string(loop ? loop->volume : -1.0f) + ")").c_str());
 }
 
-// ORTSDay_Trigger / ORTSNight_Trigger (openRTS): the one of the time fires
+// ORTSDay_Trigger / ORTSNight_Trigger (UndoRTS): the one of the time fires
 // as the sound comes on, the other when the time changes; nothing without
 // the time told; a change while the sound is off waits for it to come back.
 void test_day_night() {
@@ -1465,7 +1465,7 @@ void test_engine() {
     check(two.audible_voices() == 2 && two.active_voices() == 3, "a place freed: it goes on");
 }
 
-// The mixer (openRTS): a category's volume over its voices' and streams'
+// The mixer (UndoRTS): a category's volume over its voices' and streams'
 // own, set before or after they start; the others' as they are. A sound
 // instance's voices take its owner's category, and a new one when it is
 // given (a train becoming or no longer the player's).
@@ -1728,7 +1728,7 @@ void test_content_chs4t_compressor(const std::filesystem::path& root) {
 // 3 С Л 2 М"): sl2m.wav loops from Speed_Inc_Past 1.38, its stream at
 // Sources ( 2 10 11 ) the group lacks (it plays at its own volume). RTS
 // gives the speed without its sign (0x44AB7C: fabs of the wagon's), so a
-// turned section or running back hears it too; openRTS's view passes the
+// turned section or running back hears it too; UndoRTS's view passes the
 // same since 2026-11-15. A speed below 0 starts nothing.
 void test_content_3sl2m(const std::filesystem::path& root) {
     core::Vfs vfs;
@@ -1783,7 +1783,7 @@ void test_content_3sl2m(const std::filesystem::path& root) {
 
 } // namespace
 
-// openRTS's own sounds: the Doppler factor, and the echo that the voices
+// UndoRTS's own sounds: the Doppler factor, and the echo that the voices
 // placed in space get (the cab's own, heard at the listener, none).
 void test_doppler_and_echo() {
     check(near(audio::doppler_pitch(0.0f), 1.0f), "no Doppler shift standing");

@@ -1,9 +1,9 @@
-#include <openrts/platform/platform.hpp>
+#include <undorts/platform/platform.hpp>
 
-namespace openrts::platform {
+namespace undorts::platform {
 
 std::string_view module_name() noexcept {
-    return "openrts_platform";
+    return "undorts_platform";
 }
 
-} // namespace openrts::platform
+} // namespace undorts::platform

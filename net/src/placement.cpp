@@ -1,4 +1,4 @@
-#include <openrts/net/placement.hpp>
+#include <undorts/net/placement.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -6,9 +6,9 @@
 #include <set>
 #include <sstream>
 
-#include <openrts/net/wire.hpp>
+#include <undorts/net/wire.hpp>
 
-namespace openrts::net {
+namespace undorts::net {
 
 namespace {
 
@@ -138,8 +138,8 @@ Placement parse_placement(const std::string_view text, std::string& error) {
         && static_cast<unsigned char>(line[2]) == 0xBF) {
         line.erase(0, 3); // a BOM from a text editor
     }
-    if (line.rfind("# openRTS placement", 0) == 0) return parse_old(in);
-    if (line != placement_header && line != "openRTS server placement 1") {
+    if (line.rfind("# UndoRTS placement", 0) == 0) return parse_old(in);
+    if (line != placement_header && line != "UndoRTS server placement 1") {
         error = "not a placement";
         return out;
     }
@@ -381,4 +381,4 @@ std::vector<std::string> placement_upload_commands(const std::string_view name, 
     return out;
 }
 
-} // namespace openrts::net
+} // namespace undorts::net

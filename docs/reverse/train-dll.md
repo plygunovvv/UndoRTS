@@ -107,7 +107,7 @@ Other trains (traffic, static) never load DLLs.
     for static trains and 1 for the others. **UNKNOWN**: without
     `TrainState`, a train whose activity `Type` (`+16`, default 2) is 2 gets
     2 there; which type 2 is was not traced.
-  - openRTS: `--start cold|on|running` (the viewer) and the Train window
+  - UndoRTS: `--start cold|on|running` (the viewer) and the Train window
     give `Init` an activity's TrainState (0, 1, or the train's own bits).
     The ED9M (MaDaDev) runs `Init` only for a non-zero state: cold, it
     leaves everything off.
@@ -209,8 +209,8 @@ after (event 8).
   A section cut off and coupled back is a slave again and follows the
   controller, but pulls only after the driver gives those commands again.
 
-**openRTS, the other end's cab** (2026-11-18, the ЭД9М driven from its rear
-head car; `openrts-train-check … --dll` with `enter 5`):
+**UndoRTS, the other end's cab** (2026-11-18, the ЭД9М driven from its rear
+head car; `undorts-train-check … --dll` with `enter 5`):
 - The master's `Slaves` go from the player's locomotive outward, nearest
   first. CONFIRMED by `ed9m.dll` (decompiled): `Run` (`0x405E2C`) takes the
   other head car as `Slaves[NumSlaves - 1]` and its door and lamp logic
@@ -223,7 +223,7 @@ head car; `openrts-train-check … --dll` with `enter 5`):
 - The train's direction (`train +4` bit 0x40) is the way the player's cab
   faces: its car turned, or its `Cabin ( x 1 )` turned in it. It gives
   the leading cab the signal (`Cabin::Signal`), `RTS_TRAINDIR` and
-  `Run`'s `reversed`. openRTS sent 1 always.
+  `Run`'s `reversed`. UndoRTS sent 1 always.
 - Checked: both ends alike (start at G and walk to GR, or the train
   turned round and the other way); the rear cab's buffer lights switch
   white / red by its own switches. The cab walked into keeps what its
@@ -234,9 +234,9 @@ head car; `openrts-train-check … --dll` with `enter 5`):
   control (switches 7, 8; 9, 10) is on and the other head car's is off.
   So the front cab's door control goes off before the driver changes
   ends. `ChangeLoco` (`0x407004`): master when there is no previous one or
-  its key (switch 1) is out. Test: `openrts.content.dll_ed9m_rear`.
+  its key (switch 1) is out. Test: `undorts.content.dll_ed9m_rear`.
 
-**openRTS** (`dllhost::Command::reconsist`, `LegacyConsist::reconsist`):
+**UndoRTS** (`dllhost::Command::reconsist`, `LegacyConsist::reconsist`):
 - after a coupling or a cut the host gets the new car list. The mirrors of
   the cars that stay move with them, new cars get new mirrors, and the
   groups are made again as above (new slaves bound and initialised with the
@@ -260,8 +260,8 @@ head car; `openrts-train-check … --dll` with `enter 5`):
   between consists;
 - the viewer keeps the cab, the engineer (seated stays seated) and a
   native plugin;
-- tests: `openrts.dllhost` (fake DLL: the cut engine's `Run` sees its own
-  train's inputs), `openrts.content.dll_vl10k_couple` (section b of the
+- tests: `undorts.dllhost` (fake DLL: the cut engine's `Run` sees its own
+  train's inputs), `undorts.content.dll_vl10k_couple` (section b of the
   VL10k cut off, in a train of its own, and coupled back).
 
 ### Masters writing into slaves
@@ -351,7 +351,7 @@ wrote in the previous frame.
     `mass · 10 · adhesion · weather` has its wheels stand (the brake lock
     of RTS's own air). The wheel nodes are the shape's `WHEELS…` in order,
     axle k the k-th (`0x4F0BC8`).
-  - openRTS (`simulation/train.cpp`, 2026-11-15): as above, a slipping
+  - UndoRTS (`simulation/train.cpp`, 2026-11-15): as above, a slipping
     motor keeps a quarter (not a random 10–40 %); the DLL gets the bits
     back in `Engine::Wheelslip` before its next step (`CarInput::wheelslip`);
     F5 marks "[БОКСОВАНИЕ]".
@@ -367,7 +367,7 @@ wrote in the previous frame.
   `GM_DOOR_OPEN` / `GM_DOOR_CLOSE` name the side (GlobalID 1, 2) of a car
   not turned, whichever car sends it: a turned car (Flags bit 0) opens its
   doors of the other GlobalID. The ED4M's and ER9P's DLLs in a turned
-  head car send 2 for their left doors (openRTS runs, 2026-11-30; taken as
+  head car send 2 for their left doors (UndoRTS runs, 2026-11-30; taken as
   the sender's side, their rear cab opened the far side).
 - **Keys the DLLs read themselves.** Some poll USER32's `GetAsyncKeyState`
   (the MaDaDev `er9p.dll` its horn on Space, `Brakes.dll` its handles'
@@ -380,7 +380,7 @@ wrote in the previous frame.
 - **Links and programs the DLLs open.** Some call SHELL32's
   `ShellExecuteA` / `W` (a web page, an online radio stream). The host
   points those imports at its own too: nothing is opened in the host; what
-  was asked goes to the game as an `openrts-open: <what>` log line. The
+  was asked goes to the game as an `undorts-open: <what>` log line. The
   viewer opens it when it is on the player's list (`dll_links`), else asks
   once: "Open it once", "Always open it" (on the list), "Do not open it".
   A server never opens them (its log has the line).
@@ -429,7 +429,7 @@ types 1, 2 and 4).** For each locomotive with a bound DLL (`LocoFlags &
   node that is out (`0x4B355C` with `AnimTime` 0 sets flag 1) does not put
   a burning light out. The ER9P / ER9M 3SL cab (`mdd_ER2-Alias`
   `cab9M3SL.sd`) has `A_W1 A_R1 A_YR1 A_Y1 A_G1` as both its signal lights
-  and LAMP displays 58..62, which `ER9T.dll` leaves at 0. In openRTS the
+  and LAMP displays 58..62, which `ER9T.dll` leaves at 0. In UndoRTS the
   displays hid every light until 2026-11-14 (testers: "the ALSN does not
   burn"); now the light of the aspect wins, as in RTS
   (`tests/engineer_test.cpp`).
@@ -492,7 +492,7 @@ types 1, 2 and 4).** For each locomotive with a bound DLL (`LocoFlags &
   14 free animation (48), 15 internal light
   (136), 18 texture change (24), 24 chair (108), 25 seat (100). `ByName`
   variants compare `lstrcmpiW` with the object's name (`+8` of activators).
-  openRTS's host answers NULL as RTS for an index of −1 or past the cab's
+  UndoRTS's host answers NULL as RTS for an index of −1 or past the cab's
   (the DLLs ask so to see whether a cab has one); for a cab it does not know
   at all (a stale pointer, another section's) it gives an empty object of
   that kind instead (a switch with two states, a display ranging 0..1) and
@@ -540,7 +540,7 @@ types 1, 2 and 4).** For each locomotive with a bound DLL (`LocoFlags &
 - **Velocity flipped around the call**: every DLL can assume its own
   forward direction, whichever way the car stands in the train.
 
-## 9. What the openRTS host takes from this
+## 9. What the UndoRTS host takes from this
 
 - Mirror objects in the `ts.h` layout for every car of the consist, one
   address space, stable addresses, pointers between them as RTS sets them
@@ -551,11 +551,11 @@ types 1, 2 and 4).** For each locomotive with a bound DLL (`LocoFlags &
   flip, the auxiliary ordering, then the output reading above;
   `SpeedLimit` / `ALSN` from the signal pass; `CanSwitch` on input,
   `Switched` when a switch arrives.
-- **Step (openRTS choice):** openRTS runs everything on a fixed 0.05 s step
+- **Step (UndoRTS choice):** UndoRTS runs everything on a fixed 0.05 s step
   (`train.md`), so `Run` gets `dt` = 0.05 at 20 Hz instead of once per frame.
   DLLs integrate with `dt`, so their behaviour should match; displays update
   at 20 Hz.
-- **FPU (openRTS choice):** the host sets 64-bit precision like Borland but
+- **FPU (UndoRTS choice):** the host sets 64-bit precision like Borland but
   keeps FP exceptions masked, so a DLL bug gives inf / NaN instead of
   killing the host.
 
@@ -591,7 +591,7 @@ types 1, 2 and 4).** For each locomotive with a bound DLL (`LocoFlags &
   layouts share every field DLLs use, or the DLL only gets element
   pointers.
 
-What it means for content (`openrts-dllhost32 --probe` over TRAINSET): 41
+What it means for content (`undorts-dllhost32 --probe` over TRAINSET): 41
 of the 54 installed DLLs are TS_VERSION 104, 12 are 102 with compliance 39
 (adapted), one (`VL80k000.dll`, a spare copy no `.eng` names) is 102
 without compliance and RTS refuses it too.
@@ -607,7 +607,7 @@ without compliance and RTS refuses it too.
   - This is how one cab shape with two desks works (the VL60's
     `cabin.sd`: switches 0.. at one end, 100.. at the other, the same
     `AssignKey` at each, all `CHECKDISTANCEONPRESS` with `Radius` 2..4): a
-    key works the desk the driver is at. openRTS measures from his eye in
+    key works the desk the driver is at. UndoRTS measures from his eye in
     cab coordinates to the `.sd` `Position` as it is, as a click's pick
     does (`0x528EA0`); PROBABLE that RTS takes the same point for a key.
     Before 2026-11-08 a key worked every switch bound to it, both desks
@@ -618,14 +618,14 @@ without compliance and RTS refuses it too.
   one its parent's `SetState` each time, then it moves there with its own
   `AnimTime` and gets its `Switched` as any switch. The EP1M's blind is
   twelve pieces (`shtora8_1`, 601, the handle; `shtora8_2`.. 630.. with
-  `ParentObject ( 601 )`, `Radius ( 0 )`). openRTS: the host does the same
+  `ParentObject ( 601 )`, `Radius ( 0 )`). UndoRTS: the host does the same
   each step; the cab draws a piece where its root is every frame, and a
   click or a drag on a piece works its root (before 2026-11-08 the pieces
   were dragged one by one). An `InteriorDoor` has it too (the reference
   lists it for `ExteriorDoor`; the EP2K's `cab.sd` gives its cab doors
   `DOOR_C` / `DOOR_C1` the pieces `DOOR_CR1` / `CR2` / `C1R1` / `C1R2`
   with `ParentObject ( 4 )` / `( 5 )`, indices in `InteriorDoors`, and
-  its side doors theirs): openRTS keeps a following door in its root's
+  its side doors theirs): UndoRTS keeps a following door in its root's
   state, and Enter works the root, never the piece (2026-11-10; before,
   from the machine room a piece's point was nearer than the door's own,
   Enter opened the piece and the door stayed shut).
@@ -639,15 +639,15 @@ without compliance and RTS refuses it too.
   case, a digit itself, `; ' [ ] , . / - = \` `` ` `` their `VK_OEM_*`
   codes (0xBA, 0xDE, 0xDB, 0xDD, 0xBC, 0xBE, 0xBF, 0xBD, 0xBB, 0xDC, 0xC0
   on the US layout). `VkKeyScanW` uses the layout active when RTS loads the
-  cab; openRTS gives the US layout's codes, the physical keys it binds.
-  Until 2026-11-16 openRTS gave the character itself: `'` 0x27 is the
+  cab; UndoRTS gives the US layout's codes, the physical keys it binds.
+  Until 2026-11-16 UndoRTS gave the character itself: `'` 0x27 is the
   right arrow's code, `[` 0x5B the Windows key's, `;` 0x3B none, so
   Brakes.dll saw them never held (the 2ES6's valve on `;` `'` jerked out of
   I, the 254 on `[` `]` crackled in its last position, testers). The MaDaDev `Brakes.dll` reads them in its
   `Run` (`0x416460`..`0x4168CF`): the auxiliary brake handle (`BR_254ID*`)
   in one of its unfixed positions springs back (the DLL sets it to 1, or
   from 5 to 4) unless `GetAsyncKeyState` of its `Key[2]` / `Key[0]` or of
-  the left mouse button (1) is down. openRTS left the bytes 0 before
+  the left mouse button (1) is down. UndoRTS left the bytes 0 before
   2026-11-08, so the handle sprang back even while held. The DLL host is
   another process; `GetAsyncKeyState` is the session's, so a key held in
   the game counts.
@@ -665,10 +665,10 @@ without compliance and RTS refuses it too.
     - its field-weakening sector (5..10) is entered through switch 200,
       which moves `FixedState` and `SetState` to 10 and sets bit `0x1000`
       of the engine's flags.
-  - openRTS used to set `SetState` after an allowed call, overwriting the
+  - UndoRTS used to set `SetState` after an allowed call, overwriting the
     DLL's choice. The controller then stayed at 11 and the next step went
     into the field-weakening sector.
-  - **openRTS's choice (2026-11-18):** during `CanSwitch` the train's other
+  - **UndoRTS's choice (2026-11-18):** during `CanSwitch` the train's other
     switches still moving (State behind SetState until their animation
     ends) show the State they are going to, and get their own back after.
     Interlocks read the other handle's State: the ЭД9М's (`ed9m.dll`
@@ -676,7 +676,7 @@ without compliance and RTS refuses it too.
     reverser only with the controller at 5) let the reverser go to 0 and
     the controller to traction at once, and then neither could move
     (testers). RTS reads State as it is (PROBABLE: the same race there).
-    Test: `openrts.content.dll_ed9m_rear`.
+    Test: `undorts.content.dll_ed9m_rear`.
 - **`KEY` switches** have a "key out" state 0 below their positions: the
   first press inserts the key at `InitialState + 1`; Shift with the key
   there takes it out (CONFIRMED `0x437AA4`, `+56`; an earlier note here
@@ -692,7 +692,7 @@ without compliance and RTS refuses it too.
   on it: the MaDaDev `Brakes.dll` reads a switch through
   `RTSGetCabObject(cab, 1, id)` and takes "none" as -1, i.e. set — the
   ED9M's head car asked for undeclared ids of its 790 and vented the pipe
-  (`TrainPipeRate` -1.2) while openRTS made only max id + 1 switches.
+  (`TrainPipeRate` -1.2) while UndoRTS made only max id + 1 switches.
 - **CONFIRMED** the loader (`0x51B98C`): `States ( n s )` sets NumStates
   (`+52`) n and InitialState, State and SetState (`+56`, `+44`, `+48`) s; a
   `KEY` switch then gets State = SetState = 0 (its key out) and NumStates
@@ -719,7 +719,7 @@ without compliance and RTS refuses it too.
   180): such lights are written as if at the front. Glows are not turned.
   The VL80T's rear section (`mdd_vl80t-1390b`) has its marker glows at
   z -7.6 (its cab) and their beams (Unit 5) at +7.6 with no Azimuth; not
-  turned, openRTS lit the front section from the coupling until
+  turned, UndoRTS lit the front section from the coupling until
   2026-11-08.
   **CONFIRMED** angles (loader `0x50036C`): the X angle is −`Elevation`
   (first value), the Y angle is `Azimuth` (second value) + π, and the lamp
@@ -727,9 +727,9 @@ without compliance and RTS refuses it too.
   about X: a positive `Elevation` dips the light (the 2ES4k's headlights,
   +3), a negative one lifts it (the ChS7's roof lamp on its sloping front,
   −38). Across TRAINSET, type 0 glows have 3609 negative and 1355 positive
-  elevations; type 1 beams have only positive ones. openRTS turned the
+  elevations; type 1 beams have only positive ones. UndoRTS turned the
   other way until the ChS7's roof glow showed it.
-  openRTS draws type 0 as a flat glow facing where the light points and
+  UndoRTS draws type 0 as a flat glow facing where the light points and
   feeds 1..4 to the shape and terrain shaders. **CONFIRMED** (the shader
   source, GLOBAL\SHADERS\lamp.vert.shader): a glow quad has UV (0,0) at its
   +x +y corner, (1,1) at -x -y, turned by the light's matrix. The ED9M's
@@ -740,7 +740,7 @@ without compliance and RTS refuses it too.
   RTS's field of view (the quirk in signals.md, "Drawing a light"): at the
   installed FOV 65 the cone starts at the lamp (beam half angle `Angle`, reach `Radius`:
   PROBABLE readings).
-  openRTS (2026-11-09, not RTS): a glow is the light's own size near, but
+  UndoRTS (2026-11-09, not RTS): a glow is the light's own size near, but
   never less than 1.5 pixels (half size, `GlowSprite::min_pixels`), its
   light spread over the bigger quad (`spread_light`: dimmed by the sizes'
   ratio squared), so on the whole as bright as it is. Far off a buffer
@@ -748,7 +748,7 @@ without compliance and RTS refuses it too.
   samples caught it now and then and averaged it, with MSAA off its one
   sample a pixel missed it and the light went out.
 - **CONFIRMED** (decompiled copy of `mdd_Libraries\Usavp\Usavp.dll`, run in
-  openrts-train-check and the viewer) the ED9M's route board (маршрутный
+  undorts-train-check and the viewer) the ED9M's route board (маршрутный
   указатель) is made of exterior lights, not a screen: `Lights ( 1100`,
   20 places of 45 glyph glows each (`MARSHUZ\*.ace`, Radius 0.035), LightID
   100 + 50 x place + glyph (digits 0..9, then А..Я, line, dash, dot; 49 is
@@ -766,7 +766,7 @@ without compliance and RTS refuses it too.
   to item 3 and Enter opens the route list (104 built-in names, "В ДЕПО"
   first); Enter takes the route and returns to the menu at the same item;
   item 1 + Enter writes the route to the board; item 0 + Enter forgets the
-  route; F1 picks the other field; F3 / Esc open the menu. openRTS draws
+  route; F1 picks the other field; F3 / Esc open the menu. UndoRTS draws
   the lit glyphs as train glows (verified: "В ДЕПО" lit 112 214 265 325
   374 in the viewer and drawn on the head car's front).
 - **CONFIRMED** doors: DLLs post `GM_DOOR_OPEN` / `GM_DOOR_CLOSE` (1 / 2)
@@ -780,12 +780,12 @@ without compliance and RTS refuses it too.
   `GlobalID` 1 / 2, `CanBeOpened ( 0 )`): seeing them shut it lit its door
   lamp again after 2.5 s. `GM_SMS_POST` (5) id plays that trigger in the
   sound of every car of the train (`0x46AF1C`): the ED9M's door sounds 105 /
-  106. openRTS: the host does all of it; the viewer animates the passenger
+  106. UndoRTS: the host does all of it; the viewer animates the passenger
   doors of every car (by the node's own key frames), and the cab's or
   salon's InteriorDoors with a `GlobalID` follow the train's doors (the
   engineer cannot open those by hand, as `CanBeOpened 0` says); the cab
   doors (`DOOR_1`, `DOOR_2`) follow the cab's doors of the same name.
-  openRTS (2026-11-09; RTS's handling of turned cars not traced): the sides
+  UndoRTS (2026-11-09; RTS's handling of turned cars not traced): the sides
   are the sending car's, so a car turned the other way in the train (its
   Flags bit 0 not as the sender's) opens its other GlobalID, 1 for 2 and 2
   for 1 (an ED4M's turned third car had opened its doors on the far side).
@@ -793,7 +793,7 @@ without compliance and RTS refuses it too.
 - **CONFIRMED** cab and salon lamps (`LightSources`, `0x51C364`, 136-byte
   `InternalLight`): `Name` (its node), `GlobalID` (+84), `Position` and
   `PointsTo` (x negated: a DLL moving a lamp writes it so, the ЭП2К's
-  assistant's desk lamp; openRTS's host kept the .sd's x until 2026-12-11,
+  assistant's desk lamp; UndoRTS's host kept the .sd's x until 2026-12-11,
   and that lamp lit the driver's desk; without `PointsTo` straight down), `Radius ( x z )`
   half sizes at the `PointsTo` plane, `SourceRadius`, `SpotExponent` 0..1,
   `Colour`, `LightFade ( in out )`, `Flags` (`NIGHT_ONLY` 0x8000,
@@ -810,7 +810,7 @@ without compliance and RTS refuses it too.
   PointsTo), not squared, so its edge is at z * sqrt(r / reach); other
   kinds the `Radius`. Type.y the array count, Type.z SpotExponent x 128;
   the colour red x level, green x level twice, blue as it is, alpha x
-  level (sic). openRTS until 2026-11-15: no +32 (the 2ES6's desk lamps lit
+  level (sic). UndoRTS until 2026-11-15: no +32 (the 2ES6's desk lamps lit
   its upright gauges from above at 0.3: "тускло") and a cone's spread
   squared; `PROJECTION` and none both as a box (none stays so: RTS's
   whole-cab light is left out). A DLL switches one by `SwitchLight` (State) or a group by
@@ -819,7 +819,7 @@ without compliance and RTS refuses it too.
   **CONFIRMED** (`0x514630`): the lamp's node (named as the lamp: the
   ED9M's `LP_1` .. `LP_6`, lit lamp covers) shows only while the lamp
   burns, unless the lamp has `SOURCE_VISIBLE`: then it stays and is drawn
-  unlit while lit (shape-rendering.md). openRTS does both (`cab_view.cpp`,
+  unlit while lit (shape-rendering.md). UndoRTS does both (`cab_view.cpp`,
   `NodeAdjustment::unlit`).
 - **CONFIRMED** texture changes (`0x51CD88`): `TextureChanges ( n Change (
   TexID "file" Change GlobalID ) )`, 24-byte `TexChange` (ts.h); a DLL sets
@@ -827,7 +827,7 @@ without compliance and RTS refuses it too.
   with the `GlobalID`. `TexID` is the cab shape's image index (the ED9M:
   image 42 `klub_u.ace` becomes `klub_y.ace` with the KLUB backlight, 28
   `RCN.ace` becomes `RCL.ace`); the file is looked up next to the cab shape.
-  openRTS draws it with the renderer's texture overrides
+  UndoRTS draws it with the renderer's texture overrides
   (`ModelRenderer::submit(..., TextureOverride)`, a binding per draw and
   texture made when first needed).
 - **CONFIRMED** picking (`0x417114`): a control is a candidate only with
@@ -837,7 +837,7 @@ without compliance and RTS refuses it too.
   later control over an earlier one). One without a node wins when its
   projected `Position` lies within 25 px of the cursor, the nearest first,
   and never over a node hit (`0x529124`). The node is drawn as it is posed,
-  so a lowered curtain is grabbed low. openRTS: `CabView::pick` tests the
+  so a lowered curtain is grabbed low. UndoRTS: `CabView::pick` tests the
   nodes of switches drawn away from their rest pose where they are drawn,
   under their parents as drawn too (`CabView::switch_pose`; the VL10's sun
   visor `STORM2` hangs on `STORM1`: before 2026-12-03 it was tried under
@@ -851,7 +851,7 @@ without compliance and RTS refuses it too.
   click: the VL10's clock winder key `klzavod` wears its backlight
   `klzavodL`, the same surfaces, a LAMP out by day, and every click went
   to the backlight (testers 2026-12-03). Automated runs:
-  `OPENRTS_TEST_CAB_PICK=<name>[:<dy>]@<s>,...` clicks a control from the
+  `UNDORTS_TEST_CAB_PICK=<name>[:<dy>]@<s>,...` clicks a control from the
   camera's eye at its middle as drawn (a handle dragged `dy` pixels) and
   logs what was picked and the switch's state; `window/<name>` opens or
   shuts that InteriorWindow.
@@ -860,14 +860,14 @@ without compliance and RTS refuses it too.
   the state (a `KEY` switch's key-out state: the `Hint`), else its `Hint`
   (`0x528CF4`), one light grey line in the middle of the screen. RTS never
   draws text at a control's `Position`, so cabs with Positions well off the
-  controls look right there. openRTS's captions sit at the middle of the
+  controls look right there. UndoRTS's captions sit at the middle of the
   control's own surfaces instead (the `Position` only for a control without
   a node).
 - **CONFIRMED** the Pause key (`VK_PAUSE`, window procedure `0x402FC3`)
   toggles `game_paused` in a single-player game; on a network game it
   follows the server's suspension (and refuses with "Can't pause while
   driving train" in one case not traced). RTS also pauses while its window
-  is inactive or minimised (not done in openRTS).
+  is inactive or minimised (not done in UndoRTS).
 - **CONFIRMED** `NONFIXED` switches are buttons. The mouse (`0x4121BC`):
   a press steps one position up (direction +1, not the ping-pong) and holds
   the switch; the release steps back towards `FixedState` and then sets
@@ -885,7 +885,7 @@ without compliance and RTS refuses it too.
   switch one position in its direction (a crane runs through its
   positions, stopping where the DLL refuses), a one-key switch its click
   step. Within the delay the other direction works at once, the same one
-  waits (a quick second tap of the same key is lost). openRTS
+  waits (a quick second tap of the same key is lost). UndoRTS
   (`viewer/src/key_repeat.cpp`, 2026-11-12; before, one step a press): a
   held key works again each delay, DLL and native cabs alike; a press
   always works at once.
@@ -902,7 +902,7 @@ without compliance and RTS refuses it too.
     keys spread over those frames whatever their own count. The ED9M's
     curtains: 30 frames a second x 1 s x 1 = 30 frames, keys 0..5: 0.1
     frame a pixel drags one 290 px from up to down. Those are pixels of RTS's
-    window (the installed config: 1080 high, FOV 65); openRTS turns its own
+    window (the installed config: 1080 high, FOV 65); UndoRTS turns its own
     cursor move into them by the angle of view (`rts_pixels_per_pixel`), so
     a control keeps up with the cursor as in RTS whatever the resolution
     and field of view (the viewer's is about 49 degrees).
@@ -927,7 +927,7 @@ without compliance and RTS refuses it too.
     `C_MAIN` and the reverser are `CONTROLLERY`, the 395 brake valve and
     the searchlight `K_1` `CONTROLLERX`. Installed trains: 1768 `PRECISE`,
     2345 `CONTROLLERX`, 1183 `CONTROLLERY`, 667 `SwitchPrecision`.
-  - openRTS: `LegacyCab::grab` / `drag` / `drag_end` (the viewer turns the
+  - UndoRTS: `LegacyCab::grab` / `drag` / `drag_end` (the viewer turns the
     cursor's move into states with `SwitchPrecision` and the node's frames)
     and the host's `drag_switch` command (protocol 3), which keeps a dragged
     switch's frame until its SetState is changed otherwise; its reply
@@ -942,7 +942,7 @@ without compliance and RTS refuses it too.
   - **Keys** (`0x437AA4`, `0x414340`, CONFIRMED): a key steps any switch
     one position, `PRECISE` ones too, and a held key once per KeyDelay;
     `PRECISE` and `SwitchPrecision` are the mouse's only
-    (`RTSFileReference`). openRTS from v0.48.3 to v0.56.0 dragged a
+    (`RTSFileReference`). UndoRTS from v0.48.3 to v0.56.0 dragged a
     `PRECISE` switch by its keys, 1.5 positions a second: the ВЛ82м's
     controller (`PRECISE CONTROLLERY`) took some eight presses a position,
     stood between two and clicked every frame (testers 2026-12-04).
@@ -959,12 +959,12 @@ without compliance and RTS refuses it too.
 
 ## 12. Content details DLLs rely on
 
-- **FreeAnimations** (`ts.h` `FreeAnimation`; openRTS 2026-11-22): the
+- **FreeAnimations** (`ts.h` `FreeAnimation`; UndoRTS 2026-11-22): the
   host fills `NumKeyFrames`, `AnimTime` and the flags' CONTINUOUS (bit 1)
   and LOOP (bit 2) from the `.sd` AnimNode, as the DLL reads them; `nodes`
   stay null and `NumNodes` 0. The DLLs seen set only bit 0: the wipers'
   rounds (the 2ЭС4К: one sweep, intermittent, continuous), the ЭП20's
-  mirrors held running while unfolded (`AnimateTo` 0). openRTS's cab: a
+  mirrors held running while unfolded (`AnimateTo` 0). UndoRTS's cab: a
   CONTINUOUS one goes to its last key frame and back while running (with
   LOOP round from frame 0; `ts.h`'s "goes down" bit), RETURNS going on to
   frame 0 when stopped; any other goes to its last key frame while running
@@ -972,7 +972,7 @@ without compliance and RTS refuses it too.
   one way (3 keys, first and last apart): going round they jumped back
   (testers, 2026-11-22); the old cab's and the ЭД4М's keys go there and
   back, the same either way. The 2ЭС4К's `Cab.sd` closes its lights with `}` for `)`, which puts
-  its `Animations` inside the lights' block: openRTS finds the block
+  its `Animations` inside the lights' block: UndoRTS finds the block
   wherever it is in `ESD_Interior`, as RTS finds a keyword anywhere.
   The ЭД4М-0233 and later (`ed4mnew.dll`, `cab300`) start no wipers on the
   harness from their switch 163 or 56 (`ed4m.dll` does from 56); not
@@ -989,7 +989,7 @@ without compliance and RTS refuses it too.
     `TextureReplace` is the repaint's folder followed by the text
     (`0x4BCCFC`), so `"/CabBCHEPT/CAB1KE_BCH.ace"` (a leading slash: the
     VL80s and 2TE10 cabs, 23 repaints) is the folder `CabBCHEPT` beside the
-    repaint. openRTS (2026-11-15): the same for the cab and the salon
+    repaint. UndoRTS (2026-11-15): the same for the cab and the salon
     (drawn from the repaint, their surfaces read from its `Shape`).
 - **Free animations and doors** of the car shape's `.sd`
   (`ESD_Exterior_Details`): DLLs find them by name (`FindAnim("KONTR")` in
@@ -998,7 +998,7 @@ without compliance and RTS refuses it too.
 - **`WagonObjects`** of the car shape's `.sd` (`ESD_Exterior_Details`):
   `DragA` / `DragB` (the wheel chocks: `ChildNodes`, `FirstStateInvisible`,
   `NumStates`), `EndValveA` / `B`, `BrakePipeA` / `B`, `ChargingPipeA` / `B`
-  (`StateKeyFrames`). openRTS draws a chock's nodes only while a chock lies
+  (`StateKeyFrames`). UndoRTS draws a chock's nodes only while a chock lies
   at that end (by the node's place in the shape); the cocks and hoses are
   not posed yet.
 - **CONFIRMED How RTS finds a cab's blocks**: the cab loader (`0x51CD88`)
@@ -1016,7 +1016,7 @@ without compliance and RTS refuses it too.
     `drezina_cab2.sd`, `LocomotiveSignalization` over
     `InteriorGeometryInfo`.
 
-  openRTS reads the tree strictly and looks such a block up nested in the
+  UndoRTS reads the tree strictly and looks such a block up nested in the
   one left open (`child_or_nested`). Before 2026-11-08 these cabs had no
   chairs, doors or windows, and the engineer sat at the cab shape's origin,
   mid-section (VL80T, EP1M).
@@ -1054,7 +1054,7 @@ without compliance and RTS refuses it too.
   path over 2 s (`sub_4352B0` with 2.0).
 - The current chair is `[0x61D6A8]` (set by `0x41B434`; a saved state's
   or the server's chair by its index, `0x47BC69`, `0x579EDA`). Which chair a
-  new game starts by is not traced. openRTS starts the engineer on foot at
+  new game starts by is not traced. UndoRTS starts the engineer on foot at
   `Pos3` of the first chair of the leading cab, by the train's way (players
   report that RTS starts him by a chair or by the train, not seated): the
   EP1M has chairs 0 and 1 in its rear cab and 2 and 3 in the front one,
@@ -1067,9 +1067,9 @@ without compliance and RTS refuses it too.
   foot (`byte_61D394 = 2`); **Num0** opens / closes the chair's
   `HeadOutWindow` when it `CanBeOpened` and the head is in; **Num1** puts
   the head out (action 4, bit 1 of +44) when that window is open, and back.
-  openRTS (2026-11-08, `Engineer::risen`): the same; before, Enter got him
+  UndoRTS (2026-11-08, `Engineer::risen`): the same; before, Enter got him
   up on foot at `Pos2`. Risen he stands on the floor at `Pos2`, still in
-  the chair's mode: the arrows do not walk him. openRTS's own addition, not
+  the chair's mode: the arrows do not walk him. UndoRTS's own addition, not
   RTS's: the wheel at the chair, off the controls, moves the head nearer to
   what the cursor points at (up to 0.6 m) or back (`Engineer::lean`); the
   `.sd` `CloseUps` scenes (`CameraPosition`, `CameraDirection`, a few cabs
@@ -1082,7 +1082,7 @@ without compliance and RTS refuses it too.
   and move the eye a tenth as far, kept near the chair (`0x4343E8`). Alt
   shows the caption of the control under the cursor (states 2..4). **Num3**
   works the object picked near the engineer (`0x415A34`: types 15..17,
-  Ctrl for type 15) — not in openRTS.
+  Ctrl for type 15) — not in UndoRTS.
 - **CONFIRMED** Doors, the same keys at every door and from either side
   (`0x4121BC`, modes 1 outside, 2 in a cab, 6 in the train; the door is
   the object `0x414D24` picks near the engineer, type 1):
@@ -1102,7 +1102,7 @@ without compliance and RTS refuses it too.
   `HeadOutPosition` +64, `AnimTime` +76, `SMSTriggers` +96/+98. Standing
   by one (its Position within Radius, on the screen: `0x414D24`), Enter
   opens or shuts it (`0x438708`), Ctrl+Enter puts the head out of it
-  (`0x4370DC`; not in openRTS). The ED9M salon's windows have no Position:
+  (`0x4370DC`; not in UndoRTS). The ED9M salon's windows have no Position:
   only from a seat.
 - **CONFIRMED** A salon's `InteriorSeats ( n InteriorSeat ( Position Radius
   Pos1 Pos2 Area HeadOutWindow ) )` (`0x515434`; object type 11; `Pos1`
@@ -1111,7 +1111,7 @@ without compliance and RTS refuses it too.
   seated the eye `Height1` above `Pos2`, as a chair's); Enter seated, up
   and back to `Pos1` (action 2); Num0 its window (action 3), Num1 the head
   out of it (action 4). The ED9M's `motor9.sd`: 39 seats (the count says
-  700), 20 windows. openRTS (2026-11-11, `Engineer`, `CabSeat`): the same,
+  700), 20 windows. UndoRTS (2026-11-11, `Engineer`, `CabSeat`): the same,
   the seat picked as the one most in the middle of the view within 2.2 m
   (a salon's seats stand close; a door or a chair by him wins unless the
   seat is nearer the middle), sitting and getting up by the 0.7 s blend,
@@ -1119,7 +1119,7 @@ without compliance and RTS refuses it too.
 - **PROBABLE** `Cabin ( "x.s" 1 )`: the cab shape turned round in its car
   (the VL10k's b sections, whose cab is at the rear of the body and whose
   `DOOR3` "WAGON_BACK" then faces section a).
-- openRTS: in a cab with `InteriorPlanes` (every cab with chairs in the
+- UndoRTS: in a cab with `InteriorPlanes` (every cab with chairs in the
   2026-11 build, 220), RTS's walking (since 2026-11-11, `Engineer::
   walk_planes`): on the planes and the open doors' planes, the eye `Height`
   above them; risen, `Height` above `Pos2.y`. Before, he walked on the cab
@@ -1162,7 +1162,7 @@ without compliance and RTS refuses it too.
   player looks out of the window"). The mouse picks a control by the cab
   shape's triangles (the node it meets, or the switch's `.sd` Position on
   the ray); a click is RTS's click step, the wheel one step up or down on
-  a handle (`CONTROLLERX` / `CONTROLLERY`; openRTS, 2026-11-12: over a
+  a handle (`CONTROLLERX` / `CONTROLLERY`; UndoRTS, 2026-11-12: over a
   button or a switch the wheel leans the head as off the controls, so
   leaning in to the КЛУБ does not press its keys).
 
@@ -1222,7 +1222,7 @@ per train (skipped when train byte `+5` bit 0 is set).
   and bit 1 on every source; without it the section's state is -1.
 - **CONFIRMED** `0x490A14`: `Section ( n )` of `SectionElectrification` is
   TDB track node n (index n − 1, vector nodes only; the installed routes
-  agree, `openrts.content.electrification`).
+  agree, `undorts.content.electrification`).
 - **CONFIRMED** the globals of `0x503CE4`: `dword_61D77C` the number of
   electrosections, `dword_61D774` / `dword_61D714` the number and array of
   supply types (an `.electrotype` without electrosections: the first type's
@@ -1231,7 +1231,7 @@ per train (skipped when train byte `+5` bit 0 is set).
   `CurrentSource` feeds the first source whose substation voltage and
   frequency fall in the engine's `WorksOnLineVoltages` (in their order),
   cached on the piece.
-- openRTS (`simulation::Electrification`): all of the above except the
+- UndoRTS (`simulation::Electrification`): all of the above except the
   cache (the choice is made per engine each time); the load, the burning
   and the HV bus groups are in §17; the distance is horizontal (the
   feeders' heights are 0 in the files); without an `.electrotype` and
@@ -1283,7 +1283,7 @@ per train (skipped when train byte `+5` bit 0 is set).
   (none: at once), off over FadeOut; with more than one State it shows
   them by their Durations (Cycle 0) or Cycle spread evenly
   (`0x4FF5E0` picks the State).
-- openRTS: `simulation/train_lights`, every frame for every train
+- UndoRTS: `simulation/train_lights`, every frame for every train
   (`docs/train-systems.md`).
 
 ## 16. Pantographs and sand without a DLL (`0x424488`)
@@ -1422,7 +1422,7 @@ per train (skipped when train byte `+5` bit 0 is set).
   - 8 car spawner (48);
   - 1 signal (128);
   - anything else 0 (44).
-- **openRTS** gives every step the list from the player's train's rear,
+- **UndoRTS** gives every step the list from the player's train's rear,
   forward over its length and back, as far as the DLLs asked (5000 m at
   least).
   - The walk follows the set junctions and ends at an end of track or at
@@ -1432,7 +1432,7 @@ per train (skipped when train byte `+5` bit 0 is set).
   Both points are PROBABLE: which `0x47ECD0` mode `0x47F214` walks with
   here, and where RTS's rear traveller stands, are not traced.
 - **Content:** the ED9M asks for code 1 and code 4 at 4000 m
-  (`OPENRTS_DLLHOST_TRACE`).
+  (`UNDORTS_DLLHOST_TRACE`).
 
 ### Named triggers and trigger pairs (`0x4394F4`, `0x439548`)
 
@@ -1459,7 +1459,7 @@ per train (skipped when train byte `+5` bit 0 is set).
     while it is known to be off. Before a pair's first code both pass.
   - A Halt code sets its pair off and passes.
   - Pairs past the 128th keep no state.
-- **openRTS:**
+- **UndoRTS:**
   - the host gets each script's table and its group's pairs at setup
     (once per file);
   - every step it gets the states the game's sound objects keep;
@@ -1473,7 +1473,7 @@ per train (skipped when train byte `+5` bit 0 is set).
   - Each unit is hung (`+124`) on every TDB signal item still without
     one, on the same tile within 0.2 m in x, y and z. Named or not.
   - `ALSN` gets the first head's; `Cabin::Signal` the next signal's.
-- **openRTS:** `formats::rts_signal_units`, then a unit no item stands at
+- **UndoRTS:** `formats::rts_signal_units`, then a unit no item stands at
   given to the head facing the other way at a shared place, at the place
   the RTS server moves it to (`simulation::signal_units_by_item`,
   2026-12-09: the dispatcher's console writes such a head's unit there),
@@ -1511,7 +1511,7 @@ records that follow overwrite the fields and the stacks: a stack longer
 than the DLL's `StackSize` now is cut to it. So the DLL goes on as it was,
 whatever its `Init` did.
 
-openRTS (2026-11-18): a situation keeps the trains' places and brake shoes
+UndoRTS (2026-11-18): a situation keeps the trains' places and brake shoes
 only; the DLLs' state is not saved yet.
 
 ## 21. Engine::CurrentMilepost (2026-11-20)
@@ -1523,7 +1523,7 @@ point (Train `+112`, km; −1 none) and a direction (Train `+4` bit
 made (`0x4FE92C`). Its update (`0x508520`), each step the train moves (its
 speed `+92` not 0), looks along the track from its position for the first
 kilometre post within 5000 m (`0x47FBE4`: a speed post, item type 2,
-without flag 2, its `KM` the post's number); openRTS's works it out once
+without flag 2, its `KM` the post's number); UndoRTS's works it out once
 at the start too:
 
 - one behind: with one ahead, the one behind plus the metres to it where
@@ -1534,16 +1534,16 @@ at the start too:
   ahead finds the same post again);
 - none: −1.
 
-openRTS (2026-11-22, not RTS's): where neither search finds a post (looking
+UndoRTS (2026-11-22, not RTS's): where neither search finds a post (looking
 back through a switch set away from the track the train came by, a dead
 end ahead: Novokuznetsk's station tracks) the coordinate it had goes on by
 the metres run instead of falling to −1. The САВПЭ (`Usavp.dll`) counts its
 distance as the next stop's `MDD_INFO_R<route>_<train>_S<n>_POS` (100 m)
 less `CurrentMilepost`; at −1 it stood (testers: in RTS it ran there).
-`openrts-path-check ... --mileposts` prints it along a path.
+`undorts-path-check ... --mileposts` prints it along a path.
 
 Each engine's `CurrentMilepost` (`0x50B690`) is the train's plus its car's
-`zord` / 1000 (minus with the falling bit), −1 with none: openRTS's
+`zord` / 1000 (minus with the falling bit), −1 with none: UndoRTS's
 (`simulation/milepost.hpp`) from the rear, the cars' offsets along the
 train (the last car 0).
 

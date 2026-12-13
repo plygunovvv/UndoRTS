@@ -1,19 +1,19 @@
 #pragma once
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <cstdint>
 #include <array>
 #include <optional>
 #include <vector>
 #include <utility>
 
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 
 #include "debug_view.hpp"
 #include "viewer_scene.hpp"
 #include "window_mode.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // Opens a window and runs the interactive loop for `scene` until the window is
 // closed. Returns the process exit code.
@@ -94,11 +94,11 @@ struct WindowOptions {
     // --fly-test <m/s> [deg/s]: the free camera flies on, turning (a check).
     float fly_speed = 0.0f;
     // --vr: the frames in a headset through OpenXR, seated in the cab
-    // (docs/vr.md; openRTS's wgpu-native, on Vulkan).
+    // (docs/vr.md; UndoRTS's wgpu-native, on Vulkan).
     bool vr = false;
     // --vr-scale: the eyes' resolution over the headset's recommended one.
     float vr_scale = 1.5f;
-    // --vr-fake [WxH]: VR with a headset of openRTS's own, no OpenXR (eyes
+    // --vr-fake [WxH]: VR with a headset of UndoRTS's own, no OpenXR (eyes
     // of WxH, by default a Quest 3's recommended size times --vr-scale):
     // the VR path checked without a headset; captures too.
     bool vr_fake = false;
@@ -114,14 +114,14 @@ struct WindowOptions {
     std::uint32_t msaa = 4;
     bool sound = true;
     // --sound-offline: the sounds run without a device, nothing is heard
-    // (automated checks with OPENRTS_SOUND_TRACE).
+    // (automated checks with UNDORTS_SOUND_TRACE).
     bool sound_offline = false;
     float sound_volume = 0.5f; // master volume, 0..1
     // What is open (root, mode, content), recorded in saved debug views.
     DebugView identity;
     // Camera to restore after the scene is attached (--view).
     std::optional<DebugView> view;
-    // A menu (openrts_game): the scene draws the whole interface, no viewer panel.
+    // A menu (undorts_game): the scene draws the whole interface, no viewer panel.
     bool menu = false;
     // --editor: the map editor round the game (docs/editor.md, stage 1): its
     // docked windows, the game's picture in a panel, the Edit and Play tabs.
@@ -156,7 +156,7 @@ struct WindowOptions {
     // --sky-light on|off: the sky's light from its probe (PBR stage 2,
     // renderer::sky_light_from_probe(); on by default).
     std::optional<bool> sky_light;
-    // --native-sky on|off: openRTS's sky or RTS's dome for this run (else
+    // --native-sky on|off: UndoRTS's sky or RTS's dome for this run (else
     // the remembered choice).
     std::optional<bool> native_sky;
     // --cloud-cover <0..100>: the native sky's cover for this run (%), not the
@@ -171,7 +171,7 @@ struct WindowOptions {
     std::optional<renderer::GraphicsBackend> backend;
     // --reshade-depth on|off: keep the depth for ReShade this run (else remembered).
     std::optional<bool> reshade_depth;
-    std::string title = "openRTS shape viewer";
+    std::string title = "UndoRTS shape viewer";
     // A frame to a file and exit (--capture <file.ppm>): the window off the
     // screen, without focus and panels, the frame taken `capture_at` seconds
     // after the start; the camera, when given, at eye and target in car
@@ -282,5 +282,5 @@ struct EditorRestart {
 };
 [[nodiscard]] std::optional<EditorRestart> take_editor_restart();
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

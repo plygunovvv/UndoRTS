@@ -8,7 +8,7 @@
 # itself and the passenger doors never opened (testers). From the master
 # outward the far head car is last, as at the front.
 #
-#   openrts-train-check <RTS root> --dll mdd_ED9M-0062 mdd_ED9M-0062_G mdd_ED9M-0062_M mdd_ED9M-0062_P mdd_ED9M-0062_GR --script tests/data/ed9m_rear.script
+#   undorts-train-check <RTS root> --dll mdd_ED9M-0062 mdd_ED9M-0062_G mdd_ED9M-0062_M mdd_ED9M-0062_P mdd_ED9M-0062_GR --script tests/data/ed9m_rear.script
 1    voltage 25000 50
 # Both handles at once (testers 2026-11-18): the reverser to neutral and,
 # while it still moves, the controller to traction. ed9m.dll's CanSwitch

@@ -1,6 +1,6 @@
 #pragma once
 
-// openRTS's own sound of a train braking to a stop, beyond RTS (2026-11-22,
+// UndoRTS's own sound of a train braking to a stop, beyond RTS (2026-11-22,
 // testers; the "Brake shoes squealing" sound setting). Heard where the
 // content's scripts have no squeal of their own.
 //
@@ -15,9 +15,9 @@
 //   recording has none above 5.5 kHz) remade and a little grit added when
 //   loaded. Without any recording it stays silent (a made squeal sounded
 //   cheap, testers).
-// - The stop's moan, once, when there is one (SOUND/OPENRTS/BRAKES/
-//   stop_moan.wav: openRTS ships none, a player's own mod may lay one
-//   down, e.g. MODS_OPENRTS/<mod>/SOUND/OPENRTS/BRAKES): begun so that it
+// - The stop's moan, once, when there is one (SOUND/UNDORTS/BRAKES/
+//   stop_moan.wav: UndoRTS ships none, a player's own mod may lay one
+//   down, e.g. MODS_UNDORTS/<mod>/SOUND/UNDORTS/BRAKES): begun so that it
 //   ends as the train stands (the
 //   time to the stop from the speed and the deceleration), the cars'
 //   squeal giving way under it; let go if the train speeds up again.
@@ -37,10 +37,10 @@
 
 #include <glm/vec3.hpp>
 
-#include <openrts/audio/audio_engine.hpp>
-#include <openrts/core/vfs.hpp>
+#include <undorts/audio/audio_engine.hpp>
+#include <undorts/core/vfs.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct ExtraSoundCar {
     glm::vec3 position{}; // scene
@@ -113,4 +113,4 @@ private:
     std::uint32_t random_ = 0x2545F491u;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

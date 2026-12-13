@@ -1,9 +1,9 @@
-#include <openrts/simulation/car_registry.hpp>
+#include <undorts/simulation/car_registry.hpp>
 
 #include <limits>
 #include <string>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 CarId CarRegistry::create() {
     if (last_ == std::numeric_limits<std::uint32_t>::max()) throw CarIdsExhausted();
@@ -72,4 +72,4 @@ void restore_saved_keys(CarRegistry& registry, std::vector<std::uint32_t>& keys,
     }
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

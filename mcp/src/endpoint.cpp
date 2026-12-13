@@ -1,4 +1,4 @@
-#include <openrts/mcp/endpoint.hpp>
+#include <undorts/mcp/endpoint.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -7,7 +7,7 @@
 #include <mutex>
 #include <optional>
 
-namespace openrts::mcp {
+namespace undorts::mcp {
 
 namespace {
 
@@ -242,7 +242,7 @@ std::uint64_t Endpoint::requests() const noexcept {
 HttpResponse Endpoint::handle(const HttpRequest& request) {
     auto& impl = *impl_;
     const auto path = request.target.substr(0, request.target.find('?'));
-    if (path != "/mcp") return {.status = 404, .content_type = "text/plain", .body = "openRTS: the MCP endpoint is /mcp\n"};
+    if (path != "/mcp") return {.status = 404, .content_type = "text/plain", .body = "UndoRTS: the MCP endpoint is /mcp\n"};
     // DNS rebinding (the transport's security warning): a page in a
     // browser may not reach the editor; clients outside one send no Origin.
     if (const auto* origin = request.header("Origin")) {
@@ -261,7 +261,7 @@ HttpResponse Endpoint::handle(const HttpRequest& request) {
     }
     if (request.method != "POST") {
         // No SSE stream and no sessions to end.
-        HttpResponse response{.status = 405, .content_type = "text/plain", .body = "openRTS: POST JSON-RPC requests to /mcp\n"};
+        HttpResponse response{.status = 405, .content_type = "text/plain", .body = "UndoRTS: POST JSON-RPC requests to /mcp\n"};
         response.headers.emplace_back("Allow", "POST");
         return response;
     }
@@ -485,4 +485,4 @@ HttpResponse Endpoint::handle(const HttpRequest& request) {
     return failed(method_not_found, "Method not found: " + method);
 }
 
-} // namespace openrts::mcp
+} // namespace undorts::mcp

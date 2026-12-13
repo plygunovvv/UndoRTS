@@ -1,6 +1,6 @@
-#include <openrts/core/user_data.hpp>
+#include <undorts/core/user_data.hpp>
 
-#include <openrts/core/installation.hpp>
+#include <undorts/core/installation.hpp>
 
 #include <cstdlib>
 #include <string>
@@ -16,7 +16,7 @@
 #include <windows.h>
 #endif
 
-namespace openrts::core {
+namespace undorts::core {
 
 namespace fs = std::filesystem;
 
@@ -24,10 +24,10 @@ fs::path per_user_directory() {
 #ifdef _WIN32
     std::wstring local(32768, L'\0');
     const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", local.data(), static_cast<DWORD>(local.size()));
-    if (length > 0 && length < local.size()) return fs::path(local.substr(0, length)) / L"openRTS";
+    if (length > 0 && length < local.size()) return fs::path(local.substr(0, length)) / L"UndoRTS";
 #else
-    if (const char* data = std::getenv("XDG_DATA_HOME"); data && *data) return fs::path(data) / "openRTS";
-    if (const char* home = std::getenv("HOME"); home && *home) return fs::path(home) / ".local" / "share" / "openRTS";
+    if (const char* data = std::getenv("XDG_DATA_HOME"); data && *data) return fs::path(data) / "UndoRTS";
+    if (const char* home = std::getenv("HOME"); home && *home) return fs::path(home) / ".local" / "share" / "UndoRTS";
 #endif
     return {};
 }
@@ -43,4 +43,4 @@ fs::path find_user_data_directory() {
     return program.empty() ? fs::current_path(error) : program;
 }
 
-} // namespace openrts::core
+} // namespace undorts::core

@@ -98,7 +98,7 @@ fn pbr_lamp_share(light: Light, n: vec3<f32>, l: vec3<f32>, rts_shape: bool) -> 
 // The sky's reflection (PBR stage 2; the effects' sky light, SkyLight): the
 // prefiltered sky and ground the way a surface of its roughness reflects
 // most (Lagarde's dominant direction, nearer the normal the rougher), at
-// least `least` (the environment's own sky light at night, which openRTS's
+// least `least` (the environment's own sky light at night, which UndoRTS's
 // sky lacks), times the split sum's scale and bias of F0 and the specular
 // factor, less what the ambient occlusion hides of it (Lagarde's specular
 // occlusion). `taken`: the share of the light the reflection takes from the

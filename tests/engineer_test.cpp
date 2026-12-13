@@ -3,13 +3,13 @@
 // opens it, goes through to the vestibule, opens the side door, gets off,
 // and climbs in again.
 //
-//   openrts_engineer_test <RTS root>
+//   undorts_engineer_test <RTS root>
 
-#include <openrts/assets/msts_shape_import.hpp>
-#include <openrts/renderer/model_renderer.hpp>
-#include <openrts/dllhost/protocol.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
+#include <undorts/assets/msts_shape_import.hpp>
+#include <undorts/renderer/model_renderer.hpp>
+#include <undorts/dllhost/protocol.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -19,12 +19,12 @@
 #include <thread>
 #include <vector>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/simulation/train.hpp>
 #include <array>
 #include <cstdlib>
 #include <optional>
@@ -34,7 +34,7 @@
 #include "../viewer/src/engineer.hpp"
 #include "../viewer/src/ui_text.hpp"
 
-using namespace openrts;
+using namespace undorts;
 using viewer::Engineer;
 using viewer::EngineerControls;
 
@@ -61,7 +61,7 @@ const char* mode_name(const Engineer::Mode m) {
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: openrts_engineer_test <RTS root>\n");
+        std::fprintf(stderr, "usage: undorts_engineer_test <RTS root>\n");
         return 2;
     }
     const std::filesystem::path root = std::filesystem::path(argv[1]);
@@ -331,7 +331,7 @@ int main(int argc, char** argv) {
 
     // RTS walks him on the .sd InteriorPlanes only (0x434C58): the VL10k's
     // CABIN is the aisle between the chairs (X -0.251..0.336). Before
-    // 2026-11-11 openRTS walked the cab shape's surfaces: from the floor up
+    // 2026-11-11 UndoRTS walked the cab shape's surfaces: from the floor up
     // onto the driver's seat, from it onto the desk, the head through the roof.
     {
         float highest = camera.position.y, farthest = camera.position.x;
@@ -553,7 +553,7 @@ int main(int argc, char** argv) {
     // way through it, Connects EXT_WAG INTERIOR), out again onto the walkway
     // (the cab's DOOR_D, CABIN -> EXT_WAG), up the roof ladder and down the
     // steps to the ground. Before 2026-11-11 its cab could not be got into
-    // or out of: its doors lead to the walkways, which openRTS did not have.
+    // or out of: its doors lead to the walkways, which UndoRTS did not have.
     if (const auto chme = formats::load_wagon(vfs, "mdd_CHME3-1277", "mdd_CHME3-1277", true); chme.ok()) {
         const auto shape = core::VirtualPath::parse("TRAINS/TRAINSET/mdd_CHME3-1277/" + chme.shape);
         const auto sd = shape ? vfs.read(formats::shape_description(vfs, *shape)) : std::nullopt;
@@ -849,7 +849,7 @@ int main(int argc, char** argv) {
             cab6->adjustments(&state, out);
             const auto hidden = [&](const std::int32_t node) {
                 return std::any_of(out.begin(), out.end(), [&](const renderer::NodeAdjustment& a) {
-                    // Its flag 1, or squashed to nothing (how openRTS hid a lamp before).
+                    // Its flag 1, or squashed to nothing (how UndoRTS hid a lamp before).
                     return a.matrix == node && (a.hidden || (a.local[0][0] == 0.0f && a.local[1][1] == 0.0f && a.local[2][2] == 0.0f));
                 });
             };

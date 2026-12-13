@@ -1,5 +1,5 @@
-# openRTS render check: in the tunnel past mdd_portal_1.s (Novokuznetsk, tile -2964 +15045), 25 m in, looking out
-# openrts_viewer --window --view debug_views/render-check/novokuznetsk_tunnel.view
+# UndoRTS render check: in the tunnel past mdd_portal_1.s (Novokuznetsk, tile -2964 +15045), 25 m in, looking out
+# undorts_viewer --window --view debug_views/render-check/novokuznetsk_tunnel.view
 root = E:\Games\MDD_Launcher\rts_main
 mode = route
 content = ROUTES/Novokuznetsk

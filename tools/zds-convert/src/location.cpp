@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 constexpr double radius = 6370997.0;
@@ -103,4 +103,4 @@ std::optional<LatitudeLongitude> msts_place(const Tile tile) {
     return LatitudeLongitude{phi / degrees, longitude};
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

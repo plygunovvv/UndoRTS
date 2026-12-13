@@ -66,7 +66,7 @@ fn effects_sky_openness(world: vec3<f32>) -> f32 {
     return mix(1.0, effects.sky_light.z, near);
 }
 
-// The light openRTS's clouds let through to a point (cloud_shadow.hpp): the
+// The light UndoRTS's clouds let through to a point (cloud_shadow.hpp): the
 // point taken along the sun's way up to the layer's middle height, read
 // there; a low sun's off the map by the clouds' cover (cloud_edge.z); 1
 // without them.
@@ -327,7 +327,7 @@ fn effects_cluster(frag: vec4<f32>, world: vec3<f32>) -> u32 {
 // distance it turns into RTS's fog colour, so the land's end stays hidden,
 // as strongly as RTS fogs (the colour's alpha: none after sunset, where the
 // colour is black and had turned the far land black behind a light haze).
-// The horizon behind `ray` (openRTS's sky, linear); `fallback` while the
+// The horizon behind `ray` (UndoRTS's sky, linear); `fallback` while the
 // ring is off.
 fn effects_fog_ring(ray: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
     let way = effects.fog_sun.xy;
@@ -355,7 +355,7 @@ fn effects_aerial(colour: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     let g = effects.aerial.z;
     let phase = (1.0 - g * g) / (12.566371 * pow(max(1.0 + g * g - 2.0 * g * cos_theta, 1e-4), 1.5));
     var inscatter = effects.haze.xyz + effects.sun_colour.xyz * phase * effects.aerial.w;
-    // Under openRTS's sky the air scatters in what the horizon behind
+    // Under UndoRTS's sky the air scatters in what the horizon behind
     // shows, its sun glow included, and the land's end turns into it.
     let sky = effects_fog_ring(ray, effects.horizon.xyz);
     if (effects.fog_sun.x != 0.0 || effects.fog_sun.y != 0.0) {

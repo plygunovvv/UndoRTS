@@ -1,14 +1,14 @@
-#include <openrts/renderer/scene_effects.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/renderer_capabilities.hpp>
-#include <openrts/renderer/ray_scene.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
-#include <openrts/renderer/moving_cars.hpp>
+#include <undorts/renderer/scene_effects.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/renderer_capabilities.hpp>
+#include <undorts/renderer/ray_scene.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/moving_cars.hpp>
 
-#include <openrts/core/profile.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/profile.hpp>
+#include <undorts/ui/text.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <chrono>
 #include <array>
@@ -27,14 +27,14 @@
 #include <glm/geometric.hpp>
 #include <glm/matrix.hpp>
 
-#include <openrts/renderer/depth.hpp>
+#include <undorts/renderer/depth.hpp>
 
 #include <webgpu/wgpu.h> // wgpuDevicePoll (the cache's check)
 
 #include "rts_light_shapes.hpp"
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 constexpr std::uint32_t cluster_x = 16;
@@ -88,11 +88,11 @@ struct EffectsUniform {
     // The sphere the lamps' shadows cover in flight (xyz its middle, w its
     // radius; 0: none): they fade out towards its edge.
     glm::vec4 lamp_focus{0.0f};
-    // openRTS's sky (FogRing): xy the sun's way along the ground (0: off);
+    // UndoRTS's sky (FogRing): xy the sun's way along the ground (0: off);
     // the horizon at each fog_ring_angle, linear.
     glm::vec4 fog_sun{0.0f};
     glm::vec4 fog_ring[FogRing::count]{};
-    // openRTS's clouds' shadow (CloudShadow): where its map lies, the sun.
+    // UndoRTS's clouds' shadow (CloudShadow): where its map lies, the sun.
     glm::vec4 cloud_area{0.0f};
     glm::vec4 cloud_sun{0.0f};
     glm::vec4 cloud_edge{0.0f, 1.0f, 1.0f, 0.0f}; // xy: the edge band (smoothstep), z: CloudShadow::low_sun
@@ -456,7 +456,7 @@ struct SceneEffects::Impl {
     WGPUBuffer counts = nullptr;
     WGPUBuffer indices = nullptr;
     WGPUSampler compare_sampler = nullptr;
-    // openRTS's clouds' shadow: NativeSky's map (not ours), else a texel of 1.
+    // UndoRTS's clouds' shadow: NativeSky's map (not ours), else a texel of 1.
     Texture cloud_stand_in;
     WGPUSampler cloud_sampler = nullptr;
     WGPUTextureView cloud_view = nullptr;
@@ -1231,7 +1231,7 @@ struct SceneEffects::Impl {
     void ensure_groups() {
         if (!groups_stale) return;
         release_groups();
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         // The sky seen by rays first: the main pass reads its result then.
         if (sky_layout && sky_blur_layout && sky_keep_layout && sky_denoise_layout && ao_is_real && ao_sky.view && sky_fresh.view
             && sky_filtered.view && sky_kept_frames[0].view && sky_kept_frames[1].view && sky_guide.view && sky_raw.view && thrown_up.view
@@ -1403,7 +1403,7 @@ struct SceneEffects::Impl {
             entries[2] = {.binding = 2, .textureView = ao_raw.view};
             const WGPUBindGroupDescriptor descriptor{.layout = gtao_layout, .entryCount = entries.size(), .entries = entries.data()};
             gtao_group = wgpuDeviceCreateBindGroup(device, &descriptor);
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
             if (ray_layout && ray_mask.view && depth.view) {
                 if (const auto tlas = detail::RayScene::get().tlas(device)) {
                     WGPUBindGroupEntryAccelerationStructure rays{
@@ -1634,7 +1634,7 @@ SceneEffects::SceneEffects(const WGPUDevice device) : impl_(std::make_unique<Imp
     }
     const std::string header = detail::shader_code("common/effects_struct");
     impl.gtao = make_compute(device, impl.gtao_layout, header + detail::shader_code("effects/gtao"), "gtao");
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     if (ray_queries()) {
         WGPUBindGroupLayoutEntryAccelerationStructure rays{
             .chain = {.sType = static_cast<WGPUSType>(WGPUSType_BindGroupLayoutEntryAccelerationStructure)}};
@@ -2106,7 +2106,7 @@ const SceneEffectSettings& SceneEffects::settings() const noexcept {
 
 void SceneEffects::begin_frame(const SceneEffectView& view, const ModelLighting& lighting, const bool active, const CloudShadow& clouds,
                                const SkyLightView& sky) {
-    OPENRTS_ZONE("effects: begin frame");
+    UNDORTS_ZONE("effects: begin frame");
     auto& impl = *impl_;
     if (clouds.map != impl.cloud_view) {
         impl.cloud_view = clouds.map;
@@ -2132,9 +2132,9 @@ void SceneEffects::begin_frame(const SceneEffectView& view, const ModelLighting&
     impl.ensure_shadow(active && s.shadows);
     impl.ensure_still(active && s.shadows && s.cache_far_cascades);
     impl.ensure_lamp_shadow(active && s.lamp_shadows > 0);
-    // OPENRTS_RAY_SHADOWS=0: the maps alone (a check beside them).
+    // UNDORTS_RAY_SHADOWS=0: the maps alone (a check beside them).
     static const bool rays_refused = [] {
-        const char* value = std::getenv("OPENRTS_RAY_SHADOWS");
+        const char* value = std::getenv("UNDORTS_RAY_SHADOWS");
         return value && value[0] == '0';
     }();
     const bool rays = active && s.shadows && s.ray_shadows && ray_queries() && impl.ray_pipeline && !rays_refused;
@@ -2240,7 +2240,7 @@ void SceneEffects::begin_frame(const SceneEffectView& view, const ModelLighting&
     // over the last quarter of that distance.
     const float fog_end = lighting.fog_end > 0.0f ? lighting.fog_end : 3000.0f;
     frame.aerial = glm::vec4{1.0f / fog_end, 1.0f / 1500.0f, 0.76f, 0.25f * glm::clamp(sun_luma, 0.0f, 1.0f) * sun_up};
-    // Under openRTS's sky the fog ends at the land's end, not at RTS's dome
+    // Under UndoRTS's sky the fog ends at the land's end, not at RTS's dome
     // (twice as far or more): a clearer air, the horizon behind as its colour.
     const auto& ring = lighting.fog_ring;
     frame.fog_sun = ring.on ? glm::vec4{ring.sun, 0.0f, 0.0f} : glm::vec4{0.0f};
@@ -2362,9 +2362,9 @@ void SceneEffects::begin_frame(const SceneEffectView& view, const ModelLighting&
     frame.cache[0] = impl.cache_this_frame ? 1u : 0u;
     frame.cache[1] = static_cast<std::uint32_t>(turn_index);
     frame.cache[2] = Impl::cache_cell_count - 1;
-    // OPENRTS_CACHE_CHECK=1: the cells the rays find shown green (a check).
+    // UNDORTS_CACHE_CHECK=1: the cells the rays find shown green (a check).
     static const bool cache_check = [] {
-        const char* text = std::getenv("OPENRTS_CACHE_CHECK");
+        const char* text = std::getenv("UNDORTS_CACHE_CHECK");
         return text && *text == '1';
     }();
     // Bit 1: the surfaces rays meet not read (effects/ray_hit; `nohit`, a
@@ -2644,7 +2644,7 @@ void SceneEffects::Impl::choose_lamp_shadows(const std::optional<ShadowFocus>& f
 }
 
 void SceneEffects::set_focus(const std::optional<ShadowFocus>& focus, const std::optional<ShadowFocus>& lamps) {
-    OPENRTS_ZONE("effects: focus and lamps");
+    UNDORTS_ZONE("effects: focus and lamps");
     auto& impl = *impl_;
     impl.fit_focus(focus);
     const bool flight = lamps && lamps->radius > 0.0f;
@@ -3095,7 +3095,7 @@ void SceneEffects::Impl::record_camera(const WGPUCommandEncoder encoder, const D
 }
 
 void SceneEffects::show_hits(const WGPUCommandEncoder encoder, const WGPUTextureView hdr) {
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     auto& impl = *impl_;
     if (!impl.hits_shown || !hdr || !impl.hits_pipeline || !impl.hits_layout || !impl.depth.view || !ray_queries()) return;
     auto& rays_scene = detail::RayScene::get();
@@ -3213,17 +3213,17 @@ void SceneEffects::record_parallel(const WGPUDevice device, TaskPool& pool, cons
     if (!impl.active) return;
     std::vector<std::function<void()>> tasks;
     const auto encode = [device, &impl](const std::size_t index, const char* name, auto&& record) {
-        OPENRTS_ZONE("effects: pass");
-        OPENRTS_ZONE_TEXT(name, std::strlen(name));
+        UNDORTS_ZONE("effects: pass");
+        UNDORTS_ZONE_TEXT(name, std::strlen(name));
         const auto start = std::chrono::steady_clock::now();
         const auto encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
         {
-            OPENRTS_ZONE("effects: record");
+            UNDORTS_ZONE("effects: record");
             record(encoder);
         }
         {
             // wgpu checks and encodes the pass's commands here.
-            OPENRTS_ZONE("effects: finish");
+            UNDORTS_ZONE("effects: finish");
             impl.parallel_buffers[index] = finish_commands(encoder); // null when invalid: left out
         }
         wgpuCommandEncoderRelease(encoder);
@@ -3551,5 +3551,5 @@ std::string SceneEffects::shadow_cache_check_report(const WGPUInstance instance)
     return out.str() + "\n";
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

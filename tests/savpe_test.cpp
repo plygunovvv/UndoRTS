@@ -1,4 +1,4 @@
-// openRTS's САВПЭ, stage 1 (simulation/savpe.hpp): a line's voices read from
+// UndoRTS's САВПЭ, stage 1 (simulation/savpe.hpp): a line's voices read from
 // a САВПЭ script's timetables, both ways the installed one makes them (of
 // parts, of whole phrases), and the stops given the line that fits them.
 #include <algorithm>
@@ -6,8 +6,8 @@
 #include <iostream>
 #include <string>
 
-#include <openrts/formats/sound.hpp>
-#include <openrts/simulation/savpe.hpp>
+#include <undorts/formats/sound.hpp>
+#include <undorts/simulation/savpe.hpp>
 
 namespace {
 
@@ -62,7 +62,7 @@ Tr_SMS (
 // Stage 2: the device along a route of three stops (at 1000, 3000 and
 // 6000 m, 200 m platforms), a line made of parts.
 void device_checks() {
-    using namespace openrts::simulation;
+    using namespace undorts::simulation;
     using Kind = SavpeAnnouncement::Kind;
     SavpeVoiceLine line;
     line.next = "sled.wav";
@@ -128,7 +128,7 @@ void device_checks() {
 } // namespace
 
 int main() {
-    using namespace openrts;
+    using namespace undorts;
     const auto parsed = formats::parse_sound_script(script);
     check(parsed.ok(), "the script parses");
     const auto lines = simulation::savpe_voice_lines(parsed);

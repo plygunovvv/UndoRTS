@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-#include <openrts/server/session.hpp>
+#include <undorts/server/session.hpp>
 
-namespace openrts::server {
+namespace undorts::server {
 
 // The server's window, as rts_server.exe's (docs/server.md, "The window"):
 // its start form (route, season, weather, time, port, players taken), then
@@ -23,4 +23,4 @@ struct WindowGiven {
 int run_server_window(SessionSettings settings, const std::vector<std::string>& commands, const std::filesystem::path& capture,
                       double capture_at, WindowGiven given = {});
 
-} // namespace openrts::server
+} // namespace undorts::server

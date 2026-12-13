@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 inline constexpr const char* zds_app_id = "3381120";
 
@@ -54,4 +54,4 @@ struct SteamProblem {
 // Workshop items; why not otherwise.
 [[nodiscard]] std::optional<RouteSource> accepted_route(const SteamInstall& install, const std::filesystem::path& folder, std::string& why);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

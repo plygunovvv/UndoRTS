@@ -18,7 +18,7 @@ void check(const bool condition, const std::string& what) {
     }
 }
 
-int presses(const std::vector<openrts::viewer::KeyEvent>& events, const int key) {
+int presses(const std::vector<undorts::viewer::KeyEvent>& events, const int key) {
     int n = 0;
     for (const auto& e : events) n += e.key == key && e.down ? 1 : 0;
     return n;
@@ -27,7 +27,7 @@ int presses(const std::vector<openrts::viewer::KeyEvent>& events, const int key)
 } // namespace
 
 int main() {
-    using namespace openrts::viewer;
+    using namespace undorts::viewer;
     constexpr int e_key = 69;  // GLFW_KEY_E
     constexpr int r_key = 82;  // GLFW_KEY_R
     constexpr double delay = 0.2; // the installations' KeyDelay = 200

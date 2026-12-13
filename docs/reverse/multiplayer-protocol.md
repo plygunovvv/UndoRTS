@@ -32,7 +32,7 @@ CONFIRMED unless marked.
 ## Package names
 
 Short names for the packages, for talk, notes and the code of
-`openrts_net` (the enum names there). RTS has none; these are openRTS's.
+`undorts_net` (the enum names there). RTS has none; these are UndoRTS's.
 A name says what the package is about; the rows below hold the details.
 
 - **Pairs.** `train_pos` and `train_pos_forced` carry the same thing; the
@@ -472,7 +472,7 @@ The mini-server host builds its own (`0x4D14F0`) and adds `0x4630`.
   `0x460A`, `0x460B` / `0x460C`, `0x461C`, `0x4634`, `0x4636`,
   `0x4614` (a user record: id, name, flags, position), `0x4615` (the
   route) and `0x4616`.
-- Not decoded field by field. openRTS needs them only to load an RTS
+- Not decoded field by field. UndoRTS needs them only to load an RTS
   situation.
 
 ## The player's recovery file
@@ -555,8 +555,8 @@ above.
   junctions, routes, speed, direction, pause, messages, substations and
   sectioning), the server's timers on standing trains, the snapshot on
   entering, a login that pushes out the old connection of the same name.
-- **What openRTS takes from it:** `multiplayer.md`, "What the live capture
-  of 2026-11-05 asks of openRTS".
+- **What UndoRTS takes from it:** `multiplayer.md`, "What the live capture
+  of 2026-11-05 asks of UndoRTS".
 - **Not captured:** a pickup. Of the installed routes only Uspensk has any
   (39), so it was left out; `0x461C` stays read from the code only.
 
@@ -965,7 +965,7 @@ position" and "Restore train state" ticked):
   at 14223.94 s, 480 and 1 200 s after it stopped. Nobody pressed
   anything.
 
-**Seen from openRTS's observer (2026-11-06, `net.md`).**
+**Seen from UndoRTS's observer (2026-11-06, `net.md`).**
 - **A route given by hand and an assembled one open the exit signal
   differently.** "Задать маршрут" opened it white, the assembler
   ("Собрать маршрут..") green; the observer showed the same as RTS.

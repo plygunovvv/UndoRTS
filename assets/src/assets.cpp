@@ -1,9 +1,9 @@
-#include <openrts/assets/assets.hpp>
+#include <undorts/assets/assets.hpp>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 std::string_view module_name() noexcept {
-    return "openrts_assets";
+    return "undorts_assets";
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

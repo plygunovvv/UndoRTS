@@ -1,12 +1,12 @@
-#include "openrts/renderer/renderer_capabilities.hpp"
+#include "undorts/renderer/renderer_capabilities.hpp"
 
-#include <openrts/core/json5.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <iostream>
 #include <mutex>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 std::mutex capabilities_mutex;
@@ -117,4 +117,4 @@ std::string capabilities_json(const RendererCapabilities& capabilities) {
     return text;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

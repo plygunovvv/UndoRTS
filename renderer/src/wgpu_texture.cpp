@@ -1,5 +1,5 @@
-#include <openrts/renderer/webgpu_texture.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -7,7 +7,7 @@
 #include <limits>
 #include <string>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] std::uint32_t align_to_256(const std::uint32_t value) {
@@ -26,11 +26,11 @@ struct MadeTexture {
 // this thread with an invalid handle: released, so nothing is written to it
 // and no bind group or frame holds it; testers 2026-12-08, an integrated
 // card out of memory aborted the game at the next submit).
-// OPENRTS_TEST_VIDEO_MEMORY_MB=<n> (automated runs): past n MB of textures in
+// UNDORTS_TEST_VIDEO_MEMORY_MB=<n> (automated runs): past n MB of textures in
 // all, one is asked at a size the device refuses, as if the memory had run out.
 MadeTexture create_texture(const WGPUDevice device, WGPUTextureDescriptor descriptor, const std::uint64_t bytes) {
     static const std::uint64_t test_limit = [] {
-        const char* value = std::getenv("OPENRTS_TEST_VIDEO_MEMORY_MB");
+        const char* value = std::getenv("UNDORTS_TEST_VIDEO_MEMORY_MB");
         return value ? std::strtoull(value, nullptr, 10) * 1048576ull : 0ull;
     }();
     const bool test_full = test_limit > 0 && live_bytes.load() + bytes > test_limit;
@@ -242,4 +242,4 @@ WgpuTextureUploadResult upload_bc5_texture(const WGPUDevice device, const std::u
     return upload_block_texture(device, width, height, levels, label, WGPUTextureFormat_BC5RGUnorm, 16);
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

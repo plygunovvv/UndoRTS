@@ -1,10 +1,10 @@
-#include <openrts/formats/signal_config.hpp>
+#include <undorts/formats/signal_config.hpp>
 
 #include <algorithm>
 
 #include "text_tree.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::lower_ascii;
@@ -269,4 +269,4 @@ SignalConfig load_signal_config(const core::Vfs& vfs, const core::VirtualPath& r
     return parse_signal_config(*bytes);
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

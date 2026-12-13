@@ -4,18 +4,18 @@
 #include <cstdio>
 #include <string>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
+#include <undorts/ui/game_view.hpp>
 #endif
 
-#include <openrts/formats/route_world.hpp>
+#include <undorts/formats/route_world.hpp>
 
 #include "net_session.hpp"
 #include "train_view.hpp"
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -55,7 +55,7 @@ void collect_player_labels(const NetSession& net, std::vector<WorldLabel>& label
 bool draw_players_section(NetSession& net, const TrainView& trains, const glm::vec3& eye, const formats::RoutePosition& origin,
                           bool& names) {
     bool changed = false;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     (void)trains;
     ImGui::SeparatorText(tr("Players"));
     changed = ImGui::Checkbox(tr("Names of the players over the world"), &names);
@@ -82,7 +82,7 @@ bool draw_players_section(NetSession& net, const TrainView& trains, const glm::v
     } else if (help && help->state == net::HelperState::owner) {
         const auto label = net.train_label(help->train);
         ImGui::TextWrapped("%s", help->engineer == 0 ? trf("Train %s is yours with others; the server runs it.", label.c_str()).c_str()
-                                                     : trf("Train %s is yours with others; %s's openRTS runs it.", label.c_str(), help->nick.c_str()).c_str());
+                                                     : trf("Train %s is yours with others; %s's UndoRTS runs it.", label.c_str(), help->nick.c_str()).c_str());
         if (ImGui::Button(tr("Give my share of the train up"))) net.stop_helping();
     } else if (help && help->state == net::HelperState::owner_away) {
         ImGui::TextWrapped("%s", trf("Train %s is yours with others; it stands: %s is not in the game.", net.train_label(help->train).c_str(),
@@ -98,7 +98,7 @@ bool draw_players_section(NetSession& net, const TrainView& trains, const glm::v
     } else if (help && help->state == net::HelperState::refused) {
         ImGui::TextWrapped("%s", trf("%s did not take you as the helper.", help->nick.c_str()).c_str());
     } else if (help && help->state == net::HelperState::cannot) {
-        ImGui::TextWrapped("%s", tr("Cannot be the helper there: nobody drives that train with openRTS."));
+        ImGui::TextWrapped("%s", tr("Cannot be the helper there: nobody drives that train with UndoRTS."));
     }
     const auto players = net.players();
     if (players.empty()) ImGui::TextDisabled("%s", tr("No other players heard yet."));
@@ -118,8 +118,8 @@ bool draw_players_section(NetSession& net, const TrainView& trains, const glm::v
         if (p.train != 0) {
             ImGui::TextUnformatted(
                 trf("%s: in train %s, %s", p.nick.c_str(), net.train_label(p.train).c_str(), distance_text(d).c_str()).c_str());
-            // In his train: ask to help him (an openRTS server only).
-            if (net.openrts_server() && !net.owners_server() && !helping && !waiting) {
+            // In his train: ask to help him (an UndoRTS server only).
+            if (net.undorts_server() && !net.owners_server() && !helping && !waiting) {
                 ImGui::SameLine();
                 const std::string label = std::string(tr("Ask to be the helper")) + "##ask" + std::to_string(p.user);
                 if (ImGui::SmallButton(label.c_str())) net.ask_to_help(p.train);
@@ -128,7 +128,7 @@ bool draw_players_section(NetSession& net, const TrainView& trains, const glm::v
             ImGui::TextUnformatted(trf("%s: on foot or the free camera, %s", p.nick.c_str(), distance_text(d).c_str()).c_str());
         }
     }
-    if (!net.openrts_server() && !players.empty()) ImGui::TextDisabled("%s", tr("Helpers are possible on an openRTS server only."));
+    if (!net.undorts_server() && !players.empty()) ImGui::TextDisabled("%s", tr("Helpers are possible on an UndoRTS server only."));
     // The driven train's states kept on this computer (every 30 s, a dated
     // one every 5 minutes): put back by hand.
     if (const auto kept = net.kept_states(trains); !kept.empty()) {
@@ -174,7 +174,7 @@ bool draw_players_section(NetSession& net, const TrainView& trains, const glm::v
 }
 
 void draw_state_offer(NetSession& net, const TrainView& trains) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!net.states_offered()) return;
     const auto kept = net.kept_states(trains);
     if (kept.empty()) {
@@ -207,7 +207,7 @@ void draw_state_offer(NetSession& net, const TrainView& trains) {
 }
 
 void draw_helper_windows(NetSession& net) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (net.asking().empty()) return;
     ImGui::SetNextWindowPos(ui::game_view().at(0.5f, 0.2f), ImGuiCond_Appearing, {0.5f, 0.0f});
     ImGui::SetNextWindowBgAlpha(0.85f);
@@ -231,4 +231,4 @@ void draw_helper_windows(NetSession& net) {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -4,11 +4,11 @@ What the device can do. Each item is recorded three ways:
 
 - what the adapter offers;
 - what the device was made with;
-- what openRTS has seen work (a pipeline or resource using it made with no
+- what UndoRTS has seen work (a pipeline or resource using it made with no
   error).
 
 The device's limits are recorded as the adapter has them and as the device
-got them. Code is in `include/openrts/renderer/renderer_capabilities.hpp`
+got them. Code is in `include/undorts/renderer/renderer_capabilities.hpp`
 and `renderer/src/renderer_capabilities.cpp`. The numbers are filled in at
 device creation (`create_wgpu_device`, `renderer/src/wgpu_context.cpp`).
 
@@ -75,7 +75,7 @@ limit it does not reach stays at its own.
 
 ## What wgpu 27 has and does not have
 
-The openRTS fork of wgpu-native:
+The UndoRTS fork of wgpu-native:
 
 - branch `openrts`, packages `v27.0.4.0-openrts.N`;
 - wgpu-core 27.0.3, wgpu-hal 27.0.4 with its patches;

@@ -3,7 +3,7 @@
 // the lower hemisphere's coefficients light a surface facing down fully and
 // one facing up not at all), the split sum's table (a mirror reflects all at
 // normal incidence; the bias grows towards grazing angles; nothing above 1),
-// and the scale of openRTS's sky's light against the sun's and against the
+// and the scale of UndoRTS's sky's light against the sun's and against the
 // experimental path's old sky light, printed (R11: the ranges checked by
 // numbers).
 #include <cmath>
@@ -14,12 +14,12 @@
 #include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 
-#include <openrts/renderer/native_sky.hpp>
-#include <openrts/renderer/sky_light.hpp>
+#include <undorts/renderer/native_sky.hpp>
+#include <undorts/renderer/sky_light.hpp>
 
 namespace {
 
-using namespace openrts::renderer;
+using namespace undorts::renderer;
 
 int failures = 0;
 
@@ -98,7 +98,7 @@ int main() {
         const auto mid = split_sum_brdf(0.5f, 0.5f);
         std::cout << "split sum at n.v 0.5, roughness 0.5: " << mid.x << ", " << mid.y << '\n';
     }
-    // openRTS's sky's light on a white surface facing up (its sky over the
+    // UndoRTS's sky's light on a white surface facing up (its sky over the
     // horizon only) against the experimental path's old sky light at noon
     // (a white environment ambient, 35 % of it by full sun): printed.
     for (const float elevation : {60.0f, 30.0f, 10.0f, 2.0f}) {
@@ -110,7 +110,7 @@ int main() {
         }, 48);
         const auto up = sh9_light(c, {0.0f, 1.0f, 0.0f});
         const auto side = sh9_light(c, {0.0f, 0.0f, 1.0f});
-        std::printf("sun %4.0f deg: openRTS's sky's light facing up %.3f %.3f %.3f, facing the sun's side %.3f %.3f %.3f\n", elevation,
+        std::printf("sun %4.0f deg: UndoRTS's sky's light facing up %.3f %.3f %.3f, facing the sun's side %.3f %.3f %.3f\n", elevation,
                     up.x, up.y, up.z, side.x, side.y, side.z);
         if (elevation == 60.0f) {
             const float luminance = glm::dot(up, glm::vec3{0.2126f, 0.7152f, 0.0722f});

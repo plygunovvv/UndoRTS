@@ -1,4 +1,4 @@
-// openrts-sound-check <installation root>
+// undorts-sound-check <installation root>
 //
 // Parses every .sms and .ws file of an installation, resolves the sound files
 // the scripts use and (with the audio module) decodes them. Prints a summary,
@@ -10,15 +10,15 @@
 #include <string>
 #include <vector>
 
-#include <openrts/audio/sound_bank.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/sound.hpp>
+#include <undorts/audio/sound_bank.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/sound.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 void walk(const core::Vfs& vfs, const core::VirtualPath& directory,
           const std::function<void(const core::VirtualPath&)>& visit) {
@@ -37,7 +37,7 @@ int main(int argc, char** argv) {
     core::Utf8CommandLine command_line(argc, argv);
     core::utf8_console();
     if (argc < 2) {
-        std::fprintf(stderr, "usage: openrts-sound-check <installation root>\n");
+        std::fprintf(stderr, "usage: undorts-sound-check <installation root>\n");
         return 2;
     }
     const std::filesystem::path root = core::utf8_path(argv[1]);

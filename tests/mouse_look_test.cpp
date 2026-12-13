@@ -23,7 +23,7 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    using openrts::viewer::MouseLook;
+    using undorts::viewer::MouseLook;
     {
         MouseLook look;
         look.add(12.0, -3.0);

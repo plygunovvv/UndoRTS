@@ -68,7 +68,7 @@ Extend `docs/reverse/runtime-overview.md`, or a new `docs/reverse/train.md`:
   - wheel and bogie node animation (`0x4F0BC8`: `wheels*`, `bogie*`),
     wheel radius;
   - flipped cars;
-  - the height on the rails (openRTS's own rule, `TrainView::fit_shapes`):
+  - the height on the rails (UndoRTS's own rule, `TrainView::fit_shapes`):
     the tread (the first WHEELS* node of each name's axle height less the
     wheel's radius) on the rail head, 0.1..0.5 m; the radius is
     WheelRadius unless the drawn wheel's tread (`formats::shape_wheels`,
@@ -89,7 +89,7 @@ Extend `docs/reverse/runtime-overview.md`, or a new `docs/reverse/train.md`:
     larger (the rule until 2026-12-03 for every car; a WHEELS node often
     draws more than the wheel, the ВЛ80С's 0.688 m half height against its
     0.625 wheel). The log names a car held at the range's end, one without
-    WHEELS nodes, and one put on its drawn wheel; `openrts-train-check
+    WHEELS nodes, and one put on its drawn wheel; `undorts-train-check
     <root> --wheels [all] [margin]` lists every car's lift by the rule
     before and now, `--wheel-profile <.s> [verts [node]]` a shape's wheels
     across.
@@ -119,7 +119,7 @@ In `formats`, all with byte and VFS entry points:
   - `EngExtended` (`LibraryModule`, `VariableStack`, `NumEngines`, cabin,
     and the like) — parsed and kept for the DLL step.
 - **RTS files:** `.rtseng` / `.rtswag` applied as step 1 finds.
-- **`openrts-train-check`:**
+- **`undorts-train-check`:**
   - parses every `.con`, `.eng`, `.wag` of the installation;
   - resolves every consist entry to its file;
   - reports unknown keys and missing files (as the sound and track checks
@@ -127,7 +127,7 @@ In `formats`, all with byte and VFS entry points:
 
 ## 3. Simulation
 
-In `openrts_simulation`, no rendering.
+In `undorts_simulation`, no rendering.
 
 ### Model
 
@@ -151,7 +151,7 @@ In `openrts_simulation`, no rendering.
   - `uncouple(index, close_cocks, keep_open)`: the cars from `index` become
     a new train where they stand; hoses at the cut are disconnected. From
     the menu RTS closes both end cocks (`0x4FECB0`) and does not hold the
-    couplers open. openRTS holds them open at a cut till the parts are 2 m
+    couplers open. UndoRTS holds them open at a cut till the parts are 2 m
     apart (testers 2026-11-21: a cut coupled again at once as the parts
     touched), whoever cut: the car menu, Track control's "Uncouple cars",
     the server, another player. Until 2026-12-05 only the car menu's cut
@@ -227,17 +227,17 @@ The RTS solver:
 - dissipative forces as static friction;
 - fixed 0.05 s sub-steps.
 
-**openRTS: the СА-3 with the Ш-1-ТМ draft gear** (2026-12-10, testers: RTS's
+**UndoRTS: the СА-3 with the Ш-1-ТМ draft gear** (2026-12-10, testers: RTS's
 couplers are "rubber", a freight train springs as if on buffers, and after
 the locomotive's brake is released the tail pushes the head on). The Train
-window's "Couplers: openRTS (СА-3, Ш-1-ТМ) / standard (RTS)", standard by
+window's "Couplers: UndoRTS (СА-3, Ш-1-ТМ) / standard (RTS)", standard by
 default (remembered as `own_couplers`; `TrainSettings::coupler_model`).
 - Which cars: `WagonDefinition::draft_gear`, `ORTSDraftGear ( Ш-1-ТМ )` in the
   file or its companion, else the stock rules: `draft_gears.luau` gives it
   to every freight car, locomotive and tender, and `passenger` to every
   passenger car; `multiple_units.luau` gives the multiple units' cars
   `passenger` too. A train whose every joint has a gear at both ends runs
-  openRTS's solver; any other keeps RTS's, as before.
+  UndoRTS's solver; any other keeps RTS's, as before.
 - Passenger cars, experimental (2026-12-12, testers: "Р-2П and Р-5П,
   experimentally"): `passenger` is the gear the Train window's "Passenger
   cars' draft gear" gives (remembered as `passenger_gear`;
@@ -309,10 +309,10 @@ default (remembered as `own_couplers`; `TrainSettings::coupler_model`).
   and a passenger train behind a locomotive with the Ш-1-ТМ: on RTS's
   solver with the files' couplings, on the gears with either rubber gear,
   the whole pull passed.
-- `openrts-coupler-run <root>` (`tools/coupler-run`; testers 2026-12-12): a
+- `undorts-coupler-run <root>` (`tools/coupler-run`; testers 2026-12-12): a
   freight train (60 loaded gondolas of the installation by default, behind
   a two-section AC electric as a ВЛ80с of the tool's own) on these couplers
-  and the game's openRTS brakes (coaches: `P` blocks in `--consist`,
+  and the game's UndoRTS brakes (coaches: `P` blocks in `--consist`,
   `--coach folder/name`, a ТВЗ 61-4440 by default, with `--passenger-gear
   r2p|r5p`), over a profile of grade breaks (`--profile
   "length:grade,..."`, a sag and a hump by default), in starts, traction,
@@ -372,8 +372,8 @@ As `docs/reverse/brakes.md`:
 - independent brake, handbrake, brake skids;
 - brake force from the cylinder ratio.
 
-**openRTS: distributor stability on the RTS model** (2026-11-13; the Train
-window's "Distributor stability in the RTS model (openRTS)", off by
+**UndoRTS: distributor stability on the RTS model** (2026-11-13; the Train
+window's "Distributor stability in the RTS model (UndoRTS)", off by
 default, remembered; `TrainSettings::distributor_stability`). RTS's triple
 valve applies on any pipe fall below the control chamber, so a stabiliser
 taking an overcharge off at 0.12–0.18 atm/min creeps the cylinders on (the
@@ -424,7 +424,7 @@ same constants. It keeps the equalising reservoir in
 
 RTS's menu at a coupling or a bogie (`docs/reverse/car-menu.md`), in
 `TrainView::car_menu_key` / `car_menu_items` / `do_car_menu_item`:
-- **Key:** Num3 (RTS layout), or ` (openRTS layout), off the cab.
+- **Key:** Num3 (RTS layout), or ` (UndoRTS layout), off the cab.
   - Picking: within RTS's reach (a coupling 5 m, a bogie twice the car's
     width), the one nearest to the cursor is taken, or to the screen's
     middle when the mouse looks around. RTS takes the nearest one, which by
@@ -478,11 +478,11 @@ RTS's menu at a coupling or a bogie (`docs/reverse/car-menu.md`), in
   `--capture-drive <index>` then makes train `index` (from 0, in the trains'
   order) the driven one, as the Train window's "drive" does.
 
-#### Realistic pneumatics (openRTS path)
+#### Realistic pneumatics (UndoRTS path)
 
 **Implemented (2026-11-01)** as `BrakeModel::realistic`
 (`simulation/src/realistic_air.cpp`, the Train window's "Realistic air"
-checkbox, `openrts-train-check --brake ... --realistic`, `--realistic-air` at
+checkbox, `undorts-train-check --brake ... --realistic`, `--realistic-air` at
 the start). Off by default;
 the RTS model (`docs/reverse/brakes.md`) stays as it is and is the only path
 with Legacy on (the server fixes the choice, like the coupler sub-steps). A
@@ -500,7 +500,7 @@ built, against the proposal below:
   closed end reflects it); the distributors' quick service carries the
   brake wave on. Until then the flow was `q = k · V · Δp` (k = 200 1/s)
   alone, with no front. The resistance is set by a 100-car loaded freight
-  train with 483s (`openrts-train-check --charge`, now also measuring the
+  train with 483s (`undorts-train-check --charge`, now also measuring the
   service brake wave, full service and its release).
   The turbulent part (2026-12-04, testers' note on an open end cock):
   Darcy's `Δp = f · (L/D) · ρv²/2` with D 32 mm and the air's density by
@@ -610,7 +610,7 @@ built, against the proposal below:
   - the ЗР is fed from the pipe while the 292 stays released (the ЭПТ is
     inexhaustible), not while it brakes;
   - the line: a DLL's EPTvalue is a target the РК fills or lets out to; the
-    openRTS 395 under the realistic air works the valves as the real line
+    UndoRTS 395 under the realistic air works the valves as the real line
     does (`EpCommand`): VЭ and V apply, III and IV hold the РК where it is
     (a graduated release by short moves to II), I and II release. With the
     wire dead (the ЭПТ off, VI, a parted cable) the valves let go: the
@@ -675,10 +675,10 @@ built, against the proposal below:
     are kept by the car's own ends).
     A saved situation keeps them. No file in the MaDaDev install names its
     shoes.
-  - Measured (`openrts-train-check --brake`): a 10-car ЭД9М (cast iron)
+  - Measured (`undorts-train-check --brake`): a 10-car ЭД9М (cast iron)
     stops from 100 km/h in 327 m (RTS's model: 225 m); a ВЛ80Т with 90 loaded
     freight cars (composite) from 60 km/h in 394 m (393 m).
-- **Wheel flats (ползуны)**, openRTS's own (2026-11-15; RTS has none):
+- **Wheel flats (ползуны)**, UndoRTS's own (2026-11-15; RTS has none):
   - A bogie's wheel sets sliding locked (юз; under RTS's air, a car braked
     over its adhesion and over the wheel's real grip on the rail: RTS's
     `Adheasion` threshold alone, 0.1 on the ЭД9М's head cars, wore flats on
@@ -712,8 +712,8 @@ built, against the proposal below:
   then a slipping locomotive kept a quarter of its force and its DLL never
   knew. In RTS's air a car braked over its adhesion has its wheels stand,
   as RTS draws them. All this with the rails "as RTS" only; with any other
-  state (by the weather, the default) openRTS's own limit, below.
-- **Wheel slip axle by axle** (openRTS's, 2026-11-17; the rails other than
+  state (by the weather, the default) UndoRTS's own limit, below.
+- **Wheel slip axle by axle** (UndoRTS's, 2026-11-17; the rails other than
   "as RTS"). RTS's limit takes the .eng's `Adheasion` as the adhesion: the
   2ES6's 0.9 and the 2TE10L's 0.8 are never reached, and the 2ES6's "once
   slipping" factor 1.3 let the slip go the next step, so its wheels hardly
@@ -757,7 +757,7 @@ built, against the proposal below:
     checks each motor by itself and only marked the wrong axles.
   - F5: "[БОКСОВАНИЕ: оси 1,3]" and, under traction, each axle's force as a
     share of its grip, "[сцепление по осям 93 81 88 76 %]" (* slipping).
-  - `openrts-train-check <root> --dll … --rails dry|wet|snow|ice|leaves`
+  - `undorts-train-check <root> --dll … --rails dry|wet|snow|ice|leaves`
     runs the DLLs with it.
 - **Adhesion, wheel slide and the shoes' warmth** (`simulation/adhesion.hpp`,
   2026-11-13; the Train window's "Rails"):
@@ -807,7 +807,7 @@ built, against the proposal below:
   - **The brakes' presets** (the Train window's "Brakes", 2026-11-18): "as
     RTS" (RTS's air, the DLL trains on RTS's air, their own gauges, the
     rails as RTS, no brake force limit, the distributors as RTS) and
-    "realistic (openRTS)" (the realistic air, openRTS's valve over
+    "realistic (UndoRTS)" (the realistic air, UndoRTS's valve over
     Brakes.dll, the model's gauges, the rails by the weather, the limit
     and the distributors' stability on, the brakes' condition 6, the
     pressing 100 %; RTS's: no condition) set the eight settings at once; any
@@ -829,7 +829,7 @@ built, against the proposal below:
     since 2026-12-10, 2026-11-18, testers' proposal;
     `Train::set_brake_condition`, remembered as `brake_condition`; the
     brakes' wear with the realistic air only, the couplers' play with
-    openRTS's couplers, "Couplers" above): 10 as from the works, 6 in
+    UndoRTS's couplers, "Couplers" above): 10 as from the works, 6 in
     service (the realistic preset's), 1 due for an overhaul, "off" every car as its files give it
     (the RTS preset's). Each car's wear (`CarState::wear`, `BrakeWear`) is
     drawn from the train's own seed and the condition: the train's wear w =
@@ -863,7 +863,7 @@ built, against the proposal below:
       to 9, none at 10; with the pressure. I and II make it up; in III,
       IV, VЭ, V and VI the УР, and the pipe the relay holds after it, go
       down by it (in IV with the ЭПК tripped the pipe stays as in II, the
-      УР over it falling slowly). Both valves: openRTS's devices and the
+      УР over it falling slowly). Both valves: UndoRTS's devices and the
       keyboard's;
     - its cylinder 0.005 + 0.196 x atm/min at 3.8 atm. A 483 keeps it
       filled from its ЗР and the ЗР from the pipe, so a braked train's pipe
@@ -878,7 +878,7 @@ built, against the proposal below:
     At 10 the cars still differ a little (pace within about 3 %, the pipe
     0.01 atm/min). A save keeps every car's wear and the train's seed; the
     setting changed, every train draws again from its own seed. Checked
-    (`openrts-train-check --charge 60` ВЛ80к, loaded gondolas, `--condition`,
+    (`undorts-train-check --charge 60` ВЛ80к, loaded gondolas, `--condition`,
     2026-12-10): a minute in III the pipe falls 0.03 atm at 10, 0.21 at 6,
     0.42 at 1, no car braking by itself within it; after a service step and
     a minute in III the cylinders stand at 0.77, 1.1 and 1.5; the brake
@@ -952,7 +952,7 @@ built, against the proposal below:
     Measured, the ВЛ80Т consist `rzd_splotka_elektr2` (288 t) with 60 empty
     gondolas (`uz_poluvag14`, 1668 t in all), emergency from 60 km/h: dry
     168 m (246 m before, RTS's model 179 m), wet 189 m.
-  - `openrts-train-check <root> --brake-ratio <folder>...` lists each engine
+  - `undorts-train-check <root> --brake-ratio <folder>...` lists each engine
     of the TRAINSET folders as RTS reads it (with its `.rtseng`): its brake
     force against its weight, what its shoes make of it at a stop in an
     emergency, and whether that slides on dry and wet rails, as is and with
@@ -1027,7 +1027,7 @@ built, against the proposal below:
   head, and each 483 brakes by its own pipe, its additional discharge
   carrying the brake wave as in a service application; the 394 keeps
   feeding, so the head's gauge moves much less than the tail's. Measured
-  with `openrts-train-check --charge … --realistic` (ВЛ80с, gondolas, the
+  with `undorts-train-check --charge … --realistic` (ВЛ80с, gondolas, the
   freight locomotives' 483 from the stock pack; the cock open 10 s; the
   395's relay as stiff as since the evening of 2026-12-05, below):
 
@@ -1067,7 +1067,7 @@ built, against the proposal below:
   until its own ДТЦ opens (`CarState::sensor418`); the lamp ТМ in the
   working cab lights by any section's (since 2026-12-05; until then by
   its own section's alone, testers: not lit on a ВЛ80с's Т07). It needs
-  openRTS's cab brakes and the cab's 418 switched on. The working cab's
+  UndoRTS's cab brakes and the cab's 418 switched on. The working cab's
   418 unpowered (its switch off, the key reverser at "0", the control
   circuits off) drops every section's with its own
   (`EngineDemands::sensor418_off`): until 2026-12-07 the lamp went out at
@@ -1181,7 +1181,7 @@ built, against the proposal below:
   - measured (`train_test`): full service fills empty wagons' ТЦ to 0.134
     MPa, half loaded ones' to 0.288, loaded ones' to 0.318 (the 483's lap
     0.02 atm short of 0.32); without it loaded ones' 0.371. The ВЛ10к with
-    60 MaDaDev gondolas (`openrts-train-check <root> --charge 60 ...
+    60 MaDaDev gondolas (`undorts-train-check <root> --charge 60 ...
     --realistic --auto-mode`): loaded (93.1 t) full service 0.315 MPa
     (0.367 without), to 90 % in 18.7 s at the head and 22.4 s at the tail
     (18.6 and 22.2 without), released by II in 32–37 s; empty (23.3 t)
@@ -1189,7 +1189,7 @@ built, against the proposal below:
 - **Choosing a car's distributor** (2026-11-16). RTS and MSTS content says
   nothing of it: a multiple unit's cars are `Type ( Engine )` like a
   locomotive's, the trailer cars often `.eng` too, and freight locomotives
-  (2ТЭ10, ВЛ10к, 2ЭС4к) carry the EP flag. openRTS's stock rules give
+  (2ТЭ10, ВЛ10к, 2ЭС4к) carry the EP flag. UndoRTS's stock rules give
   freight locomotives (ВЛ10, ВЛ80, ВЛ85, 2ЭС4к, 2ТЭ10, М62, ТЭМ2, ЧМЭ3, ...
   by the folder's or file's name; not the 2ТЭ10УТ, the ВЛ60ПК) the 483
   (testers 2026-11-20: "so it should have been from the start";
@@ -1204,16 +1204,16 @@ built, against the proposal below:
   realistic air, three lines since 2026-11-20 (the player's wish):
   "Distributor: 483, freight, by the car's type (switch to 292, passenger,
   kept in a mod)"; with a 292 "EP brake: none / EVR 305-000 / EVR 305-001
-  (multiple units)" stepping round; on a locomotive "418 sensor (openRTS
+  (multiple units)" stepping round; on a locomotive "418 sensor (UndoRTS
   brakes): fitted, as the 483 gives (take it off, kept in a mod)" (with a
   292 none; `ORTSBrakeSensor418 ( 0 | 1 )` in the companion; the 418 in
   docs/brakes-dll-replacement.md). Back from 483 the car gets its type's
   292 or 305 again. The choice is the car's type's (its `.wag` /
   `.eng`; "by the car's type" is the file's or the stock rules', the ЭД4М's
   305-001): every car of that type changes at once, and it is written to the
-  edits mod (`MODS_OPENRTS/openrts_edits`, the inspector's; openrts.ini's
-  [Mods] gets it) as the file's openRTS companion
-  `TRAINS/TRAINSET/<folder>/<name>.wag.openrts`:
+  edits mod (`MODS_UNDORTS/undorts_edits`, the inspector's; undorts.ini's
+  [Mods] gets it) as the file's UndoRTS companion
+  `TRAINS/TRAINSET/<folder>/<name>.wag.undorts`:
   ```
   Wagon (
   	ORTSBrakeDistributor ( "305-001" )
@@ -1273,9 +1273,9 @@ built, against the proposal below:
   the light air at the head spreads slower), and the limit never holds
   the pipe under where II's relay would take it now (the valve tells its
   II УР in I: the space over the piston as in II). An 8-car ЭД4М from
-  0 with openRTS's cab brakes: the head to 5 atm in 0.45 s in I, 1.7 s in
+  0 with UndoRTS's cab brakes: the head to 5 atm in 0.45 s in I, 1.7 s in
   II; the tail in 2.65 and 3.4 s (I was up to 0.3 atm under II before).
-  Every valve: the keyboard's, openRTS's valve for a DLL and openRTS's cab
+  Every valve: the keyboard's, UndoRTS's valve for a DLL and UndoRTS's cab
   brakes.
 - **Main reservoir:** the real volume (`AirBrakesMainResVolume` in litres
   when above 100, else cubic feet: the install has 1 .. 84 ft³ and 175 ..
@@ -1291,17 +1291,17 @@ built, against the proposal below:
   engine's reservoir starts at the cut-out. Until 2026-11-16 every engine
   ran 7.5–9.0 (a ЭД4М, 6.5–8.0 in life, testers). The installation's
   files mostly give 105–130 psi (7.1–8.8 atm), MaDaDev's ЭД4М too:
-  openRTS's stock rule `multiple_units.luau` (the pack `openrts-stock`,
+  UndoRTS's stock rule `multiple_units.luau` (the pack `undorts-stock`,
   `docs/scripting.md`, "Stock rules") gives the multiple units (ЭД2Т,
   ЭД4М, ЭД9, ЭР1, ЭР2, ЭР9, ЭТ2 by their series in the folder's name)
   6.5–8.0 and, with the ЭПТ, the ЭВР 305-001; a companion
-  (`<name>.eng.openrts`) giving the two keys wins over it. Checked
-  (`openrts-train-check --dll`, MaDaDev's ЭД4М, realistic air): cold the
+  (`<name>.eng.undorts`) giving the two keys wins over it. Checked
+  (`undorts-train-check --dll`, MaDaDev's ЭД4М, realistic air): cold the
   reservoirs stay at 0, the pantographs up they fill to 8.0 in 40 s.
   **A cold start** (TrainState 0, the Train window's "cold") leaves the
   main reservoirs empty: a DLL's Init fills them if it means to (the ЭД4М's
-  leaves them empty cold and sets 8.0 running), openRTS no longer puts 8.5
-  back where Init left 0 (testers, 2026-11-16). openRTS's compressors (the
+  leaves them empty cold and sets 8.0 running), UndoRTS no longer puts 8.5
+  back where Init left 0 (testers, 2026-11-16). UndoRTS's compressors (the
   realistic air with DLLs) wait until a DLL has power: a pantograph up, a
   diesel running, its own compressor on or traction. Started cold with the
   pipe empty, the ЗР and the РК are empty too and the cylinders released:
@@ -1331,34 +1331,34 @@ the pipe in III as in IV, so no leak showed there.
 
 #### Realistic air with DLL locomotives
 
-openRTS (2026-11-22, `viewer::apply_settings_defaults`): once per player, on
+UndoRTS (2026-11-22, `viewer::apply_settings_defaults`): once per player, on
 the first run of this version, the brakes are set to the "realistic
-(openRTS)" preset with openRTS's brakes and КЛУБ and without Brakes.dll
-where all of it is openRTS's, over what was remembered (the
-`defaults_openrts_brakes` mark); later choices are kept.
+(UndoRTS)" preset with UndoRTS's brakes and КЛУБ and without Brakes.dll
+where all of it is UndoRTS's, over what was remembered (the
+`defaults_undorts_brakes` mark); later choices are kept.
 
 The brakes' settings are one section in the start menu's Settings page and
 the game's Train window (`viewer/src/brake_settings_ui.hpp`, 2026-11-22):
-the preset on top ("openRTS", "as in RTS", "my own") with a line of what it
+the preset on top ("UndoRTS", "as in RTS", "my own") with a line of what it
 gives, and in the game a line of what the driven train has now (whose
 brakes and КЛУБ, whether Brakes.dll is loaded and why it stays,
 `trainplugin::brakes_dll_kept_reason`). Under "Details" the settings one
-by one, each shown only where it works (those of openRTS's air hidden
+by one, each shown only where it works (those of UndoRTS's air hidden
 without it); "Brakes.dll not loaded" says it takes effect from the next
 train, the rest at once. Any change by hand makes the preset "my own",
 remembered as `brakes_custom` (twelve figures).
 
-**openRTS's cab brakes over Brakes.dll** (2026-11-18, experimental; the
-Train window's "Brakes: Brakes.dll / openRTS" and "Brake numbers: as
-Brakes.dll / openRTS (from the books)", remembered as `own_brakes` and
-`brake_numbers`, openRTS and the books' numbers by default (before
+**UndoRTS's cab brakes over Brakes.dll** (2026-11-18, experimental; the
+Train window's "Brakes: Brakes.dll / UndoRTS" and "Brake numbers: as
+Brakes.dll / UndoRTS (from the books)", remembered as `own_brakes` and
+`brake_numbers`, UndoRTS and the books' numbers by default (before
 2026-11-22 Brakes.dll; the numbers "as Brakes.dll" before 2026-12-05,
 when every player not on the RTS preset was moved to the books' once,
 and the server's own trains too: testers, the УР charged in II in 20 s,
 the real valve's 30-40); with the
 realistic air and "Trains with DLLs" not as RTS;
 `trainplugin::DllAirSetting::own_brakes`,
-docs/brakes-dll-replacement.md). openRTS's devices
+docs/brakes-dll-replacement.md). UndoRTS's devices
 (`simulation/cab_brakes.hpp`) work the cab's 395 or 130, 254 or 224, 4ВК,
 367, combined valve, separating cock, ОТ, ЭТ, stop valves and ЭПТ instead
 of MaDaDev's Brakes.dll:
@@ -1381,23 +1381,23 @@ its ЭПК's trip (`var + 8` `0x01000000`, protocol 16's `AuxExchange::flags`)
 opens the pipe, and the train's DLL's
 requests (`var + 32` before Brakes.dll's `Run`: the ЭПТ's hold and apply,
 the handle taken as IV, the УР kept; protocol 14's `AuxExchange`) reach
-openRTS's devices. A locomotive whose Brakes.dll has a parameter openRTS
+UndoRTS's devices. A locomotive whose Brakes.dll has a parameter UndoRTS
 does not know (a 334, a custom 292, the ЭП2Д's ППТ, `BR_KID`, the ВЛ82м's
 `BR_OTID` without its cab) keeps Brakes.dll; the Train window says which.
-`openrts-train-check --dll ... --brakes openrts [--numbers books]` runs
+`undorts-train-check --dll ... --brakes undorts [--numbers books]` runs
 them in the harness.
 
-**openRTS's КЛУБ-У over Brakes.dll** (2026-11-19, experimental; the Train
-window's "КЛУБ: Brakes.dll / openRTS", remembered as `own_klub`, openRTS
+**UndoRTS's КЛУБ-У over Brakes.dll** (2026-11-19, experimental; the Train
+window's "КЛУБ: Brakes.dll / UndoRTS", remembered as `own_klub`, UndoRTS
 by default (before 2026-11-22 Brakes.dll); with the realistic air and "Trains with DLLs" not as RTS;
 `LegacyConsist::set_own_klub`, docs/brakes-dll-replacement.md step 3).
-openRTS's КЛУБ (`simulation/klub.hpp`, `klub_screen.hpp`) does what
+UndoRTS's КЛУБ (`simulation/klub.hpp`, `klub_screen.hpp`) does what
 Brakes.dll's does, step for step (docs/reverse/brakes-dll.md §11):
 - **Brakes.dll's КЛУБ is switched off.** On the player's train's cars
   whose Brakes.dll has one (`PB_SETUP` 2) and one cab, the host gives
   Brakes.dll a `PB_SETUP` without 2 (protocol 15's `AuxParameterSet`).
   Brakes.dll's brakes, САУТ and ТСКБМ go on.
-- **What openRTS's КЛУБ works:**
+- **What UndoRTS's КЛУБ works:**
   - it takes the keys (`KLUB_B*ID`), the РБ, the ЭПК key and the power;
   - its ЭПК and КОН open the pipe;
   - it draws the screen (`KLUB_DBIL`) and the ALSN's lights and lamps;
@@ -1414,18 +1414,18 @@ Brakes.dll's does, step for step (docs/reverse/brakes-dll.md §11):
   - two-cab engines (the ЭП20) keep Brakes.dll's КЛУБ;
   - `Engine::CurrentMilepost` is not given, so the coordinate shows 0.
 
-`openrts-train-check ... --klub openrts` runs it, `--klub shadow` sets it
+`undorts-train-check ... --klub undorts` runs it, `--klub shadow` sets it
 against Brakes.dll's step by step.
 
-**The cab's air gauges** (2026-11-17; "Cab gauges show openRTS's air", on
-by default, remembered as `gauges_openrts_air`; the Train window and the
+**The cab's air gauges** (2026-11-17; "Cab gauges show UndoRTS's air", on
+by default, remembered as `gauges_undorts_air`; the Train window and the
 launcher's Brakes): with the realistic air the needles MaDaDev's cabs name
 `DTM` (the brake pipe), `DTC1` / `DTC2` (the brake cylinders: the higher of
 the train brake's and the independent brake's, as Brakes.dll shows them;
 until 2026-11-19 the train brake's alone, the needle at 0 with only the
 254 applied), `DGR` (the main reservoir; 36 cabs of the 2026-11
 install) and, since 2026-11-20, `DURA` (the equalising reservoir: the УР
-the driver's valve holds, openRTS's over Brakes.dll or the DLL's taken, as
+the driver's valve holds, UndoRTS's over Brakes.dll or the DLL's taken, as
 F5 and the tape have it; 66 of the 72 cabs with a `DTM`; the testers: it
 stayed the DLL's and went apart from the pipe) take the car's pressures
 from the model, as F5 shows them, instead of the DLL's display
@@ -1448,17 +1448,17 @@ The other two choices take the air after the valve from the model:
   excess over the DLL's УР about one to one: the excess + 0.3) or with its
   УР falling faster than 0.6 atm/s (its VI). On the ЭД9М's Brakes.dll V is
   −0.23 and the ЭПК about −0.9 with the УР standing at the pipe (its tape of
-  2026-11-13). With openRTS's valve over it, its own УР lags after an
+  2026-11-13). With UndoRTS's valve over it, its own УР lags after an
   overcharge and it asks to vent the pipe down to it (−0.54 at 0.54 apart
   on the stand): a plain −0.6 threshold took that for an ЭПК in the game
   (the tape of 2026-11-13 10:53). In the driven cab a DLL valve standing cut
   off (its УР below 0.5: the 367 off, a cold start) vents nothing itself,
   so any −0.6 there is a direct vent: the ВЛ80С-1886's ЭПК from a cold
   start went unseen before (2026-11-13). A vent while the ЭПК stands
-  tripped (Brakes.dll's var + 8 0x01000000, openRTS's КЛУБ's too) is the
+  tripped (Brakes.dll's var + 8 0x01000000, UndoRTS's КЛУБ's too) is the
   ЭПК's exhaust (below), not VI.
 - **The ЭПК's exhaust** (2026-12-10, testers): a tripped ЭПК (ЭПК-150,
-  153А; openRTS's КЛУБ, its КОН, the УКБМ, Brakes.dll's) opens the pipe at
+  153А; UndoRTS's КЛУБ, its КОН, the УКБМ, Brakes.dll's) opens the pipe at
   the engine through an orifice of 26.5 mm while the driver's valve feeds
   on as it stands (`EngineDemands::epk_vent`): against II's relay at its
   most the pipe holds at about 2.25, the train braked; I as II (its wide
@@ -1469,11 +1469,11 @@ The other two choices take the air after the valve from the model:
   air in the pipe; the ЭПТ's demand goes as in an emergency. Until then
   the ЭПК vented the pipe as VI does, the valve's feed cut off: 0
   whatever the handle (RTS's air still so).
-- **openRTS's valve over Brakes.dll** (`own_valve`, experimental): for an
+- **UndoRTS's valve over Brakes.dll** (`own_valve`, experimental): for an
   engine whose AuxLibraries run MaDaDev's Brakes.dll, its parameters say
   where its valve is (`BR_395ID1`, the cab control), its УР gauge
   (`BR_MANU1`, a display) and the charging pressure (`BR_ZARPRESS`;
-  `EngineDefinition::brakes_library`). The handle's state works openRTS's
+  `EngineDefinition::brakes_library`). The handle's state works UndoRTS's
   395 (VЭ as Va without the ЭПТ), each state as the cab's StateHints name
   it (`trainplugin::valve_states`): a Roman numeral first, alone or before
   words ("[Vа]", "[VЭ Положение]", "[V торможение]"), else words:
@@ -1491,10 +1491,10 @@ The other two choices take the air after the valve from the model:
   торможение]"), the 2ЭС6, 2ЭС4К, 2ТЭ10, ВЛ60пк and ВЛ82м the valve stayed
   in II when braking (testers: "на ЧС7 без ЭПТ УР не стравливает"), and the
   ЭП2Д's VI..I ("[VI Положение]") fell back to I..VI. Every Brakes.dll cab
-  of the MaDaDev install is in `openrts.dll_air`. The ЭП2Д has a second
+  of the MaDaDev install is in `undorts.dll_air`. The ЭП2Д has a second
   handle of the train brake, the КПТ (`BR_KPTID1`, its states named as its
   395's; Brakes.dll works the pipe from either): the handle moved last sets
-  openRTS's valve, the 395 at first. Until 2026-11-16 the КПТ did nothing to
+  UndoRTS's valve, the 395 at first. Until 2026-11-16 the КПТ did nothing to
   it (testers braked by it, the ТЦ empty). The charging pressure is the cab's reducer
   where Brakes.dll names one (`BR_REDID1`, its StateHints "[4.0]" ..
   "[5.9]"; the ВЛ80С's starts at 5.2), else `BR_ZARPRESS`, else 5.0. The
@@ -1513,18 +1513,18 @@ The other two choices take the air after the valve from the model:
   "Кран тормозной магистрали"; Brakes.dll's `Run` charges the pipe only
   while its switch is not 0, decompiled 2026-11-18) shut cuts the valve off
   the pipe too; its УР goes on, on the gauge. And the DLL's own valve gets
-  openRTS's УР in `Engine::UR` before each `Run` (`CarInput::equalising`):
-  left to itself its УР drifted from openRTS's. Until 2026-11-18 the cock
-  was not read: shut, openRTS's valve charged the pipe through it; open,
+  UndoRTS's УР in `Engine::UR` before each `Run` (`CarInput::equalising`):
+  left to itself its УР drifted from UndoRTS's. Until 2026-11-18 the cock
+  was not read: shut, UndoRTS's valve charged the pipe through it; open,
   the DLL's valve vented the pipe towards its own УР, still 0 after an
-  emergency, which openRTS took for its ЭПК (testers: "ТМ моментально до
+  emergency, which UndoRTS took for its ЭПК (testers: "ТМ моментально до
   0 почти падает").
   A locomotive with several cabs in one car (`BR_NUMCABS`; the ЭП20:
   `BR_395ID2 ( 200 )`, `BR_367ID2 ( 206 )` ... for its second) has each
   cab's switches read (`BrakesLibrary::cabs`), and the working cab is the
   first whose 367 stands in `BR_367OPPOL`, as Brakes.dll's `Run` finds it
   (decompiled 2026-11-18; the 367 is a KEY switch, state 0 its key out).
-  Until then openRTS's valve read the first cab's handle: the ЭП20 started
+  Until then UndoRTS's valve read the first cab's handle: the ЭП20 started
   "on" works from its second cab, the first's handle stands at 0, VI on its
   130 valve (states VI .. I), and the УР and pipe stayed at 0 (testers;
   test `dll_ep20_cabs`).
@@ -1532,7 +1532,7 @@ The other two choices take the air after the valve from the model:
   pipe only with the separating cock open and the 367 in its operating
   state. Until 2026-11-18 the pipe followed it through both shut (a cab
   changed, both cocks shut, the handle at II: the pipe charged).
-  Checked (`openrts-train-check --air own|dll`, ED9M-0060, six cars):
+  Checked (`undorts-train-check --air own|dll`, ED9M-0060, six cars):
   after a vent, the pressure line's cock opened, then the brake pipe's,
   the pipe charges from 0 in about 4 s and the main reservoir (the head
   cars' `AirBrakesMainResVolume( 340 )` in litres, 2 x 170 l as the
@@ -1553,7 +1553,7 @@ The other two choices take the air after the valve from the model:
   with its pipe, ЗР and РК empty since 2026-12-04 (testers: such cars had
   them charged, as if a locomotive had stood at them); a train with an
   engine at 5.0 / 4.8 as before (`simulation::Train`).
-- In both, the compressors are openRTS's (`compressor_rate`, the .eng's
+- In both, the compressors are UndoRTS's (`compressor_rate`, the .eng's
   governor; after a cold start not before the train has power): the DLLs keep
   RTS's main reservoir (its huge volume never drains), and their
   MainResRate is not taken as the reservoir's. A DLL with a governor of its
@@ -1602,10 +1602,10 @@ The other two choices take the air after the valve from the model:
   section with +0.495 charged silently up to the safety valve. How fast:
   by the .eng's capacity (`compressor_delivery`), but a DLL alone in its
   train that charges its main reservoir itself charges it at its own
-  MainResRate (atm/s, as RTS adds it) under openRTS's cab brake devices
+  MainResRate (atm/s, as RTS adds it) under UndoRTS's cab brake devices
   (the default): its compressors as its switches have them. Since
   2026-12-07 (testers: the ЧС2 in RTS from 0 to 9 atm in some 50 s with
-  both compressors and 90 s with one, its DLL's rate halving; openRTS
+  both compressors and 90 s with one, its DLL's rate halving; UndoRTS
   took the .eng's capacity whatever the switches, 7 to 9 in 55 s): the
   ЧС2-077 from 7 to 9 in 25 s with both, 50 s with one
   (`tests/data/chs2_compressors_*.script`). Not under Brakes.dll's
@@ -1631,12 +1631,12 @@ The other two choices take the air after the valve from the model:
   bit through the train wires and never clears it, so that section's
   cylinder was bled for good and its auxiliary reservoir drained (testers
   2026-11-15; `CarInput::clear_engine_flags`).
-- Checked on the ЭД9М (7 cars, `openrts-train-check --dll ... --air
+- Checked on the ЭД9М (7 cars, `undorts-train-check --dll ... --air
   dll|own`): a V of 3 s then IV gives 2.15 / 1.94 atm in every cylinder
   and II releases it; VI empties the pipe in 2-3 s and fills every
   cylinder to 3.8 in 13 s; back in II the pipe charges again and every car
-  releases (35 s with openRTS's valve, 65 s with the DLL's, whose II
-  charges the УР slower). Test: `openrts.dll_air` (`tests/dll_air_test.cpp`,
+  releases (35 s with UndoRTS's valve, 65 s with the DLL's, whose II
+  charges the УР slower). Test: `undorts.dll_air` (`tests/dll_air_test.cpp`,
   the controller on outputs of its own).
 
 Measured (`--brake 60 "1,5VL10k-1654+943b" rzd_poluvag17_96vag_7906t_1322m`,
@@ -1662,7 +1662,7 @@ about 6.6, the tail's stayed near 5). F5 shows the РК of each 483 under
 the realistic air.
 
 Charging the same 60 loaded gondolas behind a two-section ВЛ80С
-(`openrts-train-check <root> --charge 60 <engine>... <wagon> [--realistic]`;
+(`undorts-train-check <root> --charge 60 <engine>... <wagon> [--realistic]`;
 `--auto-mode` gives the freight cars the auto mode 265А-1; the valve in II, 5.0 atm;
 it also prints the emergency, service and release waves as Крылов measures
 them, §10: the train's length over the time from the handle to the last
@@ -1670,7 +1670,7 @@ car's cylinder starting to fill, or to fall, and the speed along the
 wagons as before 2026-12-04; with `--realistic` also Т07, the last car's
 end cock open 10 s, every 2 s and after it is shut, which locomotive cars' 418 lit, and the valve held 30 s in I after a charge; the freight
 locomotives' 483 come from the stock pack, `--mount` a folder with
-`TRAINS/OPENRTS/STOCK/*.luau` from `packs/stock` when the tool runs
+`TRAINS/UNDORTS/STOCK/*.luau` from `packs/stock` when the tool runs
 outside the viewer's folder; the table below is of 2026-11-01's air):
 
 | | RTS's model | realistic |
@@ -1712,7 +1712,7 @@ fixes it like the coupler sub-steps.
   - `vr483` (freight): modes empty / medium / loaded and flat / mountain;
   - `vr292` (passenger): modes К / Д / УВ;
   - `evr305` (ЭПТ, with a `vr292` as the pneumatic fallback).
-  The type comes from a new openRTS key in the `.wag` (MSTS/RTS ignore
+  The type comes from a new UndoRTS key in the `.wag` (MSTS/RTS ignore
   unknown blocks). Without it, the type is inferred from `Type` (Freight →
   483, Carriage → 292, EP flag → 305 + 292). This inference needs your
   decision.
@@ -1815,15 +1815,15 @@ live in the locomotive DLLs on the `ts.h` interface (sources: ВЛ10к, ЭР9Т;
 the MaDaDev add-on `mdd_Libraries/Brakes/Brakes.dll` is another such valve).
 They are tuned against the RTS triple valve; the ВЛ10к overcharges by itself
 in II to release. A locomotive run by a legacy DLL therefore keeps
-`brake_model = rts` for its train. `realistic` goes with the openRTS valve
-(keyboard controller or an openRTS plugin). The VL10k source values (УР
+`brake_model = rts` for its train. `realistic` goes with the UndoRTS valve
+(keyboard controller or an UndoRTS plugin). The VL10k source values (УР
 −0.2 atm/s in V, stabiliser 0.003 atm/s, I +0.25 atm/s) are a second
 reference for the 395 model.
 
 **Open questions:**
 - **Brakes.dll** (MaDaDev add-on): optional to reverse, only to match that
   stock closely.
-- **Type selection:** a new openRTS `.wag` key versus inference from `Type`.
+- **Type selection:** a new UndoRTS `.wag` key versus inference from `Type`.
 - **Charging pressure:** the panel only, or the consist and activity too.
 - **Unknown numbers:** quick-service volume of the 483, pipe bore and hose
   resistance, numeric leak gradients. To be calibrated against the wave and
@@ -1863,7 +1863,7 @@ The controller (keyboard now, DLL later) only sets the `Engine` demands:
 - **Input** (handles, keys) applies at the next step, at most 50 ms later.
 - **Difference from RTS:** RTS splits the frame `dt` (clamped to 8–1000 ms)
   into 0.05 s sub-steps plus a shortened last one, so its result depends on
-  the frame rate. openRTS uses whole steps only: the same result at any
+  the frame rate. UndoRTS uses whole steps only: the same result at any
   frame rate. That is required for multiplayer and replays.
 - **Multiplayer:** the server fixes the coupler sub-steps. With Legacy on
   (see `roadmap.md`) it is 1.
@@ -1881,7 +1881,7 @@ The controller (keyboard now, DLL later) only sets the `Engine` demands:
   - throttle notches and reverser;
   - train brake: release / lap / service / emergency;
   - independent brake.
-- **Traction model:** openRTS's own, from the `.eng` values (`MaxForce`,
+- **Traction model:** UndoRTS's own, from the `.eng` values (`MaxForce`,
   `MaxPower`, `MaxVelocity`, dynamic brake values), documented as such.
 - **Later:** the legacy DLL bridge and the new plugin API become further
   controllers; nothing else changes.
@@ -1916,7 +1916,7 @@ The train emits events for sound and, later, signals:
   save (as `--load`) and, from the cab, keeps the engineer's camera: the same
   cab's car, his chair (seated) or feet (standing) and the head's turn. A cab
   picture reopens as it was. `--save-view-after <s>` saves one in automated
-  runs; `OPENRTS_CAB_LOOK_ADD=<yaw>,<pitch>` (radians) turns the head that
+  runs; `UNDORTS_CAB_LOOK_ADD=<yaw>,<pitch>` (radians) turns the head that
   much more than saved (a check of what depends on the view).
 
 ## 5. Rendering the train
@@ -1962,7 +1962,7 @@ The train emits events for sound and, later, signals:
   - a train across a junction (trailing run-through, release behind the
     tail);
   - a fixed step gives the same result at different frame times.
-- **`openrts-train-check`:**
+- **`undorts-train-check`:**
   - every consist parses and resolves;
   - every consist runs 60 s on a straight test track with full throttle,
     then with the brake: no NaN, finite speeds, it stops;
@@ -1994,7 +1994,7 @@ The train emits events for sound and, later, signals:
     release in flat mode only with the pipe within about 0.2–0.3 atm of the
     working chamber; an auxiliary reservoir charges in about 4.5 min; the
     main reservoir and compressors limit how fast a long train recharges.
-    A "realistic air" openRTS option (off in Legacy) belongs to step 5's
+    A "realistic air" UndoRTS option (off in Legacy) belongs to step 5's
     "brakes in detail", after the DLL host (DLLs drive the valves).
 - **Viewer:** a real consist (VL10k with freight cars; an ED4M EMU) on
   TestRoute and Kuban:
@@ -2008,7 +2008,7 @@ The train emits events for sound and, later, signals:
 | Step | Content | Depends on | Size |
 |---|---|---|---|
 | 1 | reverse notes: values, .con, .rtseng, brakes, AI force, bogies | — | medium |
-| 2 | formats + `openrts-train-check` (parse/resolve) | 1 (values) | medium |
+| 2 | formats + `undorts-train-check` (parse/resolve) | 1 (values) | medium |
 | 3 | simulation: placement, movement, forces, couplers, brakes, controller, events | 2 | large |
 | 4 | viewer: placing, controls, panel, follow camera, saved views | 3 | small |
 | 5 | rendering: car poses, wheel and bogie animation | 3 | medium |
@@ -2037,7 +2037,7 @@ makes it audible.
   (`reverse/runtime-overview.md`); RTS's solver for derailed trains, ground
   contact and impacts are not ported.
 - **Coupling hoses:** RTS's hose handling when trains couple is not traced;
-  openRTS joins only the couplers (since 2026-11-13; before, it connected
+  UndoRTS joins only the couplers (since 2026-11-13; before, it connected
   the hoses and opened the cocks too): the brake pipe and charging hoses,
   the EP cable and the end cocks at the joint stay hanging and closed, and
   the driver joins them in the car menu at the joint, as a driver does
@@ -2052,7 +2052,7 @@ gets its speed zeroed and turns STATIC; a static consist pushed without
 coupling turns LOOSE and moves with the speed it got (server notes) —
 CONFIRMED for the 30 s / 0.3 m/s rule, the rest from the code and notes.
 
-openRTS: `Train::set_asleep` — an asleep train is not stepped (positions,
+UndoRTS: `Train::set_asleep` — an asleep train is not stepped (positions,
 brakes and air stay as they are) but still occupies the track, meets
 trains, couples and takes hits. In the viewer a train with the standing
 role sleeps after 30 s below 0.3 m/s (a consist put down from Track control

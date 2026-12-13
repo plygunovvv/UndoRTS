@@ -1,4 +1,4 @@
-add_library(openrts_renderer STATIC
+add_library(undorts_renderer STATIC
     src/renderer.cpp
     src/gpu_pass_timer.cpp
     src/debug_lines.cpp
@@ -48,92 +48,92 @@ add_library(openrts_renderer STATIC
     src/terrain_renderer.cpp
     src/terrain_grass.cpp
     src/shader_code.cpp)
-openrts_configure_target(openrts_renderer)
+undorts_configure_target(undorts_renderer)
 
 # The WGSL under shaders/ built into the program (src/shader_code.hpp):
 # remade when a file there changes, or one comes or goes (CONFIGURE_DEPENDS).
-file(GLOB_RECURSE OPENRTS_SHADER_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.wgsl")
-set(OPENRTS_SHADER_INC "${CMAKE_CURRENT_BINARY_DIR}/generated/shader_sources.inc")
+file(GLOB_RECURSE UNDORTS_SHADER_FILES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.wgsl")
+set(UNDORTS_SHADER_INC "${CMAKE_CURRENT_BINARY_DIR}/generated/shader_sources.inc")
 add_custom_command(
-    OUTPUT "${OPENRTS_SHADER_INC}"
-    COMMAND "${CMAKE_COMMAND}" "-DSHADER_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/shaders" "-DOUTPUT=${OPENRTS_SHADER_INC}"
+    OUTPUT "${UNDORTS_SHADER_INC}"
+    COMMAND "${CMAKE_COMMAND}" "-DSHADER_ROOT=${CMAKE_CURRENT_SOURCE_DIR}/shaders" "-DOUTPUT=${UNDORTS_SHADER_INC}"
             -P "${PROJECT_SOURCE_DIR}/cmake/embed_shaders.cmake"
-    DEPENDS ${OPENRTS_SHADER_FILES} "${PROJECT_SOURCE_DIR}/cmake/embed_shaders.cmake"
+    DEPENDS ${UNDORTS_SHADER_FILES} "${PROJECT_SOURCE_DIR}/cmake/embed_shaders.cmake"
     COMMENT "Building the renderer's shaders in"
     VERBATIM)
-target_sources(openrts_renderer PRIVATE "${OPENRTS_SHADER_INC}")
-target_include_directories(openrts_renderer PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_sources(undorts_renderer PRIVATE "${UNDORTS_SHADER_INC}")
+target_include_directories(undorts_renderer PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 # Public renderer headers expose formats types (ShapeModel, RoutePosition).
-target_link_libraries(openrts_renderer PUBLIC openrts_core openrts_formats glm::glm)
-target_link_libraries(openrts_renderer PUBLIC openrts_assets)
-target_link_libraries(openrts_renderer PRIVATE openrts_mikktspace openrts_text)
+target_link_libraries(undorts_renderer PUBLIC undorts_core undorts_formats glm::glm)
+target_link_libraries(undorts_renderer PUBLIC undorts_assets)
+target_link_libraries(undorts_renderer PRIVATE undorts_mikktspace undorts_text)
 
-if(OPENRTS_ENABLE_WGPU)
-    if(NOT OPENRTS_WGPU_ROOT)
-        message(FATAL_ERROR "OPENRTS_ENABLE_WGPU requires OPENRTS_WGPU_ROOT to name an extracted wgpu-native SDK.")
+if(UNDORTS_ENABLE_WGPU)
+    if(NOT UNDORTS_WGPU_ROOT)
+        message(FATAL_ERROR "UNDORTS_ENABLE_WGPU requires UNDORTS_WGPU_ROOT to name an extracted wgpu-native SDK.")
     endif()
 
-    find_path(OPENRTS_WGPU_INCLUDE_DIR webgpu/webgpu.h
-        PATHS "${OPENRTS_WGPU_ROOT}/include" NO_DEFAULT_PATH REQUIRED)
+    find_path(UNDORTS_WGPU_INCLUDE_DIR webgpu/webgpu.h
+        PATHS "${UNDORTS_WGPU_ROOT}/include" NO_DEFAULT_PATH REQUIRED)
     if(WIN32)
-        find_library(OPENRTS_WGPU_IMPLIB wgpu_native.dll.lib
-            PATHS "${OPENRTS_WGPU_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
-        find_file(OPENRTS_WGPU_RUNTIME wgpu_native.dll
-            PATHS "${OPENRTS_WGPU_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
-        add_library(openrts_wgpu_native SHARED IMPORTED GLOBAL)
-        set_target_properties(openrts_wgpu_native PROPERTIES
-            IMPORTED_IMPLIB "${OPENRTS_WGPU_IMPLIB}"
-            IMPORTED_LOCATION "${OPENRTS_WGPU_RUNTIME}")
+        find_library(UNDORTS_WGPU_IMPLIB wgpu_native.dll.lib
+            PATHS "${UNDORTS_WGPU_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+        find_file(UNDORTS_WGPU_RUNTIME wgpu_native.dll
+            PATHS "${UNDORTS_WGPU_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+        add_library(undorts_wgpu_native SHARED IMPORTED GLOBAL)
+        set_target_properties(undorts_wgpu_native PROPERTIES
+            IMPORTED_IMPLIB "${UNDORTS_WGPU_IMPLIB}"
+            IMPORTED_LOCATION "${UNDORTS_WGPU_RUNTIME}")
     else()
-        find_library(OPENRTS_WGPU_LIBRARY wgpu_native
-            PATHS "${OPENRTS_WGPU_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
-        add_library(openrts_wgpu_native SHARED IMPORTED GLOBAL)
-        set_target_properties(openrts_wgpu_native PROPERTIES IMPORTED_LOCATION "${OPENRTS_WGPU_LIBRARY}")
+        find_library(UNDORTS_WGPU_LIBRARY wgpu_native
+            PATHS "${UNDORTS_WGPU_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+        add_library(undorts_wgpu_native SHARED IMPORTED GLOBAL)
+        set_target_properties(undorts_wgpu_native PROPERTIES IMPORTED_LOCATION "${UNDORTS_WGPU_LIBRARY}")
     endif()
 
-    target_sources(openrts_renderer PRIVATE src/wgpu_context.cpp src/wgpu_texture.cpp)
-    target_include_directories(openrts_renderer PUBLIC "${OPENRTS_WGPU_INCLUDE_DIR}")
-    target_compile_definitions(openrts_renderer PUBLIC OPENRTS_HAS_WGPU=1)
-    target_link_libraries(openrts_renderer PUBLIC openrts_wgpu_native)
-    # VR (docs/vr.md): with openRTS's wgpu-native (third_party/wgpu-native).
+    target_sources(undorts_renderer PRIVATE src/wgpu_context.cpp src/wgpu_texture.cpp)
+    target_include_directories(undorts_renderer PUBLIC "${UNDORTS_WGPU_INCLUDE_DIR}")
+    target_compile_definitions(undorts_renderer PUBLIC UNDORTS_HAS_WGPU=1)
+    target_link_libraries(undorts_renderer PUBLIC undorts_wgpu_native)
+    # VR (docs/vr.md): with UndoRTS's wgpu-native (third_party/wgpu-native).
     if(WIN32)
         include("${PROJECT_SOURCE_DIR}/cmake/openxr.cmake")
-        if(OPENRTS_HAS_XR)
-            target_compile_definitions(openrts_renderer PUBLIC OPENRTS_HAS_XR=1)
+        if(UNDORTS_HAS_XR)
+            target_compile_definitions(undorts_renderer PUBLIC UNDORTS_HAS_XR=1)
         endif()
     endif()
-    # Ray queries (ray-traced shadows): openRTS's wgpu-native from openrts.5 on.
-    if(EXISTS "${OPENRTS_WGPU_INCLUDE_DIR}/webgpu/wgpu.h")
-        file(STRINGS "${OPENRTS_WGPU_INCLUDE_DIR}/webgpu/wgpu.h" rq_api REGEX "wgpuDeviceCreateTlas")
+    # Ray queries (ray-traced shadows): UndoRTS's wgpu-native from undorts.5 on.
+    if(EXISTS "${UNDORTS_WGPU_INCLUDE_DIR}/webgpu/wgpu.h")
+        file(STRINGS "${UNDORTS_WGPU_INCLUDE_DIR}/webgpu/wgpu.h" rq_api REGEX "wgpuDeviceCreateTlas")
         if(rq_api)
-            target_compile_definitions(openrts_renderer PUBLIC OPENRTS_HAS_RAY_QUERY=1)
+            target_compile_definitions(undorts_renderer PUBLIC UNDORTS_HAS_RAY_QUERY=1)
         endif()
-        message(STATUS "openRTS ray queries: ${rq_api}")
+        message(STATUS "UndoRTS ray queries: ${rq_api}")
     endif()
 endif()
 
 # Places the wgpu-native runtime next to an executable so it starts without a
 # PATH setup; no-op unless the WebGPU backend is enabled on Windows.
-function(openrts_copy_wgpu_runtime target)
-    if(OPENRTS_ENABLE_WGPU AND WIN32)
+function(undorts_copy_wgpu_runtime target)
+    if(UNDORTS_ENABLE_WGPU AND WIN32)
         add_custom_command(TARGET ${target} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "$<TARGET_FILE:openrts_wgpu_native>" "$<TARGET_FILE_DIR:${target}>")
+                "$<TARGET_FILE:undorts_wgpu_native>" "$<TARGET_FILE_DIR:${target}>")
         # The OpenXR loader beside it, with VR.
-        if(OPENRTS_HAS_XR)
+        if(UNDORTS_HAS_XR)
             add_custom_command(TARGET ${target} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${OPENRTS_OPENXR_LOADER_DLL}" "$<TARGET_FILE_DIR:${target}>")
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${UNDORTS_OPENXR_LOADER_DLL}" "$<TARGET_FILE_DIR:${target}>")
         endif()
         # DXC beside it when given (renderer/src/wgpu_context.cpp takes it).
-        if(OPENRTS_DXC_ROOT AND EXISTS "${OPENRTS_DXC_ROOT}/bin/x64/dxcompiler.dll")
+        if(UNDORTS_DXC_ROOT AND EXISTS "${UNDORTS_DXC_ROOT}/bin/x64/dxcompiler.dll")
             add_custom_command(TARGET ${target} POST_BUILD
                 COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    "${OPENRTS_DXC_ROOT}/bin/x64/dxcompiler.dll" "${OPENRTS_DXC_ROOT}/bin/x64/dxil.dll" "$<TARGET_FILE_DIR:${target}>")
+                    "${UNDORTS_DXC_ROOT}/bin/x64/dxcompiler.dll" "${UNDORTS_DXC_ROOT}/bin/x64/dxil.dll" "$<TARGET_FILE_DIR:${target}>")
         endif()
     endif()
 endfunction()
 
 # The video card's memory budget and use (video_memory.cpp: DXGI).
 if(WIN32)
-    target_link_libraries(openrts_renderer PRIVATE dxgi)
+    target_link_libraries(undorts_renderer PRIVATE dxgi)
 endif()

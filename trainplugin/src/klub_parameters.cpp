@@ -1,16 +1,16 @@
-// MaDaDev's Brakes.dll's КЛУБ parameters as openRTS's КЛУБ takes them
+// MaDaDev's Brakes.dll's КЛУБ parameters as UndoRTS's КЛУБ takes them
 // (legacy_consist.hpp, KlubParameters; docs/brakes-dll-replacement.md,
 // step 3; the parameters: docs/reverse/brakes-dll.md §11).
-#include <openrts/trainplugin/legacy_consist.hpp>
+#include <undorts/trainplugin/legacy_consist.hpp>
 
 #include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <string_view>
 
-#include <openrts/core/virtual_path.hpp>
+#include <undorts/core/virtual_path.hpp>
 
-namespace openrts::trainplugin {
+namespace undorts::trainplugin {
 
 namespace {
 
@@ -297,4 +297,4 @@ RecorderParameters recorder_parameters(const formats::EngineDefinition& engine) 
     return p;
 }
 
-} // namespace openrts::trainplugin
+} // namespace undorts::trainplugin

@@ -10,7 +10,7 @@ CONFIRMED unless it says PROBABLE.
 The world loader `0x41B6D0` gives each object a kind (object `+89`): `Static`
 0, `Gantry` 1, `Speedpost` 2, `LevelCr` 3, `Signal` 4, `Pickup` 5, `Telepole`
 6, `TrackObj` 8, `Platform` 9, `Siding` 10, `Hazard` 11, `CarSpawner` 12,
-`Forest` 13, `Dyntrack` 14, `CollideObject`, `Transfer`. openRTS reads
+`Forest` 13, `Dyntrack` 14, `CollideObject`, `Transfer`. UndoRTS reads
 `Forest`, `LevelCr`, `Pickup`, `CarSpawner` and `Dyntrack` (drawn since
 `v0.53.5`, `reverse/track.md`) besides the earlier ones
 (`formats::WorldObjectKind`); `Hazard` (deer) is not done.
@@ -32,7 +32,7 @@ plays its shape's first animation over and over at the shape's frame rate,
 by the game's clock (it stops when the clock stands). The crossings'
 flashing lights on Kuban, Chernyshevsk, ДЖД and Kievskij hod
 (`R-rrcros_lighters.s`: 40 frames at 30 fps, placed as `Static`) stood
-dark before (testers 2026-12-03). openRTS: `viewer/src/viewer_scene.cpp`.
+dark before (testers 2026-12-03). UndoRTS: `viewer/src/viewer_scene.cpp`.
 
 ## Forests
 
@@ -46,7 +46,7 @@ all present. `0x4B3C40` builds it as a shape of its own:
   each tree: wrap x past W - t / 4 (moving z on by x / W x t), keep x and z at
   least t / 4 (z gets t added), wrap z past D - t / 4; then x += i x step ±
   t / 2 and z += step ± t / 2, the sign alternating. All variables are floats
-  (openRTS stores them as floats too, so the trees stand where RTS's do).
+  (UndoRTS stores them as floats too, so the trees stand where RTS's do).
 - **`ScaleRange` is not used:** every tree is `TreeSize` wide and tall.
 - **A tree:** two crossed quads, both sides drawn (8 triangles), standing on
   the terrain at the tree's place (the height relative to the object).
@@ -57,14 +57,14 @@ all present. `0x4B3C40` builds it as a shape of its own:
 - **Turn:** only round the vertical. The loader sets QDirection's x and z
   to 0 for a forest (and for a `Transfer`), `0x41B6D0`: CONFIRMED. TSRE
   wrote Lviv's forest 253 of `w-005211+014832` as `( -0.999672 0 0 1 )`,
-  not even a unit quaternion; openRTS drew it whole until 2026-11-15, its
+  not even a unit quaternion; UndoRTS drew it whole until 2026-11-15, its
   trees sheared up into the sky (testers). Now the reader keeps y and w
   alone, made a unit again.
 
-openRTS: `renderer/src/forest_shape.cpp`, loaded as `<world>.<UiD>.forest`
+UndoRTS: `renderer/src/forest_shape.cpp`, loaded as `<world>.<UiD>.forest`
 like transfers, so seasons and hot reload work.
 
-**openRTS: trees kept off tracks and roads** (2026-11-08, not RTS; Graphics,
+**UndoRTS: trees kept off tracks and roads** (2026-11-08, not RTS; Graphics,
 "Keep trees off tracks and roads", on by default, 3 m). RTS plants over the
 whole area without looking at the track, so a forest drawn over a line
 stands on the rails. Novokuznetsk's 4054 (300 x 600 m, 500 trees 10 m
@@ -82,7 +82,7 @@ below): turned its 113 degrees it lies beside the line. Its forests 20 and
 - **A change** of the setting rebuilds the loaded forests.
 - **Checked:** forest 20 of `w-002941+015035` keeps 491 of its 500 trees,
   none with its crown within 3 m of a track's edge
-  (`openrts_alternative_texture_test`). The
+  (`undorts_alternative_texture_test`). The
   capture report's world line gives the trees planted and kept off.
 
 ## Level crossings
@@ -103,20 +103,20 @@ serious anim )` (60, 60, 5 s), and `TrItemId ( 0 n )` for its track items,
   get warned + closed (0, 1, 2) for the cars.
 - **The shape (`0x420E7C`):** nodes whose names start with `gate` swing to
   the closed frame (the last key) and back; nodes named `signal*` swing to and
-  fro while warned. PROBABLE: openRTS takes `LevelCrTiming`'s third value as
+  fro while warned. PROBABLE: UndoRTS takes `LevelCrTiming`'s third value as
   the gates' swing time and 2 s for a light's swing (RTS scales the node's
   frame count by them, `0x448578`).
 - **The bell:** `crossing.sms` (the route's `SOUND`, else the global one) at
   the crossing, trigger 3 when it closes or warns, 4 when it opens.
 
-openRTS: `simulation/src/crossings.cpp` (the state), `viewer/src/crossing_view.cpp`
+UndoRTS: `simulation/src/crossings.cpp` (the state), `viewer/src/crossing_view.cpp`
 (the gates, lights and bell).
 
 - **Two modes (2026-12-09):** "Level crossings" in the panel's General chooses
-  openRTS's approach section (the default) or RTS's own logic from the route's
+  UndoRTS's approach section (the default) or RTS's own logic from the route's
   `LevelCrParameters` and `LevelCrTiming` (remembered as `level_crossings`).
-- **Approach section (openRTS mode, default):**
-  openRTS does not close a crossing from the per-frame `distance / speed`
+- **Approach section (UndoRTS mode, default):**
+  UndoRTS does not close a crossing from the per-frame `distance / speed`
   above. Each crossing has a fixed approach section: the real notice time
   (`max(40 s, 0.72 * crossing length + 45 s)`), at the route's speed limit
   at the crossing, at least 50 m and at most 3 km. A train entering it lights
@@ -127,7 +127,7 @@ openRTS: `simulation/src/crossings.cpp` (the state), `viewer/src/crossing_view.c
   after moving therefore keeps it closed; a train that has not moved since it
   appeared holds it only while standing on it (an activity's standing
   consist, a cut-off group, a train just placed or loaded must not close the
-  crossing ahead for the whole session). The 14 s and 8 s are openRTS's
+  crossing ahead for the whole session). The 14 s and 8 s are UndoRTS's
   defaults, not RTS's: TsSh-530-11 (9.4) requires the interval from the
   lights to the barrier and the short-loss-of-shunt protection to be measured
   and checked, but leaves their values to the crossing's project. The cars'
@@ -142,12 +142,12 @@ openRTS: `simulation/src/crossings.cpp` (the state), `viewer/src/crossing_view.c
   distance, warned below `LevelCrTiming`'s first value. The gates swing for
   `LevelCrTiming`'s third value. A stopped train marks only the items under it,
   so it opens the crossing ahead, as RTS does; a train that has never moved
-  marks nothing ahead either. Two deliberate differences of openRTS's state
+  marks nothing ahead either. Two deliberate differences of UndoRTS's state
   model: `closed` also reports `warned` (the route's usual warning time is
   longer than the closing one, so RTS has both anyway), and the road item's
   state follows the mode, so the cars stop differently (below).
 
-- **Gates by any name (openRTS, 2026-11-09):** a crossing's shape with
+- **Gates by any name (UndoRTS, 2026-11-09):** a crossing's shape with
   neither `gate*` nor `signal*` nodes swings every animated node as its
   gates, as MSTS and Open Rails do. Pavlovsk uses `LevelCr` for depot gates,
   `rm_vorota2.s` (nodes `Box`, `Box.1`: frame 0 across the track, frame 1
@@ -178,7 +178,7 @@ the road database `<route>.rdb` (the track database format).
 - **Sending (`0x494B28`):** every CarFrequency x (0.6 .. 0.96) s a car leaves
   the first road item towards the second, unless the last one sent is within
   2 m of the start or closer than the two cars' distances. Its speed is
-  CarAvSpeed, at most its type's CarMaxVelocity. PROBABLE: openRTS picks the
+  CarAvSpeed, at most its type's CarMaxVelocity. PROBABLE: UndoRTS picks the
   type by CarSpread weighted against how many were sent (RTS mixes in the
   tick count).
 - **Driving (`0x49396C`, `0x493FB8`):** within 100 m ahead a car follows the
@@ -193,10 +193,10 @@ the road database `<route>.rdb` (the track database format).
 
 - **Facing:** a road vehicle's shape faces its −z, the reverse of rolling
   stock (PROBABLE: Open Rails builds the car's matrix from the point behind
-  towards the one ahead, a wagon's the other way; openRTS placed them like
+  towards the one ahead, a wagon's the other way; UndoRTS placed them like
   wagons and they drove backwards until 2026-11-06).
 
-openRTS: `viewer/src/road_traffic.cpp`, the crossing rule in
+UndoRTS: `viewer/src/road_traffic.cpp`, the crossing rule in
 `viewer/src/road_crossing.cpp` (tested by `tests/road_crossing_test.cpp`).
 A car standing at its line stays there (its braking of 0 no longer loses to
 "nothing ahead", which let it start every other frame and creep past the
@@ -225,11 +225,11 @@ line in a few minutes).
   quad at the tile's water height there.
 - **The height:** `terrain_water_height_offset` (token 251) holds the
   water's height at the tile's corners SW, SE, NE, NW (`rts1.exe` pairs the
-  last two with the north edge, the first two with the south one). openRTS
+  last two with the north edge, the first two with the south one). UndoRTS
   spreads them bilinearly from corner to corner, a corner given as 0 taking
   the SW one (a tile with only its first height set is level), as Open Rails
   does (`TerrainTile::water_height`; Open Rails' `TerrainFile.cs`,
-  `Tiles.cs`, `Water.cs`, GPL-3.0); both waters, RTS's layers and openRTS's,
+  `Tiles.cs`, `Water.cs`, GPL-3.0); both waters, RTS's layers and UndoRTS's,
   take it (since 2026-11-20, the testers' request: sloped water instead of
   waterfalls and dams). RTS (`0x4A2A5C`) spreads them away from the first
   values rather than towards the others, so sloped water came out wrong and
@@ -246,7 +246,7 @@ line in a few minutes).
   search (`0x4578C0`) from the end of the last frame read to the end of
   `world_anim_shader`, so at any depth. Novokuznetsk's `SummerClear.env` and
   `SummerSnow.env` close the frames block after the last layer's shader
-  (`dots14.ace`). RTS still finds it there. openRTS read only direct
+  (`dots14.ace`). RTS still finds it there. UndoRTS read only direct
   children until 2026-11-08 and drew that layer as an opaque black quad over
   the water.
 - **UVs (`0x4A2144`):** per patch, `uvtiles` repeats moved by `uvscroll` x time
@@ -255,10 +255,10 @@ line in a few minutes).
   camera ((corner - eye) / 128 m).
 - **Light:** as the terrain with the normal up (RTS `water.vert`).
 
-openRTS: in `renderer/src/terrain_renderer.cpp` (`vs_water`, the terrain's
+UndoRTS: in `renderer/src/terrain_renderer.cpp` (`vs_water`, the terrain's
 shading and effects).
 
-### openRTS water (not RTS)
+### UndoRTS water (not RTS)
 
 A Graphics setting, on by default (`native_water`); off, the layers above
 are drawn as RTS draws them. In winter the layers stay, since routes lay ice
@@ -307,12 +307,12 @@ by default).
 - **The frame:** the stamped frames by distance: 0 beyond 5 m, 2 within 5 m,
   3 within 2.5 m.
 - **How many:** density x the precipitation amount (RTS: the start settings'
-  `PrecipitationDensity`, 0..1) x the config's reduction. openRTS uses the
+  `PrecipitationDensity`, 0..1) x the config's reduction. UndoRTS uses the
   full density whenever the environment (picked by the weather) has
   precipitation.
 - **Sound:** the environment's, else `rain_ex.sms` / `snow_ex.sms`.
 
-openRTS: `viewer/src/particle_effects.cpp` (`PrecipitationView`).
+UndoRTS: `viewer/src/particle_effects.cpp` (`PrecipitationView`).
 
 ## Diesel smoke
 
@@ -326,7 +326,7 @@ openRTS: `viewer/src/particle_effects.cpp` (`PrecipitationView`).
 - **What drives it:** a DLL's `ExhaustContr` (`RTSGetLocoObject` ot_exhaust:
   rate, magnitude, dispersion, mass, colour) when the engine has a DLL; else
   the `.eng` values at the engine's load (0.1 idling; up to 0.11 the idle
-  values scaled down, then between idle and full). openRTS takes the
+  values scaled down, then between idle and full). UndoRTS takes the
   throttle for the player's train without a DLL and, for traffic, RTS's
   seeming throttle from its acceleration (`docs/traffic.md`).
 - **The puffs (`0x50D3B4`):** at the rate (more as the car runs and in the
@@ -336,7 +336,7 @@ openRTS: `viewer/src/particle_effects.cpp` (`PrecipitationView`).
   down as it outgrows its magnitude, and it is gone below 0.01. PROBABLE: the
   rise's third input taken as 0.1. A frame's last puff is not moved in the
   frame it is sent; one sent part of a frame earlier moves for that part.
-- openRTS (2026-12-10, testers): a puff starts where the nozzle was when it
+- UndoRTS (2026-12-10, testers): a puff starts where the nozzle was when it
   left (until then every new puff went a whole frame with the car from
   where the nozzle is now, and the smoke came out ahead of the stack, the
   further the faster), and the car's speed goes in the still air in some
@@ -346,7 +346,7 @@ openRTS: `viewer/src/particle_effects.cpp` (`PrecipitationView`).
 - **Drawn (`0x50E4F8`):** a camera-facing quad, half its size the puff's size x
   the nozzle width, coloured by the exhaust's colour and lit as facing up.
 
-openRTS: `viewer/src/particle_effects.cpp` (`SmokeView`).
+UndoRTS: `viewer/src/particle_effects.cpp` (`SmokeView`).
 
 ## Viewer
 

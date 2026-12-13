@@ -15,19 +15,19 @@
 #include <windows.h>
 #endif
 
-#include <openrts/core/core.hpp>
+#include <undorts/core/core.hpp>
 
 #include "ui_text.hpp"
 #include "viewer_scene.hpp"
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 std::optional<bool> enabled_setting;
 
 // The project's page, as the menu's link.
-constexpr const char* project_page = "https://github.com/SmileDoge/openRTS";
+constexpr const char* project_page = "https://github.com/noudoski-debug/UndoRTS";
 
 [[nodiscard]] std::string application_id() {
     if (const auto id = remembered("discord_application_id"); id && !id->empty()) return *id;
@@ -81,7 +81,7 @@ void DiscordStatus::update(ViewerScene& scene) {
     if (!presence_) {
         auto id = application_id();
         if (id.empty()) {
-            allowed_ = false; // no application of openRTS's yet: nothing to show as
+            allowed_ = false; // no application of UndoRTS's yet: nothing to show as
             return;
         }
         // The start menu takes the games joined from Discord (and is what
@@ -120,9 +120,9 @@ void DiscordStatus::update(ViewerScene& scene) {
         activity.details = what->details;
         activity.state = what->state;
         activity.large_image = "logo";
-        activity.large_text = "openRTS " + core::version_text();
+        activity.large_text = "UndoRTS " + core::version_text();
         activity.start = start_;
-        activity.buttons = {{tr("openRTS on GitHub"), project_page}};
+        activity.buttons = {{tr("UndoRTS on GitHub"), project_page}};
         activity.party_id = what->party_id;
         activity.party_size = what->party_size;
         activity.party_max = what->party_max;
@@ -145,4 +145,4 @@ void DiscordStatus::update(ViewerScene& scene) {
     error_logged_ = status.error;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

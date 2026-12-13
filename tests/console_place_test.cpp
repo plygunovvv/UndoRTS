@@ -25,9 +25,9 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    using namespace openrts;
+    using namespace undorts;
     namespace fs = std::filesystem;
-    const auto folder = fs::temp_directory_path() / fs::path(u8"openrts_console_place_тест") / fs::path(u8"Грузовые поезда");
+    const auto folder = fs::temp_directory_path() / fs::path(u8"undorts_console_place_тест") / fs::path(u8"Грузовые поезда");
     std::error_code error_code;
     fs::create_directories(folder, error_code);
     const auto file = folder / fs::path(u8"rzd_cargo23 50vag.con");

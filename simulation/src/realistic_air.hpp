@@ -1,22 +1,22 @@
 #pragma once
 
-// The "realistic air" brake model (openRTS option, never with Legacy on;
+// The "realistic air" brake model (UndoRTS option, never with Legacy on;
 // docs/train.md "Proposal: realistic pneumatics"): the brake pipe as a flow
 // between per-car volumes with its own sub-steps, a distributor per car
 // (ВР 483 freight, ВР 292 passenger, ЭВР 305 with a 292 behind it), the
 // driver's valve 395 feeding the pipe through its relay from the main
 // reservoir, and emergency accelerators that carry the emergency wave at
-// 250-300 m/s. Internal to openrts_simulation.
+// 250-300 m/s. Internal to undorts_simulation.
 
 #include <cstdint>
 #include <memory>
 #include <utility>
 #include <vector>
 
-#include <openrts/simulation/distributor.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/distributor.hpp>
+#include <undorts/simulation/train.hpp>
 
-namespace openrts::simulation::detail {
+namespace undorts::simulation::detail {
 
 struct AirCar {
     DistributorKind type = DistributorKind::vr292;
@@ -134,4 +134,4 @@ private:
     std::vector<std::size_t> fired_;            // cars whose accelerator fired by the fall, not taken yet (256 at most)
 };
 
-} // namespace openrts::simulation::detail
+} // namespace undorts::simulation::detail

@@ -2,8 +2,8 @@
 #include <cstdio>
 #include <string_view>
 
-#include <openrts/formats/terrain.hpp>
-#include <openrts/renderer/rts_sky.hpp>
+#include <undorts/formats/terrain.hpp>
+#include <undorts/renderer/rts_sky.hpp>
 
 namespace {
 
@@ -19,8 +19,8 @@ void check(const bool condition, const char* what) {
 } // namespace
 
 int main() {
-    namespace rts = openrts::renderer::rts;
-    using openrts::formats::terrain_tile_name;
+    namespace rts = undorts::renderer::rts;
+    using undorts::formats::terrain_tile_name;
 
     // Names of real Kuban_RTS terrain tiles around its start tile.
     check(terrain_tile_name(-4496, 14554) == "-11ac64cc", "start tile name");
@@ -37,7 +37,7 @@ int main() {
     // The water's height over the tile (TerrainTile::water_height): the
     // corners stored SW, SE, NE, NW, spread from corner to corner.
     {
-        openrts::formats::TerrainTile tile;
+        undorts::formats::TerrainTile tile;
         const auto near = [](const float a, const float b) { return a > b - 1e-4f && a < b + 1e-4f; };
         check(tile.water_height(0.5f, 0.5f) == 0.0f, "water: no heights, 0");
         tile.water_heights = std::array<float, 4>{1.0f, 2.0f, 3.0f, 4.0f};

@@ -1,4 +1,4 @@
-// openRTS's КЛУБ's electronic map (simulation/electronic_map) on Kuban's
+// UndoRTS's КЛУБ's electronic map (simulation/electronic_map) on Kuban's
 // route database: its station tracks placed on the track; a train coming up
 // to Албаши from Староминская with a track entered gets the map's target and
 // distance, a number no station has and 99 "без ЭК"; driven through the
@@ -15,16 +15,16 @@
 #include <set>
 #include <string>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_database.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/simulation/electronic_map.hpp>
-#include <openrts/simulation/milepost.hpp>
-#include <openrts/simulation/track_traveller.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_database.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/simulation/electronic_map.hpp>
+#include <undorts/simulation/milepost.hpp>
+#include <undorts/simulation/track_traveller.hpp>
 
-using namespace openrts;
+using namespace undorts;
 
 namespace {
 
@@ -181,7 +181,7 @@ std::string standing(EkMap& ek, const simulation::TrackLocation& at, const std::
 
 } // namespace
 
-// A look at one case (not a check): OPENRTS_EK_PROBE="<route>|<station>|<track
+// A look at one case (not a check): UNDORTS_EK_PROBE="<route>|<station>|<track
 // name>|<number>" drives from the middle of that station track both ways
 // with the number entered and prints what the map gives.
 int probe(const std::filesystem::path& root, std::string spec) {
@@ -400,17 +400,17 @@ int probe(const std::filesystem::path& root, std::string spec) {
         std::uint32_t line = ~0u;
         double prev_turn = -1.0;
         float prev_speed = 0.0f;
-        // OPENRTS_EK_STEP=<m>: smaller steps, the signals passed as the game
+        // UNDORTS_EK_STEP=<m>: smaller steps, the signals passed as the game
         // gives them (within 1.5 steps ahead: one signal two steps running).
         double step = 5.0;
         double window = 5.0;
-        if (const char* value = std::getenv("OPENRTS_EK_STEP"); value && std::atof(value) > 0.0) {
+        if (const char* value = std::getenv("UNDORTS_EK_STEP"); value && std::atof(value) > 0.0) {
             step = std::atof(value);
             window = 1.5 * step;
         }
-        // OPENRTS_EK_PAST=<m>: how far on past the last route (2500).
+        // UNDORTS_EK_PAST=<m>: how far on past the last route (2500).
         double past = 2500.0;
-        if (const char* value = std::getenv("OPENRTS_EK_PAST"); value && std::atof(value) > 0.0) past = std::atof(value);
+        if (const char* value = std::getenv("UNDORTS_EK_PAST"); value && std::atof(value) > 0.0) past = std::atof(value);
         for (double moved = 0.0; moved < back.moved + length + past; moved += step) {
             const int here = static_cast<int>(moved - back.moved);
             const auto ahead = simulation::look_ahead(*network, t.node(), t.offset(), t.forward(), window,
@@ -450,12 +450,12 @@ int probe(const std::filesystem::path& root, std::string spec) {
             }
             // The train's direction as the map knows it (the КЛУБ's sign by it).
             name += state.parity > 0 ? " [even]" : state.parity < 0 ? " [odd]" : "";
-            // OPENRTS_EK_CHAIN: the route it runs and the chain planned.
-            if (std::getenv("OPENRTS_EK_CHAIN"))
+            // UNDORTS_EK_CHAIN: the route it runs and the chain planned.
+            if (std::getenv("UNDORTS_EK_CHAIN"))
                 name += " <line " + std::to_string(ek.map.line_number(t.node())) + (state.latched_off ? ", latched off at " + state.left_at : std::string()) +
                         (state.inside.empty() ? std::string() : ", inside " + state.inside) +
                         (state.done_at.empty() ? std::string() : ", done " + state.done_at) + ">";
-            if (std::getenv("OPENRTS_EK_CHAIN") && state.table) {
+            if (std::getenv("UNDORTS_EK_CHAIN") && state.table) {
                 const auto& routes = ek.map.routes();
                 name += " {";
                 if (state.route && *state.route < routes.size()) name += routes[*state.route].station + ": " + routes[*state.route].name;
@@ -540,10 +540,10 @@ int main(int argc, char* argv[]) {
 #ifdef _WIN32
         char* value = nullptr;
         std::size_t length = 0;
-        if (_dupenv_s(&value, &length, "OPENRTS_EK_PROBE") == 0 && value) spec = value;
+        if (_dupenv_s(&value, &length, "UNDORTS_EK_PROBE") == 0 && value) spec = value;
         std::free(value);
 #else
-        if (const char* value = std::getenv("OPENRTS_EK_PROBE")) spec = value;
+        if (const char* value = std::getenv("UNDORTS_EK_PROBE")) spec = value;
 #endif
         if (!spec.empty()) return probe(argv[1], spec);
     }
@@ -704,10 +704,10 @@ int main(int argc, char* argv[]) {
                 if (facing && normal.contains(item.item) && item.distance > 0.0) passed.push_back(item.item);
             }
             const auto target = map.update(drive.state, *network, t.node(), t.offset(), t.forward(), number, passed);
-            // OPENRTS_EK_TRACE="<number>|<from>-<to>" (m driven): the table's
+            // UNDORTS_EK_TRACE="<number>|<from>-<to>" (m driven): the table's
             // state each step there.
             if (static const std::string trace = [] {
-                    const char* v = std::getenv("OPENRTS_EK_TRACE");
+                    const char* v = std::getenv("UNDORTS_EK_TRACE");
                     return std::string(v ? v : "");
                 }();
                 !trace.empty()) {

@@ -1,17 +1,17 @@
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include "train_view.hpp"
 
-#include <openrts/assets/height_field.hpp>
-#include <openrts/assets/model_loader.hpp>
+#include <undorts/assets/height_field.hpp>
+#include <undorts/assets/model_loader.hpp>
 #include "cargo_view.hpp"
 
-#include <openrts/core/core.hpp>
-#include <openrts/net/placement.hpp>
-#include <openrts/core/profile.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/net/placement.hpp>
+#include <undorts/core/profile.hpp>
 
-#include <openrts/renderer/car_box_shape.hpp>
-#include <openrts/renderer/photometric.hpp>
-#include <openrts/renderer/route_space.hpp>
+#include <undorts/renderer/car_box_shape.hpp>
+#include <undorts/renderer/photometric.hpp>
+#include <undorts/renderer/route_space.hpp>
 
 #include <algorithm>
 #include <array>
@@ -36,18 +36,18 @@
 #include <iterator>
 #include <random>
 
-#include <openrts/formats/shape_animation.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/sound.hpp>
-#include <openrts/formats/terrain.hpp>
-#include <openrts/simulation/auto_mode.hpp>
-#include <openrts/simulation/distributor.hpp>
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/simulation/train_lights.hpp>
+#include <undorts/formats/shape_animation.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/sound.hpp>
+#include <undorts/formats/terrain.hpp>
+#include <undorts/simulation/auto_mode.hpp>
+#include <undorts/simulation/distributor.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/simulation/train_lights.hpp>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
+#include <undorts/ui/game_view.hpp>
 #endif
 
 #include "key_layout.hpp"
@@ -59,7 +59,7 @@
 #include "profile_strip.hpp"
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 // The Train window's passenger cars' draft gear (BrakeSettings::passenger_gear).
@@ -67,40 +67,40 @@ namespace {
     return choice == 1 ? formats::DraftGear::r2p : choice == 2 ? formats::DraftGear::r5p : formats::DraftGear::file;
 }
 
-// OPENRTS_SOUND_TRACE set: the player's cab sound logs what its streams do.
+// UNDORTS_SOUND_TRACE set: the player's cab sound logs what its streams do.
 bool sound_trace() {
     static const bool on = [] {
 #ifdef _WIN32
         char* value = nullptr;
         std::size_t size = 0;
-        const bool set = _dupenv_s(&value, &size, "OPENRTS_SOUND_TRACE") == 0 && value != nullptr;
+        const bool set = _dupenv_s(&value, &size, "UNDORTS_SOUND_TRACE") == 0 && value != nullptr;
         std::free(value);
         return set;
 #else
-        return std::getenv("OPENRTS_SOUND_TRACE") != nullptr;
+        return std::getenv("UNDORTS_SOUND_TRACE") != nullptr;
 #endif
     }();
     return on;
 }
 
-// OPENRTS_DOOR_PICK set: the cab's doors under the mouse, aimed at
+// UNDORTS_DOOR_PICK set: the cab's doors under the mouse, aimed at
 // each from the eye, logged closed and again open.
 bool door_pick_test() {
     static const bool on = [] {
 #ifdef _WIN32
         char* value = nullptr;
         std::size_t size = 0;
-        const bool set = _dupenv_s(&value, &size, "OPENRTS_DOOR_PICK") == 0 && value != nullptr;
+        const bool set = _dupenv_s(&value, &size, "UNDORTS_DOOR_PICK") == 0 && value != nullptr;
         std::free(value);
         return set;
 #else
-        return std::getenv("OPENRTS_DOOR_PICK") != nullptr;
+        return std::getenv("UNDORTS_DOOR_PICK") != nullptr;
 #endif
     }();
     return on;
 }
 
-// OPENRTS_PLACEMENT_CHECK set: once the driven train stands, its cars but
+// UNDORTS_PLACEMENT_CHECK set: once the driven train stands, its cars but
 // the second picked and saved as a placement, shown where they stand, and
 // how far each shown car is from the one it came from, logged.
 bool placement_check() {
@@ -108,11 +108,11 @@ bool placement_check() {
 #ifdef _WIN32
         char* value = nullptr;
         std::size_t size = 0;
-        const bool set = _dupenv_s(&value, &size, "OPENRTS_PLACEMENT_CHECK") == 0 && value != nullptr;
+        const bool set = _dupenv_s(&value, &size, "UNDORTS_PLACEMENT_CHECK") == 0 && value != nullptr;
         std::free(value);
         return set;
 #else
-        return std::getenv("OPENRTS_PLACEMENT_CHECK") != nullptr;
+        return std::getenv("UNDORTS_PLACEMENT_CHECK") != nullptr;
 #endif
     }();
     return on;
@@ -233,7 +233,7 @@ struct TrainView::Car {
     // sounds' (sounds_of).
     // Its owner's whole sound state (0x463A) until its sound object is made.
     std::vector<std::uint32_t> remote_sound_restore;
-    // The streams of the owner's last whole view (openrts_car_view).
+    // The streams of the owner's last whole view (undorts_car_view).
     std::vector<std::uint16_t> view_streams;
     // The driven train's sound for the network (take_driven_sound).
     std::vector<std::uint32_t> net_triggers;
@@ -301,7 +301,7 @@ struct TrainView::Car {
         std::shared_ptr<const formats::SoundScript> script;
         core::VirtualPath path;
         std::unique_ptr<audio::SoundInstance> instance;
-        // openRTS: its ЭПК's stream alone (Brakes.sms: the whistle, the
+        // UndoRTS: its ЭПК's stream alone (Brakes.sms: the whistle, the
         // block's, the key), heard from the first or last car's view (F3)
         // too, where the cab's own sounds are silent (testers).
         std::shared_ptr<const formats::SoundScript> alert_script;
@@ -1097,7 +1097,7 @@ std::string TrainView::make_unit_from(std::string name, const std::vector<format
     for (std::size_t i = 0; i < entries.size() && i < unit.cars.size(); ++i)
         if (entries[i].place_drag != 0) unit.train->set_car_flags(i, simulation::Train::CarFlags::chocks, entries[i].place_drag, true);
     unit.train->set_coupler_substeps(static_cast<std::uint32_t>(substeps_));
-    unit.train->set_coupler_model(own_couplers_ == 1 ? simulation::CouplerModel::openrts : simulation::CouplerModel::rts);
+    unit.train->set_coupler_model(own_couplers_ == 1 ? simulation::CouplerModel::undorts : simulation::CouplerModel::rts);
     unit.train->set_passenger_draft_gear(passenger_draft_gear(passenger_gear_));
     if (!realistic_air_loaded_) {
         // As last chosen (2026-11-17, testers: it had to be set again every
@@ -1215,9 +1215,9 @@ std::string TrainView::place_on_path(const formats::TrainPath& path) {
     // start (MSTS explore mode; RTS UNKNOWN).
     auto front = rear;
     front.move(driven().length(), simulation::JunctionMode::plain, placement_owner);
-    // OPENRTS_TEST_PLACE=<node>,<offset>,<0|1> (automated runs): the front
+    // UNDORTS_TEST_PLACE=<node>,<offset>,<0|1> (automated runs): the front
     // put there instead (the path still the train's route).
-    if (const char* at = std::getenv("OPENRTS_TEST_PLACE")) {
+    if (const char* at = std::getenv("UNDORTS_TEST_PLACE")) {
         unsigned node = 0;
         double offset = 0.0;
         int forward = 1;
@@ -1431,7 +1431,7 @@ void TrainView::fit_shapes(renderer::ModelLibrary& library) {
             if (name.starts_with("pantograph")) {
                 // RTS 0x4F0BC8: PANTOGRAPHTOP / MIDDLE / BOTTOM, the number,
                 // then an optional A or B (the ED9M's PANTOGRAPHBOTTOM1A).
-                // Numbers 1..8 (RTS's PantoNum); until 2026-12-03 openRTS
+                // Numbers 1..8 (RTS's PantoNum); until 2026-12-03 UndoRTS
                 // took 5..8 as 1, and then by where they stand as 1 or 2, so
                 // 5 rose with 7 and 6 with 8 (testers).
                 std::size_t end = name.size();
@@ -1445,7 +1445,7 @@ void TrainView::fit_shapes(renderer::ModelLibrary& library) {
                 // name has an excluded number out of the pantographs here,
                 // by the name before the numbering by place, DLL or none
                 // (0x4F0BC8); it never moves. The ВЛ80С's booster (both
-                // excluded) kept its pantograph down in RTS, in openRTS it
+                // excluded) kept its pantograph down in RTS, in UndoRTS it
                 // rose with the rear one (testers 2026-12-10).
                 if (named && car.definition && car.definition->engine &&
                     (car.definition->engine->exclude_pantographs & (1u << (number - 1))) != 0)
@@ -1561,7 +1561,7 @@ void TrainView::fit_shapes(renderer::ModelLibrary& library) {
             }
             for (std::size_t n = 0; n < simulation::pantograph_count; ++n)
                 if (z_count[n] > 0) car.pantograph_z[n] = z_sum[n] / static_cast<float>(z_count[n]);
-            if (static const bool probe = std::getenv("OPENRTS_PANTO_PROBE") != nullptr; probe) {
+            if (static const bool probe = std::getenv("UNDORTS_PANTO_PROBE") != nullptr; probe) {
                 std::cout << "panto probe " << car.shape.str() << ":";
                 for (const auto& [matrix, number] : car.pantograph_nodes)
                     std::cout << " " << rig.nodes[static_cast<std::size_t>(matrix)].name << "#" << int(number) << " z " << shape_point(static_cast<std::size_t>(matrix))
@@ -1675,7 +1675,7 @@ void TrainView::fit_shapes(renderer::ModelLibrary& library) {
             } else {
                 car.pantograph_wire = 0xFF;
             }
-            if (static const bool probe = std::getenv("OPENRTS_PANTO_PROBE") != nullptr; probe) {
+            if (static const bool probe = std::getenv("UNDORTS_PANTO_PROBE") != nullptr; probe) {
                 std::cout << "panto heads " << car.shape.str() << ": reach the wire 0x" << std::hex << int(car.pantograph_wire) << std::dec;
                 for (std::size_t n = 0; n < simulation::pantograph_count; ++n)
                     std::cout << " z" << (n + 1) << " " << car.pantograph_head_z[n] << " (its highest node " << node_head_z[n] << ")";
@@ -2167,7 +2167,7 @@ bool TrainView::take_over_host_unit() {
     return true;
 }
 
-// A native openRTS plugin (include/openrts/plugin/train_plugin.h) on the
+// A native UndoRTS plugin (include/undorts/plugin/train_plugin.h) on the
 // driven engine: it gets the engine's controller, its cab (.sd) and keys.
 void TrainView::attach_native() {
     native_car_ = SIZE_MAX;
@@ -2190,7 +2190,7 @@ void TrainView::attach_native() {
         const auto file = formats::wagon_path(car.folder, car.definition->name, true);
         const auto dll = file.parent().resolve(engine->train_plugin);
         std::string error;
-        const auto real = dll ? vfs_->real_path(*dll, std::filesystem::temp_directory_path() / "openrts", &error) : std::nullopt;
+        const auto real = dll ? vfs_->real_path(*dll, std::filesystem::temp_directory_path() / "undorts", &error) : std::nullopt;
         if (!real) {
             message_ = trf("native plugin %s: not found", engine->train_plugin.c_str());
             std::fprintf(stderr, "%s\n", trf("native plugin %s: not found %s", engine->train_plugin.c_str(), error.c_str()).c_str());
@@ -2257,14 +2257,14 @@ std::optional<CabView::AirGauges> TrainView::air_gauges(const Unit& unit, const 
     if (unit.remote) return std::nullopt;
     if (!gauges_air_loaded_) {
         gauges_air_loaded_ = true;
-        gauges_air_ = remembered("gauges_openrts_air").value_or("1") == "1";
+        gauges_air_ = remembered("gauges_undorts_air").value_or("1") == "1";
     }
     if (!gauges_air_ || !realistic_air_ || !unit.train || unit.train->brake_model() != simulation::BrakeModel::realistic) return std::nullopt;
     const auto& cars = unit.train->cars();
     if (car >= cars.size()) return std::nullopt;
     const auto& state = cars[car];
     // The ТЦ needles the higher of the train brake's and the independent
-    // brake's, as Brakes.dll's (Wagon +52 / +96) and openRTS's cab brakes'
+    // brake's, as Brakes.dll's (Wagon +52 / +96) and UndoRTS's cab brakes'
     // (testers 2026-11-19: on the 2ТЭ116 the gauge stood at 0 with the 254
     // applied, F5 "3.70 (вспом.)").
     // The УР the valve holds (equalising_of's): what it keeps cut off the
@@ -2287,7 +2287,7 @@ const dllhost::CarOutput* TrainView::cab_state(const std::size_t car) const {
     if (helping_) return interior_output(car);
     if (native_ && car == native_car_) return &native_output_;
     const auto* out = legacy_ ? legacy_->output(car) : nullptr;
-    // openRTS's cab brake devices: Brakes.dll's gauges and lamps show theirs.
+    // UndoRTS's cab brake devices: Brakes.dll's gauges and lamps show theirs.
     if (out && !units_.empty() && car < units_.front().cars.size()) {
         const auto* definition = units_.front().cars[car].definition;
         const auto* asked = units_.front().train->demands_of(car);
@@ -2315,7 +2315,7 @@ const dllhost::CarOutput* TrainView::cab_state(const std::size_t car) const {
             return &patched_output_;
         }
     }
-    // openRTS's valve over Brakes.dll: its УР gauge (BR_MANU1) shows the
+    // UndoRTS's valve over Brakes.dll: its УР gauge (BR_MANU1) shows the
     // valve's УР, not the one the DLL keeps for itself.
     if (out && legacy_->air() == trainplugin::DllAir::own_valve && !units_.empty() && car < units_.front().cars.size()) {
         const auto* definition = units_.front().cars[car].definition;
@@ -2595,7 +2595,7 @@ void TrainView::change_cab(const std::size_t car) {
 
 bool TrainView::keyboard_captured() const noexcept {
     // At the controls of another's train (a helper, an owner, a guest): its
-    // cab's keys are his as in his own cab, not openRTS's (2026-11-30: T and
+    // cab's keys are his as in his own cab, not UndoRTS's (2026-11-30: T and
     // L, the ЭД9М's ЭПТ and cab light, showed the track and signal labels).
     if (helping_ && helper_cab_) return helper_cab_->keyboard() && cab_keys_live();
     if (!units_.empty() && units_.front().remote) return false; // not his train
@@ -2613,7 +2613,7 @@ void TrainView::toggle_walk_objects() {
 
 void TrainView::show_note(const std::string& text, const double seconds) {
     screen_note_ = text;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     screen_note_until_ = ImGui::GetTime() + seconds;
 #else
     (void)seconds;
@@ -2637,7 +2637,7 @@ bool TrainView::engineer_action_at_hand() const {
 }
 
 void TrainView::spring_brake_handles() {
-    // Brakes.dll's springs with openRTS's cab brake devices (trainplugin::
+    // Brakes.dll's springs with UndoRTS's cab brake devices (trainplugin::
     // brake_springs): the 254's release and the КПТ's last position back
     // once neither their key nor the mouse holds them. Brakes.dll, still
     // loaded, does the same (its GetAsyncKeyState); without it they are
@@ -2894,7 +2894,7 @@ void TrainView::step_parted() {
 }
 
 void TrainView::step_trains() {
-    OPENRTS_ZONE("trains: physics step");
+    UNDORTS_ZONE("trains: physics step");
     step_parted();
     // Another computer's trains are not stepped: their bodies sway at the
     // acceleration their places give (eased over some 0.3 s: the speed
@@ -2941,9 +2941,9 @@ void TrainView::step_trains() {
                 met_logged_at_ = now;
             }
         };
-        // OPENRTS_CONTACT_TRACE (automated runs): a collision's trains, their
+        // UNDORTS_CONTACT_TRACE (automated runs): a collision's trains, their
         // ends and speeds, the gaps at their ends.
-        if (static const bool trace = std::getenv("OPENRTS_CONTACT_TRACE") != nullptr;
+        if (static const bool trace = std::getenv("UNDORTS_CONTACT_TRACE") != nullptr;
             trace && result.outcome == simulation::ContactOutcome::collision) {
             std::vector<simulation::Train*> all;
             for (const auto& u : units_) all.push_back(u.train.get());
@@ -3196,7 +3196,7 @@ std::filesystem::path TrainView::default_consist_folder() {
         if (const auto virtual_path = core::VirtualPath::parse(path)) {
             // Folder files come back as they are (a consist in a pack is
             // copied to the temporary folder first).
-            if (const auto file = vfs_->real_path(*virtual_path, std::filesystem::temp_directory_path() / "openrts")) {
+            if (const auto file = vfs_->real_path(*virtual_path, std::filesystem::temp_directory_path() / "undorts")) {
                 return file->parent_path();
             }
         }
@@ -3705,7 +3705,7 @@ void TrainView::apply_brake_settings(const BrakeSettings& s) {
     passenger_gear_ = s.passenger_gear;
     for (auto& unit : units_) {
         if (!unit.train) continue;
-        unit.train->set_coupler_model(own_couplers_ == 1 ? simulation::CouplerModel::openrts : simulation::CouplerModel::rts);
+        unit.train->set_coupler_model(own_couplers_ == 1 ? simulation::CouplerModel::undorts : simulation::CouplerModel::rts);
         unit.train->set_passenger_draft_gear(passenger_draft_gear(passenger_gear_));
     }
     trainplugin::LegacyConsist::set_prefer_64bit_dlls(dll_64_);
@@ -3742,8 +3742,8 @@ BrakeSettingsStatus TrainView::brake_settings_status() {
         out.condition = trf("this train: the pipe leaks %.2f atm/min, the distributors' pace %.0f-%.0f %%",
                             leak / static_cast<float>(train.cars().size()), slow * 100.0f, fast * 100.0f);
     }
-    // openRTS's couplers: the СА-3 pairs' play the same condition gave.
-    if (brake_condition_ != 0 && train.cars().size() > 1 && train.settings().coupler_model == simulation::CouplerModel::openrts &&
+    // UndoRTS's couplers: the СА-3 pairs' play the same condition gave.
+    if (brake_condition_ != 0 && train.cars().size() > 1 && train.settings().coupler_model == simulation::CouplerModel::undorts &&
         train.draft_gears_everywhere()) {
         float least = 1.0f, most = 0.0f;
         for (std::size_t i = 0; i + 1 < train.cars().size(); ++i) {
@@ -3769,22 +3769,22 @@ BrakeSettingsStatus TrainView::brake_settings_status() {
     if (!parameters.present) return out;
     // MaDaDev's Brakes.dll, loaded, keeps a train under 40 km/h unless the
     // game was started by MDD Launcher (testers 2026-11-24: "it will not go
-    // over 40" on the ЭР9ПК and the ЧС7 with openRTS's brakes chosen).
+    // over 40" on the ЭР9ПК and the ЧС7 with UndoRTS's brakes chosen).
     const char* launcher = tr(" While Brakes.dll is loaded, it lets the train go no faster than 40 km/h unless the game was started from MDD Launcher.");
     if (!realistic_air_ || dll_air_ == 0) {
         out.train = std::string(tr("RTS's air and Brakes.dll.")) + launcher;
         return out;
     }
-    std::string text = own_brakes_ == 1 && parameters.understood() ? tr("openRTS's brakes") : tr("Brakes.dll's brakes");
+    std::string text = own_brakes_ == 1 && parameters.understood() ? tr("UndoRTS's brakes") : tr("Brakes.dll's brakes");
     text += ", ";
     const auto reason = trainplugin::brakes_dll_kept_reason(engine);
-    // Its КЛУБ: openRTS's when working or Brakes.dll gone; Brakes.dll's on
-    // a locomotive with two cabs (LegacyConsist: openRTS's in one cab only).
+    // Its КЛУБ: UndoRTS's when working or Brakes.dll gone; Brakes.dll's on
+    // a locomotive with two cabs (LegacyConsist: UndoRTS's in one cab only).
     const auto klub = trainplugin::klub_parameters(engine);
     const bool stubbed = legacy_->without_brakes_dll() > 0 && reason.empty();
     if (klub.present) {
         const bool ours = own_klub_ == 1 && (legacy_->klub_cars() > 0 || stubbed || klub.cabs.size() < 2);
-        text += ours ? tr("openRTS's КЛУБ") : tr("Brakes.dll's КЛУБ");
+        text += ours ? tr("UndoRTS's КЛУБ") : tr("Brakes.dll's КЛУБ");
     } else {
         text += tr("no КЛУБ");
     }
@@ -3798,7 +3798,7 @@ BrakeSettingsStatus TrainView::brake_settings_status() {
                               : reason == "КПД-3"          ? tr("its КПД-3 is still Brakes.dll's")
                               : reason == "МУ"             ? tr("its МУ blocks are still Brakes.dll's")
                                                            : nullptr;
-            text += why ? trf("Brakes.dll stays: %s.", why) : trf("Brakes.dll stays: a brake device openRTS does not have yet (%s).", reason.c_str());
+            text += why ? trf("Brakes.dll stays: %s.", why) : trf("Brakes.dll stays: a brake device UndoRTS does not have yet (%s).", reason.c_str());
         }
     } else {
         text += ".";
@@ -3850,7 +3850,7 @@ std::string TrainView::save_situation(const std::string& name) const {
     const auto file = situation_folder() / std::filesystem::path(std::u8string(clean.begin(), clean.end())).replace_extension(".situation");
     std::ofstream output(file, std::ios::binary | std::ios::trunc);
     if (!output) return "cannot write " + core::path_text(file);
-    output << "# openRTS situation: the trains on the route as they stood\n";
+    output << "# UndoRTS situation: the trains on the route as they stood\n";
     output << "version=1\nroute=" << route_.filename() << '\n';
     std::size_t saved = 0;
     for (const auto& unit : units_) {
@@ -4554,7 +4554,7 @@ std::string TrainView::preview_placement(const std::filesystem::path& file) {
         preview_units_.push_back(std::move(unit));
         preview_trains_.push_back(read.from);
     }
-    if (preview_units_.empty()) return tr("none of the placement's trains could be put down (see openrts.log)");
+    if (preview_units_.empty()) return tr("none of the placement's trains could be put down (see undorts.log)");
     // The track taken: a car of the placement within 2.5 m of a car there.
     for (const auto& unit : preview_units_) {
         for (std::size_t i = 0; i < unit.cars.size() && i < unit.current.size() && !preview_blocked_; ++i) {
@@ -4576,7 +4576,7 @@ std::string TrainView::preview_placement(const std::filesystem::path& file) {
     const auto included = static_cast<std::size_t>(std::count_if(preview_trains_.begin(), preview_trains_.end(), [](const std::string& from) { return !from.empty(); }));
     if (included > 0) shown += "; " + trf("%zu of them from the placements it includes", included);
     if (missing > 0) shown += "; " + trf("%zu could not be made", missing);
-    if (!problems.empty()) shown += "; " + trf("%zu included placements missing (see openrts.log)", problems.size());
+    if (!problems.empty()) shown += "; " + trf("%zu included placements missing (see undorts.log)", problems.size());
     if (preview_blocked_) shown += "; " + std::string(tr("the track there is taken"));
     return shown;
 }
@@ -4799,9 +4799,9 @@ void TrainView::apply_saved_game() {
         set_engineer(true);
         if (pending_engineer_spot_ && pending_engineer_spot_->first == cab_car_) {
             auto spot = pending_engineer_spot_->second;
-            // OPENRTS_CAB_LOOK_ADD=<yaw>,<pitch> (radians; automated checks):
+            // UNDORTS_CAB_LOOK_ADD=<yaw>,<pitch> (radians; automated checks):
             // the head turned that much more than saved.
-            if (const char* add = std::getenv("OPENRTS_CAB_LOOK_ADD")) {
+            if (const char* add = std::getenv("UNDORTS_CAB_LOOK_ADD")) {
                 float yaw = 0.0f, pitch = 0.0f;
                 if (std::sscanf(add, "%f,%f", &yaw, &pitch) >= 1) {
                     spot.look_yaw += yaw;
@@ -5425,7 +5425,7 @@ std::string TrainView::put_back(std::vector<PlacedTrain> saved, const std::strin
         built.push_back(std::move(unit));
         built_from.push_back(i);
     }
-    if (built.empty()) return trf("none of the %zu trains could be made (see openrts.log)", saved.size());
+    if (built.empty()) return trf("none of the %zu trains could be made (see undorts.log)", saved.size());
     set_engineer(false);
     std::vector<std::uint32_t> gone;
     for (auto& old : units_) {
@@ -5485,7 +5485,7 @@ std::string TrainView::put_back(std::vector<PlacedTrain> saved, const std::strin
               << std::endl;
     if (skipped > 0 || broken > 0) {
         std::string problem;
-        if (broken > 0) problem = trf("%zu trains could not be made: their stock is missing (see openrts.log)", broken);
+        if (broken > 0) problem = trf("%zu trains could not be made: their stock is missing (see undorts.log)", broken);
         if (skipped > 0) problem += (problem.empty() ? "" : "; ") + trf("%zu of the saved trains did not fit on the track", skipped);
         return problem;
     }
@@ -5627,7 +5627,7 @@ std::optional<simulation::TimetableTrain> TrainView::timetable_train(const Unit&
         if (room > 0.0f) result.cars.emplace_back(behind + length * 0.5, room);
         behind += length;
     }
-    // openRTS knows the doors of a train without DLLs (Y / U); a DLL's own
+    // UndoRTS knows the doors of a train without DLLs (Y / U); a DLL's own
     // doors are not known here: open.
     result.doors_open = legacy_ || native_ || doors_open_[0] || doors_open_[1];
     return result;
@@ -5725,7 +5725,7 @@ std::string TrainView::timetable_report() const {
 // their times as planned and as they were, the distance to each one not left
 // yet, coloured as RTS colours them.
 void TrainView::draw_timetable(const Unit& unit) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     const auto now = static_cast<std::int32_t>(std::floor(day_time_));
     ImGui::TextUnformatted(trf("Train schedule. Service \"%s\", train %u  %s", timetable_service_.c_str(), timetable_train_,
                                clock_text(now).c_str()).c_str());
@@ -6170,7 +6170,7 @@ std::string TrainView::start_activity(const formats::Activity& activity, const c
     for (const auto& point : activity.global_block_points) activity_block_list_.push_back({.service = 0, .point = &point});
     for (const auto& block : activity_block_list_)
         dispatcher_->enable_block((block.service << 16) | (static_cast<std::uint32_t>(block.point->id) & 0xFFFFu), block.point->enabled);
-    if (trains.empty()) return tr("none of the scenario's trains could be put on the track (see openrts.log)");
+    if (trains.empty()) return tr("none of the scenario's trains could be put on the track (see undorts.log)");
     // The player's train starts as its TrainState says (the DLLs' Init),
     // unless the launch chose (--start): without one RTS leaves 0, cold, for
     // a PLAYER service (0x471B9C; 0x4EF740 raises no pantograph then).
@@ -6210,7 +6210,7 @@ std::string TrainView::start_activity(const formats::Activity& activity, const c
     if (groups > 0) std::cout << trf("activity: %zu wagon groups set on the trains", groups) << std::endl;
     for (const auto& key : other) std::cout << trf("activity: WagonParameters %s not run yet", key.c_str()) << std::endl;
     if (units_.empty() || units_.front().role != Role::driven) {
-        const auto problem = std::string(tr("the player's train could not be made (see openrts.log)"));
+        const auto problem = std::string(tr("the player's train could not be made (see undorts.log)"));
         return error.empty() ? problem : problem + "; " + error;
     }
     // The player's train on its service's path: the dispatcher reserves it
@@ -6374,7 +6374,7 @@ std::string TrainView::save_path(const std::uint64_t id, const std::string& name
     return {};
 }
 
-// The car view (openRTS, not RTS: RTS's camera is the engineer's): F3
+// The car view (UndoRTS, not RTS: RTS's camera is the engineer's): F3
 // orbits the shown train's first car, again its last, again back to the
 // camera as it was. The wheel brings the camera nearer, Ctrl and the wheel
 // zoom; the train goes on being driven from the cab's keys.
@@ -6507,7 +6507,7 @@ void TrainView::toggle_drive_card() {
 }
 
 void TrainView::draw_profile_strip(const Unit& unit) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!profile_strip_) profile_strip_ = std::make_unique<ProfileStrip>();
     auto& strip = *profile_strip_;
     const auto& train = *unit.train;
@@ -6641,7 +6641,7 @@ std::vector<TrainView::PlaceAhead> TrainView::stations_ahead(const Unit& unit) c
 }
 
 bool TrainView::begin_panel(const char* id, HudPanel& place, const float default_x, const float default_y) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The game's picture: the window, or the map editor's panel.
     const auto view = ui::game_view();
     const auto display = view.size;
@@ -6693,7 +6693,7 @@ bool TrainView::begin_panel(const char* id, HudPanel& place, const float default
 }
 
 void TrainView::end_panel(HudPanel& place) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     ImGui::End();
     if (place.dragging && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         place.dragging = false;
@@ -6708,7 +6708,7 @@ void TrainView::end_panel(HudPanel& place) {
 
 void TrainView::draw_hud() {
     draw_car_menu();
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (cargo_time_ > 0.0f && !cargo_text_.empty()) {
         // The car menu's "Cargo information" (RTS shows it as a message for 30 s).
         ImGui::SetNextWindowPos(ui::game_view().at(0.5f, 0.25f), ImGuiCond_Always, ImVec2{0.5f, 0.0f});
@@ -6843,7 +6843,7 @@ void TrainView::draw_hud() {
                                 if (state.wheelslip & (1u << a)) slipping += (slipping.empty() ? "" : ",") + std::to_string(a + 1);
                             marks += state.wheelslip == 15 && state.axles == 0 ? tr(" [WHEEL SLIP]") : trf(" [WHEEL SLIP: axles %s]", slipping.c_str());
                         }
-                        // openRTS's limit: each axle's force as a share of its grip (the first of a bogie the most).
+                        // UndoRTS's limit: each axle's force as a share of its grip (the first of a bogie the most).
                         if (state.axles > 0 && std::abs(state.force) > 1.0f) {
                             std::string shares;
                             for (std::size_t a = 0; a < state.axles; ++a)
@@ -7255,7 +7255,7 @@ std::optional<TrainView::Pose> TrainView::slid_pose(const Unit& unit, const std:
 
 // A sliding car against the world's obstacles (RTS 0x58A630: objects with
 // CollideFlags, bit 2 clear, their bounding sphere then their triangles;
-// openRTS: half the sphere, ahead of the car): it stops and takes the hit.
+// UndoRTS: half the sphere, ahead of the car): it stops and takes the hit.
 void TrainView::collide_slides(renderer::ModelLibrary& library) {
     if (!obstacles_) return;
     for (auto& unit : units_) {
@@ -7340,7 +7340,7 @@ std::optional<glm::vec3> TrainView::eye_in_cab(const glm::vec3& eye) const {
 
 void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, const float elapsed,
                        renderer::ModelLibrary& library, audio::AudioEngine* sound) {
-    OPENRTS_ZONE("trains: update");
+    UNDORTS_ZONE("trains: update");
     camera_eye_ = camera.eye();
     // While the car menu is open its window has the arrows and Enter.
     SceneInput menu_input;
@@ -7359,14 +7359,14 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
         std::cout << tr("net: the helper goes into the engineer's cab (it has loaded)") << std::endl;
     }
     if (!helping_) helper_enter_pending_ = false;
-    // OPENRTS_CHANGE_CAB=<car>:<seconds> (automated runs): the driven train's
+    // UNDORTS_CHANGE_CAB=<car>:<seconds> (automated runs): the driven train's
     // cab changed to that car (1..) at that time, as walking there does;
     // every 5 s each engine's main reservoir and the player's gauges.
-    // OPENRTS_TEST_SWITCHES=<id>:<state>,... (automated runs): the player's
+    // UNDORTS_TEST_SWITCHES=<id>:<state>,... (automated runs): the player's
     // cab's switches put there once, 3 s after the train stands (the ЭПК key,
     // the КЛУБ's power, the 367's working position).
     // <id>:<state>[@<s>]: at that time (3 s without; a brake valve worked).
-    if (static const char* switches = std::getenv("OPENRTS_TEST_SWITCHES"); switches && legacy_ && placed()) {
+    if (static const char* switches = std::getenv("UNDORTS_TEST_SWITCHES"); switches && legacy_ && placed()) {
         static double since = 0.0;
         static std::set<std::size_t> done;
         since += elapsed;
@@ -7407,11 +7407,11 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
                          line ? line->line_current : 0.0f, line && line->line_burnt ? " burnt" : "");
         }
     }
-    // OPENRTS_TEST_JOIN_AIR=<s> (automated runs of the network game): at that
+    // UNDORTS_TEST_JOIN_AIR=<s> (automated runs of the network game): at that
     // time, from when the driven train stood, every joint of it whose
     // couplers hold gets its hoses, EP cable and end cocks joined, as by the
     // car menu (a coupling joins the couplers only).
-    if (static const char* join = std::getenv("OPENRTS_TEST_JOIN_AIR"); join && !units_.empty() && units_.front().train && placed()) {
+    if (static const char* join = std::getenv("UNDORTS_TEST_JOIN_AIR"); join && !units_.empty() && units_.front().train && placed()) {
         static double since = 0.0;
         static bool done = false;
         since += elapsed;
@@ -7435,14 +7435,14 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
             std::fprintf(stderr, "[test] %.0f s: the air joined at %zu joints of %zu cars\n", since, joined, train.cars().size());
         }
     }
-    // OPENRTS_TEST_CAB_PICK=<name>[:<dy>]@<s>[,...] (automated runs): at that
+    // UNDORTS_TEST_CAB_PICK=<name>[:<dy>]@<s>[,...] (automated runs): at that
     // time the mouse's click from the cab's eye at the middle of switch
     // <name> where it is drawn, as pointer() takes it (a handle grabbed is
     // dragged dy pixels, y down, and let go; a button is let go 0.5 s
     // later); what the ray picked and the switch's state then and 2 s later
     // in the log (the VL10's armrests, clock winder and sun visors, testers
     // 2026-12-03).
-    if (static const char* picks = std::getenv("OPENRTS_TEST_CAB_PICK"); picks && legacy_ && placed()) {
+    if (static const char* picks = std::getenv("UNDORTS_TEST_CAB_PICK"); picks && legacy_ && placed()) {
         static double since = 0.0;
         static std::size_t next = 0;
         static double release_at = -1.0;
@@ -7564,9 +7564,9 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
                 std::fprintf(stderr, "[test] %.1f s: dll log: %s\n", since, line->c_str());
         }
     }
-    // OPENRTS_TEST_OWN_STATE=<file>[@<s>] (automated runs): a network
+    // UNDORTS_TEST_OWN_STATE=<file>[@<s>] (automated runs): a network
     // game's kept state of the player's train put back, as its window does.
-    if (static const char* kept = std::getenv("OPENRTS_TEST_OWN_STATE"); kept && placed() && !units_.empty() && units_.front().train) {
+    if (static const char* kept = std::getenv("UNDORTS_TEST_OWN_STATE"); kept && placed() && !units_.empty() && units_.front().train) {
         static double since = 0.0;
         static bool done = false;
         since += elapsed;
@@ -7582,8 +7582,8 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
             std::fprintf(stderr, "[test] %.0f s: own state put back (%zu bytes)\n", since, text.str().size());
         }
     }
-    // OPENRTS_DRIVE=<m/s> (automated runs): the player's train held at that speed.
-    if (static const char* drive = std::getenv("OPENRTS_DRIVE"); drive && !units_.empty() && units_.front().train) {
+    // UNDORTS_DRIVE=<m/s> (automated runs): the player's train held at that speed.
+    if (static const char* drive = std::getenv("UNDORTS_DRIVE"); drive && !units_.empty() && units_.front().train) {
         auto& tr = *units_.front().train;
         // <m/s>[:<until s>]: then slowing at 0.7 m/s² to a stand.
         static double drive_clock = 0.0;
@@ -7594,9 +7594,9 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
         tr.set_kinematic(true);
         tr.set_drive_acceleration(v < want ? 0.5f : v > want + 0.05f ? -0.7f : 0.0f);
     }
-    // OPENRTS_TEST_END_COCK=<s> (automated runs): the Train window's brake
+    // UNDORTS_TEST_END_COCK=<s> (automated runs): the Train window's brake
     // continuity check (the tail's end cock for 10 s) that long after the train is placed.
-    if (static const char* hook = std::getenv("OPENRTS_TEST_END_COCK"); hook && placed() && !units_.empty() && units_.front().train) {
+    if (static const char* hook = std::getenv("UNDORTS_TEST_END_COCK"); hook && placed() && !units_.empty() && units_.front().train) {
         static double clock = 0.0;
         static bool done = false;
         clock += elapsed;
@@ -7610,11 +7610,11 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
             std::fprintf(stderr, "[test] %.0f s: the tail's end cock opened for the continuity check\n", clock);
         }
     }
-    // OPENRTS_TEST_CAB_TRIGGER=<code>@<s>[,<code>@<s>...] (automated runs):
+    // UNDORTS_TEST_CAB_TRIGGER=<code>@<s>[,<code>@<s>...] (automated runs):
     // the code given to the cab sound of the car he drives from at that time
     // after the train is placed, as its DLL would (a radio call: a
     // scenario's SMSStream).
-    if (static const char* hook = std::getenv("OPENRTS_TEST_CAB_TRIGGER"); hook && placed() && !units_.empty() && cab_car_ < units_.front().cars.size()) {
+    if (static const char* hook = std::getenv("UNDORTS_TEST_CAB_TRIGGER"); hook && placed() && !units_.empty() && cab_car_ < units_.front().cars.size()) {
         static double clock = 0.0;
         static std::size_t next = 0;
         const double was = clock;
@@ -7635,7 +7635,7 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
     }
     // Tests: the helper goes into car N's cab at T s ("N:T"), as by its
     // door from the ground (walk_up_to_cab, then in).
-    if (static const char* hook = std::getenv("OPENRTS_TEST_HELPER_CAB"); hook && helping_) {
+    if (static const char* hook = std::getenv("UNDORTS_TEST_HELPER_CAB"); hook && helping_) {
         static double clock = 0.0;
         static bool done = false;
         clock += elapsed;
@@ -7649,7 +7649,7 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
             std::cout << "helper cab hook: to car " << target + 1 << (cab ? "" : ": no cab") << ", helper car now " << helper_car() + 1 << std::endl;
         }
     }
-    if (static const char* hook = std::getenv("OPENRTS_CHANGE_CAB"); hook && !units_.empty() && units_.front().train) {
+    if (static const char* hook = std::getenv("UNDORTS_CHANGE_CAB"); hook && !units_.empty() && units_.front().train) {
         static double clock = 0.0, logged = 0.0;
         static bool changed = false;
         clock += elapsed;
@@ -8040,7 +8040,7 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
             // The host's trains as the units are now (a change missed: again).
             if (!host_current()) reconsist_host();
             {
-                OPENRTS_ZONE("trains: DLL world feed");
+                UNDORTS_ZONE("trains: DLL world feed");
                 feed_world(units_.front());
             }
             std::vector<const simulation::Train*> trains;
@@ -8056,7 +8056,7 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
             }
             std::vector<LegacyCab::Triggers> posted;
             {
-                OPENRTS_ZONE("trains: DLL host step");
+                UNDORTS_ZONE("trains: DLL host step");
                 legacy_->step(trains, posted);
             }
             take_dll_tape();
@@ -8598,7 +8598,7 @@ void TrainView::update_engineer(const SceneInput& input, ViewerCamera& camera, c
     }
     // RTS moves the cab camera by the body's offsets on its springs and draws
     // the cab without them (0x424488): the cab sways around the driver.
-    // openRTS's head on its neck nods and leans on top (head_motion()).
+    // UndoRTS's head on its neck nods and leans on top (head_motion()).
     if (engineer_.inside()) {
         camera.position += sway_offset(unit, engineer_car_, camera.position);
         move_head(unit, engineer_car_, elapsed, camera);
@@ -8746,7 +8746,7 @@ void TrainView::set_walking(const bool on, const glm::vec3& eye) {
 
 void TrainView::enter_cab() {
     set_engineer(true);
-    const char* add = std::getenv("OPENRTS_CAB_LOOK_ADD");
+    const char* add = std::getenv("UNDORTS_CAB_LOOK_ADD");
     float yaw = 0.0f, pitch = 0.0f;
     if (!add || !cab_ || std::sscanf(add, "%f,%f", &yaw, &pitch) < 1) return;
     auto spot = engineer_.spot();
@@ -8850,7 +8850,7 @@ void TrainView::pass_to_next_car(const std::size_t door) {
         visit_cab_ = std::move(created);
         visit_requested_ = false;
     }
-    // openRTS: straight through. Where he is against his door (beyond its
+    // UndoRTS: straight through. Where he is against his door (beyond its
     // point towards the next car by so much, so far aside) he is against
     // the next car's door, as one walks through a gangway: 9 m from his
     // car's middle, 9 m from the next one's, not at its door's point
@@ -9542,7 +9542,7 @@ void TrainView::pointer(const glm::vec3& eye, const std::optional<glm::vec3>& di
     const glm::vec3 along = glm::normalize(glm::vec3{to_cab * glm::vec4{*direction, 0.0f}});
     // The reach is each control's Radius (RTS); the ray goes as far as any.
     hovered_ = cab->pick(origin, along, 4.0f);
-    // A door under the mouse, nearer than any control (openRTS: a click
+    // A door under the mouse, nearer than any control (UndoRTS: a click
     // opens or shuts it; RTS works doors with Enter only).
     if (const auto door = cab->pick_door(origin, along, 2.5f); door && (!hovered_ || door->distance < hovered_->distance)) {
         hovered_.reset();
@@ -9585,7 +9585,7 @@ void TrainView::pointer(const glm::vec3& eye, const std::optional<glm::vec3>& di
     // The wheel turns handles only (CONTROLLERX / CONTROLLERY, the ones a
     // drag moves, or the piece of one); over a button or a switch it is as
     // off the controls, so leaning in to read the КЛУБ no longer pressed
-    // its keys (openRTS).
+    // its keys (UndoRTS).
     float wheel = hovered_ && hovered_->control ? scroll : 0.0f;
     if (wheel != 0.0f) {
         const auto& all = cab->description().switches;
@@ -10044,7 +10044,7 @@ std::string TrainView::systems_report() const {
         text += "; screen labels with a text " + std::to_string(layout->labels_seen().size()) + ", shown " + std::to_string(shown)
             + ", shown in part " + std::to_string(partly) + ":" + labels;
     }
-    // The next cars' rooms seen through his car's passage doors (openRTS).
+    // The next cars' rooms seen through his car's passage doors (UndoRTS).
     if (!neighbour_room_keys_.empty()) {
         text += "; next rooms";
         for (const auto key : neighbour_room_keys_) {
@@ -10118,7 +10118,7 @@ std::vector<TrainView::CarMenuItem> TrainView::car_menu_items(const CarMenu& men
             items.push_back({11, "Open release valve"});
         }
         if (car.valves & simulation::valve_emergency) items.push_back({7, "Shut emergency valve"});
-        // openRTS: this bogie's brake shoes (their friction under the
+        // UndoRTS: this bogie's brake shoes (their friction under the
         // realistic air), the label saying which they are; a car braking
         // by ORTSBrakeForce alone too (its shoes, flats and their repair
         // were missing from its menu).
@@ -10153,7 +10153,7 @@ std::vector<TrainView::CarMenuItem> TrainView::car_menu_items(const CarMenu& men
             default: items.push_back({46, "Cast-iron shoes on the whole train (as here)"}); break;
             }
         }
-        // openRTS: the distributor's switches, with the realistic air (RTS's
+        // UndoRTS: the distributor's switches, with the realistic air (RTS's
         // triple valve has none). The label says the position it is in.
         if (unit->train->brake_model() == simulation::BrakeModel::realistic && (car.definition->brakes.system & 5)) {
             const auto& modes = car.distributor;
@@ -10205,17 +10205,17 @@ std::vector<TrainView::CarMenuItem> TrainView::car_menu_items(const CarMenu& men
                     break;
                 }
             }
-            // The 418 (openRTS's brakes; cab_brakes.hpp): a locomotive's,
+            // The 418 (UndoRTS's brakes; cab_brakes.hpp): a locomotive's,
             // with the 483 only.
             if (car.definition->kind == formats::WagonKind::engine) {
                 const auto sensor = car.definition->brakes.sensor418;
                 if (kind != simulation::DistributorKind::vr483) {
-                    items.push_back({52, "418 sensor (openRTS brakes): none, a 292 has none (only with a 483)"});
+                    items.push_back({52, "418 sensor (UndoRTS brakes): none, a 292 has none (only with a 483)"});
                 } else if (sensor.value_or(true)) {
-                    items.push_back({52, sensor ? "418 sensor (openRTS brakes): fitted, chosen in a mod (take it off)"
-                                                : "418 sensor (openRTS brakes): fitted, as the 483 gives (take it off, kept in a mod)"});
+                    items.push_back({52, sensor ? "418 sensor (UndoRTS brakes): fitted, chosen in a mod (take it off)"
+                                                : "418 sensor (UndoRTS brakes): fitted, as the 483 gives (take it off, kept in a mod)"});
                 } else {
-                    items.push_back({52, "418 sensor (openRTS brakes): taken off in a mod (fit it)"});
+                    items.push_back({52, "418 sensor (UndoRTS brakes): taken off in a mod (fit it)"});
                 }
             }
             // The same on every car of the train (the locomotives keep theirs).
@@ -10374,7 +10374,7 @@ void TrainView::update_car_menu(const glm::vec3& eye) {
         if (std::none_of(items.begin(), items.end(), [&](const CarMenuItem& item) { return item.id == *choice; })) return;
         car_menu_.reset();
         // Another player's train (or one the server runs) uncoupled: its own
-        // openRTS (the server) cuts it, the cut comes back from the server;
+        // UndoRTS (the server) cuts it, the cut comes back from the server;
         // cut here alone, the train here was not the one it drives (testers
         // 2026-12-04: a second driver's uncoupling went nowhere).
         if (network_game_ && menu.coupling && *choice == 1 && unit->remote) {
@@ -10429,8 +10429,8 @@ void TrainView::choose_distributor(const Car& chosen, const formats::BrakeDistri
         return;
     }
     const char* name = distributor == formats::BrakeDistributor::inferred ? tr("as its type gives") : formats::brake_distributor_name(distributor);
-    message_ = trf("%s: distributor %s on %zu cars, kept in MODS_OPENRTS/%s", chosen.file.c_str(), name, changed, edits_mod().c_str());
-    if (listed) message_ += std::string(" ") + tr("(the mod was added to openrts.ini)");
+    message_ = trf("%s: distributor %s on %zu cars, kept in MODS_UNDORTS/%s", chosen.file.c_str(), name, changed, edits_mod().c_str());
+    if (listed) message_ += std::string(" ") + tr("(the mod was added to undorts.ini)");
 }
 
 void TrainView::choose_distributor_for_train(const Unit& unit, const Car& chosen) {
@@ -10473,9 +10473,9 @@ void TrainView::choose_distributor_for_train(const Unit& unit, const Car& chosen
                       : kind == simulation::DistributorKind::vr292  ? formats::BrakeDistributor::vr292
                       : kind == simulation::DistributorKind::evr305 ? formats::BrakeDistributor::evr305
                                                                     : formats::BrakeDistributor::evr305_001;
-    message_ = trf("distributor %s on %zu cars of %zu types, kept in MODS_OPENRTS/%s", formats::brake_distributor_name(name), changed, types.size(),
+    message_ = trf("distributor %s on %zu cars of %zu types, kept in MODS_UNDORTS/%s", formats::brake_distributor_name(name), changed, types.size(),
                    edits_mod().c_str());
-    if (listed) message_ += std::string(" ") + tr("(the mod was added to openrts.ini)");
+    if (listed) message_ += std::string(" ") + tr("(the mod was added to undorts.ini)");
 }
 
 std::size_t TrainView::keep_distributor(const Car& chosen, const formats::BrakeDistributor distributor, bool& listed, std::string& error) {
@@ -10503,9 +10503,9 @@ void TrainView::choose_sensor418(const Car& chosen, const std::optional<bool> fi
         message_ = error;
         return;
     }
-    message_ = trf(fitted.value_or(true) ? "%s: the 418 fitted on %zu cars, kept in MODS_OPENRTS/%s" : "%s: the 418 taken off %zu cars, kept in MODS_OPENRTS/%s",
+    message_ = trf(fitted.value_or(true) ? "%s: the 418 fitted on %zu cars, kept in MODS_UNDORTS/%s" : "%s: the 418 taken off %zu cars, kept in MODS_UNDORTS/%s",
                    chosen.file.c_str(), changed, edits_mod().c_str());
-    if (listed) message_ += std::string(" ") + tr("(the mod was added to openrts.ini)");
+    if (listed) message_ += std::string(" ") + tr("(the mod was added to undorts.ini)");
 }
 
 std::size_t TrainView::keep_in_companion(const Car& chosen, const std::function<std::string(std::string_view)>& edit,
@@ -10906,7 +10906,7 @@ void TrainView::do_car_menu_item(const CarMenu& menu, const int id) {
         if (both) break;
         couple_standing(unit_index, menu.car, menu.front);
         break;
-    case 18: { // openRTS: the end cock opened for 10 s (the pipe's continuity check), then shut (step_end_cock_tests)
+    case 18: { // UndoRTS: the end cock opened for 10 s (the pipe's continuity check), then shut (step_end_cock_tests)
         if (both) break;
         do_car_menu_item(menu, 9);
         std::erase_if(end_cock_tests_, [&](const EndCockTest& t) { return t.train == menu.train && t.car == menu.car && t.front == menu.front; });
@@ -11026,7 +11026,7 @@ bool TrainView::couple_standing(const std::size_t unit_index, const std::size_t 
 }
 
 void TrainView::draw_car_menu() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!car_menu_) return;
     const auto items = car_menu_items(*car_menu_);
     if (items.empty()) {
@@ -11432,13 +11432,13 @@ std::vector<std::size_t> brake_log_columns(const std::size_t cars) {
 
 void TrainView::open_brake_log() {
     close_brake_log();
-    // Next to the tape: ..._trainlog_rts.txt -> ..._trainlog_openrts.csv.
+    // Next to the tape: ..._trainlog_rts.txt -> ..._trainlog_undorts.csv.
     auto name = tape_.path().filename().wstring();
     const std::wstring tail = L"_rts.txt";
     if (name.size() > tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0) {
-        name.replace(name.size() - tail.size(), tail.size(), L"_openrts.csv");
+        name.replace(name.size() - tail.size(), tail.size(), L"_undorts.csv");
     } else {
-        name += L".openrts.csv";
+        name += L".undorts.csv";
     }
     brake_log_path_ = tape_.path().parent_path() / name;
     brake_log_ = std::make_unique<std::ofstream>(brake_log_path_, std::ios::binary);
@@ -11562,7 +11562,7 @@ void TrainView::log_brakes(const double dt) {
     f << ';' << (train.brake_model() == simulation::BrakeModel::realistic ? "реалистичный" : "RTS") << ';';
     if (legacy_ && out) {
         const auto mode = legacy_->air();
-        f << (mode == trainplugin::DllAir::own_valve ? "кран openRTS" : mode == trainplugin::DllAir::dll_valve ? "кран DLL" : "RTS");
+        f << (mode == trainplugin::DllAir::own_valve ? "кран UndoRTS" : mode == trainplugin::DllAir::dll_valve ? "кран DLL" : "RTS");
     } else {
         f << '-';
     }
@@ -11622,7 +11622,7 @@ void TrainView::log_brakes(const double dt) {
 
 std::optional<float> TrainView::equalising_of(const std::size_t u, const std::size_t i) const {
     // The valve working the pipe under the realistic air (the DLL's УР
-    // taken, or openRTS's valve over it).
+    // taken, or UndoRTS's valve over it).
     if (u < units_.size() && units_[u].train->brake_model() == simulation::BrakeModel::realistic) {
         if (const auto* asked = units_[u].train->demands_of(i); asked && asked->equalising_kept >= 0.0f) return asked->equalising_kept;
         if (const auto* asked = units_[u].train->demands_of(i); asked && asked->equalising >= 0.0f) return asked->equalising;
@@ -11704,7 +11704,7 @@ simulation::TapeRecord TrainView::tape_record(const std::size_t u, const std::si
     r.length = train.length();
     r.season = season_;
     r.weather = weather_;
-    // openRTS's КЛУБ: its permitted speed and why (the tape's 47, 48), the
+    // UndoRTS's КЛУБ: its permitted speed and why (the tape's 47, 48), the
     // car's own or the driven car's.
     if (u == 0 && legacy_) {
         const auto* klub = legacy_->klub_state(i);
@@ -11739,7 +11739,7 @@ void TrainView::feed_world(const Unit& unit) {
         for (std::size_t j = 0; j < cab_->description().windows.size(); ++j) world.cab_windows.push_back(cab_->window_wanted(j) ? 1 : 0);
     world.limits_without_tolerance = limits_without_tolerance_;
     world.klub_objects = klub_objects_;
-    // The ALSN's frequency under the cab (openRTS's КЛУБ takes no codes on
+    // The ALSN's frequency under the cab (UndoRTS's КЛУБ takes no codes on
     // another): the route's line there, whatever the pantographs.
     if (electrification_ && unit.train->placed()) {
         if (electrification_->mode() == simulation::Electrification::Mode::none) {
@@ -11781,7 +11781,7 @@ void TrainView::feed_world(const Unit& unit) {
             route.route_database = &units->database;
             route.item_unit = &units->item_unit;
         }
-        // openRTS's КЛУБ's map: the entered track's target from the front.
+        // UndoRTS's КЛУБ's map: the entered track's target from the front.
         if (klub_map_ && own_klub_ == 1) route.electronic_map = electronic_map();
     }
     driver->feed_route(route, {.train = unit.train.get(),
@@ -12114,8 +12114,8 @@ std::string TrainView::save_car_lights(const std::uint64_t train, const std::siz
         unit->cars[car], [&](const std::string_view old) { return formats::set_override_lights(old, kept); },
         [&](formats::WagonDefinition& owned) { owned.lights = kept; }, listed, error);
     if (!error.empty()) return error;
-    std::string text = trf("%s: %zu lights kept in MODS_OPENRTS/%s", unit->cars[car].file.c_str(), kept.size(), edits_mod().c_str());
-    if (listed) text += std::string(" ") + tr("(the mod was added to openrts.ini)");
+    std::string text = trf("%s: %zu lights kept in MODS_UNDORTS/%s", unit->cars[car].file.c_str(), kept.size(), edits_mod().c_str());
+    if (listed) text += std::string(" ") + tr("(the mod was added to undorts.ini)");
     return text;
 }
 
@@ -12152,7 +12152,7 @@ std::optional<glm::mat4> TrainView::car_light_place(const std::uint64_t train, c
 void TrainView::update_lights(const float elapsed, const glm::vec3& eye) {
     // Every train's lights a frame: the ЭД9М's head cars have 920 each (its
     // route board's 900 dots, MARSHUZ), a matrix a lit one.
-    OPENRTS_ZONE("trains: lights");
+    UNDORTS_ZONE("trains: lights");
     light_glows_.clear();
     light_beams_.clear();
     interior_lights_.clear();
@@ -12160,7 +12160,7 @@ void TrainView::update_lights(const float elapsed, const glm::vec3& eye) {
     auto& unit = units_.front();
     // The lamps of the cab or salon the engineer is in (InternalLight State:
     // the DLL's SwitchLight or GM_LIGHT_ON by GlobalID), RTS's LightsInt;
-    // then (openRTS) those of the next cars' rooms he sees into. As many
+    // then (UndoRTS) those of the next cars' rooms he sees into. As many
     // as RTS's config.ini Shader.NumLightsInt (64 without it; rts1.exe
     // 0x405D2C, the shaders' %NumLightsInt%), the first burning ones in
     // LightSources' order.
@@ -12306,7 +12306,7 @@ void TrainView::update_lights(const float elapsed, const glm::vec3& eye) {
             const glm::mat4 world = body->transform * car_light_local(light, s, (flags & 16u) != 0);
             const glm::vec3 at{world[3]};
             const glm::vec3 forward = glm::normalize(glm::vec3{world[2]});
-            // Its colour, in its temperature's hue when one is given (openRTS's ORTSKelvin).
+            // Its colour, in its temperature's hue when one is given (UndoRTS's ORTSKelvin).
             std::uint32_t argb = s.colour;
             if (light.kelvin > 0.0f) {
                 const auto tinted = renderer::kelvin_tint({static_cast<float>((argb >> 16) & 0xFFu) / 255.0f,
@@ -12327,7 +12327,7 @@ void TrainView::update_lights(const float elapsed, const glm::vec3& eye) {
                 glow.sprite.colour = alpha << 24 | (argb & 0xFFu) << 16 | (argb & 0xFF00u) | ((argb >> 16) & 0xFFu);
                 glow.sprite.axis_x = glm::normalize(glm::vec3{world[0]});
                 glow.sprite.axis_y = glm::normalize(glm::vec3{world[1]});
-                // openRTS: far off a lamp (a buffer light, a route board's
+                // UndoRTS: far off a lamp (a buffer light, a route board's
                 // glyph) is smaller than a pixel. MSAA's four samples caught
                 // it now and then, averaged; with one sample a pixel it fell
                 // between the pixels' centres and went out. At least 1.5
@@ -12362,12 +12362,12 @@ void TrainView::update_lights(const float elapsed, const glm::vec3& eye) {
             beam.light.kind = static_cast<float>(light.type);
             beam.light.spot_exponent = light.spot_exponent;
             beam.light.attenuation = glm::vec4{light.attenuation[0], light.attenuation[1], light.attenuation[2], 0.0f};
-            // openRTS's photometric light (the experimental path), faded as the rest.
+            // UndoRTS's photometric light (the experimental path), faded as the rest.
             const auto photometric = renderer::photometric_light(light.candela, light.lumens, light.kelvin,
                                                                  glm::radians(std::clamp(s.angle, 0.5f, 89.0f)),
                                                                  glm::pow(glm::vec3{r, g, b}, glm::vec3{2.2f}));
             beam.light.photometric = glm::vec4{glm::vec3{photometric} * level, photometric.w};
-            // openRTS: a short light source the content puts well off the
+            // UndoRTS: a short light source the content puts well off the
             // car is a buffer light's pool for RTS's lighting, not a lamp; it
             // lights surfaces as in RTS, but its beam is not seen in the
             // falling snow or rain (the VL80s' "луч БФ", reach 10 m, at
@@ -12393,14 +12393,14 @@ void TrainView::update_lights(const float elapsed, const glm::vec3& eye) {
         for (std::size_t k = 0; k < arc_lights.size(); ++k) beams.push_back({arc_lights[k], arc_distances[k]});
     }
     std::sort(beams.begin(), beams.end(), [](const Beam& x, const Beam& y) { return x.distance < y.distance; });
-    // RTS's shaders take the nearest nine; openRTS's clustered lights take
+    // RTS's shaders take the nearest nine; UndoRTS's clustered lights take
     // many more (testers: a standing train's wagons' lamps went out), the
     // per-object rings keep their own capacity.
     constexpr std::size_t beam_limit = 64;
     for (std::size_t k = 0; k < beams.size() && k < beam_limit; ++k) light_beams_.push_back(beams[k].light);
 }
 
-// openRTS's pantograph arcs (pantograph_arcs.hpp). Each pantograph's head
+// UndoRTS's pantograph arcs (pantograph_arcs.hpp). Each pantograph's head
 // meets the wire over its head's place along the car when up (its highest
 // PANTOGRAPH node at the last frame), at the contact wire's height (6.25 m
 // over the rails, which the shapes stand on); a roof switch moved on a
@@ -12507,7 +12507,7 @@ void TrainView::update_arcs(const float elapsed, const glm::vec3& eye, std::vect
 
 // The arcs' sounds: a snap as each strikes, and while it burns (longer than
 // a spark) its buzz looping at it, cut off as it goes out. The content's
-// SOUND/OPENRTS/PANTOGRAPH/arc_snap.wav and arc_buzz.wav (a mod's) when
+// SOUND/UNDORTS/PANTOGRAPH/arc_snap.wav and arc_buzz.wav (a mod's) when
 // there, else made here; the pitch a little different each time. Off in
 // the sound settings (SoundExtras::pantograph_arcs): none, the burning
 // ones' buzz cut off at once.
@@ -12521,7 +12521,7 @@ void TrainView::play_arcs(audio::AudioEngine& sound) {
     if (!arc_clip_tried_) {
         arc_clip_tried_ = true;
         const auto content = [&](const char* file) -> std::shared_ptr<const audio::AudioClip> {
-            const auto path = core::VirtualPath::parse(std::string("SOUND/OPENRTS/PANTOGRAPH/") + file);
+            const auto path = core::VirtualPath::parse(std::string("SOUND/UNDORTS/PANTOGRAPH/") + file);
             return path && vfs_ && bank_ && assets::exists(*vfs_, *path) ? bank_->get(*path) : nullptr;
         };
         arc_snap_ = content("arc_snap.wav");
@@ -12783,7 +12783,7 @@ void TrainView::update_pantographs(const float elapsed) {
 
 // The listener's room in the engineer's cab or salon and how much of the
 // outside reaches it (RTS 0x44AB7C: 0x51434C, then 0x5143DC to the open air).
-// RTS takes the player's position in the car; openRTS the camera's.
+// RTS takes the player's position in the car; UndoRTS the camera's.
 void TrainView::update_listener(const ViewerCamera& camera) {
     listener_cab_ = nullptr;
     listener_room_ = audio::InteriorAcoustics::outside;
@@ -12887,7 +12887,7 @@ void TrainView::play_wheel_flats(audio::AudioEngine& sound) {
 }
 
 void TrainView::update_sound(const float elapsed, const ViewerCamera& camera, audio::AudioEngine& sound) {
-    OPENRTS_ZONE("trains: sound");
+    UNDORTS_ZONE("trains: sound");
     // The listener where the camera is this frame, before the voices are
     // set: the Doppler shift is reckoned as they are (the viewer set it
     // after the scene, a frame behind: 0.5 m at 100 km/h, a percent of
@@ -12917,7 +12917,7 @@ void TrainView::update_sound(const float elapsed, const ViewerCamera& camera, au
         // when it loads them (0x4F0BC8, train kind 2 + 0x10000): an engine
         // neither cold nor AI as the player's own (group 7, else the first),
         // a cold one and a wagon their file's own (group 0 only).
-        // openRTS (testers 2026-12-10: in RTS they are heard): a wagon as
+        // UndoRTS (testers 2026-12-10: in RTS they are heard): a wagon as
         // another train's (group 5 or 0), not RTS's kind 0 (group 0 only),
         // which left the cars whose script has group 5 alone (260 on
         // mdd_zvukvag's vnesh.sms) silent. A TRAFFIC train the server drives
@@ -12973,7 +12973,7 @@ void TrainView::update_sound(const float elapsed, const ViewerCamera& camera, au
                 car.sound = std::make_unique<audio::SoundInstance>(car.script, *group, owner, std::move(lookup), seed * 7919u + 17u);
                 car.sound->preload();
                 if (!car.remote_sound_restore.empty()) car.sound->restore(std::exchange(car.remote_sound_restore, {}));
-                // OPENRTS_SOUND_TRACE: the player's train's cars too, and
+                // UNDORTS_SOUND_TRACE: the player's train's cars too, and
                 // another player's train's (the network game).
                 if (sound_trace() && (u == 0 || unit.remote))
                     car.sound->set_trace((u == 0 ? std::string() : "train " + std::to_string(u + 1) + " ") + "car " + std::to_string(i + 1) + " " +
@@ -13118,7 +13118,7 @@ void TrainView::update_sound(const float elapsed, const ViewerCamera& camera, au
 }
 
 // A script with a stop sound of its own (a squeal or a skrip, not a
-// flange's or a switch's): openRTS's squeal then stays silent for the car.
+// flange's or a switch's): UndoRTS's squeal then stays silent for the car.
 bool TrainView::script_squeals(const formats::SoundScript* script) {
     if (!script) return false;
     if (const auto it = script_squeals_.find(script); it != script_squeals_.end()) return it->second;
@@ -13619,7 +13619,7 @@ void TrainView::update_cab_sound(Unit& unit, const std::size_t u, const std::siz
             };
             car.cab_sound = std::make_unique<audio::SoundInstance>(car.cab_script, *group, owner, std::move(lookup), 104729u);
             car.cab_sound->preload();
-            // OPENRTS_SOUND_TRACE: what its streams do, in the log.
+            // UNDORTS_SOUND_TRACE: what its streams do, in the log.
             if (sound_trace()) car.cab_sound->set_trace("cab " + car.definition->name + " (" + car.cab_script_path.str() + ")");
         }
     }
@@ -13693,7 +13693,7 @@ void TrainView::update_cab_sound(Unit& unit, const std::size_t u, const std::siz
 }
 
 void TrainView::submit(renderer::ModelRenderer& renderer, renderer::ModelLibrary& library, const SubmitView& view) {
-    OPENRTS_ZONE("trains: submit");
+    UNDORTS_ZONE("trains: submit");
     screen_batches_.clear();
     screen_planes_.clear();
     drawn_cars_.clear();
@@ -13820,7 +13820,7 @@ void TrainView::submit(renderer::ModelRenderer& renderer, renderer::ModelLibrary
                 const bool keep = inside->salon() ? car.definition->keep_exterior_in_salon != 0
                                                   : car.definition->engine && car.definition->engine->keep_exterior_in_cab != 0;
                 if (!engineer_.heading_out() && !keep) {
-                    // openRTS: through an open passage door his car's half
+                    // UndoRTS: through an open passage door his car's half
                     // of the gangway (its outside between its end wall and
                     // the next car's), no shadow (ModelPortal).
                     if (model && !neighbour_rooms_now_.empty()) {
@@ -13898,7 +13898,7 @@ void TrainView::submit(renderer::ModelRenderer& renderer, renderer::ModelLibrary
         // Its hatches opened, its body tipped (LoadingAnimation, cargo_view.hpp).
         if (car.cargo && car.cargo->opening > 0.0f) cargo_node_adjustments(*car.cargo, *model, adjustments);
         renderer.submit(*model, transform, adjustments);
-        // openRTS: the next car's salon or cab seen through the open passage
+        // UndoRTS: the next car's salon or cab seen through the open passage
         // door of the car he is in (update_neighbour_rooms): only through the
         // doorway, and the car's outside everywhere but there.
         if (&unit == &units_.front()) {
@@ -14039,7 +14039,7 @@ std::optional<TrainView::BodyPose> TrainView::body_pose(const Unit& unit, const 
     auto centre = here.rear + axis * (behind / (ahead + behind));
     const float body_heading = std::atan2(axis.x, axis.z);
     const float up = std::asin(std::clamp(axis.y / span, -1.0f, 1.0f));
-    // The body on its springs (simulation: RTS 0x4F5B34 or openRTS's
+    // The body on its springs (simulation: RTS 0x4F5B34 or UndoRTS's
     // body_motion), in its own axes (lateral, up, along the train front):
     // shifted, and turned about a point 1.1 m above the rails (roll, pitch,
     // yaw).
@@ -14108,7 +14108,7 @@ void TrainView::list_consists() {
 }
 
 void TrainView::draw_cab_controls() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!cab_) return;
     bool on = engineer_.active();
     if (ImGui::Checkbox(tr("3D cab view"), &on)) set_engineer(on);
@@ -14122,7 +14122,7 @@ void TrainView::draw_cab_controls() {
     if (on) {
         ImGui::TextDisabled("%s", tr("Arrows: walk (Shift: run), Enter: stand up / sit down / a door, "
                                      "Ctrl+Enter: steps, ladders, through a door, RMB: look round, Alt: captions of the controls"));
-        if (key_layout() == KeyLayout::openrts)
+        if (key_layout() == KeyLayout::undorts)
             ImGui::TextDisabled("%s", tr("On foot E: as Enter, Shift+E: as Ctrl+Enter; with nothing at hand E opens the car menu (seated E is the cab's)"));
         ImGui::TextDisabled("%s", trf("Mouse: a click works a switch, the wheel turns it a step; %s: the window, %s: head out",
                                       window_key_name(), head_out_key_name()).c_str());
@@ -14143,7 +14143,7 @@ void TrainView::draw_cab_controls() {
 }
 
 void TrainView::draw_overlay() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (legacy_ && panels_shown()) legacy_->draw_window([this] { draw_cab_controls(); });
     draw_shell_asks();
     // A few seconds' note (the walking collision switched, a meeting, what
@@ -14161,7 +14161,7 @@ void TrainView::draw_overlay() {
     // What Enter does where the engineer stands (unless the hints are off).
     if (key_hints() && engineer_.active() && car_view_ == CarView::off && (!board_prompt_.empty() || !engineer_.prompt().empty())) {
         const auto view = ui::game_view();
-        // Its keys as pressed (on foot in openRTS's keys E and Shift+E).
+        // Its keys as pressed (on foot in UndoRTS's keys E and Shift+E).
         const auto shown = engineer_keys(!board_prompt_.empty() ? board_prompt_ : engineer_.prompt(), engineer_.on_foot());
         const char* text = shown.c_str();
         const auto text_size = ImGui::CalcTextSize(text);
@@ -14214,7 +14214,7 @@ void TrainView::take_shell_asks() {
 }
 
 void TrainView::draw_shell_asks() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     take_shell_asks();
     if (shell_asks_.empty()) return;
     ImGui::SetNextWindowPos(ui::game_view().at(0.5f, 0.3f), ImGuiCond_Appearing, {0.5f, 0.0f});
@@ -14246,7 +14246,7 @@ void TrainView::draw_shell_asks() {
 }
 
 void TrainView::draw_panel() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The buttons and switches first.
     // The network's own trains: walk to a cab door, or as a reserve "Drive".
     if (!boardable_.empty()) {
@@ -14379,15 +14379,15 @@ void TrainView::draw_panel() {
             remember("body_sway", text);
         }
         // The size of the swing of whichever model is chosen (testers
-        // 2026-11-21: "1 = RTS" read as "other values: openRTS's").
+        // 2026-11-21: "1 = RTS" read as "other values: UndoRTS's").
         ImGui::TextDisabled("%s", trf("1: as the \"%s\" model sways, 0: none",
-                                      train.settings().body_motion == simulation::BodyMotionModel::rts ? "RTS" : "openRTS")
+                                      train.settings().body_motion == simulation::BodyMotionModel::rts ? "RTS" : "UndoRTS")
                                       .c_str());
         ImGui::SeparatorText(tr("Brakes"));
         if (!dll_driven && driver_) ImGui::Checkbox(tr("EP brake (K)"), &driver_->ep_brake);
         if (!gauges_air_loaded_) {
             gauges_air_loaded_ = true;
-            gauges_air_ = remembered("gauges_openrts_air").value_or("1") == "1";
+            gauges_air_ = remembered("gauges_undorts_air").value_or("1") == "1";
         }
         {
             // The brakes' section, as the start menu's (brake_settings_ui.hpp).
@@ -14449,7 +14449,7 @@ void TrainView::draw_panel() {
                                              : "(as the route gives them: many give 3 km/h over the order's, 103 for 100)"));
             ImGui::Checkbox(tr("Car loops start at random points"), &random_loop_phase_);
             ImGui::SameLine();
-            ImGui::TextDisabled(tr("(openRTS: identical loops on many cars do not add up in phase; RTS starts them together)"));
+            ImGui::TextDisabled(tr("(UndoRTS: identical loops on many cars do not add up in phase; RTS starts them together)"));
             if (ImGui::SliderInt(tr("Coupler sub-steps"), &substeps_, 1, 4)) {
                 for (auto& unit : units_) unit.train->set_coupler_substeps(static_cast<std::uint32_t>(substeps_));
             }
@@ -14509,15 +14509,15 @@ void TrainView::draw_panel() {
     const auto driven = driven_car();
     if (driven != SIZE_MAX && dll_car(0, driven)) {
         // A DLL's cab: its handles are the cab's; the УР is the valve's
-        // working the pipe (the DLL's, or openRTS's over Brakes.dll).
+        // working the pipe (the DLL's, or UndoRTS's over Brakes.dll).
         const auto ur = equalising_of(0, driven);
         const auto mode = legacy_ ? legacy_->air() : trainplugin::DllAir::rts;
         const bool realistic = train.brake_model() == simulation::BrakeModel::realistic;
         const auto* asked = train.demands_of(driven);
         const char* valve = !realistic ? tr("the DLL's valve, RTS air")
-                          : asked && asked->cab_brakes ? tr("openRTS brakes")
+                          : asked && asked->cab_brakes ? tr("UndoRTS brakes")
                           : mode == trainplugin::DllAir::own_valve && train.cars()[driven].definition->engine->brakes_library.valve >= 0
-                              ? tr("openRTS valve over Brakes.dll")
+                              ? tr("UndoRTS valve over Brakes.dll")
                               : tr("the DLL's valve");
         ImGui::TextUnformatted(tr("The locomotive DLL drives it: its handles are in the cab."));
         if (ur) {
@@ -14535,7 +14535,7 @@ void TrainView::draw_panel() {
     ImGui::Text(tr("Pipe %.2f  cylinder %.2f  aux %.2f  main reservoir %.2f atm"), head.pipe, head.cylinder, head.auxiliary,
                 head.main_reservoir);
     if (driver_ && !legacy_ && !native_) {
-        // openRTS's default logic for a train without a DLL (its keys).
+        // UndoRTS's default logic for a train without a DLL (its keys).
         ImGui::TextDisabled("%s", tr("Horn Space, bell B, sander X, pantographs P, doors Y (left) and U (right)"));
         std::string now;
         const auto add = [&](const char* what) { now += (now.empty() ? "" : ", ") + std::string(tr(what)); };
@@ -14579,5 +14579,5 @@ void TrainView::draw_panel() {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

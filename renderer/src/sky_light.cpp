@@ -1,4 +1,4 @@
-#include <openrts/renderer/sky_light.hpp>
+#include <undorts/renderer/sky_light.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 std::array<float, 9> sh9_basis(const glm::vec3& d) noexcept {
     const float x = d.x;
@@ -81,19 +81,19 @@ glm::vec2 split_sum_brdf(const float n_dot_v_in, const float roughness_in, const
     return {static_cast<float>(scale / samples), static_cast<float>(bias / samples)};
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <cstring>
 #include <string>
 #include <vector>
 
 #include <glm/gtc/packing.hpp>
 
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 constexpr WGPUTextureFormat light_format = WGPUTextureFormat_RGBA16Float;
@@ -465,5 +465,5 @@ SkyLightView SkyLight::view() const noexcept {
     return {.prefiltered = impl_->prefiltered.cube, .brdf = impl_->brdf_view, .irradiance = impl_->light};
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

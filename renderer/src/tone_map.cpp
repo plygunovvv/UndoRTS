@@ -1,12 +1,12 @@
-#include <openrts/renderer/tone_map.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/tone_map.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <array>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] WGPUStringView wgsl_name(const char* name) {
@@ -211,5 +211,5 @@ void ToneMapper::render(const WGPUCommandEncoder encoder, const WGPUTextureView 
     wgpuBindGroupRelease(group);
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

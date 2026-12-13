@@ -1,7 +1,7 @@
-# Real air brakes (1520 mm): research for the openRTS pneumatics
+# Real air brakes (1520 mm): research for the UndoRTS pneumatics
 
 This is not a reverse of RTS. It collects how the real devices work, as a
-base for an openRTS brake model next to the RTS one
+base for an UndoRTS brake model next to the RTS one
 (`docs/reverse/brakes.md`), which stays as it is for Legacy.
 
 Confidence marks:
@@ -176,9 +176,9 @@ the valve and the distributors together, not of the distributor alone.
 - Passenger pipe leak limit: 0.2 atm/min or 0.5 atm in 2.5 min — PROBABLE
   (unverified summary, 8).
 
-## 7. The openRTS stopgap against this (removed)
+## 7. The UndoRTS stopgap against this (removed)
 
-The `distributor_stability` setting measured here was removed; openRTS keeps
+The `distributor_stability` setting measured here was removed; UndoRTS keeps
 the RTS triple valve and drives it with the ВЛ10к DLL's 395 valve
 (`docs/train.md`).
 
@@ -272,13 +272,13 @@ It tells nothing about RTS itself; it is one more DLL valve, tuned against
 the RTS triple valve like the others. Reversing it is optional (only to
 match MaDaDev stock closely); its numbers are UNKNOWN.
 
-**Consequence for openRTS (PROBABLE, important):** these DLLs are tuned
+**Consequence for UndoRTS (PROBABLE, important):** these DLLs are tuned
 against the RTS triple valve. The ВЛ10к, for one, overcharges by itself in II
 to get a release through the RTS valve. When the legacy DLL host runs
 (`docs/train-dll.md`), the wagons must keep the RTS valve for such a
 locomotive. Otherwise the DLL's crane and a realistic distributor fight each
 other. A realistic distributor model only makes sense together with an
-openRTS driver's valve (keyboard controller or openRTS plugin), or with a
+UndoRTS driver's valve (keyboard controller or UndoRTS plugin), or with a
 DLL known to be written for it.
 
 ## Sources

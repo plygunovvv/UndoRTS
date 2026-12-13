@@ -1,4 +1,4 @@
-#include <openrts/formats/cargo.hpp>
+#include <undorts/formats/cargo.hpp>
 
 #include <algorithm>
 #include <cctype>
@@ -10,7 +10,7 @@
 #include "text_tokenizer.hpp"
 #include "text_tree.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 
 namespace {
 
@@ -201,7 +201,7 @@ std::uint32_t cargo_loading_bit(std::string_view name) {
 
 CargoKinds::CargoKinds() {
     // rts1.exe 0x45B930 (codes), 0x50CD6C (densities), 0x50D1F0 (piles).
-    // Diesel has no density there (a tank of it weighed nothing); openRTS
+    // Diesel has no density there (a tank of it weighed nothing); UndoRTS
     // gives it 840 kg/m³.
     const auto add = [&](std::uint16_t code, const char* id, const char* name, float density, float pile, std::uint32_t loading) {
         kinds_.push_back({.code = code,
@@ -287,7 +287,7 @@ std::size_t CargoKinds::add_own(std::string_view bytes, std::string* error) {
 
 CargoKinds load_cargo_kinds(const core::Vfs& vfs) {
     CargoKinds kinds;
-    if (const auto path = core::VirtualPath::parse("TRAINS/TRAINSET/DEFAULT/openRTSCargo.dat")) {
+    if (const auto path = core::VirtualPath::parse("TRAINS/TRAINSET/DEFAULT/UndoRTSCargo.dat")) {
         if (const auto bytes = vfs.read(*path)) kinds.add_own(*bytes);
     }
     return kinds;
@@ -496,4 +496,4 @@ PickupDescription read_pickup_description(const TextNode& node) {
 
 } // namespace detail
 
-} // namespace openrts::formats
+} // namespace undorts::formats

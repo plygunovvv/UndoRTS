@@ -1,4 +1,4 @@
-#include <openrts/core/directory_watcher.hpp>
+#include <undorts/core/directory_watcher.hpp>
 
 #include <atomic>
 #include <span>
@@ -18,7 +18,7 @@
 #include <unistd.h>
 #endif
 
-namespace openrts::core::detail {
+namespace undorts::core::detail {
 namespace {
 
 #ifdef _WIN32
@@ -237,4 +237,4 @@ std::unique_ptr<DirectoryWatcher> DirectoryWatcher::create(const std::filesystem
 #endif
 }
 
-} // namespace openrts::core::detail
+} // namespace undorts::core::detail

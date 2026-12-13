@@ -1,6 +1,6 @@
-# The viewer's code as a library: openrts_viewer (the viewer and the game
-# window) and openrts_game (the start menu) are built from it.
-add_library(openrts_viewer_core STATIC
+# The viewer's code as a library: undorts_viewer (the viewer and the game
+# window) and undorts_game (the start menu) are built from it.
+add_library(undorts_viewer_core STATIC
     src/camera.cpp
     src/debug_view.cpp
     src/viewer_scene.cpp
@@ -56,71 +56,71 @@ add_library(openrts_viewer_core STATIC
     src/discord_status.cpp
     src/window_viewer.cpp
     src/log_console.cpp)
-openrts_configure_target(openrts_viewer_core)
-target_include_directories(openrts_viewer_core PUBLIC src)
-target_link_libraries(openrts_viewer_core PUBLIC openrts_assets openrts_formats openrts_renderer openrts_platform openrts_simulation openrts_audio openrts_trainplugin openrts_net_world)
+undorts_configure_target(undorts_viewer_core)
+target_include_directories(undorts_viewer_core PUBLIC src)
+target_link_libraries(undorts_viewer_core PUBLIC undorts_assets undorts_formats undorts_renderer undorts_platform undorts_simulation undorts_audio undorts_trainplugin undorts_net_world)
 # The helper's cab streams (net_session.cpp) are zlib-packed.
-target_link_libraries(openrts_viewer_core PRIVATE ZLIB::ZLIB)
+target_link_libraries(undorts_viewer_core PRIVATE ZLIB::ZLIB)
 # A locomotive DLL's link opened when the player allows it (shell_open.cpp).
 if(WIN32)
-    target_link_libraries(openrts_viewer_core PRIVATE shell32)
+    target_link_libraries(undorts_viewer_core PRIVATE shell32)
 endif()
 
-if(OPENRTS_ENABLE_GLFW)
-    target_link_libraries(openrts_viewer_core PUBLIC glfw)
-    target_compile_definitions(openrts_viewer_core PUBLIC OPENRTS_HAS_GLFW=1)
+if(UNDORTS_ENABLE_GLFW)
+    target_link_libraries(undorts_viewer_core PUBLIC glfw)
+    target_compile_definitions(undorts_viewer_core PUBLIC UNDORTS_HAS_GLFW=1)
 endif()
 
-if(TARGET openrts_imgui)
-    target_link_libraries(openrts_viewer_core PUBLIC openrts_imgui openrts_ui openrts_trackmap openrts_editor)
-    target_compile_definitions(openrts_viewer_core PUBLIC OPENRTS_HAS_IMGUI=1)
+if(TARGET undorts_imgui)
+    target_link_libraries(undorts_viewer_core PUBLIC undorts_imgui undorts_ui undorts_trackmap undorts_editor)
+    target_compile_definitions(undorts_viewer_core PUBLIC UNDORTS_HAS_IMGUI=1)
 endif()
 
 if(WIN32)
-    target_link_libraries(openrts_viewer_core PUBLIC comdlg32)
+    target_link_libraries(undorts_viewer_core PUBLIC comdlg32)
 endif()
-# VR seated in the cab (docs/vr.md), with openRTS's wgpu-native.
-target_sources(openrts_viewer_core PRIVATE src/vr_session.cpp)
-if(OPENRTS_HAS_XR)
-    target_link_libraries(openrts_viewer_core PUBLIC openrts_openxr_loader d3d11 dxgi)
+# VR seated in the cab (docs/vr.md), with UndoRTS's wgpu-native.
+target_sources(undorts_viewer_core PRIVATE src/vr_session.cpp)
+if(UNDORTS_HAS_XR)
+    target_link_libraries(undorts_viewer_core PUBLIC undorts_openxr_loader d3d11 dxgi)
 endif()
 # NVIDIA DLSS through Streamline (viewer/src/dlss_upscaler.cpp): with
-# openRTS's wgpu-native (its D3D11 shared textures) and the Streamline SDK
-# (OPENRTS_STREAMLINE_ROOT: its release unpacked; LICENSE-EXCEPTIONS.md).
-target_sources(openrts_viewer_core PRIVATE src/dlss_upscaler.cpp)
-set(OPENRTS_STREAMLINE_ROOT "" CACHE PATH "The NVIDIA Streamline SDK (DLSS), unpacked")
-set(OPENRTS_HAS_DLSS OFF CACHE INTERNAL "")
-if(OPENRTS_HAS_XR AND OPENRTS_STREAMLINE_ROOT AND EXISTS "${OPENRTS_STREAMLINE_ROOT}/include/sl.h")
-    set(OPENRTS_HAS_DLSS ON CACHE INTERNAL "")
-    target_compile_definitions(openrts_viewer_core PUBLIC OPENRTS_HAS_DLSS=1)
-    target_include_directories(openrts_viewer_core PRIVATE "${OPENRTS_STREAMLINE_ROOT}/include")
-    target_link_libraries(openrts_viewer_core PUBLIC d3d11 dxgi wintrust crypt32)
+# UndoRTS's wgpu-native (its D3D11 shared textures) and the Streamline SDK
+# (UNDORTS_STREAMLINE_ROOT: its release unpacked; LICENSE-EXCEPTIONS.md).
+target_sources(undorts_viewer_core PRIVATE src/dlss_upscaler.cpp)
+set(UNDORTS_STREAMLINE_ROOT "" CACHE PATH "The NVIDIA Streamline SDK (DLSS), unpacked")
+set(UNDORTS_HAS_DLSS OFF CACHE INTERNAL "")
+if(UNDORTS_HAS_XR AND UNDORTS_STREAMLINE_ROOT AND EXISTS "${UNDORTS_STREAMLINE_ROOT}/include/sl.h")
+    set(UNDORTS_HAS_DLSS ON CACHE INTERNAL "")
+    target_compile_definitions(undorts_viewer_core PUBLIC UNDORTS_HAS_DLSS=1)
+    target_include_directories(undorts_viewer_core PRIVATE "${UNDORTS_STREAMLINE_ROOT}/include")
+    target_link_libraries(undorts_viewer_core PUBLIC d3d11 dxgi wintrust crypt32)
 endif()
-message(STATUS "openRTS DLSS (Streamline): ${OPENRTS_HAS_DLSS}")
+message(STATUS "UndoRTS DLSS (Streamline): ${UNDORTS_HAS_DLSS}")
 # Streamline's DLLs beside an executable (loaded at run time, if there).
-function(openrts_copy_streamline target)
-    if(OPENRTS_HAS_DLSS)
+function(undorts_copy_streamline target)
+    if(UNDORTS_HAS_DLSS)
         foreach(dll sl.interposer.dll sl.common.dll sl.dlss.dll nvngx_dlss.dll)
             add_custom_command(TARGET ${target} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${OPENRTS_STREAMLINE_ROOT}/bin/x64/${dll}" "$<TARGET_FILE_DIR:${target}>")
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different "${UNDORTS_STREAMLINE_ROOT}/bin/x64/${dll}" "$<TARGET_FILE_DIR:${target}>")
         endforeach()
     endif()
 endfunction()
 
-add_executable(openrts_viewer src/main.cpp)
-openrts_configure_target(openrts_viewer)
-openrts_add_icon(openrts_viewer)
-target_link_libraries(openrts_viewer PRIVATE openrts_viewer_core)
+add_executable(undorts_viewer src/main.cpp)
+undorts_configure_target(undorts_viewer)
+undorts_add_icon(undorts_viewer)
+target_link_libraries(undorts_viewer PRIVATE undorts_viewer_core)
 if(WIN32)
     # shell32: the command line as UTF-16 (the crash report is core's).
-    target_link_libraries(openrts_viewer PRIVATE shell32)
+    target_link_libraries(undorts_viewer PRIVATE shell32)
 endif()
 if(MSVC)
     # A .pdb beside the exe in every configuration: the crash report names
     # the functions of a crash from it (core/src/crash_report.cpp).
-    target_link_options(openrts_viewer PRIVATE /DEBUG /OPT:REF /OPT:ICF)
+    target_link_options(undorts_viewer PRIVATE /DEBUG /OPT:REF /OPT:ICF)
 endif()
 
-openrts_copy_wgpu_runtime(openrts_viewer)
-openrts_copy_streamline(openrts_viewer)
-openrts_copy_dllhost(openrts_viewer)
+undorts_copy_wgpu_runtime(undorts_viewer)
+undorts_copy_streamline(undorts_viewer)
+undorts_copy_dllhost(undorts_viewer)

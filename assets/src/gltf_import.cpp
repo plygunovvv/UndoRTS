@@ -1,5 +1,5 @@
-#include <openrts/assets/gltf_import.hpp>
-#include <openrts/formats/png_file.hpp>
+#include <undorts/assets/gltf_import.hpp>
+#include <undorts/formats/png_file.hpp>
 
 #define CGLTF_IMPLEMENTATION
 #if defined(_MSC_VER)
@@ -19,7 +19,7 @@
 #include <map>
 #include <memory>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
@@ -139,7 +139,7 @@ GltfImport import_gltf(const std::string_view bytes, const std::string_view name
     parse_options.file.user_data = const_cast<GltfFileReader*>(&read);
     cgltf_data* parsed = nullptr;
     if (const auto result = cgltf_parse(&parse_options, bytes.data(), bytes.size(), &parsed); result != cgltf_result_success) {
-        m.error = "not a glTF file openRTS reads (cgltf: " + std::to_string(static_cast<int>(result)) + ")";
+        m.error = "not a glTF file UndoRTS reads (cgltf: " + std::to_string(static_cast<int>(result)) + ")";
         return out;
     }
     const std::unique_ptr<cgltf_data, decltype(&cgltf_free)> data(parsed, &cgltf_free);
@@ -147,7 +147,7 @@ GltfImport import_gltf(const std::string_view bytes, const std::string_view name
     for (cgltf_size i = 0; i < data->extensions_required_count; ++i) {
         const std::string extension = data->extensions_required[i];
         if (extension != "KHR_materials_emissive_strength" && extension != "KHR_texture_transform" && extension != "KHR_materials_unlit") {
-            m.error = "it needs the glTF extension " + extension + ", which openRTS does not read";
+            m.error = "it needs the glTF extension " + extension + ", which UndoRTS does not read";
             return out;
         }
     }
@@ -269,7 +269,7 @@ GltfImport import_gltf(const std::string_view bytes, const std::string_view name
         return index;
     };
     // A material without a base colour texture: a small image of its colour
-    // (openRTS's RTS path draws a primitive without a texture black, as RTS).
+    // (UndoRTS's RTS path draws a primitive without a texture black, as RTS).
     std::map<std::uint32_t, std::string> colour_images;
     const auto colour_image = [&](const float (&factor)[4]) {
         const std::array<std::uint8_t, 4> rgba{srgb_byte(factor[0]), srgb_byte(factor[1]), srgb_byte(factor[2]),
@@ -600,4 +600,4 @@ GltfImport import_gltf(const std::string_view bytes, const std::string_view name
     return out;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

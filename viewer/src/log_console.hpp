@@ -1,7 +1,7 @@
 #pragma once
 
 // The game's messages in a window (F2, «Консоль»): every line written to
-// std::cout and std::cerr (what goes to openrts.log) kept as well, the last
+// std::cout and std::cerr (what goes to undorts.log) kept as well, the last
 // 5000, each marked an error, a warning or neither by its words; the window
 // shows them filtered, coloured, to copy.
 
@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 enum class LogLevel : std::uint8_t { info, warning, error };
 
@@ -82,4 +82,4 @@ struct LogConsole {
 // F2 opens and closes it; drawn when open.
 void draw_log_console(LogConsole& console);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -25,8 +25,8 @@
 #include <glm/geometric.hpp>
 #include <glm/mat4x4.hpp>
 
-#include <openrts/renderer/ray_scene.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/ray_scene.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 
 #include "../renderer/src/shader_code.hpp"
 
@@ -35,7 +35,7 @@
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 int failures = 0;
 
 void check(const bool condition, const std::string& what) {

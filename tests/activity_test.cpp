@@ -5,9 +5,9 @@
 #include <iostream>
 #include <string>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/activity.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/activity.hpp>
 
 namespace {
 
@@ -106,7 +106,7 @@ NumPasses: 1 ) Enabled ( 1 ) ReleaseOnTime ( 09:50:00 ) )
 } // namespace
 
 int main(int argc, char* argv[]) {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
 
     check(parse_activity_time("03:00:00") == 3 * 3600, "h:m:s");
     check(parse_activity_time("1:00") == 3600, "h:m");
@@ -215,11 +215,11 @@ int main(int argc, char* argv[]) {
 
     // The installation's scenarios (Kuban's "Кубанский Выльник"), when there.
     if (argc > 1) {
-        openrts::core::Vfs vfs;
+        undorts::core::Vfs vfs;
         const std::filesystem::path root(std::u8string(reinterpret_cast<const char8_t*>(argv[1])));
-        openrts::core::mount_installation(vfs, root, openrts::core::load_installation_config(root));
+        undorts::core::mount_installation(vfs, root, undorts::core::load_installation_config(root));
         vfs.build_index();
-        const auto route = openrts::core::VirtualPath::parse("ROUTES/Kuban_RTS");
+        const auto route = undorts::core::VirtualPath::parse("ROUTES/Kuban_RTS");
         const auto all = route ? load_activities(vfs, *route) : std::vector<ActivityFile>{};
         const ActivityFile* vylnik = nullptr;
         for (const auto& file : all) {

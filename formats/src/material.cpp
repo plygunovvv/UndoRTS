@@ -1,14 +1,14 @@
-#include <openrts/formats/material.hpp>
+#include <undorts/formats/material.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <sstream>
 
-#include <openrts/core/json5.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_override.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_override.hpp>
 
-namespace openrts::formats {
+namespace undorts::formats {
 
 namespace json5 = core::json5;
 
@@ -527,7 +527,7 @@ private:
     }
 };
 
-// "openrts-material/1" or "openrts-material/1.x"; empty when it fits.
+// "undorts-material/1" or "undorts-material/1.x"; empty when it fits.
 [[nodiscard]] std::string check_format(const json5::Value& root, const std::string_view expected) {
     const auto* format = root.find("format");
     if (!format || !format->is_string()) return "no format (format: \"" + std::string(expected) + "\")";
@@ -551,7 +551,7 @@ MaterialFile parse_material(const std::string_view text, const std::string_view 
         result.error = std::string(file) + ": an object { ... } expected";
         return result;
     }
-    if (auto problem = check_format(root, "openrts-material/1"); !problem.empty()) {
+    if (auto problem = check_format(root, "undorts-material/1"); !problem.empty()) {
         result.error = std::string(file) + ": " + problem;
         return result;
     }
@@ -575,7 +575,7 @@ ShapeMaterialFile parse_shape_material(const std::string_view text, const std::s
         result.error = std::string(file) + ": an object { ... } expected";
         return result;
     }
-    if (auto problem = check_format(root, "openrts-shape-material/1"); !problem.empty()) {
+    if (auto problem = check_format(root, "undorts-shape-material/1"); !problem.empty()) {
         result.error = std::string(file) + ": " + problem;
         return result;
     }
@@ -691,9 +691,9 @@ void write_patch(std::ostream& out, const MaterialPatch& p) {
 
 std::string write_shape_material(const ShapeMaterialFile& data) {
     std::ostringstream out;
-    out << "// openRTS: changes to this shape's materials made in the inspector.\n"
-           "// Machine-written into openrts_edits; a file of your own is never changed.\n"
-           "{\n  format: \"openrts-shape-material/1\",\n  primitives: [\n";
+    out << "// UndoRTS: changes to this shape's materials made in the inspector.\n"
+           "// Machine-written into undorts_edits; a file of your own is never changed.\n"
+           "{\n  format: \"undorts-shape-material/1\",\n  primitives: [\n";
     for (const auto& entry : data.primitives) {
         out << "    { match: {";
         bool first = true;
@@ -817,4 +817,4 @@ std::string shape_material_name(const std::string_view shape_file) {
     return std::string(shape_file) + ".material.json5";
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

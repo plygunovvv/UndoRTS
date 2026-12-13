@@ -11,13 +11,13 @@
 #include <sstream>
 #include <tuple>
 
-#include <openrts/formats/bmp_tga.hpp>
-#include <openrts/formats/zds_scenery.hpp>
+#include <undorts/formats/bmp_tga.hpp>
+#include <undorts/formats/zds_scenery.hpp>
 
 #include "lamps.hpp"
 #include "shape_writer.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 namespace fs = std::filesystem;
@@ -260,7 +260,7 @@ Converted convert_types(const std::vector<Wanted>& wanted, const fs::path& out, 
         }
     }
     // Winter images under the day image's name in TEXTURES/SNOW: RTS and
-    // openRTS take them in winter, and in spring or autumn while it snows
+    // UndoRTS take them in winter, and in spring or autumn while it snows
     // (ESD_Alternative_Texture's snow).
     std::set<std::string> winters_done;
     for (auto& [_, shape] : shapes) {
@@ -315,7 +315,7 @@ Converted convert_types(const std::vector<Wanted>& wanted, const fs::path& out, 
             if (night.ok()) options.lights = find_lamps(model, *night.image, options.v_from_bottom);
             shape.lamps = options.lights.size();
         }
-        options.packed = target == TextureTarget::openrts;
+        options.packed = target == TextureTarget::undorts;
         const auto written = write_shape(model, options, shapes_folder, shape.name);
         if (!written.ok()) {
             result.notes.push_back("model " + utf8(shape.model.filename()) + ": " + written.error);
@@ -364,7 +364,7 @@ GeneralContent load_general_content(const fs::path& routes_folder) {
         else if (key == "textures") {
             std::string value;
             words >> value;
-            out.target = value == "rts" ? TextureTarget::rts : TextureTarget::openrts;
+            out.target = value == "rts" ? TextureTarget::rts : TextureTarget::undorts;
         } else if (key == "winter") {
             int value = 0;
             words >> value;
@@ -562,7 +562,7 @@ SceneryResult convert_general_content(const GeneralRequest& request) {
 
     // Its list: what each type became (a route made later places these).
     std::ofstream list(folder / general_list, std::ios::binary);
-    list << "zds-general 1\nsteam-build " << request.steam_build << "\ntextures " << (request.target == TextureTarget::rts ? "rts" : "openrts")
+    list << "zds-general 1\nsteam-build " << request.steam_build << "\ntextures " << (request.target == TextureTarget::rts ? "rts" : "undorts")
          << "\nwinter " << (request.winter ? 1 : 0) << "\n";
     for (const auto& [name, shape] : converted.shape_of) list << "type\t" << name << '\t' << shape.name << '\t' << shape.lamps << '\n';
     if (!list) result.error = "cannot write " + utf8(folder / general_list);
@@ -570,4 +570,4 @@ SceneryResult convert_general_content(const GeneralRequest& request) {
     return result;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

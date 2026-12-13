@@ -1,4 +1,4 @@
-add_executable(openrts_net_dump src/main.cpp)
-set_target_properties(openrts_net_dump PROPERTIES OUTPUT_NAME openrts-net-dump)
-openrts_configure_target(openrts_net_dump)
-target_link_libraries(openrts_net_dump PRIVATE openrts_net_world openrts_net openrts_simulation openrts_assets openrts_formats openrts_core)
+add_executable(undorts_net_dump src/main.cpp)
+set_target_properties(undorts_net_dump PROPERTIES OUTPUT_NAME undorts-net-dump)
+undorts_configure_target(undorts_net_dump)
+target_link_libraries(undorts_net_dump PRIVATE undorts_net_world undorts_net undorts_simulation undorts_assets undorts_formats undorts_core)

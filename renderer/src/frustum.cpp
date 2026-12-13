@@ -1,8 +1,8 @@
-#include <openrts/renderer/frustum.hpp>
+#include <undorts/renderer/frustum.hpp>
 
 #include <glm/geometric.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 Frustum Frustum::from_view_projection(const glm::mat4& view_projection) {
     // Rows of the (column-major) matrix.
@@ -38,4 +38,4 @@ bool Frustum::intersects_sphere(const glm::vec3& center, const float radius) con
     return true;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

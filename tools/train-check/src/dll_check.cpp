@@ -1,11 +1,11 @@
-// openrts-train-check <root> --dll <TRAINSET folder> <eng|wag>[!] ... [--script <file>] [--seconds <s>]
+// undorts-train-check <root> --dll <TRAINSET folder> <eng|wag>[!] ... [--script <file>] [--seconds <s>]
 //
-// Runs legacy RTS locomotive DLLs through openrts-dllhost32 on a straight
+// Runs legacy RTS locomotive DLLs through undorts-dllhost32 on a straight
 // level test track: the consist is the named .eng / .wag files of one
 // TRAINSET folder in order ("!" after a name turns that car), the first
 // engine with a DLL is the one the player takes. Every second it prints
 // what the DLLs report (--cars: each car, its exhausts too; --body: each
-// car's body motion, openRTS's model, the most of each second). A script
+// car's body motion, UndoRTS's model, the most of each second). A script
 // drives the cab and checks the outcome:
 //
 //   # time in seconds, then a command
@@ -45,12 +45,12 @@
 // the library's whole variable stack as raw 32-bit words (hex: some are
 // floats, some flags).
 //
-// --brakes openrts [--numbers books]: openRTS's cab brake devices in place
+// --brakes undorts [--numbers books]: UndoRTS's cab brake devices in place
 // of Brakes.dll's (docs/brakes-dll-replacement.md, step 2) on the realistic
 // air; a record then has their УР, independent brake, ЭПТ, gauges and
 // lamps (tools/reverse/golden_compare.py sets it against a Brakes.dll run).
 //
-// --klub shadow: openRTS's КЛУБ-У (simulation/klub.hpp; step 3.3) beside
+// --klub shadow: UndoRTS's КЛУБ-У (simulation/klub.hpp; step 3.3) beside
 // Brakes.dll's on the same inputs (the line's ALSN, the keys, the cab's
 // switches), every step set against Brakes.dll's variables (the aspect,
 // the limits, the target, the permitted speed, the vigilance timer, the
@@ -58,10 +58,10 @@
 // differs fails the run (tests/data/golden/ed9m_klub*.script); its screen
 // (simulation/klub_screen.hpp) against Brakes.dll's too.
 //
-// --klub openrts: openRTS's КЛУБ in place of Brakes.dll's, as the game's
+// --klub undorts: UndoRTS's КЛУБ in place of Brakes.dll's, as the game's
 // setting has it (LegacyConsist::set_own_klub; step 3.4): Brakes.dll's
 // switched off, the realistic air (--air own unless given).
-// A script line `klub openrts` / `klub brakes` switches it on the way
+// A script line `klub undorts` / `klub brakes` switches it on the way
 // (with --air own or bpm).
 //
 // --trace <file>: every step, for every car with a DLL, a tab-separated row
@@ -95,17 +95,17 @@
 
 #include <glm/geometric.hpp>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/stock_rules.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/stock_rules.hpp>
 
 #include "cab_screens.hpp"
-#include <openrts/simulation/klub_screen.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/trainplugin/legacy_consist.hpp>
+#include <undorts/simulation/klub_screen.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/trainplugin/legacy_consist.hpp>
 
-namespace openrts {
+namespace undorts {
 
 namespace {
 
@@ -141,7 +141,7 @@ double field(const std::string& name, const trainplugin::LegacyConsist& consist,
     const auto* out = consist.output(car);
     const auto& state = train.cars()[car];
     if (name == "alive") return consist.alive() ? 1.0 : 0.0;
-    // lamp418: openRTS's 418 ("Обрыв ТМ", the traction cut) on this car.
+    // lamp418: UndoRTS's 418 ("Обрыв ТМ", the traction cut) on this car.
     if (name == "lamp418") {
         const auto* asked = train.demands_of(car);
         return asked && asked->cab_brakes ? (asked->cab_brakes->lamp_pipe ? 1.0 : 0.0) : std::nan("");
@@ -312,7 +312,7 @@ int brakes_survey(const core::Vfs& vfs) {
             if (!wagon.ok() || !wagon.engine) continue;
             auto reason = trainplugin::brakes_dll_kept_reason(*wagon.engine);
             if (reason == "no Brakes.dll") continue;
-            if (reason.empty()) reason = "openRTS's (not loaded)";
+            if (reason.empty()) reason = "UndoRTS's (not loaded)";
             auto family = folder_name;
             while (!family.empty() && (std::isdigit(static_cast<unsigned char>(family.back())) || family.back() == '-' || family.back() == '_'))
                 family.pop_back();
@@ -358,15 +358,15 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
     std::string trace_path;     // --trace <file>: every DLL car's outputs every step (above)
     int start_state = -1; // --start cold|on|running
     // --air rts|dll|own: the realistic air with the DLL's valve (its УР), or
-    // openRTS's 395 over Brakes.dll (docs/train.md); rts: as RTS.
+    // UndoRTS's 395 over Brakes.dll (docs/train.md); rts: as RTS.
     trainplugin::DllAir air = trainplugin::DllAir::rts;
-    // --brakes openrts: openRTS's cab brake devices in place of Brakes.dll's
+    // --brakes undorts: UndoRTS's cab brake devices in place of Brakes.dll's
     // (docs/brakes-dll-replacement.md, step 2; the realistic air, --air own
     // unless given); --numbers books: the books' numbers, not Brakes.dll's.
     bool own_brakes = false;
     bool book_numbers = false;
-    bool klub_shadow = false; // --klub shadow: openRTS's КЛУБ beside Brakes.dll's
-    bool klub_own = false;    // --klub openrts: openRTS's КЛУБ in place of Brakes.dll's
+    bool klub_shadow = false; // --klub shadow: UndoRTS's КЛУБ beside Brakes.dll's
+    bool klub_own = false;    // --klub undorts: UndoRTS's КЛУБ in place of Brakes.dll's
     for (std::size_t i = 1; i < args.size(); ++i) {
         if (args[i] == "--script" && i + 1 < args.size()) {
             script_path = args[++i];
@@ -377,21 +377,21 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
             const auto& value = args[++i];
             air = value == "dll" ? trainplugin::DllAir::dll_valve : value == "own" ? trainplugin::DllAir::own_valve : trainplugin::DllAir::rts;
         } else if (args[i] == "--brakes" && i + 1 < args.size()) {
-            own_brakes = args[++i] == "openrts";
+            own_brakes = args[++i] == "undorts";
         } else if (args[i] == "--brakes-dll" && i + 1 < args.size()) {
-            // none: Brakes.dll not loaded where every part of it is openRTS's
+            // none: Brakes.dll not loaded where every part of it is UndoRTS's
             // (docs/brakes-dll-replacement.md "The rest", 7).
             trainplugin::LegacyConsist::set_without_brakes_dll(args[++i] == "none");
         } else if (args[i] == "--dll64") {
-            // The DLLs' 64-bit builds (name_64.dll) on openrts-dllhost64.
+            // The DLLs' 64-bit builds (name_64.dll) on undorts-dllhost64.
             trainplugin::LegacyConsist::set_prefer_64bit_dlls(true);
         } else if (args[i] == "--klub" && i + 1 < args.size()) {
             klub_shadow = args[i + 1] == "shadow";
-            klub_own = args[++i] == "openrts";
+            klub_own = args[++i] == "undorts";
         } else if (args[i] == "--numbers" && i + 1 < args.size()) {
             book_numbers = args[++i] == "books";
         } else if (args[i] == "--rails" && i + 1 < args.size()) {
-            // The rails' state (adhesion.hpp): openRTS's traction limit; RTS's by default.
+            // The rails' state (adhesion.hpp): UndoRTS's traction limit; RTS's by default.
             const auto& value = args[++i];
             rails = value == "dry"    ? simulation::RailCondition::dry
                   : value == "wet"    ? simulation::RailCondition::wet
@@ -491,7 +491,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         legacy.push_back({def.get(), path, n, n}); // uid, key
         stock.push_back(std::move(def));
     }
-    const auto cache = std::filesystem::temp_directory_path() / "openrts-cache";
+    const auto cache = std::filesystem::temp_directory_path() / "undorts-cache";
     auto consist = trainplugin::LegacyConsist::create(vfs, cache, legacy, root / "RTS", &error);
     if (consist && consist->without_brakes_dll()) std::printf("Brakes.dll not loaded on %zu cars\n", consist->without_brakes_dll());
     if (!consist) {
@@ -504,7 +504,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
 
     simulation::Train train(setups);
     train.set_rails(rails);
-    if (show_body) train.set_body_motion(simulation::BodyMotionModel::openrts); // the game's by default
+    if (show_body) train.set_body_motion(simulation::BodyMotionModel::undorts); // the game's by default
     auto network = simulation::straight_test_track(30000.0);
     if (!network || !train.place(*network, 1, 15000.0, true, &error)) {
         std::fprintf(stderr, "cannot place the train: %s\n", error.c_str());
@@ -523,19 +523,19 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
     if (klub_own && air == trainplugin::DllAir::rts) air = trainplugin::DllAir::own_valve; // it needs the realistic air
     consist->set_air(air);
     consist->set_own_klub(klub_own);
-    if (klub_own) std::printf("openRTS's КЛУБ in place of Brakes.dll's\n");
+    if (klub_own) std::printf("UndoRTS's КЛУБ in place of Brakes.dll's\n");
     if (air != trainplugin::DllAir::rts) {
         train.set_brake_model(simulation::BrakeModel::realistic);
-        std::printf("realistic air, %s\n", air == trainplugin::DllAir::own_valve ? "openRTS's valve over Brakes.dll" : "the DLL's valve");
+        std::printf("realistic air, %s\n", air == trainplugin::DllAir::own_valve ? "UndoRTS's valve over Brakes.dll" : "the DLL's valve");
     }
     if (own_brakes) {
-        std::printf("openRTS's cab brake devices, %s numbers\n", book_numbers ? "the books'" : "Brakes.dll's");
+        std::printf("UndoRTS's cab brake devices, %s numbers\n", book_numbers ? "the books'" : "Brakes.dll's");
         for (std::size_t i = 0; i < legacy.size(); ++i) {
             const auto* definition = train.cars()[i].definition;
             if (!definition || !definition->engine) continue;
             const auto parameters = trainplugin::brakes_parameters(*definition->engine);
             if (!parameters.present) continue;
-            if (parameters.understood()) std::printf("  car %zu: openRTS's\n", i);
+            if (parameters.understood()) std::printf("  car %zu: UndoRTS's\n", i);
             else std::printf("  car %zu keeps Brakes.dll: %s\n", i, parameters.unknown.c_str());
         }
     }
@@ -604,13 +604,13 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
     // press: the keys still to go, and the one down this step.
     std::deque<std::uint32_t> presses;
     std::optional<std::uint32_t> pressed;
-    // --klub shadow (docs/brakes-dll-replacement.md, step 3.3): openRTS's
+    // --klub shadow (docs/brakes-dll-replacement.md, step 3.3): UndoRTS's
     // КЛУБ (simulation/klub.hpp) on the same inputs as Brakes.dll's, set
     // against its variables every step.
     trainplugin::KlubParameters klub;
     trainplugin::RecorderParameters recorder;
     if (klub_shadow) {
-        // Set against Brakes.dll's own rules: openRTS's КЖ kept before a
+        // Set against Brakes.dll's own rules: UndoRTS's КЖ kept before a
         // signal opened without codes is not Brakes.dll's.
         simulation::klub_kzh_until_passed() = false;
         simulation::klub_real_rules() = false;
@@ -622,9 +622,9 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         world.record_aux_vars = true;
         if (const auto* d = train.cars()[player].definition; d && d->engine) recorder = trainplugin::recorder_parameters(*d->engine);
         if (recorder.own)
-            std::printf("openRTS's speed recorder beside Brakes.dll's: SL_SETUP %u, %zu cabs\n", recorder.settings.setup,
+            std::printf("UndoRTS's speed recorder beside Brakes.dll's: SL_SETUP %u, %zu cabs\n", recorder.settings.setup,
                         recorder.settings.cabs.size());
-        std::printf("openRTS's КЛУБ beside Brakes.dll's: PB_SETUP %u, ALSN_DELAY %.1f, KLUB_GRSPD %.0f, %zu cabs, %zu keys\n",
+        std::printf("UndoRTS's КЛУБ beside Brakes.dll's: PB_SETUP %u, ALSN_DELAY %.1f, KLUB_GRSPD %.0f, %zu cabs, %zu keys\n",
                     klub.settings.setup, klub.settings.alsn_delay, klub.settings.green_speed, klub.cabs.size(), klub.cabs[0].keys.size());
     }
     simulation::KlubState klub_state;
@@ -668,7 +668,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
                 if (saut[k] >= 0 && saut[k] == i) saut_keys.push_back(static_cast<simulation::SautKey>(k));
         }
     };
-    // One step of openRTS's КЛУБ after the host's, on what Brakes.dll had.
+    // One step of UndoRTS's КЛУБ after the host's, on what Brakes.dll had.
     const auto shadow_step = [&](const double now) {
         const auto* out = consist->output(player);
         const int lib = consist->aux_library(player, "BRAKES");
@@ -754,7 +754,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         in.saut_permitted = at(256);
         in.wheelslip = out->engine.wheelslip != 0;
         const auto& car = train.cars()[player];
-        // openRTS's САУТ (PB_SETUP 1) beside Brakes.dll's, on what it read:
+        // UndoRTS's САУТ (PB_SETUP 1) beside Brakes.dll's, on what it read:
         // as the step before left them.
         std::vector<simulation::SautInputs::Cab> saut_cabs;
         // Its "announced" (0x20000): Brakes.dll's vigilance lets it go on the
@@ -799,7 +799,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         klub_keys.clear();
         saut_keys.clear();
         saut_last_var4 = bits(4);
-        // openRTS's speed recorder (simulation/recorder.hpp) on what
+        // UndoRTS's speed recorder (simulation/recorder.hpp) on what
         // Brakes.dll's read: the aspect after the ALSN delay, the step
         // before's values and this one's ALSN.
         if (recorder.own) {
@@ -859,7 +859,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         klub_switches = out->switches;
         ++shadow_steps;
         // Set against Brakes.dll's (docs/reverse/brakes-dll.md §11's offsets).
-        // While command 799 waits for its speed openRTS's КЛУБ is not on
+        // While command 799 waits for its speed UndoRTS's КЛУБ is not on
         // white yet and Brakes.dll's is (KlubState::white_799_entry), and
         // once it is entered until its screen redraws (the lamps, the beep
         // of the new aspect): only the entry is set against it then. So
@@ -885,7 +885,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
             }
             if (shadow_printed < 12) {
                 ++shadow_printed;
-                std::printf("%6.2f КЛУБ %s: Brakes.dll %g, openRTS %g\n", now, name, golden, ours);
+                std::printf("%6.2f КЛУБ %s: Brakes.dll %g, UndoRTS %g\n", now, name, golden, ours);
             }
         };
         // The speed recorder against Brakes.dll's.
@@ -1016,12 +1016,12 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
                         if (o.text_set && k < screen.texts.size() && (!def || (def->char_width[1] > 0.0f && def->max_length > 0))) {
                             auto ours = o.text;
                             if (def && ours.size() > def->max_length) ours.resize(def->max_length);
-                            // The acceleration's sign is openRTS's (2026-11-26; Brakes.dll
+                            // The acceleration's sign is UndoRTS's (2026-11-26; Brakes.dll
                             // showed it without): not a difference.
                             if (std::string_view(what) == "bil" && k == 18 && !ours.empty() && ours[0] == u'-') ours.erase(0, 1);
                             if (ours != screen.texts[k] && !own_entry) {
                                 if (shadow_printed < 30) {
-                                    std::printf("%6.2f КЛУБ %s: Brakes.dll '%s', openRTS '%s'\n", now, name("text").c_str(),
+                                    std::printf("%6.2f КЛУБ %s: Brakes.dll '%s', UndoRTS '%s'\n", now, name("text").c_str(),
                                                 trainplugin::utf16_to_utf8(screen.texts[k]).c_str(), trainplugin::utf16_to_utf8(ours).c_str());
                                 }
                                 differ(name("text").c_str(), 0.0, 1.0, 0.0);
@@ -1108,7 +1108,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         }
         const auto golden_sounds = golden_of(klub_code);
         auto klub_sounds = ours_of(klub_code);
-        // openRTS's ЭПК whistles as its unpowered КЛУБ takes the timer to
+        // UndoRTS's ЭПК whistles as its unpowered КЛУБ takes the timer to
         // 5 s, Brakes.dll's is silent (testers 2026-12-10: the whistle with
         // the КЛУБ-У / БЛОК off): not a difference.
         if (!in.powered && std::find(golden_sounds.begin(), golden_sounds.end(), std::uint16_t{56}) == golden_sounds.end())
@@ -1394,9 +1394,9 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
                 // and back to 0 the step after (the КЛУБ's keys: Switched on 1)
                 for (const auto& a : c.args) presses.push_back(static_cast<std::uint32_t>(std::atoi(a.c_str())));
             } else if (c.verb == "klub" && !c.args.empty()) {
-                // klub openrts | brakes: switch the КЛУБ on the way, as the
+                // klub undorts | brakes: switch the КЛУБ on the way, as the
                 // Train window's setting does (needs the realistic air)
-                consist->set_own_klub(c.args[0] == "openrts");
+                consist->set_own_klub(c.args[0] == "undorts");
             } else if (c.verb == "speed" && !c.args.empty()) {
                 // speed <m/s> | off: the train held at that speed whatever
                 // its force (a DLL's screens and devices on the move).
@@ -1608,7 +1608,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
                     return text.empty() ? std::string("-") : text;
                 };
                 const auto l = static_cast<std::size_t>(lib);
-                // openRTS's cab brake devices in place of Brakes.dll's: their
+                // UndoRTS's cab brake devices in place of Brakes.dll's: their
                 // УР, independent brake, ЭПТ, gauges and lamps.
                 float ur = e.equalising, independent = e.independent_brake, ep = e.ep_value;
                 unsigned systems = e.systems;
@@ -1905,7 +1905,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
     if (klub_shadow) {
         std::printf("КЛУБ shadow: %zu steps\n", shadow_steps);
         for (const auto& [name, d] : shadow_diffs)
-            std::printf("  %-10s %6zu steps differ, first at %.2f s: Brakes.dll %g, openRTS %g\n", name.c_str(), d.steps, d.first,
+            std::printf("  %-10s %6zu steps differ, first at %.2f s: Brakes.dll %g, UndoRTS %g\n", name.c_str(), d.steps, d.first,
                         d.golden, d.ours);
         if (shadow_diffs.empty()) std::printf("  all the same\n");
         else ++failures;
@@ -1914,4 +1914,4 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
     return failures ? 1 : 0;
 }
 
-} // namespace openrts
+} // namespace undorts

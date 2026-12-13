@@ -1,9 +1,9 @@
-#include <openrts/simulation/cab_brakes.hpp>
+#include <undorts/simulation/cab_brakes.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 CabBrakeNumbers CabBrakeNumbers::brakes_dll() {
     // MaDaDev's Brakes.dll's (docs/reverse/brakes-dll.md §10).
@@ -42,7 +42,7 @@ CabBrakeNumbers CabBrakeNumbers::brakes_dll() {
     n.cylinder_needle_near = 0.2f;
     n.cylinder_needle_far = 1.0f;
     n.cylinder_needle_band = 0.5f;
-    // 0.5 + 0.8 k / 100 with k = RTSGetInteger(2), 0 under openRTS's host.
+    // 0.5 + 0.8 k / 100 with k = RTSGetInteger(2), 0 under UndoRTS's host.
     n.pipe_needle_fall = 0.5f;
     n.pipe_needle_per_wagon = 0.008f;
     n.pipe_needle_fall_running = 0.2f;
@@ -60,7 +60,7 @@ CabBrakeNumbers CabBrakeNumbers::brakes_dll() {
     return n;
 }
 
-CabBrakeNumbers CabBrakeNumbers::openrts() {
+CabBrakeNumbers CabBrakeNumbers::undorts() {
     // The real devices' (docs/brakes-dll-replacement.md, "The numbers"):
     // Brakes.dll's where they fall within what the books give, else the
     // books'. Крылов В. И., Крылов В. В., «Автоматические тормоза
@@ -113,7 +113,7 @@ CabBrakeNumbers CabBrakeNumbers::openrts() {
     // 40-45 s, a straight line; Brakes.dll's 0.4 took 12.5).
     n.emergency_ur = 0.12f;
     // The gauges show the pressures as they are, as the cab gauges under
-    // openRTS's air do (testers, 2026-11-17: Brakes.dll's needles lagged
+    // UndoRTS's air do (testers, 2026-11-17: Brakes.dll's needles lagged
     // behind the air).
     n.cylinder_needle_near = n.cylinder_needle_far = n.cylinder_needle_band = 0.0f;
     n.pipe_needle_fall = 0.0f;
@@ -543,7 +543,7 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
     const bool vi_ur = at(ValvePosition::emergency) && !c.by_controller && ur > 0.0f && ur < ur_before;
     sound(0x80, vi_ur || ((out.emergency || out.epk) && air.pipe > 0.1f), 130, c.sounds_130);
     // The ЭПТ: its release with air in it, its apply under 4.3 atm. In an
-    // emergency openRTS's ЭПТ does nothing (Brakes.dll's applies in VI once
+    // emergency UndoRTS's ЭПТ does nothing (Brakes.dll's applies in VI once
     // the pipe is under 0.1: its 134 then). This car's own (BR_MODE 1: its
     // train DLL's requests too; each car's Brakes.dll sounds its own).
     {
@@ -556,4 +556,4 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
     return out;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

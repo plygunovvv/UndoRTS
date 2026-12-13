@@ -1,17 +1,17 @@
 #include <mutex>
-#include <openrts/assets/texture.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/renderer_capabilities.hpp>
-#include <openrts/renderer/model_renderer.hpp>
-#include <openrts/renderer/bc7.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/renderer_capabilities.hpp>
+#include <undorts/renderer/model_renderer.hpp>
+#include <undorts/renderer/bc7.hpp>
 #include <chrono>
 
-#include <openrts/core/profile.hpp>
+#include <undorts/core/profile.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/pbr.hpp>
-#include <openrts/ui/text.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/pbr.hpp>
+#include <undorts/ui/text.hpp>
 #include <algorithm>
 #include <atomic>
 #include <array>
@@ -41,18 +41,18 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/shape_animation.hpp>
-#include <openrts/renderer/gpu_retire_queue.hpp>
-#include <openrts/renderer/model_assets.hpp>
-#include <openrts/renderer/rts_material.hpp>
-#include <openrts/renderer/webgpu_texture.hpp>
-#include <openrts/renderer/opacity_micromap.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/shape_animation.hpp>
+#include <undorts/renderer/gpu_retire_queue.hpp>
+#include <undorts/renderer/model_assets.hpp>
+#include <undorts/renderer/rts_material.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
+#include <undorts/renderer/opacity_micromap.hpp>
 
-#include <openrts/renderer/frustum.hpp>
-#include <openrts/renderer/scene_effects.hpp>
-#include <openrts/renderer/ray_scene.hpp>
-#include <openrts/renderer/task_pool.hpp>
+#include <undorts/renderer/frustum.hpp>
+#include <undorts/renderer/scene_effects.hpp>
+#include <undorts/renderer/ray_scene.hpp>
+#include <undorts/renderer/task_pool.hpp>
 
 #include <glm/gtc/matrix_inverse.hpp>
 
@@ -60,7 +60,7 @@
 #include <webgpu/wgpu.h>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 // Matches the RTS vertex attributes position, normal, uv, colour1, colour2.
@@ -92,7 +92,7 @@ struct MaterialUniform {
     // What the surface is for the light (SurfaceMaterial, renderer/pbr.hpp):
     // roughness, metallic, a dielectric's F0, its specular factor.
     float surface[4];
-    // openRTS's material (PBR stage 4, formats/material.hpp): the base
+    // UndoRTS's material (PBR stage 4, formats/material.hpp): the base
     // colour's factor (linear), the emission (rgb: factor times strength,
     // linear; w 1: an emissive map), the maps (x the occlusion map's
     // strength, y the normal map's, z 1: an ORM map, w 1: a normal map with
@@ -349,7 +349,7 @@ void fill_fog_ring(Uniform& uniform, const FogRing& ring, const glm::vec3& eye) 
 
 [[nodiscard]] WGPUBindGroupLayout create_material_layout(const WGPUDevice device) {
     std::array<WGPUBindGroupLayoutEntry, 8> entries{};
-    // openRTS's material maps (ORM, normal, emissive, height, snow).
+    // UndoRTS's material maps (ORM, normal, emissive, height, snow).
     for (std::uint32_t i = 3; i < 8; ++i) {
         entries[i].binding = i;
         entries[i].visibility = WGPUShaderStage_Fragment;
@@ -545,7 +545,7 @@ constexpr std::size_t shading_path_count = 2;
 // OpenGL's defaults (counter-clockwise front, back faces culled) and turns it
 // off only for its shadow map (0x47BEB0) and shader effects (0x4BEDA0,
 // 0x4BF3F8, 0x4BF878), never for shapes; glFrontFace is never called.
-// In openRTS the faces RTS shows come out clockwise on screen (seen in the
+// In UndoRTS the faces RTS shows come out clockwise on screen (seen in the
 // viewer: with a counter-clockwise front the visible faces were culled), so
 // the front is clockwise here. Why the winding differs from RTS's (RTS
 // reordering indices on load, or wgpu's convention against OpenGL's) is not
@@ -738,7 +738,7 @@ struct BoundsAccumulator {
 enum class TextureAvailability {
     uploaded,
     missing,     // file not found: RTS draws with an unbound (black) texture
-    unsupported, // openRTS could not decode it: the primitive is not drawn
+    unsupported, // UndoRTS could not decode it: the primitive is not drawn
 };
 
 // Group ids by a key of two pointers and a small tag, for batching: open
@@ -823,7 +823,7 @@ std::atomic<std::uint64_t> live_train_geometry_bytes{0};
 // The models' meshes kept for picking (RenderModel::ray_hit), in memory.
 std::atomic<std::uint64_t> live_pick_bytes{0};
 
-// openRTS (2026-11-20): the models' vertices, indices and materials in
+// UndoRTS (2026-11-20): the models' vertices, indices and materials in
 // shared pages, so draws of different models with the same textures share
 // their buffers and their binding, and one multi-draw call takes them all.
 // Each model had its own (a binding per model and texture): a station's
@@ -871,7 +871,7 @@ private:
 // A shared vertex and index buffer: models' ranges in it.
 // The usage a BLAS's vertices and indices need (ray_scene.hpp), with ray queries.
 WGPUBufferUsage ray_input() {
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     if (ray_queries()) return WGPUBufferUsage_BlasInput;
 #endif
     return WGPUBufferUsage_None;
@@ -920,7 +920,7 @@ using BindingKey = std::tuple<const MaterialPage*, WGPUTextureView, WGPUTextureV
 struct ModelPools {
     static constexpr std::uint64_t material_slots = 1u << 16; // a page's (16.8 MB of 256-byte MaterialUniforms)
     WGPUDevice device = nullptr;
-    // Off (OPENRTS_SHARED_MODEL_BUFFERS=0): every model its own buffers, as
+    // Off (UNDORTS_SHARED_MODEL_BUFFERS=0): every model its own buffers, as
     // before 2026-11-20 (a check, or a driver that does not take them).
     bool enabled = true;
     std::mutex mutex;
@@ -1104,7 +1104,7 @@ struct RenderModel::Impl {
         glm::vec3 center{};
         std::uint32_t image = UINT32_MAX; // the shape image it samples
         std::uint32_t slot{};             // its MaterialUniform slot (draws[] in the shaders)
-        // openRTS's material (PBR stage 4): with one, its surface, factors and
+        // UndoRTS's material (PBR stage 4): with one, its surface, factors and
         // maps (stand-ins without); without one, RTS's by the light material.
         bool has_material = false;
         SurfaceMaterial surface;
@@ -1221,7 +1221,7 @@ struct RenderModel::Impl {
     Impl(const Impl&) = delete;
     Impl& operator=(const Impl&) = delete;
 
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     // Each draw's BLAS (ray_scene.hpp), made the first frame it is seen;
     // state 0 not tried, 1 made, 2 none (blended, cut out, no geometry).
     std::vector<WGPUBlas> blas;
@@ -1250,7 +1250,7 @@ struct RenderModel::Impl {
 #endif
 
     ~Impl() {
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         for (const auto b : blas) {
             if (b) wgpuBlasRelease(b);
         }
@@ -1958,7 +1958,7 @@ std::shared_ptr<const GpuTexture> ModelRenderer::Impl::upload_at(const core::Vir
         if (result.out_of_memory) short_of_memory = true;
         return short_of_memory;
     };
-    // An openRTS ACE of blocks (DXT3, DXT5, BC4, BC5, BC7: formats/ace_file.hpp):
+    // An UndoRTS ACE of blocks (DXT3, DXT5, BC4, BC5, BC7: formats/ace_file.hpp):
     // its levels as they are.
     if (!image.blocks.empty() && bc_textures) {
         const auto format = image.block_format;
@@ -1979,7 +1979,7 @@ std::shared_ptr<const GpuTexture> ModelRenderer::Impl::upload_at(const core::Vir
         }
     }
     // A train's DXT1 without its blocks' squares, kept in BC7 (renderer/bc7.hpp;
-    // the Graphics panel's choice, openRTS's own).
+    // the Graphics panel's choice, UndoRTS's own).
     const auto path_key = path.key();
     if (!texture->texture.ok() && !short_of_memory && !image.bc1.empty() && bc_textures && smooth_train_textures()
         && path_key.rfind("trains/trainset/", 0) == 0) {
@@ -2009,7 +2009,7 @@ std::shared_ptr<const GpuTexture> ModelRenderer::Impl::upload_at(const core::Vir
     // An uncompressed one (a raw ACE, a material's map) in BC7, a normal map
     // in BC5 (its x and y: the shader makes z), a height map in BC4: a
     // quarter (BC4 an eighth) of RGBA8's memory (renderer/bc7.hpp; the
-    // Graphics panel's choice, openRTS's own).
+    // Graphics panel's choice, UndoRTS's own).
     const auto compression = texture_compression();
     if (!texture->texture.ok() && !short_of_memory && image.bc1.empty() && image.blocks.empty() && bc_textures
         && compression != TextureCompression::off
@@ -2114,7 +2114,7 @@ std::shared_ptr<const GpuTexture> ModelRenderer::Impl::material_texture(const Ma
             if (auto texture = it->second.lock()) return texture;
         }
     }
-    static const auto label = core::VirtualPath::parse("OPENRTS/MATERIALS/map").value_or(core::VirtualPath{});
+    static const auto label = core::VirtualPath::parse("UNDORTS/MATERIALS/map").value_or(core::VirtualPath{});
     auto made = upload(label, *map.image->image,
                        map.kind == MaterialMapKind::normal   ? MapUse::normal
                        : map.kind == MaterialMapKind::height ? MapUse::height
@@ -2204,7 +2204,7 @@ void mark_labels(const assets::Model& model, std::vector<Draw>& draws, const std
 void ModelRenderer::Impl::create_draws(RenderModel::Impl& gpu, const StreamedModelAsset& asset) {
     const auto& model = asset.model;
     gpu.model_flags = rts::model_flags(model);
-    // openRTS's materials (PBR stage 4): their maps' textures.
+    // UndoRTS's materials (PBR stage 4): their maps' textures.
     std::vector<std::shared_ptr<const GpuTexture>> maps(asset.material_maps.size());
     for (std::size_t i = 0; i < maps.size(); ++i) {
         maps[i] = material_texture(asset.material_maps[i]);
@@ -2272,7 +2272,7 @@ void ModelRenderer::Impl::create_draws(RenderModel::Impl& gpu, const StreamedMod
         if (!view) continue;
         if (const auto* drawn = state.drawn_texture()) draw.image = drawn->image;
         // Its cut-off and how it casts the ray shadows (formats::shadow_caster):
-        // RTS's, or openRTS's material's.
+        // RTS's, or UndoRTS's material's.
         const auto fixed = rts::apply_material(draw.material);
         const bool blend_shader =
             draw.material.shader == rts::NamedShader::blend_a_tex || draw.material.shader == rts::NamedShader::blend_a_tex_diff;
@@ -2362,8 +2362,8 @@ void ModelRenderer::Impl::create_draws(RenderModel::Impl& gpu, const StreamedMod
                 // model/interface.wgsl mip_alpha); elsewhere thin opaque
                 // parts (foliage, rails' heads) keep the far raise. An image
                 // not from an ACE has its levels built here, once a model.
-                // OPENRTS_TEST_NO_MIP_CUT (automated checks): none, as before.
-                static const bool no_mip_cut = std::getenv("OPENRTS_TEST_NO_MIP_CUT") != nullptr;
+                // UNDORTS_TEST_NO_MIP_CUT (automated checks): none, as before.
+                static const bool no_mip_cut = std::getenv("UNDORTS_TEST_NO_MIP_CUT") != nullptr;
                 if (train_shape && draw.kept_inside >= 0.5f && draw.kept_inside < 1.0f && !no_mip_cut) {
                     const std::vector<std::vector<std::uint8_t>>* levels = &image.mips;
                     if (levels->empty()) {
@@ -2374,7 +2374,7 @@ void ModelRenderer::Impl::create_draws(RenderModel::Impl& gpu, const StreamedMod
                     draw.mip_cut = formats::mip_cut_factors(cut_uvs, image.width, image.height, image.pixels, *levels, draw.ray_cutoff);
                 }
             }
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
             // A cut-out (not all opaque): the rays read its alpha.
             if (draw.ray_kind == formats::ShadowCaster::Kind::mask && draw.opaque_all_over) draw.ray_kind = formats::ShadowCaster::Kind::solid;
             const bool transmits = draw.ray_kind == formats::ShadowCaster::Kind::transmission;
@@ -2385,7 +2385,7 @@ void ModelRenderer::Impl::create_draws(RenderModel::Impl& gpu, const StreamedMod
                 if (const auto layer = transmits ? rays.alpha_layer(device, key, image.width, image.height, image.pixels.data())
                                                  : rays.mask_layer(device, key, draw.ray_cutoff, image.width, image.height, image.pixels.data())) {
                     draw.ray_mask = *layer;
-                    if (std::getenv("OPENRTS_RAY_CUTOUT_LOG")) {
+                    if (std::getenv("UNDORTS_RAY_CUTOUT_LOG")) {
                         std::size_t over03 = 0, over09 = 0, some = 0, partial = 0;
                         for (std::size_t p = 3; p < image.pixels.size(); p += 4) {
                             const auto a = image.pixels[p];
@@ -2433,7 +2433,7 @@ void ModelRenderer::Impl::create_draws(RenderModel::Impl& gpu, const StreamedMod
             draw.snow_view = map_view(m.snow);
             if (const auto base = map_view(m.base_color)) view = base;
         }
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         // The surface a ray meets (effects/ray_hit): its triangles' normals
         // (the mesh's own space; the level BLAS's turned by its rest pose in
         // build_ray_scene), and the drawn texture's mean in linear light (the
@@ -2487,7 +2487,7 @@ void ModelRenderer::Impl::create_draws(RenderModel::Impl& gpu, const StreamedMod
             draw.height.w = (u_inside ? 1.0f : 0.0f) + (v_inside ? 2.0f : 0.0f);
         }
         if (range.level == 0) pick.add(model, range, draw.world);
-        // Its texture's pixels as drawn (an openRTS material's base colour
+        // Its texture's pixels as drawn (an UndoRTS material's base colour
         // map instead of the shape's image): where it shows through (mark_labels).
         const formats::AceRgbaImage* drawn_image = nullptr;
         if (draw.image < asset.textures.size() && asset.textures[draw.image].image && asset.textures[draw.image].image->width > 0)
@@ -2561,10 +2561,10 @@ ModelRenderer::ModelRenderer(const WGPUDevice device, const WGPUTextureFormat ta
 #ifdef _WIN32
         char* value = nullptr;
         std::size_t length = 0;
-        if (_dupenv_s(&value, &length, "OPENRTS_SHARED_MODEL_BUFFERS") == 0 && value && value[0] == '0') impl_->pools->enabled = false;
+        if (_dupenv_s(&value, &length, "UNDORTS_SHARED_MODEL_BUFFERS") == 0 && value && value[0] == '0') impl_->pools->enabled = false;
         std::free(value);
 #else
-        if (const char* value = std::getenv("OPENRTS_SHARED_MODEL_BUFFERS"); value && value[0] == '0') impl_->pools->enabled = false;
+        if (const char* value = std::getenv("UNDORTS_SHARED_MODEL_BUFFERS"); value && value[0] == '0') impl_->pools->enabled = false;
 #endif
     }
     impl_->multi_draw_supported = wgpuDeviceHasFeature(device, WGPUFeatureName_IndirectFirstInstance);
@@ -2743,7 +2743,7 @@ RenderModel ModelRenderer::create_model(StreamedModelAsset&& asset) {
                 p.matrix = model.nodes[static_cast<std::size_t>(state.node)].name;
         }
         p.shape_light_material = i < asset.original_light.size() ? asset.original_light[i] : p.light_material;
-        // openRTS's material (PBR stage 4) and where its fields came from.
+        // UndoRTS's material (PBR stage 4) and where its fields came from.
         p.name = state.name;
         if (i < asset.materials.size()) {
             p.material = asset.materials[i].material;
@@ -3281,7 +3281,7 @@ void ModelRenderer::set_portal(const std::int32_t code) {
 // consecutive identical ones are merged, so their result is unchanged.
 void ModelRenderer::prepare() {
     if (!impl_ || impl_->prepared) return;
-    OPENRTS_ZONE("models: prepare");
+    UNDORTS_ZONE("models: prepare");
     impl_->prepared = true;
     impl_->uploaded = false;
     impl_->batches.clear();
@@ -3299,7 +3299,7 @@ void ModelRenderer::prepare() {
     const bool build_depth_batches =
         (impl_->shading == ShadingPath::experimental && impl_->depth_passes) || impl_->pick_wanted || impl_->cover_wanted;
     const auto build_depth = [this] {
-        OPENRTS_ZONE("models: depth draws");
+        UNDORTS_ZONE("models: depth draws");
         auto& scratch = impl_->depth_scratch;
         auto& batches = impl_->depth_batches;
         scratch.instance.clear();
@@ -3389,7 +3389,7 @@ void ModelRenderer::prepare() {
             // glass (BlendATexDiff, z_buf_mode 1) writes depth: what the shape
             // has after it behind a window (the ЧМЭ3эко's walkway and hood)
             // shows there only by RTS's alpha-to-coverage ("4x MSAA +Alpha":
-            // the glass's alpha of about 0.3 writes few samples). openRTS
+            // the glass's alpha of about 0.3 writes few samples). UndoRTS
             // draws its opaque and alpha-tested primitives first, then the
             // blended ones, each in the shape's order: what lies behind the
             // glass is there without MSAA too (TAA, DLSS), the glass over it
@@ -3732,9 +3732,9 @@ bool ModelRenderer::in_rays(const RenderModel::Impl& model, const std::size_t in
 }
 
 void ModelRenderer::build_ray_scene() {
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     if (!impl_ || !ray_queries() || !impl_->device) return;
-    OPENRTS_ZONE("models: ray scene");
+    UNDORTS_ZONE("models: ray scene");
     auto& scene = detail::RayScene::get();
     // Each build entry's geometries, kept until the build.
     std::vector<std::vector<WGPUBlasTriangleGeometry>> pending;
@@ -4070,7 +4070,7 @@ void ModelRenderer::render(const WGPURenderPassEncoder pass, const std::function
     } at_exit{call_last};
     if (!ready()) return;
     prepare();
-    OPENRTS_ZONE("models: main pass");
+    UNDORTS_ZONE("models: main pass");
     if (!impl_->uploaded || impl_->batches.empty()) return;
 
     const bool experimental = impl_->shading == ShadingPath::experimental;
@@ -4163,7 +4163,7 @@ void ModelRenderer::render_depth(const WGPURenderPassEncoder pass, const std::ui
                                  const DepthPassKind kind, const std::uint32_t skip_owner, const DepthCasters casters) {
     if (!ready() || slot >= Impl::depth_slots) return;
     prepare();
-    OPENRTS_ZONE("models: depth pass");
+    UNDORTS_ZONE("models: depth pass");
     if (!impl_->uploaded || impl_->depth_batches.empty() || !impl_->depth_binding) return;
     auto& impl = *impl_;
     const bool pick = kind == DepthPassKind::pick;
@@ -4381,5 +4381,5 @@ void ModelRenderer::draw(const WGPURenderPassEncoder pass, RenderModel& model, c
     render(pass);
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

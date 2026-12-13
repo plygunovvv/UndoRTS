@@ -1,6 +1,6 @@
 #pragma once
 
-// Characters a screen's font lacks (openRTS; RTS leaves their places blank,
+// Characters a screen's font lacks (UndoRTS; RTS leaves their places blank,
 // docs/reverse/cab-screens.md, "Characters a font lacks"). Signal names are
 // written with Latin I and V (ЧII, НМIV), and the КЛУБ fonts most cabs share
 // list neither, or list the Ukrainian І with nothing drawn in its cell. Such
@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A font image's coverage, row by row from the top: its alpha, or for an
 // image without transparency its brightness.
@@ -53,4 +53,4 @@ struct GlyphPiece {
 // Empty: nothing to draw.
 [[nodiscard]] std::vector<GlyphPiece> glyph_pieces(char32_t c, const GlyphGrid& grid, const GlyphImage* image);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

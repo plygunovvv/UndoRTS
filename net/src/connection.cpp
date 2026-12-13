@@ -1,10 +1,10 @@
-#include <openrts/net/connection.hpp>
+#include <undorts/net/connection.hpp>
 
 #include <chrono>
 #include <cstring>
 
-#include <openrts/net/datagram.hpp>
-#include <openrts/net/packages.hpp>
+#include <undorts/net/datagram.hpp>
+#include <undorts/net/packages.hpp>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -25,7 +25,7 @@
 #include <unistd.h>
 #endif
 
-namespace openrts::net {
+namespace undorts::net {
 
 namespace {
 
@@ -191,7 +191,7 @@ LoginResult RtsConnection::connect(const std::string& address, const std::u16str
     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&on), sizeof on);
 
     // The login: 0x4600 (a console 0x4500), length 12 + 2n, version 101, n,
-    // the nick and a zero; a console then its password (openRTS's server).
+    // the nick and a zero; a console then its password (UndoRTS's server).
     WireWriter login;
     login.begin(id(console ? Package::console_login : Package::login));
     login.u16(101);
@@ -463,4 +463,4 @@ void RtsConnection::close() {
     connected_ = false;
 }
 
-} // namespace openrts::net
+} // namespace undorts::net

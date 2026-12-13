@@ -1,14 +1,14 @@
-#include <openrts/editor/world.hpp>
+#include <undorts/editor/world.hpp>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/world_scene.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/formats/shape_override.hpp>
-#include <openrts/project/build.hpp>
-#include <openrts/scene/components.hpp>
-#include <openrts/scene/scene_file.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/world_scene.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/formats/shape_override.hpp>
+#include <undorts/project/build.hpp>
+#include <undorts/scene/components.hpp>
+#include <undorts/scene/scene_file.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -16,7 +16,7 @@
 #include <iterator>
 #include <system_error>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 namespace fs = std::filesystem;
 namespace json5 = core::json5;
@@ -119,7 +119,7 @@ struct World::Impl {
         }
         return it->second.source ? &it->second : nullptr;
     }
-    // A model of the project's own route: its lamps go to its .openrts.
+    // A model of the project's own route: its lamps go to its .undorts.
     [[nodiscard]] bool editable(const ModelLamps& entry) const {
         return project && entry.source && core::fold_case(entry.source->shape).starts_with(core::fold_case("ROUTES/" + project->id + "/"));
     }
@@ -1221,11 +1221,11 @@ bool World::save(std::string& error) {
         loaded.dirty = false;
         impl.listed.insert(key);
     }
-    // The models' lamps changed: into their .openrts in Content (what else
+    // The models' lamps changed: into their .undorts in Content (what else
     // it holds kept), the build taking it to the route.
     for (auto& [key, entry] : impl.lamps) {
         if (!entry.source || entry.lights == entry.saved || !impl.editable(entry) || !impl.project) continue;
-        const auto relative = entry.source->shape.substr(("ROUTES/" + impl.project->id + "/").size()) + ".openrts";
+        const auto relative = entry.source->shape.substr(("ROUTES/" + impl.project->id + "/").size()) + ".undorts";
         const auto file = impl.project->content() / fs::path(std::u8string(relative.begin(), relative.end()));
         formats::ShapeOverride over;
         if (std::ifstream input(file, std::ios::binary); input)
@@ -1244,4 +1244,4 @@ bool World::save(std::string& error) {
     return ok;
 }
 
-} // namespace openrts::editor
+} // namespace undorts::editor

@@ -1,7 +1,7 @@
 #include "assets_window.hpp"
 #include "project_work.hpp"
 
-#include <openrts/ui/text.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <imgui.h>
 
@@ -22,7 +22,7 @@
 #include <shellapi.h>
 #endif
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 using ui::tr;
 using ui::trf;
@@ -85,7 +85,7 @@ std::string utf8(const std::filesystem::path& path) {
     return std::string(text.begin(), text.end());
 }
 
-// A model dragged into the Edit picture (the live world's "OPENRTS_ASSET",
+// A model dragged into the Edit picture (the live world's "UNDORTS_ASSET",
 // docs/editor.md 3.1): a shape of a SHAPES folder by its bare name (the route's
 // SHAPES, then GLOBAL's, as the world files name them), another by its path.
 void model_drag_source(std::string path) {
@@ -95,7 +95,7 @@ void model_drag_source(std::string path) {
     if (!ImGui::BeginDragDropSource()) return;
     std::string payload = path;
     if (const auto at = low.rfind("shapes/"); at != std::string::npos && low.ends_with(".s")) payload = path.substr(at + 7);
-    ImGui::SetDragDropPayload("OPENRTS_ASSET", payload.data(), payload.size());
+    ImGui::SetDragDropPayload("UNDORTS_ASSET", payload.data(), payload.size());
     ImGui::TextUnformatted(trf("Place in the world: %s", payload.c_str()).c_str());
     ImGui::EndDragDropSource();
 }
@@ -532,4 +532,4 @@ void draw_assets_window(const char* title, bool* open, AssetsBrowser& browser, c
     ImGui::End();
 }
 
-} // namespace openrts::editor
+} // namespace undorts::editor

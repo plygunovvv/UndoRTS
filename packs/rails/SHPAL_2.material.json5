@@ -1,5 +1,5 @@
 {
-    format: "openrts-material/1",
+    format: "undorts-material/1",
     base_color: "SHPAL_2_baseColor.ace",
 
     orm: "SHPAL_2_orm.ace",

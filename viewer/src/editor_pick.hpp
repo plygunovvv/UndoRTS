@@ -16,11 +16,11 @@
 #include <glm/mat4x4.hpp>
 #include <webgpu/webgpu.h>
 
-#include <openrts/renderer/model_renderer.hpp>
+#include <undorts/renderer/model_renderer.hpp>
 
 #include "viewer_scene.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct PickAnswer {
     bool done = false; // false: not drawn (no route, no draws)
@@ -59,4 +59,4 @@ private:
     std::vector<std::unique_ptr<Job>> flying_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

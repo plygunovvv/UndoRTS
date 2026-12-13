@@ -10,7 +10,7 @@
 // panel's Graphics; --window-mode for one run. Alt+Enter in the game
 // switches between the window and the full screen kind chosen last. The
 // start menu itself stays a window.
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 enum class WindowMode : unsigned char { windowed, borderless, fullscreen };
 inline constexpr int window_mode_count = 3;
@@ -21,4 +21,4 @@ inline constexpr int window_mode_count = 3;
 // Its name for the settings (translated).
 [[nodiscard]] const char* window_mode_name(WindowMode mode);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

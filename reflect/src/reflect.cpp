@@ -1,9 +1,9 @@
-#include <openrts/reflect/reflect.hpp>
+#include <undorts/reflect/reflect.hpp>
 
 #include <cmath>
 #include <string>
 
-namespace openrts::reflect {
+namespace undorts::reflect {
 
 namespace json5 = core::json5;
 
@@ -219,4 +219,4 @@ void from_json5(const TypeInfo& type, void* object, const json5::Value& source, 
     read_into(type, object, source, reading, Path{.up = nullptr, .name = type.name}, true);
 }
 
-} // namespace openrts::reflect
+} // namespace undorts::reflect

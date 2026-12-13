@@ -2,13 +2,13 @@
 // car of it) and a world object's lamps (its shape's), changed live, paused
 // too, the chosen one held on to set it by day, drawn in the world as a
 // gizmo (its place, its axes, its beam). Kept in a mod: a car's in its
-// companion <file>.eng.openrts / .wag.openrts (formats::set_override_lights),
-// a shape's in its override <shape>.openrts (formats::ShapeOverride::lights).
+// companion <file>.eng.undorts / .wag.undorts (formats::set_override_lights),
+// a shape's in its override <shape>.undorts (formats::ShapeOverride::lights).
 // The first step of a car editor.
 
 #include "inspector.hpp"
 
-#include <openrts/editor/undo.hpp>
+#include <undorts/editor/undo.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -23,23 +23,23 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-#include <openrts/renderer/model_assets.hpp>
-#include <openrts/renderer/model_library.hpp>
-#include <openrts/renderer/model_renderer.hpp>
-#include <openrts/renderer/photometric.hpp>
+#include <undorts/renderer/model_assets.hpp>
+#include <undorts/renderer/model_library.hpp>
+#include <undorts/renderer/model_renderer.hpp>
+#include <undorts/renderer/photometric.hpp>
 
 #include "train_view.hpp"
 #include "ui_text.hpp"
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 #include <ImGuizmo.h>
 #include <imgui_internal.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr float gizmo_reach = 25.0f; // a beam drawn so far at most, m
@@ -184,7 +184,7 @@ void lamp_gizmo(const glm::mat4& place, const bool cone, const float tangent_x, 
     }
 }
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 // A combo over `names`; true when changed.
 template <std::size_t N>
 bool pick_one(const char* label, std::uint8_t& value, const char* const (&names)[N]) {
@@ -197,19 +197,19 @@ bool pick_one(const char* label, std::uint8_t& value, const char* const (&names)
 }
 #endif
 
-#ifdef OPENRTS_HAS_IMGUI
-// openRTS's label of a light or lamp (ORTSName): only to tell them apart.
+#ifdef UNDORTS_HAS_IMGUI
+// UndoRTS's label of a light or lamp (ORTSName): only to tell them apart.
 bool name_field(std::string& name) {
     char buffer[96];
     std::snprintf(buffer, sizeof buffer, "%s", name.c_str());
-    if (!ImGui::InputText(tr("Label (openRTS's, to tell them apart)"), buffer, sizeof buffer)) return false;
+    if (!ImGui::InputText(tr("Label (UndoRTS's, to tell them apart)"), buffer, sizeof buffer)) return false;
     name = buffer;
     // Kept between quotes in the files: no quotes in it.
     std::erase(name, '"');
     return true;
 }
 
-// openRTS's photometric light (renderer/photometric.hpp): candela or lumen
+// UndoRTS's photometric light (renderer/photometric.hpp): candela or lumen
 // and kelvin, for the experimental path; 0 each: the RTS colour as it is.
 bool photometric_fields(float& candela, float& lumens, float& kelvin) {
     bool changed = false;
@@ -272,7 +272,7 @@ std::optional<Inspector::HeldLamp> Inspector::held_lamp() const {
 }
 
 void Inspector::draw_lamps(const InspectorWorld& world, const core::VirtualPath& shape) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     lamp_shape_ = shape;
     if (lamp_of_ != lamp_key()) {
         lamp_of_ = lamp_key();
@@ -320,8 +320,8 @@ void Inspector::draw_lamps(const InspectorWorld& world, const core::VirtualPath&
     const bool car = selection_.kind == Selection::Kind::car;
     if (world.trains) world.trains->hold_car_light(selection_.train, selection_.car, std::nullopt);
     if (!ImGui::CollapsingHeader(tr("Lamps"), ImGuiTreeNodeFlags_DefaultOpen)) return;
-    ImGui::TextWrapped("%s", car ? tr("The lights of this car's type (every car of it changes at once). Kept in the mod as the car's <file>.eng.openrts / .wag.openrts.")
-                                 : tr("The lamps of this object's shape (every object of it). Kept in the mod as the shape's <shape>.openrts."));
+    ImGui::TextWrapped("%s", car ? tr("The lights of this car's type (every car of it changes at once). Kept in the mod as the car's <file>.eng.undorts / .wag.undorts.")
+                                 : tr("The lamps of this object's shape (every object of it). Kept in the mod as the shape's <shape>.undorts."));
     if (editor_)
         ImGui::TextWrapped("%s", tr("The chosen lamp's gizmo: the Edit tab's Moving (W) and Turning (E) tools, World or Local beside them. Shift: by 1 cm / 1 degree; Ctrl: turn slower."));
     ui::wrapped_checkbox(tr("Hold the chosen lamp on (to set it by day, paused too)"), &lamp_hold_);
@@ -364,7 +364,7 @@ void Inspector::draw_lamps(const InspectorWorld& world, const core::VirtualPath&
 }
 
 void Inspector::draw_car_lamps(const InspectorWorld& world) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     auto* lights = world.trains ? world.trains->car_lights(selection_.train, selection_.car) : nullptr;
     if (!lights) {
         ImGui::TextDisabled("%s", tr("This car's type is not at hand."));
@@ -515,7 +515,7 @@ void Inspector::draw_car_lamps(const InspectorWorld& world) {
 }
 
 void Inspector::draw_shape_lamps(const InspectorWorld& world, const core::VirtualPath& shape) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     auto* model = world.library ? world.library->find(shape) : nullptr;
     if (!model) {
         ImGui::TextDisabled("%s", tr("The shape is not loaded."));
@@ -603,7 +603,7 @@ void Inspector::draw_shape_lamps(const InspectorWorld& world, const core::Virtua
             names[4] = tr("4: much more wanted");
             names[5] = tr("5: a floodlight over the station");
             int p = std::clamp(l.shadow_priority, 0, 5);
-            if (ImGui::Combo(tr("Shadow priority (openRTS: which lamps get the shadow maps)"), &p, names, 6)) {
+            if (ImGui::Combo(tr("Shadow priority (UndoRTS: which lamps get the shadow maps)"), &p, names, 6)) {
                 l.shadow_priority = p;
                 changed = true;
             }
@@ -814,7 +814,7 @@ void Inspector::save_edit_to_route(const InspectorWorld& world, const core::Virt
         return;
     }
     auto file = origin->location;
-    file += ".openrts";
+    file += ".undorts";
     const auto& over = edited(world, shape);
     std::error_code error;
     if (over.empty()) {
@@ -1320,7 +1320,7 @@ bool gizmo_square = false; // the mouse in its window's square then
 } // namespace
 
 bool lamp_gizmo_square_hovered() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     return gizmo_square && ImGui::GetFrameCount() - gizmo_frame <= 1;
 #else
     return false;
@@ -1328,7 +1328,7 @@ bool lamp_gizmo_square_hovered() {
 }
 
 bool lamp_gizmo_wants_mouse() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     return gizmo_mouse && ImGui::GetFrameCount() - gizmo_frame <= 1;
 #else
     return false;
@@ -1339,7 +1339,7 @@ bool lamp_gizmo_wants_mouse() {
 // beam), arrows to move it; a use one step of the undo (start_drag), each
 // frame of it applied as a drag (apply_drag).
 void Inspector::draw_lamp_gizmo(const InspectorWorld& world) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     gizmo_over_ = false;
     const auto chosen = resolve(world);
     if (!chosen) {
@@ -1477,4 +1477,4 @@ void Inspector::draw_lamp_gizmo(const InspectorWorld& world) {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

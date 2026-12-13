@@ -5,7 +5,7 @@
 
 #include <iterator>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
@@ -29,8 +29,8 @@ constexpr TextPair texts[] = {
      "вывод HDR: только на DirectX 12 или Vulkan (графический API — в меню запуска), вывод в SDR"},
     {"HDR output: scRGB, paper white %g nits, peak %g nits", "вывод HDR: scRGB, белый %g нит, пик %g нит"},
     {"VR off: %s", "VR выключен: %s"},
-    {"VR off: this build has no OpenXR (openRTS's wgpu-native, docs/vr.md)",
-     "VR выключен: в этой сборке нет OpenXR (нужен wgpu-native openRTS, docs/vr.md)"},
+    {"VR off: this build has no OpenXR (UndoRTS's wgpu-native, docs/vr.md)",
+     "VR выключен: в этой сборке нет OpenXR (нужен wgpu-native UndoRTS, docs/vr.md)"},
     {"ImGui initialization failed.", "Не удалось инициализировать ImGui."},
     {"graphics: the models' shaders ready in %.2f s", "графика: шейдеры моделей готовы за %.2f с"},
     {"graphics: %s works (%s)", "графика: %s работает (%s)"},
@@ -51,8 +51,8 @@ constexpr TextPair texts[] = {
      "(wgpu cannot read depth textures with textureLoad in GLSL); the RTS path only.",
      "OpenGL: новый рендер и копию глубины для ReShade включить нельзя "
      "(wgpu в GLSL не читает текстуры глубины через textureLoad); работает только рендер RTS."},
-    {"openRTS: the graphics device was lost (%s); the game ends. DirectX 12 may hold where Vulkan lost it.",
-     "openRTS: устройство видеокарты потеряно (%s); игра завершается. DirectX 12 может удержать его там, где Vulkan терял."},
+    {"UndoRTS: the graphics device was lost (%s); the game ends. DirectX 12 may hold where Vulkan lost it.",
+     "UndoRTS: устройство видеокарты потеряно (%s); игра завершается. DirectX 12 может удержать его там, где Vulkan терял."},
     {"DLSS: available", "DLSS: доступен"},
     {"Windowed viewer requires GLFW on Windows.", "Для окна игры в Windows нужен GLFW."},
     // Graphics presets, the settings (graphics_presets_ui.cpp, viewer_state.cpp).
@@ -81,8 +81,8 @@ constexpr TextPair texts[] = {
     {"net: the dispatcher's console; asking for the world", "сеть: пульт диспетчера; запрашиваем мир у сервера"},
     {"net: waiting for a train: assign one to %s on the dispatcher console", "сеть: ждём поезд: назначьте его игроку %s на пульте диспетчера"},
     {"Server %s closed the connection", "Сервер %s закрыл соединение"},
-    {"net: an openRTS server: into the world without a train (the dispatcher may give one, a player may take you as his helper)",
-     "сеть: сервер openRTS: вход в мир без поезда (диспетчер может дать поезд, игрок — взять вас помощником)"},
+    {"net: an UndoRTS server: into the world without a train (the dispatcher may give one, a player may take you as his helper)",
+     "сеть: сервер UndoRTS: вход в мир без поезда (диспетчер может дать поезд, игрок — взять вас помощником)"},
     {"net: train %u assigned; asking for the world", "сеть: назначен поезд %u; запрашиваем мир у сервера"},
     {"net: train %u given to us, run by the server; asking for the world", "сеть: нам дан поезд %u, его ведёт сервер; запрашиваем мир у сервера"},
     {"net: train %u is ours with others; asking for the world", "сеть: поезд %u наш вместе с другими; запрашиваем мир у сервера"},
@@ -139,4 +139,4 @@ std::span<const TextPair> log_window_texts() {
     return {texts, std::size(texts)};
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

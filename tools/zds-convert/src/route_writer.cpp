@@ -17,11 +17,11 @@
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 
-#include <openrts/formats/route_database.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/train_path.hpp>
+#include <undorts/formats/route_database.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/train_path.hpp>
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 namespace fs = std::filesystem;
@@ -104,7 +104,7 @@ struct PlanPiece {
 
 [[nodiscard]] glm::dvec2 plan(const glm::dvec3 p) { return {p.x, p.y}; }
 
-// The position `s` metres into a section, as openRTS's evaluate_section
+// The position `s` metres into a section, as UndoRTS's evaluate_section
 // (simulation/track_geometry.cpp) and RTS take it.
 [[nodiscard]] LinePoint evaluate(const FittedSection& section, const double s_in) {
     const double s = std::clamp(s_in, 0.0, section.length);
@@ -140,7 +140,7 @@ struct TilePlace {
 }
 
 // MSTS's QDirection of an object heading `h` and pitched down `p` (checked on
-// Kuban_RTS's track objects: the conjugate openRTS applies, route_space.cpp,
+// Kuban_RTS's track objects: the conjugate UndoRTS applies, route_space.cpp,
 // turns +z to (cos p sin h, -sin p, cos p cos h)).
 [[nodiscard]] std::array<double, 4> qdirection(const double h, const double p) {
     const double sp = std::sin(p * 0.5), cp = std::cos(p * 0.5), sh = std::sin(h * 0.5), ch = std::cos(h * 0.5);
@@ -699,7 +699,7 @@ WrittenRoute write_route(const formats::ZdsRoute& route, const Layout& layout, c
     }
     // The scenery's signal models (the side tracks' and shunting ones):
     // closed, an INFO head each whose item stands on no node (no train sees
-    // it; openRTS runs its script all the same), named by the map's caption.
+    // it; UndoRTS runs its script all the same), named by the map's caption.
     for (const auto k : closed_objects) {
         const auto& object = (*options.scenery)[k];
         const auto& type = options.signals->closed_types.at(object.source);
@@ -1025,7 +1025,7 @@ WrittenRoute write_route(const formats::ZdsRoute& route, const Layout& layout, c
     for (const auto& track : route.tracks)
         for (const auto& e : track) electrified = electrified || e.voltage != 0;
     const auto route_start = lines[0].empty() ? TilePlace{} : place(lines[0].front().sections.front().start, options);
-    std::string description = "Маршрут ZDSimulator, переведённый openrts-zds-convert со своей копии игры из Steam.";
+    std::string description = "Маршрут ZDSimulator, переведённый undorts-zds-convert со своей копии игры из Steam.";
     std::string trk = "SIMISA@@@@@@@@@@JINX0r1t______\r\n\r\nTr_RouteFile (\r\n" + format("\tRouteID ( %s )\r\n", options.route_id.c_str()) +
                       "\tName ( \"" + options.name + "\" )\r\n\tDescription ( \"" + description + "\" )\r\n" +
                       format("\tFileName ( %s )\r\n", options.route_id.c_str()) + format("\tElectrified ( %08x )\r\n", electrified ? 1u : 0u) +
@@ -1034,7 +1034,7 @@ WrittenRoute write_route(const formats::ZdsRoute& route, const Layout& layout, c
                       format("\tSpeedLimit ( %.4f )\r\n", (top_speed > 0.0 ? top_speed : 120.0) / 3.6) + "\tTerrainErrorScale ( 1 )\r\n" +
                       format("\tRouteStart ( %d %d %.3f %.3f )\r\n", route_start.tile_x, route_start.tile_z, route_start.x, route_start.z) +
                       "\tMilepostUnitsKilometers ( )\r\n\tTempRestrictedSpeed ( 6.9444447 )\r\n";
-    // The shared folders its objects come from too (openRTS mounts them onto
+    // The shared folders its objects come from too (UndoRTS mounts them onto
     // the route; RTS skips the token).
     for (const auto& mounted : options.mount_routes) trk += "\tORTSAddMountRoutePath ( \"" + mounted + "\" )\r\n";
     // The sky and weather of an installed route: its ENVFILES and the
@@ -1099,4 +1099,4 @@ WrittenRoute write_route(const formats::ZdsRoute& route, const Layout& layout, c
     return result;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

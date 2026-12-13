@@ -9,9 +9,9 @@
 #include <functional>
 #include <span>
 
-#include <openrts/reflect/reflect.hpp>
+#include <undorts/reflect/reflect.hpp>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 struct FieldOptions {
     bool read_only = false;
@@ -23,4 +23,4 @@ struct FieldOptions {
 // True when a value changed this frame.
 bool edit_members(const reflect::TypeInfo& type, std::span<void* const> objects, const FieldOptions& options);
 
-} // namespace openrts::editor
+} // namespace undorts::editor

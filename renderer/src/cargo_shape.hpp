@@ -1,15 +1,15 @@
 #pragma once
 
-// Builds the cargo pile and stream models (openrts/renderer/cargo_shape.hpp).
-// Internal to openrts_renderer.
+// Builds the cargo pile and stream models (undorts/renderer/cargo_shape.hpp).
+// Internal to undorts_renderer.
 
 #include <optional>
 #include <string>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/shape_binary.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/shape_binary.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 struct CargoShape {
     formats::ShapeModel model;
@@ -19,4 +19,4 @@ struct CargoShape {
 
 [[nodiscard]] CargoShape build_cargo_shape(const core::VirtualPath& path);
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

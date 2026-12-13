@@ -1,6 +1,6 @@
 # Profiling with Tracy
 
-openRTS can be built with the client of [Tracy](https://github.com/wolfpld/tracy)
+UndoRTS can be built with the client of [Tracy](https://github.com/wolfpld/tracy)
 (BSD-3), a frame profiler in the spirit of Source's VProf, Unity's Profiler
 and Unreal Insights: every marked zone on every thread on one timeline,
 frame by frame, with statistics, plots and the frames that stuttered. The
@@ -11,7 +11,7 @@ not have it.
 ## Building
 
 ```powershell
-cmake -S . -B build-tracy -DOPENRTS_ENABLE_WGPU=ON -DOPENRTS_WGPU_ROOT=C:\sdk\wgpu-native -DOPENRTS_ENABLE_TRACY=ON
+cmake -S . -B build-tracy -DUNDORTS_ENABLE_WGPU=ON -DUNDORTS_WGPU_ROOT=C:\sdk\wgpu-native -DUNDORTS_ENABLE_TRACY=ON
 cmake --build build-tracy --config Release
 ```
 
@@ -67,19 +67,19 @@ does.
 ## Adding zones
 
 ```cpp
-#include <openrts/core/profile.hpp>
+#include <undorts/core/profile.hpp>
 
 void TrainView::step_trains() {
-    OPENRTS_ZONE("trains: physics step");
+    UNDORTS_ZONE("trains: physics step");
     ...
 }
 ```
 
-`OPENRTS_ZONE("area: what")` marks to the end of the scope;
-`OPENRTS_ZONE_TEXT(text, size)` adds a detail to the zone (which pass, which
-train); `OPENRTS_THREAD_NAME`, `OPENRTS_PLOT`, `OPENRTS_FRAME` are the rest
-(`include/openrts/core/profile.hpp`). Names are string literals. Every
-library linking `openrts_core` has them. A zone costs some 20 ns with a
+`UNDORTS_ZONE("area: what")` marks to the end of the scope;
+`UNDORTS_ZONE_TEXT(text, size)` adds a detail to the zone (which pass, which
+train); `UNDORTS_THREAD_NAME`, `UNDORTS_PLOT`, `UNDORTS_FRAME` are the rest
+(`include/undorts/core/profile.hpp`). Names are string literals. Every
+library linking `undorts_core` has them. A zone costs some 20 ns with a
 profiler connected: per frame, per pass, per train is fine; per instance,
 per triangle is not.
 
@@ -155,7 +155,7 @@ the host waking and the reply's thread switch.
 
 **By-name answers kept** (2026-11-08, docs/train-dll.md "As built"). The
 host keeps the object a name resolved to; the DLLs and the exchange are
-as they were. With `OPENRTS_DLLHOST_NAME_CHECK` on the station's ED9M,
+as they were. With `UNDORTS_DLLHOST_NAME_CHECK` on the station's ED9M,
 853 759 kept answers scanned again, none differed; 309 entries, 91 names
 asked by several owners (up to 8, a car each), each car its own object.
 Lookups: 0.78 ms the first step after emptying (317 misses, 564 hits),

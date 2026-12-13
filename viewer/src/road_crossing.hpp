@@ -1,13 +1,13 @@
 #pragma once
 
 // How a road car meets a level crossing on its road (RTS's 0x49396C, and
-// openRTS's approach mode), apart from RoadTraffic so a test can drive a car
+// UndoRTS's approach mode), apart from RoadTraffic so a test can drive a car
 // up to a lit crossing (tests/road_crossing_test.cpp). See
 // docs/world-objects.md, "Road traffic".
 
 #include <cstdint>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The car as the crossing rule reads it.
 struct RoadCrossingCar {
@@ -78,4 +78,4 @@ void weigh_crossing_hold(RoadCarObstacle& obstacle, const RoadCrossingHold& hold
 [[nodiscard]] float road_car_speed(float speed, const RoadCarObstacle& obstacle, float acceleration, float deceleration,
                                    float elapsed);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

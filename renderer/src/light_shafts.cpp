@@ -1,15 +1,15 @@
-#include <openrts/renderer/light_shafts.hpp>
+#include <undorts/renderer/light_shafts.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <array>
 #include <string>
 
-#include <openrts/renderer/gpu_pass_timer.hpp>
-#include <openrts/renderer/scene_effects.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/scene_effects.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] WGPUStringView wgsl_name(const char* name) {
@@ -239,5 +239,5 @@ WGPUTextureView LightShaftRenderer::render(const WGPUCommandEncoder encoder, con
     return impl.full.view;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

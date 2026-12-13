@@ -6,19 +6,19 @@
 #include <cstdio>
 #include <iostream>
 
-#ifdef OPENRTS_HAS_GLFW
+#ifdef UNDORTS_HAS_GLFW
 #include <GLFW/glfw3.h>
 #endif
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 #endif
 
 #include "key_layout.hpp"
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -32,7 +32,7 @@ std::string lower(std::string_view s) {
 
 CabKey parse_cab_key(std::string_view text) {
     CabKey out;
-#ifdef OPENRTS_HAS_GLFW
+#ifdef UNDORTS_HAS_GLFW
     std::string t = lower(text);
     // Modifiers: "shift+", "ctrl+" (and the "shiht+" some cabs carry).
     for (;;) {
@@ -165,7 +165,7 @@ void LegacyCab::log(std::string line) {
     while (!line.empty() && (line.back() == '\n' || line.back() == '\r')) line.pop_back();
     if (line.empty()) return;
     // A DLL's ShellExecute (the host opens nothing): for the game to decide.
-    static constexpr std::string_view open_mark = "openrts-open: ";
+    static constexpr std::string_view open_mark = "undorts-open: ";
     if (line.starts_with(open_mark)) {
         if (shell_asked_.size() < 16) shell_asked_.push_back(line.substr(open_mark.size()));
         return;
@@ -603,7 +603,7 @@ void LegacyCab::key(const KeyEvent& event, const std::optional<glm::vec3>& eye) 
 }
 
 void LegacyCab::draw_window(const std::function<void()>& extra) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!driver_) return;
     const auto player = driver_->consist().player();
     ImGui::SetNextWindowSize(ImVec2(560.0f, 620.0f), ImGuiCond_FirstUseEver);
@@ -714,4 +714,4 @@ void LegacyCab::draw_window(const std::function<void()>& extra) {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

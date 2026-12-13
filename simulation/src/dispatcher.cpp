@@ -1,12 +1,12 @@
-#include <openrts/simulation/dispatcher.hpp>
+#include <undorts/simulation/dispatcher.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <set>
 
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/train.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 // Comfortable stopping distance for a holder that may lose its junction, m.
@@ -436,4 +436,4 @@ void Dispatcher::reserve(Follower& f, const Train& train, const std::span<const 
     (void)train;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

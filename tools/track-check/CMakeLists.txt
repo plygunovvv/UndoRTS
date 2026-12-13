@@ -1,4 +1,4 @@
-add_executable(openrts_track_check src/main.cpp)
-set_target_properties(openrts_track_check PROPERTIES OUTPUT_NAME openrts-track-check)
-openrts_configure_target(openrts_track_check)
-target_link_libraries(openrts_track_check PRIVATE openrts_simulation openrts_assets openrts_formats openrts_core)
+add_executable(undorts_track_check src/main.cpp)
+set_target_properties(undorts_track_check PROPERTIES OUTPUT_NAME undorts-track-check)
+undorts_configure_target(undorts_track_check)
+target_link_libraries(undorts_track_check PRIVATE undorts_simulation undorts_assets undorts_formats undorts_core)

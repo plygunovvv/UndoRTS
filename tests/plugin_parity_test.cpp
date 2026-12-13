@@ -1,20 +1,20 @@
 // Parity: one locomotive logic as a legacy RTS DLL (dllhost/test/fake_loco.cpp,
-// run by openrts-dllhost32) and as a native openRTS plugin
+// run by undorts-dllhost32) and as a native UndoRTS plugin
 // (sdk/samples/fake_native), driven through the same script. Every step the
 // force, the controls' states, the sounds and the messages must agree: the
 // native API carries what a legacy DLL does through raw ts.h objects.
-// Usage: openrts_plugin_parity_test <openrts-dllhost32.exe> <fake_loco.dll> <fake_native.dll>
+// Usage: undorts_plugin_parity_test <undorts-dllhost32.exe> <fake_loco.dll> <fake_native.dll>
 
 #include <cmath>
 #include <cstdio>
 #include <set>
 #include <string>
 
-#include <openrts/trainplugin/legacy_host.hpp>
-#include <openrts/trainplugin/native_plugin.hpp>
+#include <undorts/trainplugin/legacy_host.hpp>
+#include <undorts/trainplugin/native_plugin.hpp>
 
-using namespace openrts;
-using namespace openrts::dllhost;
+using namespace undorts;
+using namespace undorts::dllhost;
 
 namespace {
 
@@ -31,7 +31,7 @@ void check(bool ok, const std::string& what) {
 
 int main(int argc, char** argv) {
     if (argc < 4) {
-        std::printf("usage: openrts_plugin_parity_test <openrts-dllhost32.exe> <fake_loco.dll> <fake_native.dll>\n");
+        std::printf("usage: undorts_plugin_parity_test <undorts-dllhost32.exe> <fake_loco.dll> <fake_native.dll>\n");
         return 2;
     }
     // One cab for both: three switches of six states, 0.1 s to move.

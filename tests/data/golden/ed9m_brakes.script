@@ -6,7 +6,7 @@
 # 23), two minutes on without it, and at a stand the ЭПК key (switch 26)
 # off and on, with the ЭПТ toggle (switch 35) on. RTS's air.
 #
-#   openrts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
+#   undorts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
 #       mdd_ED9M-0060_M mdd_ED9M-0060_MR mdd_ED9M-0060_GR --script tests/data/golden/ed9m_brakes.script
 #       --record ed9m_brakes.tsv
 0    voltage 25000 50
@@ -42,7 +42,7 @@
 393  switch 2 1
 395.5 switch 23 1
 396  switch 23 0
-# On the realistic air (--brakes openrts) the cylinders let out later and
+# On the realistic air (--brakes undorts) the cylinders let out later and
 # the КЛУБ asks after they have, about 400 s: answered then too.
 402.5 switch 23 1
 403  switch 23 0

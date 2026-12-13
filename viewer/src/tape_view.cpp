@@ -10,12 +10,12 @@
 #include <string_view>
 #include <system_error>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
+#include <undorts/ui/game_view.hpp>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 namespace fs = std::filesystem;
@@ -172,7 +172,7 @@ void TapeView::draw(const fs::path& rolling, const fs::path& rts_root) {
         rts_root_ = rts_root;
         scanned_ = false;
     }
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!open_) return;
     if (!scanned_) scan(rts_root);
     if (!reader_) {
@@ -283,7 +283,7 @@ void TapeView::draw(const fs::path& rolling, const fs::path& rts_root) {
 #endif
 }
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 namespace {
 
 // One ink over the lines: in a pixel column a stroke from the least to the
@@ -722,4 +722,4 @@ void TapeView::draw_values(const std::size_t line) const {
 }
 #endif
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

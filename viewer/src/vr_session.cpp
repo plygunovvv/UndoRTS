@@ -1,6 +1,6 @@
 #include "vr_session.hpp"
 
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -24,11 +24,11 @@
 #include <iostream>
 #include <vector>
 
-#include <openrts/renderer/depth.hpp>
+#include <undorts/renderer/depth.hpp>
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 WGPUStringView name(const char* text) { return {text, std::strlen(text)}; }
@@ -195,8 +195,8 @@ std::unique_ptr<VrSession> VrSession::start(const WGPUInstance wgpu_instance, co
     }
     const char* extensions[] = {XR_KHR_D3D11_ENABLE_EXTENSION_NAME};
     XrInstanceCreateInfo instance_info{XR_TYPE_INSTANCE_CREATE_INFO};
-    std::snprintf(instance_info.applicationInfo.applicationName, XR_MAX_APPLICATION_NAME_SIZE, "openRTS");
-    std::snprintf(instance_info.applicationInfo.engineName, XR_MAX_ENGINE_NAME_SIZE, "openRTS");
+    std::snprintf(instance_info.applicationInfo.applicationName, XR_MAX_APPLICATION_NAME_SIZE, "UndoRTS");
+    std::snprintf(instance_info.applicationInfo.engineName, XR_MAX_ENGINE_NAME_SIZE, "UndoRTS");
     instance_info.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 0);
     instance_info.enabledExtensionCount = 1;
     instance_info.enabledExtensionNames = extensions;
@@ -347,7 +347,7 @@ std::unique_ptr<VrSession> VrSession::start(const WGPUInstance wgpu_instance, co
         };
         if (e.shared_handle) e.eye.colour_texture = wgpuDeviceImportD3D11SharedTexture(device, e.shared_handle, &colour);
         if (!e.eye.colour_texture) {
-            error = "the eye's shared texture could not be made (wgpu on Vulkan, openRTS's wgpu-native?)";
+            error = "the eye's shared texture could not be made (wgpu on Vulkan, UndoRTS's wgpu-native?)";
             return nullptr;
         }
         e.eye.colour = wgpuTextureCreateView(e.eye.colour_texture, nullptr);
@@ -368,7 +368,7 @@ std::unique_ptr<VrSession> VrSession::start_fake(const WGPUDevice device, const 
     s.fake = true;
     s.fake_idle = idle_frames;
     s.running = true;
-    s.runtime = "openRTS fake headset";
+    s.runtime = "UndoRTS fake headset";
     // A Quest 3's fields (tangents of the half angles), the eyes 64 mm apart.
     constexpr float outer = 1.0f, inner = 0.84f, up = 0.94f, down = -1.06f, half_ipd = 0.032f;
     s.eyes.resize(2);
@@ -589,5 +589,5 @@ void VrSession::mirror(const WGPUCommandEncoder encoder, const WGPUTextureView t
     wgpuRenderPassEncoderRelease(pass);
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

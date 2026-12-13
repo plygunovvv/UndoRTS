@@ -20,9 +20,9 @@
 #include <utility>
 #include <vector>
 
-#include <openrts/formats/zds_route.hpp>
+#include <undorts/formats/zds_route.hpp>
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 // A signal as placed: its shape, the sub-objects shown, the heads (a
 // SignalUnit each: the sub-object and its sigcfg type), where it stands.
@@ -94,4 +94,4 @@ struct SignalSet {
 // lights' textures.
 bool copy_signal_set(const SignalSet& set, const std::filesystem::path& route_folder, std::vector<std::string>& notes);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

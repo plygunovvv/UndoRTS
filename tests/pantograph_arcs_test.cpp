@@ -1,4 +1,4 @@
-// openRTS's pantograph arcs (viewer/src/pantograph_arcs.hpp): an arc when
+// UndoRTS's pantograph arcs (viewer/src/pantograph_arcs.hpp): an arc when
 // a head touches the wire and when it leaves it, none on a dead line; on an
 // icy wire sparks while running, at every pantograph, the leading one most; the made
 // crack is a sound. And the photometric lamps' numbers
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include <openrts/renderer/photometric.hpp>
+#include <undorts/renderer/photometric.hpp>
 #include <glm/trigonometric.hpp>
 
 #include "../viewer/src/pantograph_arcs.hpp"
@@ -25,9 +25,9 @@ void check(const bool ok, const std::string& what) {
     }
 }
 
-using openrts::viewer::ArcPantograph;
-using openrts::viewer::PantographArcs;
-namespace renderer = openrts::renderer;
+using undorts::viewer::ArcPantograph;
+using undorts::viewer::PantographArcs;
+namespace renderer = undorts::renderer;
 
 // Arcs begun at `key` over `seconds` of frames.
 int run(PantographArcs& arcs, std::vector<ArcPantograph> ps, const bool icy, const float seconds, const std::uint64_t key) {
@@ -97,9 +97,9 @@ int main() {
         for (int f = 0; f < 15; ++f) arcs.update(0.016f, ps, false);
         check(!arcs.arcs().empty() && gap() > early + 0.02f, "leaving the wire, the thread grows");
     }
-    for (const auto& [name, clip] : {std::pair{"the snap", openrts::viewer::make_arc_snap()},
-                                     std::pair{"the AC buzz", openrts::viewer::make_arc_buzz(true)},
-                                     std::pair{"the DC buzz", openrts::viewer::make_arc_buzz(false)}}) {
+    for (const auto& [name, clip] : {std::pair{"the snap", undorts::viewer::make_arc_snap()},
+                                     std::pair{"the AC buzz", undorts::viewer::make_arc_buzz(true)},
+                                     std::pair{"the DC buzz", undorts::viewer::make_arc_buzz(false)}}) {
         float peak = 0.0f;
         double energy = 0.0;
         for (const float s : clip->samples) {
@@ -109,7 +109,7 @@ int main() {
         check(clip->channels == 1 && clip->frames > 4000 && peak > 0.5f && peak <= 1.0f && energy > 1.0,
               std::string(name) + ": heard, not clipped");
     }
-    check(openrts::viewer::make_arc_buzz(true)->has_loop(), "the buzz loops");
+    check(undorts::viewer::make_arc_buzz(true)->has_loop(), "the buzz loops");
     {
         // Photometric: lumen over a cone, kelvin's colour of luminance 1,
         // the scene's units by lux_per_unit.

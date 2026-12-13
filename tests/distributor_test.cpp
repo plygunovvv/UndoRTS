@@ -10,13 +10,13 @@
 #include <string>
 #include <utility>
 
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/script/luau.hpp>
-#include <openrts/simulation/auto_mode.hpp>
-#include <openrts/simulation/distributor.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/script/luau.hpp>
+#include <undorts/simulation/auto_mode.hpp>
+#include <undorts/simulation/distributor.hpp>
 
-#ifndef OPENRTS_SOURCE_DIR
-#define OPENRTS_SOURCE_DIR "."
+#ifndef UNDORTS_SOURCE_DIR
+#define UNDORTS_SOURCE_DIR "."
 #endif
 
 namespace {
@@ -37,10 +37,10 @@ std::string read(const std::string& path) {
     return text.str();
 }
 
-openrts::simulation::DistributorCar car_of(const openrts::simulation::DistributorKind kind) {
-    openrts::simulation::DistributorCar car;
+undorts::simulation::DistributorCar car_of(const undorts::simulation::DistributorKind kind) {
+    undorts::simulation::DistributorCar car;
     car.kind = kind;
-    car.auxiliary_volume = openrts::simulation::distributor_auxiliary_volume(kind);
+    car.auxiliary_volume = undorts::simulation::distributor_auxiliary_volume(kind);
     car.mass = 70000.0f;
     car.full_cylinder = 3.8f;
     return car;
@@ -52,7 +52,7 @@ openrts::simulation::DistributorCar car_of(const openrts::simulation::Distributo
 // with the pipe held to a program (lap with a leak, release, the mountain
 // mode's steps, a jump of the load).
 void auto_mode_checks() {
-    using namespace openrts::simulation;
+    using namespace undorts::simulation;
     constexpr float mpa = 0.0980665f; // a kgf/cm² in MPa
     const auto in_mpa = [&](const float atm) { return atm * mpa; };
     const auto text = [](const float value) { return std::to_string(value); };
@@ -79,7 +79,7 @@ void auto_mode_checks() {
     // The masses: Open Rails's keys, else by the axles; the load is the
     // freight's share of what the car carries, not the mass over the gross.
     const auto wagon = [](const std::string& body) {
-        return openrts::formats::parse_wagon("Wagon ( w\n Type ( Freight )\n Size ( 3m 4m 14m )\n BrakeSystemType ( \"Air_single_pipe\" )\n" + body +
+        return undorts::formats::parse_wagon("Wagon ( w\n Type ( Freight )\n Size ( 3m 4m 14m )\n BrakeSystemType ( \"Air_single_pipe\" )\n" + body +
                                              ")");
     };
     const auto keyed = wagon(" Mass ( 50t )\n NumWheels ( 8 )\n ORTSFreightAnims ( WagonEmptyWeight ( 22t ) FreightWeightWhenFull ( 70t ) )\n");
@@ -100,7 +100,7 @@ void auto_mode_checks() {
     check(std::abs(auto_mode_masses(six).gross - 141000.0f) < 1.0f && auto_mode_load(six.mass, auto_mode_masses(six)) == 1.0f,
           "auto mode: a six-axle car of 141 t, loaded");
     check(auto_mode_fitted(empty), "auto mode: a freight car with the 483 has it");
-    check(!auto_mode_fitted(openrts::formats::parse_wagon("Wagon ( w\n Type ( Carriage )\n Mass ( 50t )\n)")), "auto mode: not a coach");
+    check(!auto_mode_fitted(undorts::formats::parse_wagon("Wagon ( w\n Type ( Carriage )\n Mass ( 50t )\n)")), "auto mode: not a coach");
 
     // The damper: the whole travel in 30 s at a steady pace, no overshoot;
     // none set yet: the load at once.
@@ -216,7 +216,7 @@ void auto_mode_checks() {
 } // namespace
 
 int main() {
-    using namespace openrts::simulation;
+    using namespace undorts::simulation;
 
     // The built-in 292 and 483 on the stand: charged, a step brakes, a
     // release releases, full service is full, a slow fall does not brake,
@@ -272,8 +272,8 @@ int main() {
         // RTS content's force at the full cylinder of the mode the car's
         // mass gives: an empty file's MaxBrakeForce is its empty mode's.
         {
-            openrts::formats::WagonDefinition wagon;
-            wagon.kind = openrts::formats::WagonKind::freight;
+            undorts::formats::WagonDefinition wagon;
+            wagon.kind = undorts::formats::WagonKind::freight;
             wagon.brakes.cylinder_pressure_for_max_force = 57.0f / 14.69f;
             const float full = wagon.brakes.cylinder_pressure_for_max_force;
             wagon.mass = 23300.0f;
@@ -287,7 +287,7 @@ int main() {
             wagon.brakes.realistic_brake_force = 48000.0f;
             check(brake_force_pressure(wagon) == full, "ORTSBrakeForce: a real car's force at the content's pressure, every mode");
             wagon.brakes.realistic_brake_force = 0.0f;
-            wagon.kind = openrts::formats::WagonKind::passenger;
+            wagon.kind = undorts::formats::WagonKind::passenger;
             check(brake_force_pressure(wagon) == full, "a 292 car: as the content gives it");
         }
         auto empty = car_of(DistributorKind::vr483);
@@ -328,7 +328,7 @@ int main() {
 
     // The Luau 292 matches the built-in one.
     {
-        const std::string path = std::string(OPENRTS_SOURCE_DIR) + "/sdk/luau/vr292.luau";
+        const std::string path = std::string(UNDORTS_SOURCE_DIR) + "/sdk/luau/vr292.luau";
         std::string error;
         auto script = ScriptDistributor::load(read(path), "vr292.luau", error);
         check(script != nullptr, "the Luau 292 loads: " + error);

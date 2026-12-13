@@ -1,4 +1,4 @@
-// openrts-train-check <installation root> [--run]
+// undorts-train-check <installation root> [--run]
 //
 // Reads every consist of TRAINS/CONSISTS_RTS and TRAINS/CONSISTS (as RTS
 // does), resolves and parses every engine and wagon they use, and reports
@@ -23,16 +23,16 @@
 #include <shellapi.h>
 #endif
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/stock_rules.hpp>
-#include <openrts/simulation/adhesion.hpp>
-#include <openrts/simulation/brake_shoes.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/stock_rules.hpp>
+#include <undorts/simulation/adhesion.hpp>
+#include <undorts/simulation/brake_shoes.hpp>
+#include <undorts/simulation/train.hpp>
 
-namespace openrts {
+namespace undorts {
 int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std::vector<std::string>& args);
 int brakes_survey(const core::Vfs& vfs);
 int cab_check(const core::Vfs& vfs, const std::vector<std::string>& args);
@@ -44,7 +44,7 @@ int wheel_profile(const core::Vfs& vfs, const std::vector<std::string>& args);
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 void walk(const core::Vfs& vfs, const core::VirtualPath& directory,
           const std::function<void(const core::VirtualPath&)>& visit) {
@@ -633,7 +633,7 @@ int charge_test(const core::Vfs& vfs, std::vector<std::string> args) {
 
 int brake_test(const core::Vfs& vfs, const std::vector<core::VirtualPath>& consists, const double speed_kmh,
                std::vector<std::string> names) {
-    // --realistic among the names: openRTS realistic air instead of RTS's model.
+    // --realistic among the names: UndoRTS realistic air instead of RTS's model.
     const auto realistic_flag = std::find(names.begin(), names.end(), "--realistic");
     const bool realistic = realistic_flag != names.end();
     if (realistic) names.erase(realistic_flag);
@@ -914,9 +914,9 @@ int main(int argc, char** argv) {
     argc = static_cast<int>(pointers.size());
     argv = pointers.data();
     if (argc < 2) {
-        std::fprintf(stderr, "usage: openrts-train-check <installation root> [--run]\n"
-                             "       openrts-train-check <installation root> --brake <km/h> <consist> [consist...]\n"
-                             "       openrts-train-check <installation root> --dll <TRAINSET folder> <eng|wag>[!]... [--script <file>] [--seconds <s>]\n");
+        std::fprintf(stderr, "usage: undorts-train-check <installation root> [--run]\n"
+                             "       undorts-train-check <installation root> --brake <km/h> <consist> [consist...]\n"
+                             "       undorts-train-check <installation root> --dll <TRAINSET folder> <eng|wag>[!]... [--script <file>] [--seconds <s>]\n");
         return 2;
     }
     const bool run = argc > 2 && std::string(argv[2]) == "--run";

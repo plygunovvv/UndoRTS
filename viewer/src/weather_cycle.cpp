@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -147,4 +147,4 @@ WeatherCycle& weather_cycle() {
     return cycle;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

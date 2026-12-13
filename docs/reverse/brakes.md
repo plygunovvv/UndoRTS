@@ -212,7 +212,7 @@ BrakeForce = max(BrakeCylinderPressure, IndependentBrakePressure)
   cleared part, `HeapAlloc` without zeroing) has no initialiser either
   (PROBABLE 0 in a fresh heap).
 - **The DLL's `Init` writes what its start wants**, straight into the
-  Wagon. Read back after `Init` in openRTS's host (2026-11-08): the MaDaDev
+  Wagon. Read back after `Init` in UndoRTS's host (2026-11-08): the MaDaDev
   VL80T and EP1M (Brakes.dll among their libraries) leave the pipe and the
   main reservoir at 0 cold, 5.0 and 7.0 on, 5.2 and 8.5 running, and the
   auxiliary reservoir at 0 in every state. The VL10k source does the same
@@ -227,7 +227,7 @@ BrakeForce = max(BrakeCylinderPressure, IndependentBrakePressure)
   started on charges its cars' empty auxiliary reservoirs from the pipe:
   the VL80T's pipe dips to about 1.6 and is back at 4.6 in 20 s, an ED9M of
   five cars at 4.2 in 18 s.
-- openRTS (`trainplugin::enter_new_train`, the first entering of a train
+- UndoRTS (`trainplugin::enter_new_train`, the first entering of a train
   just loaded or put back; the host's `collect_air`): the same. Before
   2026-11-08 every train started charged (pipe 5.0, auxiliary 4.8, main
   reservoir 8.5) and the host never read back what `Init` wrote, so a cold
@@ -250,7 +250,7 @@ BrakeForce = max(BrakeCylinderPressure, IndependentBrakePressure)
     its code; not seen in RTS itself.
   - **Other trains:** an ED9M started running charges in about 20 s (its
     pipe rises, so the valve charges).
-  - openRTS keeps this as RTS does (the RTS tier).
+  - UndoRTS keeps this as RTS does (the RTS tier).
 
 ## Not traced
 

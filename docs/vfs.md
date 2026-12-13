@@ -1,6 +1,6 @@
 # Virtual file system
 
-Status: implemented (see "Implementation" at the end). Goal: openRTS reads content the same way
+Status: implemented (see "Implementation" at the end). Goal: UndoRTS reads content the same way
 whether it lies in ordinary folders (as RTS/MSTS install it today) or in
 archives, and mods can replace files without touching the originals.
 
@@ -27,11 +27,11 @@ From lowest to highest priority:
 
 | Layer | Source | Where | Purpose |
 |---|---|---|---|
-| 0 | openRTS's own packs | `PACKS/*.zip` beside the program | what openRTS brings (the thunder), below |
+| 0 | UndoRTS's own packs | `PACKS/*.zip` beside the program | what UndoRTS brings (the thunder), below |
 | 1 | base packs | `PACKS/base/*.zip` | routes, trains, GLOBAL shipped as archives |
 | 2 | install folders | `ROUTES`, `TRAINS`, `GLOBAL`, `SOUND`, ... | classic installation, local edits |
 | 3 | patch packs | `PACKS/patch/*.zip` | updates and fixes to base packs or folders |
-| 4 | mods | `MODS_OPENRTS/<mod>/` or `MODS_OPENRTS/<mod>.zip`, in load order | replacements and additions |
+| 4 | mods | `MODS_UNDORTS/<mod>/` or `MODS_UNDORTS/<mod>.zip`, in load order | replacements and additions |
 
 - Mods win over everything. A patch replaces files of a base pack and also of
   a folder install, so fixes can be shipped for routes that users installed as
@@ -39,32 +39,32 @@ From lowest to highest priority:
   the archived original.
 - Inside one layer, packs are ordered by `Priority` from their manifest, then
   by file name.
-- The mod load order is a plain list in `openrts.ini` (`[Mods]` section). A
+- The mod load order is a plain list in `undorts.ini` (`[Mods]` section). A
   mod not in the list is not mounted. Later entries win.
-- `RTS/MODS` is RTS's own plugin folder (DLLs) and is unrelated; openRTS mods
-  live in `MODS_OPENRTS` to avoid confusion.
+- `RTS/MODS` is RTS's own plugin folder (DLLs) and is unrelated; UndoRTS mods
+  live in `MODS_UNDORTS` to avoid confusion.
 
-## openRTS's own packs (2026-11-16)
+## UndoRTS's own packs (2026-11-16)
 
-What openRTS itself brings (the thunder, `openrts-thunder.zip`; the stock
-rules, `openrts-stock.zip`, `docs/scripting.md`; the bodies' snow masks
-for the ChS7 and the VL10, `openrts-snow.zip`, in `MATERIALS`,
+What UndoRTS itself brings (the thunder, `undorts-thunder.zip`; the stock
+rules, `undorts-stock.zip`, `docs/scripting.md`; the bodies' snow masks
+for the ChS7 and the VL10, `undorts-snow.zip`, in `MATERIALS`,
 `docs/pbr-materials.md`, by their author's leave; the track's PBR
-materials, `openrts-rails.zip`, in `MATERIALS`) lies in
-`PACKS` beside the program (`openrts_game.exe`, `openrts_viewer.exe`;
+materials, `undorts-rails.zip`, in `MATERIALS`) lies in
+`PACKS` beside the program (`undorts_game.exe`, `undorts_viewer.exe`;
 `core::own_packs_directory()`), its ZIPs mounted before every layer of the
 installation, as base packs (layer 0 above): the installation's packs and
 folders and the mods win over them, so a mod replaces the thunder by giving
 the same paths. Nothing to install: the release's archive has the folder,
-and the build packs it there (`openrts_own_packs`, every build: the
-sources in `packs/<name>` packed by `openrts-pack pack packs/thunder --as
-SOUND/OPENRTS/THUNDER`; CI copies the folder into the release's archive).
+and the build packs it there (`undorts_own_packs`, every build: the
+sources in `packs/<name>` packed by `undorts-pack pack packs/thunder --as
+SOUND/UNDORTS/THUNDER`; CI copies the folder into the release's archive).
 The start menu's update lays it down as every file of the archive, so a
 player updating from a version without it gets it; a later update replaces
 a pack the running menu has mounted (the VFS opens a pack only while it
-reads it, so it is renamed aside like the programs; `openrts.update`). A
+reads it, so it is renamed aside like the programs; `undorts.update`). A
 ZIP directly in the installation's `PACKS` is
-still not mounted (only when openRTS itself lies in the installation's
+still not mounted (only when UndoRTS itself lies in the installation's
 root: then that is its own folder).
 
 ## Index
@@ -133,7 +133,7 @@ PACKS/base/VL80k.zip : TRAINS/TRAINSET/VL80k/VL80k.s
 
   ```text
   Kuban_RTS.zip
-    openrts-pack.ini
+    undorts-pack.ini
     ROUTES/Kuban_RTS/Kuban_RTS.trk
     ROUTES/Kuban_RTS/WORLD/...
     ROUTES/Kuban_RTS/TEXTURES/...
@@ -152,8 +152,8 @@ PACKS/base/VL80k.zip : TRAINS/TRAINSET/VL80k/VL80k.s
     the zstd plugin (7-Zip ZS) and Windows Explorer does not, so it suits
     installed packs better than downloads.
   - One archive may mix methods. Zstandard is fetched like zlib
-    (`OPENRTS_FETCH_ZSTD`).
-- **Manifest** `openrts-pack.ini` (optional; defaults apply without it):
+    (`UNDORTS_FETCH_ZSTD`).
+- **Manifest** `undorts-pack.ini` (optional; defaults apply without it):
 
   ```ini
   [Pack]
@@ -193,9 +193,9 @@ pack.
 
 ### Mod
 
-A folder or ZIP in `MODS_OPENRTS/` with the paths it replaces or adds, e.g.
+A folder or ZIP in `MODS_UNDORTS/` with the paths it replaces or adds, e.g.
 `ROUTES/Kuban_RTS/TEXTURES/brick.ace` for a texture replacement, enabled in
-`openrts.ini`:
+`undorts.ini`:
 
 ```ini
 [Mods]
@@ -206,21 +206,21 @@ A folder or ZIP in `MODS_OPENRTS/` with the paths it replaces or adds, e.g.
 ### Shared content a route mounts (path mounts, 2026-11-30)
 
 A route can use the shapes and textures of another folder of `ROUTES`
-without copying them: its `.trk` names it, openRTS's own token (RTS skips
+without copying them: its `.trk` names it, UndoRTS's own token (RTS skips
 it):
 
 ```
 ORTSAddMountRoutePath ( "ZDS_General" )
 ```
 
-When the route loads, openRTS path-mounts `ROUTES/ZDS_General` onto
+When the route loads, UndoRTS path-mounts `ROUTES/ZDS_General` onto
 `ROUTES/<the route>` (`Vfs::mount_path`, `formats::mount_route_paths`): the
 files under it show under the route's folder too (`SHAPES/x.s`,
 `TEXTURES/NIGHT/y.ace`, sounds), read from where they are. The route's own
 file of the same path stays its own. Routes that do not name it never see
 it, so MSTS's and RTS's routes do not take the ZDS models. The ZDS
 converter writes the game's library once into `ZDS_General` and every route
-it converts for openRTS mounts it.
+it converts for UndoRTS mounts it.
 
 In code a path mount is a mount like a folder's:
 `mount_path(source, target, over = false)` returns its id, `unmount(id)`
@@ -242,7 +242,7 @@ Changing a model or texture on disk updates it in the running viewer/game
 without a restart.
 
 **Watching** (`core`):
-- Folder sources and the `PACKS`/`MODS_OPENRTS` folders are watched with the
+- Folder sources and the `PACKS`/`MODS_UNDORTS` folders are watched with the
   OS (Windows `ReadDirectoryChangesW`, Linux `inotify`); polling of
   modification times is the fallback.
 - Events are debounced (about 300 ms): editors and exporters write a file in
@@ -320,7 +320,7 @@ so the index never trusts them alone.
   first version covers models and textures.
 
 **Scope:** on by default in the viewer (content creation), optional in the
-game (`HotReload = 1` in `openrts.ini`).
+game (`HotReload = 1` in `undorts.ini`).
 
 ## Files that must be real files
 
@@ -334,7 +334,7 @@ loaded from there. Paths passed to DLLs point into that copy.
 instead of `std::filesystem`.
 
 ```cpp
-namespace openrts::core {
+namespace undorts::core {
 
 class VirtualPath;       // normalised, case-folded, '..' resolved; refuses rooted paths
 
@@ -370,7 +370,7 @@ public:
 
 ## Tool
 
-`openrts-pack`:
+`undorts-pack`:
 
 - `pack <folder|paths> -o X.zip [--method deflate|zstd] [--level N]` —
   builds an archive with the compression policy and a manifest.
@@ -389,12 +389,12 @@ public:
 | `VirtualPath`, case folding | `core/src/virtual_path.cpp` |
 | ZIP read/write (stored, deflate, zstd, ZIP64, UTF-8 / CP866 names) | `core/src/zip_archive.cpp` |
 | Sources, index generations, watching, rescans | `core/src/vfs.cpp`, `core/src/directory_watcher.cpp` |
-| `openrts.ini`, mount order | `core/src/installation.cpp` |
+| `undorts.ini`, mount order | `core/src/installation.cpp` |
 | VFS loaders | `formats` (`load_*(const core::Vfs&, VirtualPath)`) |
 | Asset search | `assets/src/content_resolver.cpp` |
-| Model assets, texture cache, generations, retire queue | `renderer/src/model_assets.cpp`, `model_renderer.cpp`, `include/openrts/renderer/gpu_retire_queue.hpp` |
+| Model assets, texture cache, generations, retire queue | `renderer/src/model_assets.cpp`, `model_renderer.cpp`, `include/undorts/renderer/gpu_retire_queue.hpp` |
 | Hot reload batches | `renderer/src/model_library.cpp` |
-| Tool | `tools/pack` (`openrts-pack`) |
+| Tool | `tools/pack` (`undorts-pack`) |
 
 Checks: `tests/vfs_test.cpp`, `tests/retire_queue_test.cpp`, `tests/core_smoke.cpp`.
 
@@ -417,15 +417,15 @@ load their DLLs from.
 ## Usage
 
 ```text
-openrts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS
-openrts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS        (route may live only in a pack)
+undorts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS
+undorts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS        (route may live only in a pack)
     [--mount extra.zip|folder] [--no-hot-reload]
 
-openrts-pack pack D:\Games\MDDRTS\ROUTES\Kuban_RTS -o PACKS\base\Kuban_RTS.zip --method zstd --kind route
-openrts-pack convert Kuban_RTS.zip -o Kuban_RTS.deflate.zip --method deflate
-openrts-pack unpack Kuban_RTS.zip D:\Games\MDDRTS
-openrts-pack list|verify Kuban_RTS.zip
-openrts-pack conflicts D:\Games\MDDRTS
+undorts-pack pack D:\Games\MDDRTS\ROUTES\Kuban_RTS -o PACKS\base\Kuban_RTS.zip --method zstd --kind route
+undorts-pack convert Kuban_RTS.zip -o Kuban_RTS.deflate.zip --method deflate
+undorts-pack unpack Kuban_RTS.zip D:\Games\MDDRTS
+undorts-pack list|verify Kuban_RTS.zip
+undorts-pack conflicts D:\Games\MDDRTS
 ```
 
 Member names inside a pack are installation-relative (`pack` derives them
@@ -440,8 +440,8 @@ from the installation the source folder belongs to, or takes `--as`).
    from a pack.
 3. Move `ContentResolver`, world/terrain/shape/texture/ENV loaders and the
    viewer to the VFS.
-4. `openrts-pack` tool (`pack`, `unpack`, `convert`, `list`, `verify`,
-   `conflicts`), `openrts.ini` mounts and mods.
+4. `undorts-pack` tool (`pack`, `unpack`, `convert`, `list`, `verify`,
+   `conflicts`), `undorts.ini` mounts and mods.
 5. Watching, rescan on lost events and change notifications in the VFS;
    resource slots with atomic generation swaps, the GPU retire queue, hot
    reload of textures and models in the renderer and viewer.

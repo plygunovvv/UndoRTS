@@ -1,6 +1,6 @@
-// The openRTS server (docs/server.md): the login and its refusals, the
+// The UndoRTS server (docs/server.md): the login and its refusals, the
 // snapshot, the relays by RTS's rules, junctions, couplings and cuts, pause
-// and time, a reconnect, flooding; then over real TCP with openRTS's client;
+// and time, a reconnect, flooding; then over real TCP with UndoRTS's client;
 // with an installation, Kuban's counts against rts_server.exe's and its
 // signals and junctions from the console.
 #include <algorithm>
@@ -23,41 +23,41 @@
 #include <thread>
 #include <vector>
 
-#include <openrts/formats/cargo.hpp>
-#include <openrts/formats/route_database.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/formats/signal_script.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/track_sections.hpp>
-#include <openrts/net/datagram.hpp>
-#include <openrts/net/connection.hpp>
-#include <openrts/net/packages.hpp>
-#include <openrts/net/placement.hpp>
-#include <openrts/net/play.hpp>
-#include <openrts/net/snapshot.hpp>
-#include <openrts/net/voice.hpp>
-#include <openrts/net/world.hpp>
-#include <openrts/server/console.hpp>
-#include <openrts/server/game_server.hpp>
-#include <openrts/server/packet_dump.hpp>
-#include <openrts/server/voice_recorder.hpp>
-#include <openrts/server/server_route.hpp>
-#include <openrts/server/session.hpp>
-#include <openrts/server/station_routes.hpp>
-#include <openrts/ui/text.hpp>
-#include <openrts/server/transport.hpp>
-#include <openrts/simulation/electronic_map.hpp>
-#include <openrts/simulation/retarders.hpp>
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/formats/cargo.hpp>
+#include <undorts/formats/route_database.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/formats/signal_script.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/track_sections.hpp>
+#include <undorts/net/datagram.hpp>
+#include <undorts/net/connection.hpp>
+#include <undorts/net/packages.hpp>
+#include <undorts/net/placement.hpp>
+#include <undorts/net/play.hpp>
+#include <undorts/net/snapshot.hpp>
+#include <undorts/net/voice.hpp>
+#include <undorts/net/world.hpp>
+#include <undorts/server/console.hpp>
+#include <undorts/server/game_server.hpp>
+#include <undorts/server/packet_dump.hpp>
+#include <undorts/server/voice_recorder.hpp>
+#include <undorts/server/server_route.hpp>
+#include <undorts/server/session.hpp>
+#include <undorts/server/station_routes.hpp>
+#include <undorts/ui/text.hpp>
+#include <undorts/server/transport.hpp>
+#include <undorts/simulation/electronic_map.hpp>
+#include <undorts/simulation/retarders.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
 #include "test_temp.hpp"
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using net::Package;
 constexpr std::uint16_t P(const Package p) { return net::id(p); }
 
@@ -198,7 +198,7 @@ net::Bytes login(const std::u16string& nick, const std::uint16_t version = 101) 
     return w.take();
 }
 
-// openRTS's console login: the nick, then the dispatcher's password.
+// UndoRTS's console login: the nick, then the dispatcher's password.
 net::Bytes console_login(const std::u16string& nick, const std::u16string& password) {
     auto body = login(nick);
     net::WireWriter w;
@@ -314,16 +314,16 @@ void game() {
         full_options.public_address = "26.1.2.3:800";
         server::GameServer full(full_out, full_options, *network, nullptr);
         const auto discord_of = [&](const server::ConnectionId c) {
-            std::optional<net::OpenrtsDiscord> last;
+            std::optional<net::UndoRTSDiscord> last;
             for (const auto& g : take(full_out, c)) {
-                if (g.id == P(Package::openrts_hello)) last = net::openrts_hello_discord(g.body);
+                if (g.id == P(Package::undorts_hello)) last = net::undorts_hello_discord(g.body);
             }
             return last;
         };
         full.connected(1, "10.0.0.1:1");
         full.received(1, P(Package::login), login(u"A"));
         check(take_reply(full_out, 1).has_value(), "places: the first player");
-        full.received(1, P(Package::openrts_hello), net::encode_openrts_hello());
+        full.received(1, P(Package::undorts_hello), net::encode_undorts_hello());
         const auto first = discord_of(1);
         check(first && first->address == u"26.1.2.3:800" && first->players == 1 && first->places == 2, "the hello's answer: 1 of 2 places");
         full.connected(2, "10.0.0.2:2");
@@ -357,15 +357,15 @@ void game() {
     check(reply && reply->version == 101 && reply->route == u"testroute" && reply->season == 1 && reply->weather == 0,
           "the login reply: version, route, season, weather");
     check(server::parse_weather("storm") == 3 && server::parse_weather("rain") == 2 && !server::parse_weather("hail"), "weather names");
-    check(net::openrts_hello_storm(net::encode_openrts_hello(net::openrts_features, true)) &&
-              !net::openrts_hello_storm(net::encode_openrts_hello()) && net::decode_openrts_hello(net::encode_openrts_hello(1, true)) == 1,
+    check(net::undorts_hello_storm(net::encode_undorts_hello(net::undorts_features, true)) &&
+              !net::undorts_hello_storm(net::encode_undorts_hello()) && net::decode_undorts_hello(net::encode_undorts_hello(1, true)) == 1,
           "the hello's thunderstorm byte");
     {
-        const net::OpenrtsDiscord join{.address = u"26.1.2.3:800", .players = 3, .places = 16};
-        check(!net::openrts_hello_discord(net::encode_openrts_hello(1, true)) &&
-                  net::openrts_hello_discord(net::encode_openrts_hello(1, false, join)) == join &&
-                  net::openrts_hello_discord(net::encode_openrts_hello(1, true, net::OpenrtsDiscord{})) == net::OpenrtsDiscord{} &&
-                  net::openrts_hello_storm(net::encode_openrts_hello(1, true, join)),
+        const net::UndoRTSDiscord join{.address = u"26.1.2.3:800", .players = 3, .places = 16};
+        check(!net::undorts_hello_discord(net::encode_undorts_hello(1, true)) &&
+                  net::undorts_hello_discord(net::encode_undorts_hello(1, false, join)) == join &&
+                  net::undorts_hello_discord(net::encode_undorts_hello(1, true, net::UndoRTSDiscord{})) == net::UndoRTSDiscord{} &&
+                  net::undorts_hello_storm(net::encode_undorts_hello(1, true, join)),
               "the hello's Discord join (address, players, places) after the storm byte");
     }
     check(reply && reply->counts[0] == 20 && reply->counts[1] == 0 && reply->counts[2] == 1 && reply->counts[3] == 2, "the route's four counts");
@@ -451,8 +451,8 @@ void game() {
         bool named = false;
         for (const auto& t : read.snapshot.trains) named = named || (t.id == 2 && t.names && (*t.names)[0] == u"Пригородный");
         check(read.ok() && named, "a new player's snapshot carries the name");
-        // The weather while the game runs (openrts_weather): to the consoles
-        // and openRTS players, not to RTS's.
+        // The weather while the game runs (undorts_weather): to the consoles
+        // and UndoRTS players, not to RTS's.
         take(rec, 5);
         take(rec, 1);
         auto weather = game.weather();
@@ -461,12 +461,12 @@ void game() {
         weather.clock = 120.0;
         game.set_weather(weather);
         const auto to_console = take(rec, 5);
-        std::optional<net::OpenrtsWeather> got_weather;
+        std::optional<net::UndoRTSWeather> got_weather;
         for (const auto& g : to_console)
-            if (g.id == P(Package::openrts_weather)) got_weather = net::decode_openrts_weather(g.body);
+            if (g.id == P(Package::undorts_weather)) got_weather = net::decode_undorts_weather(g.body);
         check(got_weather && got_weather->dynamic == 1 && got_weather->seed == 77 && got_weather->clock == 120.0, "the console gets the dynamic weather");
         bool to_rts = false;
-        for (const auto& g : take(rec, 1)) to_rts = to_rts || g.id == P(Package::openrts_weather);
+        for (const auto& g : take(rec, 1)) to_rts = to_rts || g.id == P(Package::undorts_weather);
         check(!to_rts, "an RTS player does not");
         weather.dynamic = 0;
         weather.weather = 3;
@@ -747,53 +747,53 @@ void game() {
             old.resize(old.size() - 4); // no segment count: a server before
             const auto read = net::decode_console_state(old);
             check(read && read->trains.size() == 1 && read->segments.empty(), "console_state without segments (an older server)");
-            // A car's whole view (openrts_car_view, 2026-11-29): an ЭД9М's 275
+            // A car's whole view (undorts_car_view, 2026-11-29): an ЭД9М's 275
             // lights (its destination board's sprites) in 35 bytes, the ones
             // out as well as the ones on, and its sound's streams.
-            net::OpenrtsCarView view{.train = 7, .car = 3, .whole = true};
+            net::UndoRTSCarView view{.train = 7, .car = 3, .whole = true};
             for (std::size_t k = 0; k < 275; ++k) view.lights.push_back(k % 3 == 0 ? 1 : 0);
             view.streams = {0, 2, 0, 1, 65535};
-            const auto view_bytes = net::encode_openrts_car_view(view);
-            const auto view_back = net::decode_openrts_car_view(view_bytes);
+            const auto view_bytes = net::encode_undorts_car_view(view);
+            const auto view_back = net::decode_undorts_car_view(view_bytes);
             check(view_back && view_back->train == 7 && view_back->car == 3 && view_back->whole && view_back->lights == view.lights &&
                       view_back->streams == view.streams && view_bytes.size() == 4 + 4 + 1 + 2 + 35 + 2 + 2 * 5,
-                  "openrts_car_view both ways: every light, on and off, and the streams");
+                  "undorts_car_view both ways: every light, on and off, and the streams");
             auto longer = view_bytes;
             longer.push_back(9); // a later field
-            check(net::decode_openrts_car_view(longer).has_value(), "openrts_car_view with a later field still reads");
+            check(net::decode_undorts_car_view(longer).has_value(), "undorts_car_view with a later field still reads");
             // A cab's doors and, since 0.53.1, its windows (0x45FD); an older
-            // openRTS's package ends after the doors.
+            // UndoRTS's package ends after the doors.
             {
-                const net::OpenrtsCabDoors cab{.train = 4, .car = 2, .open = {1, 0, 1}, .windows = {0, 1}};
-                const auto bytes = net::encode_openrts_cab_doors(cab);
-                const auto back = net::decode_openrts_cab_doors(bytes);
+                const net::UndoRTSCabDoors cab{.train = 4, .car = 2, .open = {1, 0, 1}, .windows = {0, 1}};
+                const auto bytes = net::encode_undorts_cab_doors(cab);
+                const auto back = net::decode_undorts_cab_doors(bytes);
                 check(back && back->open == cab.open && back->has_windows && back->windows == cab.windows,
-                      "openrts_cab_doors both ways with the windows");
+                      "undorts_cab_doors both ways with the windows");
                 auto older = bytes;
                 older.resize(older.size() - 4 - 2);
-                const auto old_back = net::decode_openrts_cab_doors(older);
+                const auto old_back = net::decode_undorts_cab_doors(older);
                 check(old_back && old_back->open == cab.open && !old_back->has_windows && old_back->windows.empty(),
-                      "openrts_cab_doors from an older openRTS: the doors, no windows");
+                      "undorts_cab_doors from an older UndoRTS: the doors, no windows");
             }
             // A car's view with its brake pipe's ends (0.53.1); an older
             // owner's without them.
             {
-                net::OpenrtsCarView ends_view{.train = 7, .car = 1, .whole = true, .lights = {1, 0}, .pipe_ends = std::uint8_t{0x42}};
-                const auto with = net::decode_openrts_car_view(net::encode_openrts_car_view(ends_view));
+                net::UndoRTSCarView ends_view{.train = 7, .car = 1, .whole = true, .lights = {1, 0}, .pipe_ends = std::uint8_t{0x42}};
+                const auto with = net::decode_undorts_car_view(net::encode_undorts_car_view(ends_view));
                 check(with && with->pipe_ends && *with->pipe_ends == 0x42 && with->lights == ends_view.lights,
-                      "openrts_car_view with the pipe's ends");
+                      "undorts_car_view with the pipe's ends");
                 ends_view.pipe_ends.reset();
-                const auto without = net::decode_openrts_car_view(net::encode_openrts_car_view(ends_view));
-                check(without && !without->pipe_ends, "openrts_car_view of an older owner: no pipe ends");
+                const auto without = net::decode_undorts_car_view(net::encode_undorts_car_view(ends_view));
+                check(without && !without->pipe_ends, "undorts_car_view of an older owner: no pipe ends");
             }
             // The engineer's cars for his helpers' F5 (0x45E5).
             {
-                net::OpenrtsHelperCars cars{.train = 3, .driven = 0, .equalising = 5.15f};
+                net::UndoRTSHelperCars cars{.train = 3, .driven = 0, .equalising = 5.15f};
                 cars.cars.push_back({.pipe_ends = 0x41, .chocks = 1, .valves = 2, .handbrake = 40, .pipe = 4.87f, .auxiliary = 4.9f,
                                      .control = 4.95f, .cylinder = 1.234f, .independent = 3.8f, .main_reservoir = 8.5f, .force = -125300.0f,
                                      .brake_force = 64000.0f, .joint = -230400.0f});
                 cars.cars.push_back({.pipe = 4.8f});
-                const auto back = net::decode_openrts_helper_cars(net::encode_openrts_helper_cars(cars));
+                const auto back = net::decode_undorts_helper_cars(net::encode_undorts_helper_cars(cars));
                 const auto near = [](const float a, const float b, const float e) { return std::abs(a - b) <= e; };
                 check(back && back->train == 3 && back->driven == 0 && near(back->equalising, 5.15f, 0.001f) && back->cars.size() == 2 &&
                           back->cars[0].pipe_ends == 0x41 && back->cars[0].chocks == 1 && back->cars[0].valves == 2 &&
@@ -801,12 +801,12 @@ void game() {
                           near(back->cars[0].independent, 3.8f, 0.001f) && near(back->cars[0].force, -125300.0f, 50.0f) &&
                           near(back->cars[0].brake_force, 64000.0f, 50.0f) && near(back->cars[0].joint, -230400.0f, 50.0f) &&
                           near(back->cars[1].pipe, 4.8f, 0.001f),
-                      "openrts_helper_cars both ways");
-                net::OpenrtsHelperCars none{.train = 3};
-                const auto none_back = net::decode_openrts_helper_cars(net::encode_openrts_helper_cars(none));
-                check(none_back && none_back->driven == 0xFFFFFFFFu && none_back->equalising < 0.0f, "openrts_helper_cars without a driven car");
+                      "undorts_helper_cars both ways");
+                net::UndoRTSHelperCars none{.train = 3};
+                const auto none_back = net::decode_undorts_helper_cars(net::encode_undorts_helper_cars(none));
+                check(none_back && none_back->driven == 0xFFFFFFFFu && none_back->equalising < 0.0f, "undorts_helper_cars without a driven car");
             }
-            check(!net::decode_openrts_car_view(net::ByteView(view_bytes.data(), 12)).has_value(), "a cut openrts_car_view does not read");
+            check(!net::decode_undorts_car_view(net::ByteView(view_bytes.data(), 12)).has_value(), "a cut undorts_car_view does not read");
             // Rear first (0.52.0): bit 1 of the stands byte only while it
             // stands; moving, the speed's sign. A console before reads the
             // byte as a bool, so a moving train must still send 0.
@@ -907,7 +907,7 @@ void game() {
 }
 
 // Fast positions (2026-11-26): the hello's answer says so; a PLAYER
-// train's motion (0x45EE) goes to the other openRTS players; switched off,
+// train's motion (0x45EE) goes to the other UndoRTS players; switched off,
 // the players are told and it goes nowhere.
 void fast_positions() {
     auto network = switch_track();
@@ -920,19 +920,19 @@ void fast_positions() {
     std::string error;
     double now = 0.0;
     game.tick(now);
-    const auto hello = net::encode_openrts_hello();
+    const auto hello = net::encode_undorts_hello();
     const auto features_of = [&](const server::ConnectionId c) -> std::optional<std::uint16_t> {
         std::optional<std::uint16_t> out;
         for (const auto& g : take(rec, c))
-            if (g.id == P(Package::openrts_hello)) out = net::decode_openrts_hello(g.body);
+            if (g.id == P(Package::undorts_hello)) out = net::decode_undorts_hello(g.body);
         return out;
     };
     game.connected(1, "127.0.0.1:1");
     game.received(1, P(Package::login), login(u"Alice"));
     take_reply(rec, 1);
-    game.received(1, P(Package::openrts_hello), hello);
+    game.received(1, P(Package::undorts_hello), hello);
     const auto alice_features = features_of(1);
-    check(alice_features && (*alice_features & net::openrts_feature_fast_positions) != 0, "fast positions: on by default, in the hello's answer");
+    check(alice_features && (*alice_features & net::undorts_feature_fast_positions) != 0, "fast positions: on by default, in the hello's answer");
     check(game.add_train(new_train(car, 1, 45.0, 101), error) == 1u, "fast positions: train 1: " + error);
     check(game.assign(1, "Alice", error), "fast positions: train 1 to Alice: " + error);
     game.received(1, P(Package::snapshot), {});
@@ -940,36 +940,36 @@ void fast_positions() {
     game.connected(2, "127.0.0.1:2");
     game.received(2, P(Package::login), login(u"Bob"));
     take_reply(rec, 2);
-    game.received(2, P(Package::openrts_hello), hello);
+    game.received(2, P(Package::undorts_hello), hello);
     game.received(2, P(Package::snapshot), {});
     rec.out[2].clear();
-    net::OpenrtsMotion m{.train = 1, .sent_ms = 1234, .node = 1, .offset = 50.0f, .direction = 0, .speed = 12.5f, .acceleration = 0.3f};
-    const auto body = net::encode_openrts_motion(m);
-    const auto back = net::decode_openrts_motion(body);
+    net::UndoRTSMotion m{.train = 1, .sent_ms = 1234, .node = 1, .offset = 50.0f, .direction = 0, .speed = 12.5f, .acceleration = 0.3f};
+    const auto body = net::encode_undorts_motion(m);
+    const auto back = net::decode_undorts_motion(body);
     check(back && back->train == 1 && back->sent_ms == 1234 && back->node == 1 && back->offset == 50.0f && back->speed == 12.5f &&
               back->acceleration == 0.3f && back->rear_cab == 0xFF && back->cab_car == 0xFFFF && body.size() == 28,
           "fast positions: the motion's 28 bytes read back (the cab end since 2026-11-28, its car since 2026-11-29)");
     {
-        // Older openRTS's: 26 bytes (no cab car), 25 (no cab end either).
+        // Older UndoRTS's: 26 bytes (no cab car), 25 (no cab end either).
         auto older = body;
         older.resize(26);
-        const auto with_end = net::decode_openrts_motion(older);
+        const auto with_end = net::decode_undorts_motion(older);
         check(with_end && with_end->cab_car == 0xFFFF && with_end->rear_cab == 0xFF, "a motion without the cab car reads");
         older.pop_back();
-        const auto read = net::decode_openrts_motion(older);
+        const auto read = net::decode_undorts_motion(older);
         check(read && read->rear_cab == 0xFF && read->speed == 12.5f, "an older motion without the cab end reads");
         auto rear = m;
         rear.rear_cab = 1;
         rear.cab_car = 9;
-        const auto again = net::decode_openrts_motion(net::encode_openrts_motion(rear));
+        const auto again = net::decode_undorts_motion(net::encode_undorts_motion(rear));
         check(again && again->rear_cab == 1 && again->cab_car == 9, "the rear cab and its car told");
     }
-    check(!net::decode_openrts_motion(net::Bytes(body.begin(), body.begin() + 20)), "fast positions: a short motion is refused");
-    game.received(1, P(Package::openrts_train_motion), body);
-    check(ids(take(rec, 2)) == std::vector<std::uint16_t>{P(Package::openrts_train_motion)} && take(rec, 1).empty(),
+    check(!net::decode_undorts_motion(net::Bytes(body.begin(), body.begin() + 20)), "fast positions: a short motion is refused");
+    game.received(1, P(Package::undorts_train_motion), body);
+    check(ids(take(rec, 2)) == std::vector<std::uint16_t>{P(Package::undorts_train_motion)} && take(rec, 1).empty(),
           "fast positions: Alice's train's motion reaches Bob, not her");
     m.train = 99;
-    game.received(1, P(Package::openrts_train_motion), net::encode_openrts_motion(m));
+    game.received(1, P(Package::undorts_train_motion), net::encode_undorts_motion(m));
     check(take(rec, 2).empty(), "fast positions: a train the server does not have goes nowhere");
     {
         // Its head and its way, apart (2026-11-29). Standing: no cab told,
@@ -984,7 +984,7 @@ void fast_positions() {
         from_rear.acceleration = 0.0f;
         from_rear.rear_cab = 1;
         from_rear.cab_car = 1;
-        game.received(1, P(Package::openrts_train_motion), net::encode_openrts_motion(from_rear));
+        game.received(1, P(Package::undorts_train_motion), net::encode_undorts_motion(from_rear));
         take(rec, 2);
         h = game.head_of(1);
         check(h && h->head_at_rear == true && !h->head_by_dispatcher && h->cab_car == 1 && h->rear_first,
@@ -1004,12 +1004,12 @@ void fast_positions() {
         check(heads_back && heads_back->size() == 2 && (*heads_back)[0].head == 2 && (*heads_back)[0].head_by_dispatcher &&
                   (*heads_back)[0].cab_car == 9 && (*heads_back)[0].way_set == 2 && (*heads_back)[0].motion == 1 && (*heads_back)[1].train == 4 &&
                   (*heads_back)[1].cab_car == 0xFFFF,
-              "openrts_console_heads both ways");
+              "undorts_console_heads both ways");
         const auto bell = net::decode_console_approach(
             net::encode_console_approach({.train = 5, .number = 2001, .section = 2, .signal = u"ЧД", .station = u"Албаши", .item = 851}));
         check(bell && bell->train == 5 && bell->number == 2001 && bell->section == 2 && bell->item == 851 && bell->signal == u"ЧД" &&
                   bell->station == u"Албаши",
-              "openrts_console_approach both ways");
+              "undorts_console_approach both ways");
         check(!net::decode_console_approach(net::encode_console_approach({.train = 5, .section = 3})), "an approach section but 1 or 2: refused");
         const std::vector<net::ConsoleWaitingRoute> waiting{
             {.train = 3, .why = u"junction 380 is on train 7's route", .waited = 42, .spans = {{.node = 12, .forward = false, .from = 30.5, .to = 2.0}}}};
@@ -1017,55 +1017,55 @@ void fast_positions() {
         check(waiting_back && waiting_back->size() == 1 && (*waiting_back)[0].train == 3 && (*waiting_back)[0].why == waiting[0].why &&
                   (*waiting_back)[0].waited == 42 && (*waiting_back)[0].spans.size() == 1 && !(*waiting_back)[0].spans[0].forward &&
                   (*waiting_back)[0].spans[0].from == 30.5,
-              "openrts_console_waiting both ways");
+              "undorts_console_waiting both ways");
         check(net::decode_console_waiting(net::encode_console_waiting({})).value().empty(), "no route waits: an empty list (clears them)");
         const std::vector<net::ConsoleSegmentWait> segment_waits{{.segment = 5, .kind = 3, .why = u"стрелка 20 заперта диспетчером"},
                                                                  {.segment = 6, .kind = 1, .why = u"очередь после участка 5"}};
         const auto segment_waits_back = net::decode_console_segment_waits(net::encode_console_segment_waits(segment_waits));
         check(segment_waits_back && segment_waits_back->size() == 2 && (*segment_waits_back)[0].segment == 5 && (*segment_waits_back)[0].kind == 3 &&
                   (*segment_waits_back)[0].why == segment_waits[0].why && (*segment_waits_back)[1].kind == 1,
-              "openrts_console_segment_waits both ways");
+              "undorts_console_segment_waits both ways");
     }
     {
         // A car's whole view (2026-11-29): to the players who take it; they
         // get a light by car_light no more when its owner sends views, an
-        // older openRTS still does.
-        const auto views = net::encode_openrts_hello(net::openrts_features | net::openrts_feature_car_view);
-        game.received(1, P(Package::openrts_hello), views);
+        // older UndoRTS still does.
+        const auto views = net::encode_undorts_hello(net::undorts_features | net::undorts_feature_car_view);
+        game.received(1, P(Package::undorts_hello), views);
         const auto answer = features_of(1);
-        check(answer && (*answer & net::openrts_feature_car_view) != 0, "the server's hello says it relays car views");
-        game.received(2, P(Package::openrts_hello), views);
+        check(answer && (*answer & net::undorts_feature_car_view) != 0, "the server's hello says it relays car views");
+        game.received(2, P(Package::undorts_hello), views);
         take(rec, 2);
-        net::OpenrtsCarView view{.train = 1, .car = 0, .whole = true, .lights = {1, 0, 1}, .streams = {0, 1}};
+        net::UndoRTSCarView view{.train = 1, .car = 0, .whole = true, .lights = {1, 0, 1}, .streams = {0, 1}};
         const net::CarLightState light{.train = 1, .car = 0, .light = 2, .lit = true};
-        game.received(1, P(Package::openrts_car_view), net::encode_openrts_car_view(view));
-        check(ids(take(rec, 2)) == std::vector<std::uint16_t>{P(Package::openrts_car_view)} && take(rec, 1).empty(),
+        game.received(1, P(Package::undorts_car_view), net::encode_undorts_car_view(view));
+        check(ids(take(rec, 2)) == std::vector<std::uint16_t>{P(Package::undorts_car_view)} && take(rec, 1).empty(),
               "car views: Alice's reaches Bob, not her");
         game.received(1, P(Package::car_light), net::encode_car_light(light));
         check(take(rec, 2).empty(), "car views: Bob takes them, so no car_light");
-        game.received(2, P(Package::openrts_hello), hello);
+        game.received(2, P(Package::undorts_hello), hello);
         take(rec, 2);
-        game.received(1, P(Package::openrts_car_view), net::encode_openrts_car_view(view));
-        check(take(rec, 2).empty(), "car views: an older openRTS gets none");
+        game.received(1, P(Package::undorts_car_view), net::encode_undorts_car_view(view));
+        check(take(rec, 2).empty(), "car views: an older UndoRTS gets none");
         game.received(1, P(Package::car_light), net::encode_car_light(light));
-        check(ids(take(rec, 2)) == std::vector<std::uint16_t>{P(Package::car_light)}, "car views: an older openRTS gets the light by car_light");
+        check(ids(take(rec, 2)) == std::vector<std::uint16_t>{P(Package::car_light)}, "car views: an older UndoRTS gets the light by car_light");
     }
     // Off: both told at once; a motion goes nowhere.
     game.set_fast_positions(false);
     const auto alice_off = features_of(1);
     const auto bob_off = features_of(2);
-    check(alice_off && bob_off && (*alice_off & net::openrts_feature_fast_positions) == 0 && (*bob_off & net::openrts_feature_fast_positions) == 0,
+    check(alice_off && bob_off && (*alice_off & net::undorts_feature_fast_positions) == 0 && (*bob_off & net::undorts_feature_fast_positions) == 0,
           "fast positions off: the players are told");
-    game.received(1, P(Package::openrts_train_motion), body);
+    game.received(1, P(Package::undorts_train_motion), body);
     check(take(rec, 2).empty(), "fast positions off: the motion is dropped");
     game.set_fast_positions(true);
     const auto bob_on = features_of(2);
-    check(bob_on && (*bob_on & net::openrts_feature_fast_positions) != 0, "fast positions on again: told");
+    check(bob_on && (*bob_on & net::undorts_feature_fast_positions) != 0, "fast positions on again: told");
 }
 
 // RTS's hand route from a console (0x4619): laid along the junctions as they
 // stand, its junction held, the distance sent to everyone; -1 cancels.
-// Helpers (помощник машиниста) and openRTS players (docs/server.md, "Helpers").
+// Helpers (помощник машиниста) and UndoRTS players (docs/server.md, "Helpers").
 void helpers() {
     auto network = switch_track();
     const auto car = car_definition();
@@ -1077,7 +1077,7 @@ void helpers() {
     std::string error;
     double now = 0.0;
     game.tick(now);
-    const auto hello = net::encode_openrts_hello();
+    const auto hello = net::encode_undorts_hello();
     const auto notes = [&](const server::ConnectionId c) {
         std::vector<net::HelperNote> out;
         for (const auto& g : take(rec, c)) {
@@ -1086,29 +1086,29 @@ void helpers() {
         }
         return out;
     };
-    // Alice (openRTS) drives train 1.
+    // Alice (UndoRTS) drives train 1.
     game.connected(1, "127.0.0.1:1");
     game.received(1, P(Package::login), login(u"Alice"));
     take_reply(rec, 1);
-    game.received(1, P(Package::openrts_hello), hello);
+    game.received(1, P(Package::undorts_hello), hello);
     {
         const auto got = ids(take(rec, 1));
         std::string list;
         for (const auto id : got) list += " " + std::to_string(id);
-        check(got == std::vector<std::uint16_t>{P(Package::openrts_hello)}, "an openRTS player's hello is answered:" + list);
+        check(got == std::vector<std::uint16_t>{P(Package::undorts_hello)}, "an UndoRTS player's hello is answered:" + list);
     }
     check(game.add_train(new_train(car, 1, 45.0, 101), error) == 1u, "train 1: " + error);
     check(game.assign(1, "Alice", error), "train 1 to Alice: " + error);
     game.received(1, P(Package::snapshot), {});
     rec.out[1].clear();
-    // Bob (openRTS) walks in without a train; Carl (rts1.exe, no hello) waits.
+    // Bob (UndoRTS) walks in without a train; Carl (rts1.exe, no hello) waits.
     game.connected(2, "127.0.0.1:2");
     game.received(2, P(Package::login), login(u"Bob"));
     take_reply(rec, 2);
-    game.received(2, P(Package::openrts_hello), hello);
+    game.received(2, P(Package::undorts_hello), hello);
     rec.out[2].clear();
     game.received(2, P(Package::snapshot), {});
-    check(net::read_snapshot(rec.out[2]).ok(), "an openRTS player gets the world without a train");
+    check(net::read_snapshot(rec.out[2]).ok(), "an UndoRTS player gets the world without a train");
     rec.out[2].clear();
     game.connected(3, "127.0.0.1:3");
     game.received(3, P(Package::login), login(u"Carl"));
@@ -1172,7 +1172,7 @@ void helpers() {
     game.received(1, P(Package::helper), net::encode_helper_note({.kind = net::HelperKind::answer, .train = 1, .user = bob_id, .value = 0}));
     bob = notes(2);
     check(bob.size() == 1 && bob[0].value == static_cast<std::uint8_t>(net::HelperState::refused), "Bob refused");
-    // Carl (no hello) cannot: helpers are openRTS's.
+    // Carl (no hello) cannot: helpers are UndoRTS's.
     check(!game.set_helper("Carl", 1, error), "rts1.exe is no helper yet: " + error);
     // The dispatcher makes Bob the helper; Alice leaves: it ends.
     check(game.set_helper("Bob", 1, error), "the dispatcher's helper: " + error);
@@ -1307,7 +1307,7 @@ void segment_waits() {
     const auto told = [&]() -> std::optional<std::vector<net::ConsoleSegmentWait>> {
         std::optional<std::vector<net::ConsoleSegmentWait>> last;
         for (const auto& g : take(rec, 2)) {
-            if (g.id == P(Package::openrts_console_segment_waits)) last = net::decode_console_segment_waits(g.body);
+            if (g.id == P(Package::undorts_console_segment_waits)) last = net::decode_console_segment_waits(g.body);
         }
         return last;
     };
@@ -1378,7 +1378,7 @@ void retarders() {
     game.connected(1, "127.0.0.1:1");
     game.received(1, P(Package::login), login(u"Alice"));
     take_reply(rec, 1);
-    game.received(1, P(Package::openrts_hello), net::encode_openrts_hello());
+    game.received(1, P(Package::undorts_hello), net::encode_undorts_hello());
     game.connected(2, "127.0.0.1:2");
     game.received(2, P(Package::console_login), login(u"DSP"));
     take_reply(rec, 2);
@@ -1404,7 +1404,7 @@ void retarders() {
     game.connected(3, "127.0.0.1:3");
     game.received(3, P(Package::login), login(u"Bob"));
     take_reply(rec, 3);
-    game.received(3, P(Package::openrts_hello), net::encode_openrts_hello());
+    game.received(3, P(Package::undorts_hello), net::encode_undorts_hello());
     rec.out[3].clear();
     game.received(3, P(Package::snapshot), {});
     const auto read = net::read_snapshot(rec.out[3]);
@@ -1826,7 +1826,7 @@ SCRIPT TestHead
     }
 }
 
-// Over TCP with openRTS's own client: the reply, the assignment, the world.
+// Over TCP with UndoRTS's own client: the reply, the assignment, the world.
 void over_tcp() {
     auto network = switch_track();
     const auto car = car_definition();
@@ -1867,7 +1867,7 @@ void over_tcp() {
     });
     net::RtsConnection client;
     const auto result = client.connect("127.0.0.1:" + std::to_string(tcp.port()), u"Looper", 5000);
-    check(result.ok(), "openRTS's client logs in over TCP: " + result.error);
+    check(result.ok(), "UndoRTS's client logs in over TCP: " + result.error);
     if (result.ok()) {
         check(result.reply->route == u"testroute" && result.reply->season == 2 && result.reply->counts[0] == 20, "its reply");
         bool asked = false, ended = false;
@@ -1912,7 +1912,7 @@ void over_udp() {
                   back->payload[2] == 3,
               "a datagram written and read back");
         check(!net::read_datagram(net::Bytes{'x', 'R', 'U', '1', 1, 0, 0, 0, 0, 0, 0, 0, 0}), "a stranger's datagram refused");
-        const auto offer = net::decode_openrts_udp_offer(net::encode_openrts_udp_offer({.token = 77, .port = 800}));
+        const auto offer = net::decode_undorts_udp_offer(net::encode_undorts_udp_offer({.token = 77, .port = 800}));
         check(offer && offer->token == 77 && offer->port == 800, "the offer written and read back");
     }
     auto network = switch_track();
@@ -1962,12 +1962,12 @@ void over_udp() {
     const auto result = client.connect("127.0.0.1:" + std::to_string(tcp.port()), u"Udper", 5000);
     check(result.ok(), "the player logs in: " + result.error);
     if (result.ok()) {
-        client.send(P(Package::openrts_hello), net::encode_openrts_hello());
-        std::optional<net::OpenrtsUdpOffer> offer;
+        client.send(P(Package::undorts_hello), net::encode_undorts_hello());
+        std::optional<net::UndoRTSUdpOffer> offer;
         const auto until = [](const double seconds) { return std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds); };
         for (auto end = until(5.0); !offer && std::chrono::steady_clock::now() < end;) {
             for (auto& package : client.receive())
-                if (package.id == P(Package::openrts_udp_offer)) offer = net::decode_openrts_udp_offer(package.body);
+                if (package.id == P(Package::undorts_udp_offer)) offer = net::decode_undorts_udp_offer(package.body);
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         check(offer && offer->token != 0 && offer->port == tcp.port(), "the server offers its UDP after the hello");
@@ -2126,7 +2126,7 @@ void route_database() {
 void content(const std::filesystem::path& root) {
     std::string error;
     // The server's own folder for the route database it saves.
-    const auto data = openrts::tests::test_temp_folder("openrts_server_test");
+    const auto data = undorts::tests::test_temp_folder("undorts_server_test");
     std::error_code fs_error;
     std::filesystem::remove_all(data, fs_error);
     // Gone when the test ends, however it ends (its name is the run's own):
@@ -2937,7 +2937,7 @@ void content(const std::filesystem::path& root) {
 void session(const std::filesystem::path& root) {
     std::string error;
     std::vector<std::string> lines;
-    const auto data = openrts::tests::test_temp_folder("openrts_server_session_test");
+    const auto data = undorts::tests::test_temp_folder("undorts_server_session_test");
     check(!server::ServerSession::start({.root = root, .route = "no such route", .data = data, .port = 0, .local = true}, error, lines) &&
               !error.empty(),
           "a session refuses a route that is not there");
@@ -3207,7 +3207,7 @@ void session(const std::filesystem::path& root) {
 // check, an upload's lines back to the text.
 void placement_format() {
     const std::string old =
-        "# openRTS placement: trains to put down beside the others\nversion=1\nroute=Kuban_RTS\n\n[train]\nname=ЭД9М #2\nrole=standing\n"
+        "# UndoRTS placement: trains to put down beside the others\nversion=1\nroute=Kuban_RTS\n\n[train]\nname=ЭД9М #2\nrole=standing\n"
         "front=1203 45.5 0\ncar=ED9M\ted9m-0032-1\t1\t0\t0\tcast_iron,cast_iron\ncar=ED9M\ted9m-0032-2\t0\t1\t1\t\n";
     std::string error;
     const auto read = net::parse_placement(old, error);
@@ -3343,15 +3343,15 @@ void handover_cut_owner_part() {
     server::GameServer game(rec, options, *network, nullptr);
     std::string error;
     game.tick(0.0);
-    const auto hello = net::encode_openrts_hello(net::openrts_features | net::openrts_feature_handover);
+    const auto hello = net::encode_undorts_hello(net::undorts_features | net::undorts_feature_handover);
     game.connected(1, "127.0.0.1:1");
     game.received(1, P(Package::login), login(u"Alice"));
     take_reply(rec, 1);
-    game.received(1, P(Package::openrts_hello), hello);
+    game.received(1, P(Package::undorts_hello), hello);
     game.connected(2, "127.0.0.1:2");
     game.received(2, P(Package::login), login(u"Bob"));
     take_reply(rec, 2);
-    game.received(2, P(Package::openrts_hello), hello);
+    game.received(2, P(Package::undorts_hello), hello);
     check(game.add_train(new_train(car, 1, 45.0, 101), error) == 1u && game.add_train(new_train(car, 2, 60.0, 102), error) == 2u,
           "owner's part: two trains: " + error);
     check(game.assign(1, "Alice", error) && game.assign(2, "Bob", error), "owner's part: Alice's and Bob's: " + error);
@@ -3360,9 +3360,9 @@ void handover_cut_owner_part() {
     // Alice's front to Bob's rear: his cars 0 and 1, hers 2 and 3.
     game.received(1, P(Package::couple), net::encode_couple({.a = 1, .b = 2, .end_a = 1, .end_b = 0}));
     const auto seat = (102u << 18) | 0u;
-    for (const auto& part : net::encode_handover(1, seat, net::Bytes(100, 7))) game.received(2, P(Package::openrts_handover), part);
+    for (const auto& part : net::encode_handover(1, seat, net::Bytes(100, 7))) game.received(2, P(Package::undorts_handover), part);
     // She drives from her own first car (her motion says so).
-    game.received(1, P(Package::openrts_train_motion), net::encode_openrts_motion({.train = 1, .rear_cab = 0, .cab_car = 2}));
+    game.received(1, P(Package::undorts_train_motion), net::encode_undorts_motion({.train = 1, .rear_cab = 0, .cab_car = 2}));
     rec.out[1].clear();
     rec.out[2].clear();
     // The cut before car 2, the rear part (hers, with her cab) cut off.
@@ -3370,7 +3370,7 @@ void handover_cut_owner_part() {
     const auto alice = take(rec, 1);
     bool asked = false;
     for (const auto& g : alice)
-        if (g.id == P(Package::openrts_handover_ask))
+        if (g.id == P(Package::undorts_handover_ask))
             if (const auto ask = net::decode_handover_ask(g.body)) asked = ask->train == 1 && ask->into == 1 && ask->why == 2;
     check(asked, "owner's part: Alice hands train 1 (the cars left, Bob's cab) back to Bob");
     // His view of the train went at the cut: its place comes before it is
@@ -3389,7 +3389,7 @@ void handover_cut_owner_part() {
         check(t.owner == (t.id == 1 ? "Bob" : "Alice"), "owner's part: train " + std::to_string(t.id) + " is " + t.owner + "'s");
 }
 
-// Coupling two openRTS players' trains (the handover, 2026-11-30): Bob,
+// Coupling two UndoRTS players' trains (the handover, 2026-11-30): Bob,
 // taken in, hands his cars over and goes on as Alice's helper; the part
 // with his cab cut off is his again, Alice handing it back.
 void handover() {
@@ -3402,15 +3402,15 @@ void handover() {
     server::GameServer game(rec, options, *network, nullptr);
     std::string error;
     game.tick(0.0);
-    const auto hello = net::encode_openrts_hello(net::openrts_features | net::openrts_feature_handover);
+    const auto hello = net::encode_undorts_hello(net::undorts_features | net::undorts_feature_handover);
     game.connected(1, "127.0.0.1:1");
     game.received(1, P(Package::login), login(u"Alice"));
     take_reply(rec, 1);
-    game.received(1, P(Package::openrts_hello), hello);
+    game.received(1, P(Package::undorts_hello), hello);
     game.connected(2, "127.0.0.1:2");
     game.received(2, P(Package::login), login(u"Bob"));
     take_reply(rec, 2);
-    game.received(2, P(Package::openrts_hello), hello);
+    game.received(2, P(Package::undorts_hello), hello);
     check(game.add_train(new_train(car, 1, 45.0, 101), error) == 1u && game.add_train(new_train(car, 2, 60.0, 102), error) == 2u,
           "the handover: two trains: " + error);
     check(game.assign(1, "Alice", error) && game.assign(2, "Bob", error), "Alice's and Bob's: " + error);
@@ -3429,7 +3429,7 @@ void handover() {
     // Alice's train 1 runs into Bob's 2: Bob is asked for his cars first.
     game.received(1, P(Package::couple), net::encode_couple({.a = 1, .b = 2, .end_a = 1, .end_b = 0}));
     auto got = take(rec, 2);
-    check(ids(got) == std::vector<std::uint16_t>{P(Package::openrts_handover_ask), P(Package::train_assign), P(Package::couple),
+    check(ids(got) == std::vector<std::uint16_t>{P(Package::undorts_handover_ask), P(Package::train_assign), P(Package::couple),
                                                  P(Package::train_id), P(Package::train_pos)},
           "Bob: hand your cars over, then not yours, the coupling, the id, the place");
     if (const auto ask = got.empty() ? std::nullopt : net::decode_handover_ask(got[0].body))
@@ -3441,13 +3441,13 @@ void handover() {
     const auto seat = (102u << 18) | 0u;
     const auto parts = net::encode_handover(1, seat, net::Bytes(20000, 7));
     check(parts.size() == 2, "20000 bytes: two parts");
-    game.received(2, P(Package::openrts_handover), parts[0]);
+    game.received(2, P(Package::undorts_handover), parts[0]);
     check(take(rec, 1).empty(), "Alice gets nothing till all the parts came");
-    game.received(2, P(Package::openrts_handover), parts[1]);
+    game.received(2, P(Package::undorts_handover), parts[1]);
     got = take(rec, 1);
     std::size_t handed = 0;
     for (const auto& g : got)
-        if (g.id == P(Package::openrts_handover)) ++handed;
+        if (g.id == P(Package::undorts_handover)) ++handed;
     const auto alice = notes(got);
     check(handed == 2, "Alice gets both parts: " + std::to_string(handed));
     check(alice.size() == 1 && alice[0].kind == net::HelperKind::helper && alice[0].value == 1 && alice[0].train == 1, "Alice: Bob is her helper");
@@ -3455,14 +3455,14 @@ void handover() {
     check(bob.size() == 1 && bob[0].kind == net::HelperKind::helping && bob[0].value == static_cast<std::uint8_t>(net::HelperState::helping) &&
               bob[0].train == 1,
           "Bob: helping on train 1");
-    game.received(2, P(Package::openrts_handover), parts[1]);
+    game.received(2, P(Package::undorts_handover), parts[1]);
     check(take(rec, 1).empty(), "a part once the handover is done goes nowhere");
 
     // Bob's cars are ahead of hers (her front to his rear): a cut before car
     // 2 with the front part (side 1) takes his cab off. Alice hands it back.
     game.received(1, P(Package::uncouple), net::encode_uncouple({.train = 1, .car = 2, .part = 100244, .side = 1}));
     got = take(rec, 1);
-    check(ids(got) == std::vector<std::uint16_t>{P(Package::train_id), P(Package::openrts_handover_ask), P(Package::train_assign), P(Package::helper)},
+    check(ids(got) == std::vector<std::uint16_t>{P(Package::train_id), P(Package::undorts_handover_ask), P(Package::train_assign), P(Package::helper)},
           "Alice: the part's id, hand it over, not yours, Bob helps no more");
     std::uint32_t part = 0;
     if (const auto change = got.empty() ? std::nullopt : net::decode_train_id_change(got[0].body)) part = change->second;
@@ -3473,8 +3473,8 @@ void handover() {
                                                  P(Package::train_assign)},
           "Bob: the cut, both parts' places, helping no more, the part is his");
     check(got.size() == 5 && got[4].body.size() > 4 && got[4].body[4] == 1, "Bob's 0x4601 says his");
-    game.received(1, P(Package::openrts_handover), net::encode_handover(part, 0, net::Bytes(100, 3)).front());
-    check(ids(take(rec, 2)) == std::vector<std::uint16_t>{P(Package::openrts_handover)}, "Bob gets the part's cars");
+    game.received(1, P(Package::undorts_handover), net::encode_handover(part, 0, net::Bytes(100, 3)).front());
+    check(ids(take(rec, 2)) == std::vector<std::uint16_t>{P(Package::undorts_handover)}, "Bob gets the part's cars");
     {
         const auto trains = game.trains();
         check(trains.size() == 2, "two trains again");
@@ -3482,11 +3482,11 @@ void handover() {
             check(t.owner == (t.id == part ? "Bob" : "Alice"), "train " + std::to_string(t.id) + " is " + t.owner + "'s");
     }
 
-    // An older openRTS (no handover in its hello) loses its train as in RTS.
+    // An older UndoRTS (no handover in its hello) loses its train as in RTS.
     game.connected(3, "127.0.0.1:3");
     game.received(3, P(Package::login), login(u"Carl"));
     take_reply(rec, 3);
-    game.received(3, P(Package::openrts_hello), net::encode_openrts_hello());
+    game.received(3, P(Package::undorts_hello), net::encode_undorts_hello());
     const auto c = game.add_train(new_train(car, 3, 60.0, 103), error).value_or(0u);
     check(c != 0 && game.assign(c, "Carl", error), "Carl's train: " + error);
     game.received(3, P(Package::snapshot), {});
@@ -3516,7 +3516,7 @@ void handover() {
         rec.out[2].clear();
         game.received(1, P(Package::couple), net::encode_couple({.a = 1, .b = part, .end_a = 1, .end_b = 0}));
         const auto alice_got = ids(take(rec, 1));
-        check(!alice_got.empty() && alice_got.front() == P(Package::openrts_handover_ask),
+        check(!alice_got.empty() && alice_got.front() == P(Package::undorts_handover_ask),
               "the standing one takes in: Alice, who came up, hands her cars over");
         check(std::find(alice_got.begin(), alice_got.end(), P(Package::couple)) != alice_got.end(), "Alice hears of the coupling");
         const auto trains = game.trains();
@@ -3526,14 +3526,14 @@ void handover() {
 
 }
 
-// Who came up in a coupling of two openRTS players' trains (testers
+// Who came up in a coupling of two UndoRTS players' trains (testers
 // 2026-12-04): the one that closed on it faster is taken in, whichever
 // client told the coupling first; a pusher catching a moving train up too,
 // and at walking pace the motion's speed counts, the position's older.
 void came_up() {
     auto network = switch_track();
     const auto car = car_definition();
-    const auto hello = net::encode_openrts_hello(net::openrts_features | net::openrts_feature_handover);
+    const auto hello = net::encode_undorts_hello(net::undorts_features | net::undorts_feature_handover);
     // Each train's speed along its car list as its position (every 1.5 s)
     // and, later, its motion (10 a second; NaN: none) say.
     struct Speeds {
@@ -3554,7 +3554,7 @@ void came_up() {
             game.connected(c, "127.0.0.1:" + std::to_string(c));
             game.received(c, P(Package::login), login(c == 1 ? u"Alice" : u"Bob"));
             take_reply(rec, c);
-            game.received(c, P(Package::openrts_hello), hello);
+            game.received(c, P(Package::undorts_hello), hello);
         }
         if (game.add_train(new_train(car, 1, 45.0, 101), error) != 1u || game.add_train(new_train(car, 2, 60.0, 102), error) != 2u ||
             !game.assign(1, "Alice", error) || !game.assign(2, "Bob", error))
@@ -3575,12 +3575,12 @@ void came_up() {
         for (const server::ConnectionId c : {1u, 2u}) {
             const auto s = c == 1 ? alice : bob;
             if (std::isnan(s.motion)) continue;
-            net::OpenrtsMotion m;
+            net::UndoRTSMotion m;
             m.train = c;
             m.node = c;
             m.offset = 18.0f;
             m.speed = s.motion;
-            game.received(c, P(Package::openrts_train_motion), net::encode_openrts_motion(m));
+            game.received(c, P(Package::undorts_train_motion), net::encode_undorts_motion(m));
         }
         rec.out[1].clear();
         rec.out[2].clear();
@@ -3590,7 +3590,7 @@ void came_up() {
         int asked = 0;
         for (const server::ConnectionId c : {1u, 2u}) {
             const auto got = take(rec, c);
-            if (!got.empty() && got.front().id == P(Package::openrts_handover_ask)) asked = static_cast<int>(c);
+            if (!got.empty() && got.front().id == P(Package::undorts_handover_ask)) asked = static_cast<int>(c);
         }
         return asked;
     };
@@ -3624,12 +3624,12 @@ void owners() {
     std::string error;
     double now = 0.0;
     game.tick(now);
-    const auto hello = net::encode_openrts_hello(net::openrts_features | net::openrts_feature_handover | net::openrts_feature_owners);
+    const auto hello = net::encode_undorts_hello(net::undorts_features | net::undorts_feature_handover | net::undorts_feature_owners);
     const auto come = [&](const server::ConnectionId c, const std::u16string& nick) {
         game.connected(c, "127.0.0.1:" + std::to_string(c));
         game.received(c, P(Package::login), login(nick));
         take_reply(rec, c);
-        game.received(c, P(Package::openrts_hello), hello);
+        game.received(c, P(Package::undorts_hello), hello);
     };
     const auto notes = [&](const server::ConnectionId c) {
         std::vector<net::HelperNote> out;
@@ -3659,7 +3659,7 @@ void owners() {
     // Alice takes Bob's train in; his cars come: he owns hers with her, in his cab.
     game.received(1, P(Package::couple), net::encode_couple({.a = 1, .b = 2, .end_a = 1, .end_b = 0}));
     const auto seat = (102u << 18) | 0u;
-    for (const auto& part : net::encode_handover(1, seat, net::Bytes(100, 7))) game.received(2, P(Package::openrts_handover), part);
+    for (const auto& part : net::encode_handover(1, seat, net::Bytes(100, 7))) game.received(2, P(Package::undorts_handover), part);
     auto bob = notes(2);
     check(bob.size() == 1 && is(bob[0], net::HelperState::owner, 1) && bob[0].seat == seat && bob[0].nick == u"Alice",
           "owners: Bob owns train 1 with Alice, in his cab");
@@ -3763,13 +3763,13 @@ void chat_voice() {
     server::GameServer game(rec, options, *network, nullptr);
     double now = 0.0;
     game.tick(now);
-    const auto hello = net::encode_openrts_hello(net::openrts_player_features);
+    const auto hello = net::encode_undorts_hello(net::undorts_player_features);
     // A player at tile_x (2048 m each) of the route.
     const auto join = [&](const server::ConnectionId c, const std::u16string& nick, const std::int16_t tile_x, const float x = 10.0f) {
         game.connected(c, "127.0.0.1:" + std::to_string(c));
         game.received(c, P(Package::login), login(nick));
         take_reply(rec, c);
-        game.received(c, P(Package::openrts_hello), hello);
+        game.received(c, P(Package::undorts_hello), hello);
         game.received(c, P(Package::snapshot), {});
         net::PlayerPosition p;
         p.tile_x = tile_x;
@@ -3780,14 +3780,14 @@ void chat_voice() {
     const auto chats = [&](const server::ConnectionId c) {
         std::vector<net::ChatMessage> out;
         for (const auto& g : take(rec, c))
-            if (g.id == P(Package::openrts_chat))
+            if (g.id == P(Package::undorts_chat))
                 if (auto m = net::decode_chat(g.body)) out.push_back(*m);
         return out;
     };
     const auto voices = [&](const server::ConnectionId c) {
         std::vector<net::VoiceFrame> out;
         for (const auto& g : take(rec, c))
-            if (g.id == P(Package::openrts_voice))
+            if (g.id == P(Package::undorts_voice))
                 if (auto f = net::decode_voice(g.body)) out.push_back(*f);
         return out;
     };
@@ -3795,8 +3795,8 @@ void chat_voice() {
     {
         std::optional<std::uint16_t> features;
         for (const auto& g : take(rec, 1))
-            if (g.id == P(Package::openrts_hello)) features = net::decode_openrts_hello(g.body);
-        check(features && (*features & net::openrts_feature_chat) && (*features & net::openrts_feature_voice),
+            if (g.id == P(Package::undorts_hello)) features = net::decode_undorts_hello(g.body);
+        check(features && (*features & net::undorts_feature_chat) && (*features & net::undorts_feature_voice),
               "chat: the hello's answer has the chat and the voice");
     }
     join(2, u"Bob", 2);    // 4096 m from Alice
@@ -3807,36 +3807,36 @@ void chat_voice() {
     for (const server::ConnectionId c : {1, 2, 3, 4}) take(rec, c);
 
     // To everyone: all four, Alice's nick put on, the text trimmed.
-    game.received(1, P(Package::openrts_chat), net::encode_chat({.from = u"Mallory", .text = u"  Привет всем  "}));
+    game.received(1, P(Package::undorts_chat), net::encode_chat({.from = u"Mallory", .text = u"  Привет всем  "}));
     bool all = true;
     for (const server::ConnectionId c : {1, 2, 3, 4}) {
         const auto got = chats(c);
         all = all && got.size() == 1 && got[0].from == u"Alice" && got[0].text == u"Привет всем" && got[0].kind == net::ChatKind::all;
     }
     check(all, "chat: a line to everyone, with its sender's nick");
-    game.received(4, P(Package::openrts_chat), net::encode_chat({.text = u"2104, на 3 путь"}));
+    game.received(4, P(Package::undorts_chat), net::encode_chat({.text = u"2104, на 3 путь"}));
     const auto from_dsp = chats(1);
     check(from_dsp.size() == 1 && from_dsp[0].dispatcher && from_dsp[0].from == u"DSP", "chat: the dispatcher's line marked");
     for (const server::ConnectionId c : {2, 3, 4}) take(rec, c);
     // To one player: he and the sender alone; an unknown one: the server says so.
-    game.received(1, P(Package::openrts_chat), net::encode_chat({.kind = net::ChatKind::personal, .to = u"Bob", .text = u"лично"}));
+    game.received(1, P(Package::undorts_chat), net::encode_chat({.kind = net::ChatKind::personal, .to = u"Bob", .text = u"лично"}));
     const auto to_bob = chats(2);
     check(to_bob.size() == 1 && to_bob[0].kind == net::ChatKind::personal && to_bob[0].to == u"Bob" && chats(1).size() == 1 &&
               chats(3).empty() && chats(4).empty(),
           "chat: a personal line to him and its sender alone");
-    game.received(1, P(Package::openrts_chat), net::encode_chat({.kind = net::ChatKind::personal, .to = u"Nobody", .text = u"?"}));
+    game.received(1, P(Package::undorts_chat), net::encode_chat({.kind = net::ChatKind::personal, .to = u"Nobody", .text = u"?"}));
     const auto none = chats(1);
     check(none.size() == 1 && none[0].kind == net::ChatKind::server && chats(2).empty(), "chat: no such player, the server says");
-    game.received(1, P(Package::openrts_chat), net::encode_chat({.kind = net::ChatKind::server, .text = u"fake"}));
-    game.received(1, P(Package::openrts_chat), net::encode_chat({.text = u"   "}));
+    game.received(1, P(Package::undorts_chat), net::encode_chat({.kind = net::ChatKind::server, .text = u"fake"}));
+    game.received(1, P(Package::undorts_chat), net::encode_chat({.text = u"   "}));
     check(chats(2).empty(), "chat: a player's \"server\" line and an empty one go nowhere");
     // At most 8 lines in 10 s: Alice has sent 4 (the empty one too, not
     // the "server" one).
-    for (int i = 0; i < 6; ++i) game.received(1, P(Package::openrts_chat), net::encode_chat({.text = u"много"}));
+    for (int i = 0; i < 6; ++i) game.received(1, P(Package::undorts_chat), net::encode_chat({.text = u"много"}));
     check(chats(2).size() == 4, "chat: lines beyond 8 in 10 s dropped");
     now = 11.0;
     game.tick(now);
-    game.received(1, P(Package::openrts_chat), net::encode_chat({.text = u"снова"}));
+    game.received(1, P(Package::undorts_chat), net::encode_chat({.text = u"снова"}));
     check(chats(2).size() == 1, "chat: the next 10 s take lines again");
     take(rec, 3);
     game.chat(u"Сервер перезапустится через 5 минут");
@@ -3848,13 +3848,13 @@ void chat_voice() {
     const auto history = chats(5);
     check(history.size() == 8 && history.back().kind == net::ChatKind::server && history.front().text == u"Привет всем",
           "chat: the history for one who came later (lines to everyone and the server's)");
-    game.received(5, P(Package::openrts_hello), hello);
-    check(chats(5).empty(), "chat: the history once (his openRTS says hello again in the game)");
+    game.received(5, P(Package::undorts_hello), hello);
+    check(chats(5).empty(), "chat: the history once (his UndoRTS says hello again in the game)");
 
     // The voice: Bob 4 km off hears Alice at 1 - 0.8 * 0.41, Carol 16 km
     // off not, the dispatcher at 70%, Alice not herself.
     for (const server::ConnectionId c : {1, 2, 3, 4, 5}) take(rec, c);
-    game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1, 2, 3}}));
+    game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1, 2, 3}}));
     const auto bob = voices(2);
     check(bob.size() == 1 && bob[0].speaker == 1 && bob[0].nick == u"Alice" && std::abs(bob[0].gain - 0.672f) < 0.01f &&
               std::abs(bob[0].signal - 0.59f) < 0.01f && bob[0].opus == net::Bytes({1, 2, 3}) && bob[0].distance == 4096,
@@ -3864,12 +3864,12 @@ void chat_voice() {
     check(dsp.size() == 1 && std::abs(dsp[0].gain - 0.7f) < 0.01f && dsp[0].distance == net::voice_no_distance,
           "voice: the dispatcher hears at 70%, no distance");
     check(voices(5).size() == 1, "voice: Dave at Alice's place hears her");
-    game.received(4, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{9}}));
+    game.received(4, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{9}}));
     const auto carol = voices(3);
     check(carol.size() == 1 && carol[0].dispatcher && std::abs(carol[0].gain - 0.7f) < 0.01f, "voice: the dispatcher heard 16 km off at 70%");
     for (const server::ConnectionId c : {1, 2, 5}) take(rec, c);
-    game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
-    game.received(4, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(4, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
     for (const server::ConnectionId c : {1, 2, 3, 4, 5}) take(rec, c);
 
     // Near: Dave at Alice's place hears her radio talk directly, from her
@@ -3877,56 +3877,56 @@ void chat_voice() {
     // off and the dispatcher not at all.
     join(6, u"Eve", 0, 40.0f);
     for (const server::ConnectionId c : {1, 2, 3, 4, 5, 6}) take(rec, c);
-    game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
+    game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
     const auto dave_radio = voices(5);
     const auto eve_radio = voices(6);
     check(dave_radio.size() == 1 && dave_radio[0].place && dave_radio[0].place->x == 10.0f && dave_radio[0].distance == 0 &&
               dave_radio[0].gain == 1.0f && !dave_radio[0].aloud,
           "voice: a radio talk within 15 m heard directly, from the speaker's place");
     check(eve_radio.size() == 1 && !eve_radio[0].place && eve_radio[0].distance == 30, "voice: 30 m off by radio");
-    game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
     for (const server::ConnectionId c : {1, 2, 3, 4, 5, 6}) take(rec, c);
-    game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .aloud = true, .opus = net::Bytes{1}}));
+    game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .aloud = true, .opus = net::Bytes{1}}));
     const auto dave_aloud = voices(5);
     const auto eve_aloud = voices(6);
     check(dave_aloud.size() == 1 && dave_aloud[0].place && dave_aloud[0].aloud && eve_aloud.size() == 1 && eve_aloud[0].place &&
               voices(2).empty() && voices(4).empty() && voices(3).empty(),
           "voice: aloud heard directly within 50 m, not by radio, not by the dispatcher");
-    game.received(4, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .aloud = true, .opus = net::Bytes{1}}));
+    game.received(4, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .aloud = true, .opus = net::Bytes{1}}));
     const auto dsp_aloud = voices(2);
     check(dsp_aloud.size() == 1 && !dsp_aloud[0].aloud && !dsp_aloud[0].place, "voice: a dispatcher's \"aloud\" goes by radio");
-    game.received(4, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
-    game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true, .aloud = true}));
+    game.received(4, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true, .aloud = true}));
     for (const server::ConnectionId c : {1, 2, 3, 4, 5, 6}) take(rec, c);
 
     // The dispatcher's radio zone (2026-12-12): a circle of 5 km round
     // Alice's place, the consoles told; Bob 4 km off hears him and is heard,
     // Carol 16 km off neither; no circles again: everywhere.
-    game.received(4, P(Package::openrts_radio_zone),
+    game.received(4, P(Package::undorts_radio_zone),
                   net::encode_radio_zone({.circles = {{.tile_x = 0, .tile_z = 0, .x = 10.0f, .z = 50.0f, .radius = 5000.0f}}}));
     {
         std::optional<std::vector<net::DispatcherZone>> told;
         for (const auto& g : take(rec, 4))
-            if (g.id == P(Package::openrts_radio_zones)) told = net::decode_radio_zones(g.body);
+            if (g.id == P(Package::undorts_radio_zones)) told = net::decode_radio_zones(g.body);
         check(told && told->size() == 1 && (*told)[0].nick == u"DSP" && (*told)[0].zone.circles.size() == 1 &&
                   (*told)[0].zone.circles[0].radius == 5000.0f,
               "radio zone: the consoles told every dispatcher's");
     }
-    game.received(4, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
+    game.received(4, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
     check(voices(2).size() == 1 && voices(3).empty(), "radio zone: Bob 4 km off hears the dispatcher, Carol 16 km off not");
-    game.received(4, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(4, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
     for (const server::ConnectionId c : {1, 2, 3, 4, 5, 6}) take(rec, c);
-    game.received(3, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
+    game.received(3, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
     check(voices(4).empty(), "radio zone: the dispatcher does not hear Carol outside it");
-    game.received(3, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
-    game.received(2, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
+    game.received(3, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(2, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
     check(voices(4).size() == 1, "radio zone: the dispatcher hears Bob within it");
-    game.received(2, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
-    game.received(4, P(Package::openrts_radio_zone), net::encode_radio_zone({}));
+    game.received(2, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(4, P(Package::undorts_radio_zone), net::encode_radio_zone({}));
     for (const server::ConnectionId c : {1, 2, 3, 4, 5, 6}) take(rec, c);
-    game.received(4, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
+    game.received(4, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
     check(voices(3).size() == 1, "radio zone: none again, Carol hears the dispatcher");
-    game.received(4, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(4, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
     for (const server::ConnectionId c : {1, 2, 3, 4, 5, 6}) take(rec, c);
 
     // Five talks at once a listener: six dispatchers talk, Carol hears five;
@@ -3940,19 +3940,19 @@ void chat_voice() {
     game.tick(now);
     std::set<std::uint32_t> heard;
     for (server::ConnectionId c = 10; c < 16; ++c) {
-        game.received(c, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
+        game.received(c, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
         for (const auto& f : voices(3)) heard.insert(f.speaker);
     }
     check(heard.size() == net::voice_channels, "voice: at most five talks at once to a listener");
-    game.received(10, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .last = true}));
+    game.received(10, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .last = true}));
     take(rec, 3);
-    game.received(15, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .opus = net::Bytes{1}}));
+    game.received(15, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .opus = net::Bytes{1}}));
     check(voices(3).size() == 1, "voice: a talk ended makes room for another");
     // Talks silent for half a second free their places too: Carol's five
     // are quiet, D0 talks again.
     now = 13.0;
     game.tick(now);
-    game.received(10, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
+    game.received(10, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
     check(voices(3).size() == 1, "voice: talks gone quiet free their places");
 
     // Off: the players told, nothing relayed; the chat stays.
@@ -3960,11 +3960,11 @@ void chat_voice() {
     game.set_voice(false);
     std::optional<std::uint16_t> off;
     for (const auto& g : take(rec, 1))
-        if (g.id == P(Package::openrts_hello)) off = net::decode_openrts_hello(g.body);
-    check(off && (*off & net::openrts_feature_chat) && !(*off & net::openrts_feature_voice), "voice off: told in the hello's answer");
-    game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
+        if (g.id == P(Package::undorts_hello)) off = net::decode_undorts_hello(g.body);
+    check(off && (*off & net::undorts_feature_chat) && !(*off & net::undorts_feature_voice), "voice off: told in the hello's answer");
+    game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{1}}));
     check(voices(2).empty(), "voice off: nothing relayed");
-    game.received(1, P(Package::openrts_chat), net::encode_chat({.text = u"а чат есть"}));
+    game.received(1, P(Package::undorts_chat), net::encode_chat({.text = u"а чат есть"}));
     check(chats(2).size() == 1, "voice off: the chat stays");
 }
 
@@ -3974,7 +3974,7 @@ void chat_voice() {
 void voice_records() {
     auto network = switch_track();
     const auto folder = std::filesystem::temp_directory_path() /
-                        ("openrts-voice-records-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                        ("undorts-voice-records-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     {
         Recorder rec;
         server::ServerOptions options;
@@ -3985,41 +3985,41 @@ void voice_records() {
         server::GameServer game(rec, options, *network, nullptr);
         double now = 0.0;
         game.tick(now);
-        const auto hello = net::encode_openrts_hello(net::openrts_player_features);
+        const auto hello = net::encode_undorts_hello(net::undorts_player_features);
         for (const server::ConnectionId c : {1, 2}) {
             game.connected(c, "127.0.0.1:" + std::to_string(c));
             game.received(c, P(Package::login), login(c == 1 ? u"Alice" : u"Bob"));
             take_reply(rec, c);
-            game.received(c, P(Package::openrts_hello), hello);
+            game.received(c, P(Package::undorts_hello), hello);
             game.received(c, P(Package::snapshot), {});
             game.received(c, P(Package::player_pos), player_pos());
         }
         std::optional<std::uint16_t> features;
         bool told = false;
         for (const auto& g : take(rec, 1)) {
-            if (g.id == P(Package::openrts_hello)) features = net::decode_openrts_hello(g.body);
-            if (g.id == P(Package::openrts_chat))
+            if (g.id == P(Package::undorts_hello)) features = net::decode_undorts_hello(g.body);
+            if (g.id == P(Package::undorts_chat))
                 if (const auto m = net::decode_chat(g.body); m && m->kind == net::ChatKind::server && m->text.find(u"records") != std::u16string::npos)
                     told = true;
         }
-        check(features && (*features & net::openrts_feature_voice_recorded) != 0 && told,
+        check(features && (*features & net::undorts_feature_voice_recorded) != 0 && told,
               "voice records: the players told (the hello's answer, a server line in the chat)");
         game.connected(3, "127.0.0.1:3");
         game.received(3, P(Package::console_login), login(u"DSP"));
         take_reply(rec, 3);
         bool console_told = false;
         for (const auto& g : take(rec, 3))
-            if (g.id == P(Package::openrts_chat)) console_told = true;
+            if (g.id == P(Package::undorts_chat)) console_told = true;
         check(console_told, "voice records: the dispatcher told in the chat");
         check(!std::filesystem::exists(folder), "voice records: no folder before a talk");
         // Alice: frames 0, 1, 3 (2 lost on the way), the end.
-        game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{0x7B, 1, 2, 3}}));
-        game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .opus = net::Bytes{0x7B, 4, 5}}));
-        game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 3, .opus = net::Bytes{0x7B, 6}}));
-        game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 1, .opus = net::Bytes{0x7B, 9}})); // late
-        game.received(1, P(Package::openrts_voice), net::encode_voice({.sequence = 4, .last = true}));
+        game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{0x7B, 1, 2, 3}}));
+        game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .opus = net::Bytes{0x7B, 4, 5}}));
+        game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 3, .opus = net::Bytes{0x7B, 6}}));
+        game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 1, .opus = net::Bytes{0x7B, 9}})); // late
+        game.received(1, P(Package::undorts_voice), net::encode_voice({.sequence = 4, .last = true}));
         // Bob: one frame, its end lost; ended a second later.
-        game.received(2, P(Package::openrts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{0x7B, 7}}));
+        game.received(2, P(Package::undorts_voice), net::encode_voice({.sequence = 0, .opus = net::Bytes{0x7B, 7}}));
         now = 0.5;
         game.tick(now);
         now = 2.0;
@@ -4086,7 +4086,7 @@ void voice_records() {
         if (packets.size() >= 2) {
             head = packets[0].size() == 19 && std::string(packets[0].begin(), packets[0].begin() + 8) == "OpusHead";
             const std::string t(packets[1].begin(), packets[1].end());
-            tags = t.starts_with("OpusTags") && t.find("ARTIST=Alice") != std::string::npos && t.find("OPENRTS_GAME_TIME=12:00:00") != std::string::npos;
+            tags = t.starts_with("OpusTags") && t.find("ARTIST=Alice") != std::string::npos && t.find("UNDORTS_GAME_TIME=12:00:00") != std::string::npos;
         }
         check(at == bytes.size() && pages == 3 && crcs && head && tags && ended,
               "voice records: Alice's file is Ogg Opus (its head, its tags, the frames, the CRCs, the end)");
@@ -4098,7 +4098,7 @@ void voice_records() {
 }
 
 // The industry's statistics through the server (docs/server.md, "Industry
-// statistics"): Alice's openRTS loads a car of the train (0x461C), Bob
+// statistics"): Alice's UndoRTS loads a car of the train (0x461C), Bob
 // drives it, the server counts his run from his positions; Bob unloads.
 void industry() {
     auto network = simulation::straight_test_track(2000.0);
@@ -4116,7 +4116,7 @@ void industry() {
         game.connected(c, "127.0.0.1:" + std::to_string(c));
         game.received(c, P(Package::login), login(nick));
         take_reply(rec, c);
-        game.received(c, P(Package::openrts_hello), net::encode_openrts_hello());
+        game.received(c, P(Package::undorts_hello), net::encode_undorts_hello());
         game.received(c, P(Package::snapshot), {});
         rec.out[c].clear();
     }
@@ -4131,11 +4131,11 @@ void industry() {
     if (!coal) return;
 
     // Alice pours 60 t of coal into the first car, in two messages.
-    net::OpenrtsCarCargo cargo{.train = 1, .car = 0};
+    net::UndoRTSCarCargo cargo{.train = 1, .car = 0};
     cargo.loads.push_back({.cargo = coal->code, .area = 1, .volume = 20.0f, .mass = 20000.0f});
-    game.received(1, P(Package::car_cargo), net::encode_openrts_car_cargo(cargo));
+    game.received(1, P(Package::car_cargo), net::encode_undorts_car_cargo(cargo));
     cargo.loads[0].mass = 60000.0f;
-    game.received(1, P(Package::car_cargo), net::encode_openrts_car_cargo(cargo));
+    game.received(1, P(Package::car_cargo), net::encode_undorts_car_cargo(cargo));
     auto alice = record("Alice");
     check(std::abs(alice.loaded_kg - 60000.0) < 1.0 && alice.cars_loaded == 1 && alice.cargo.contains("coal"),
           "industry: Alice loaded 60 t of coal into one car");
@@ -4162,9 +4162,9 @@ void industry() {
     for (int step = 0; step < 10; ++step) game.tick(now += 0.5);
     check(std::abs(record("Bob").tonne_km - bob.tonne_km) < 1e-9, "industry: a standing train runs nothing");
 
-    // Bob's openRTS empties it.
+    // Bob's UndoRTS empties it.
     cargo.loads.clear();
-    game.received(2, P(Package::car_cargo), net::encode_openrts_car_cargo(cargo));
+    game.received(2, P(Package::car_cargo), net::encode_undorts_car_cargo(cargo));
     bob = record("Bob");
     check(std::abs(bob.unloaded_kg - 60000.0) < 1.0 && bob.cars_unloaded == 1, "industry: Bob unloaded 60 t");
     const auto text = server::industry_text(game);
@@ -4210,12 +4210,12 @@ void traffic() {
         }
         return p;
     };
-    // A player watching (an openRTS one: in the world without a train), and
+    // A player watching (an UndoRTS one: in the world without a train), and
     // the dispatcher's console.
     game.connected(1, "127.0.0.1:1");
     game.received(1, P(Package::login), login(u"Alice"));
     take_reply(rec, 1);
-    game.received(1, P(Package::openrts_hello), net::encode_openrts_hello());
+    game.received(1, P(Package::undorts_hello), net::encode_undorts_hello());
     game.received(1, P(Package::snapshot), {});
     game.connected(2, "127.0.0.1:2");
     game.received(2, P(Package::console_login), login(u"DSP"));
@@ -4245,7 +4245,7 @@ void traffic() {
     std::size_t positions = 0, motions = 0;
     float fastest = 0.0f;
     for (const auto& g : take(rec, 1)) {
-        if (g.id == P(Package::openrts_train_motion)) ++motions;
+        if (g.id == P(Package::undorts_train_motion)) ++motions;
         if (g.id != P(Package::train_pos)) continue;
         if (const auto pos = net::decode_train_pos(g.body); pos && pos->train == 1) {
             ++positions;
@@ -4254,7 +4254,7 @@ void traffic() {
     }
     check(positions >= 8 && fastest > 0.5f, "traffic: its place to the players every 0.5 s while it moves: " + std::to_string(positions) + ", " +
                                                 std::to_string(fastest) + " m/s");
-    check(motions >= 40 && motions <= 55, "traffic: its motion to openRTS players 10 times a second: " + std::to_string(motions));
+    check(motions >= 40 && motions <= 55, "traffic: its motion to UndoRTS players 10 times a second: " + std::to_string(motions));
     // Along node 1, junction 20 as it lies (branch 0), node 2 to its end:
     // its front 10 m short of end 11 (node 2's 100 m), its rear 32 m behind.
     run(70.0);
@@ -4325,7 +4325,7 @@ void traffic() {
 // the home signal, then the one before the home signal itself.
 void approach_bell(const std::filesystem::path& root) {
     std::string error;
-    const auto data = openrts::tests::test_temp_folder("openrts_server_test_bell");
+    const auto data = undorts::tests::test_temp_folder("undorts_server_test_bell");
     struct Clean {
         std::filesystem::path folder;
         ~Clean() {
@@ -4390,7 +4390,7 @@ void approach_bell(const std::filesystem::path& root) {
             for (int step = 0; step < 6000; ++step) {
                 game.tick(now += 0.05);
                 for (const auto& g : take(rec, 2)) {
-                    if (g.id != P(Package::openrts_console_approach)) continue;
+                    if (g.id != P(Package::undorts_console_approach)) continue;
                     if (auto a = net::decode_console_approach(g.body); a && a->train == id) {
                         std::cout << "server content: approach bell after " << (step + 1) * 0.05 << " s, from node " << back.node() << " at "
                                   << back.offset() << (back.forward() ? " back" : " forward") << '\n';
@@ -4435,12 +4435,12 @@ void coupling_guards() {
     std::string error;
     double now = 0.0;
     game.tick(now);
-    const auto hello = net::encode_openrts_hello();
+    const auto hello = net::encode_undorts_hello();
     const auto join = [&](const server::ConnectionId c, const std::u16string& nick) {
         game.connected(c, "127.0.0.1:" + std::to_string(c));
         game.received(c, P(Package::login), login(nick));
         take_reply(rec, c);
-        game.received(c, P(Package::openrts_hello), hello);
+        game.received(c, P(Package::undorts_hello), hello);
         game.received(c, P(Package::snapshot), {});
         rec.out[c].clear();
     };
@@ -4455,7 +4455,7 @@ void coupling_guards() {
     game.connected(3, "127.0.0.1:3");
     game.received(3, P(Package::login), login(u"Carol"));
     take_reply(rec, 3);
-    game.received(3, P(Package::openrts_hello), hello);
+    game.received(3, P(Package::undorts_hello), hello);
     rec.out[3].clear();
     game.received(3, P(Package::snapshot), {});
     {
@@ -4498,8 +4498,8 @@ void coupling_guards() {
         w.u32(1);
         w.u32(pushed_car);
         w.f32(20000.0f);
-        game.received(2, P(Package::openrts_push), w.data());
-        return has(take(rec, 1), P(Package::openrts_push));
+        game.received(2, P(Package::undorts_push), w.data());
+        return has(take(rec, 1), P(Package::undorts_push));
     };
     const auto front_uid = (7u << 18) | 0u;
     check(!push(front_uid), "guards: a push from a train 130 m off is refused");
@@ -4511,7 +4511,7 @@ void coupling_guards() {
     // A cut: no state ask among its packages, both trains' at the next step.
     game.received(1, P(Package::uncouple), net::encode_uncouple({.train = 1, .car = 1, .part = 100500, .side = 0}));
     const auto state_asks = [&](const std::vector<Got>& got) {
-        return std::count_if(got.begin(), got.end(), [](const Got& g) { return g.id == P(Package::openrts_state_ask); });
+        return std::count_if(got.begin(), got.end(), [](const Got& g) { return g.id == P(Package::undorts_state_ask); });
     };
     check(state_asks(take(rec, 1)) == 0, "guards: no state ask amid the cut");
     game.tick(now += 0.1);
@@ -4565,7 +4565,7 @@ void packet_dump() {
         return out;
     };
 
-    const auto folder = openrts::tests::test_temp_folder("openrts_packet_dump_test");
+    const auto folder = undorts::tests::test_temp_folder("undorts_packet_dump_test");
     server::PacketDump dump(folder);
     dump.received(1, 0x4603, net::Bytes{1, 2}); // not written: no dump yet
     std::string error;
@@ -4597,7 +4597,7 @@ void packet_dump() {
     if (frames.size() == 12) {
         check(id_of(frames[5]) == 0x45DF && length_of(frames[5]) == 18 && frames[5].data.size() == 6, "packet dump: the chat's body not kept");
         frames.erase(frames.begin() + 5);
-        check(frames[0].kind == 6 && std::string(frames[0].data.begin() + 6, frames[0].data.end()).starts_with("openRTS server"),
+        check(frames[0].kind == 6 && std::string(frames[0].data.begin() + 6, frames[0].data.end()).starts_with("UndoRTS server"),
               "packet dump: begins with a note");
         check(frames[1].kind == 0 && frames[1].connection == 1 && id_of(frames[1]) == 0x4603 && length_of(frames[1]) == 9 &&
                   frames[1].data.size() == 9 && frames[1].data[8] == 3,

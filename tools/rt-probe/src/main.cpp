@@ -1,4 +1,4 @@
-// openrts-rt-probe (docs/ray-tracing.md): a ray query check of openRTS's wgpu-native: one triangle in a BLAS,
+// undorts-rt-probe (docs/ray-tracing.md): a ray query check of UndoRTS's wgpu-native: one triangle in a BLAS,
 // a TLAS of it, a compute shader shooting two rays (one at it, one past it).
 #include <cstdio>
 #include <cstring>

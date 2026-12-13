@@ -4,7 +4,7 @@
 # (Position, Radius, ParentObject...): the host filled the name and
 # CanBeOpened only. The armrest goes up with the side window open, as in RTS.
 #
-#   openrts-train-check <RTS root> --dll mdd_2TE10L-3621 2TE10L-3621a 2TE10L-3621b
+#   undorts-train-check <RTS root> --dll mdd_2TE10L-3621 2TE10L-3621a 2TE10L-3621b
 #       --start on --seconds 6 --script tests/data/te10l_armrest.script
 # Switches: 300 the driver's armrest (podlok). Window 0 the driver's side window.
 1    switch 300 1

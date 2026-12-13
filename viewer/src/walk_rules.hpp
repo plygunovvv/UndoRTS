@@ -17,10 +17,10 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/formats/shape_description.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/formats/shape_description.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A passage: from where he stands to the trajectory's point nearest him,
 // then point by point to its end (or its start, `reverse`), at the speed of
@@ -92,4 +92,4 @@ struct BoxStep {
 [[nodiscard]] BoxStep step_among_boxes(const std::vector<PlacedBoxes>& objects, const glm::vec3& from, const glm::vec3& to,
                                        float height);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

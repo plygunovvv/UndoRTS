@@ -7,14 +7,14 @@
 #include <string>
 #include <string_view>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 namespace {
 
 // A section: its title, then a table of keys and what they do.
@@ -47,8 +47,8 @@ void note(const char* text) {
 #endif
 
 void draw_controls_help() {
-#ifdef OPENRTS_HAS_IMGUI
-    const char* layout = key_layout() == KeyLayout::rts ? tr("RTS (Num0 / Num1)") : tr("openRTS (no numeric keypad)");
+#ifdef UNDORTS_HAS_IMGUI
+    const char* layout = key_layout() == KeyLayout::rts ? tr("RTS (Num0 / Num1)") : tr("UndoRTS (no numeric keypad)");
     ImGui::TextWrapped("%s", trf("Key layout: %s (Settings, \"Keys\").", layout).c_str());
 
     if (begin_section("Camera and world", "##controls_camera")) {
@@ -63,13 +63,14 @@ void draw_controls_help() {
         row("V", "the camera follows the train");
         row("T", "track diagram (yellow lines) on / off, for developers (Settings, \"For developers\")");
         row("L", "switch and signal labels");
-        row("F10", "renderer: RTS / experimental");
+        row("F10", "Запуск локомотива");
+        row("Ctrl+F10", "renderer: RTS / experimental");
         row("Pause / F1", "pause");
         row("Alt+Enter", "full screen / window");
         ImGui::EndTable();
     }
 
-    if (begin_section("Locomotive without a DLL (openRTS only)", "##controls_train")) {
+    if (begin_section("Locomotive without a DLL (UndoRTS only)", "##controls_train")) {
         row("Home / End", "throttle");
         row("Page Up / Page Down", "reverser");
         row("] / [", "driver's brake valve (395)");
@@ -82,13 +83,13 @@ void draw_controls_help() {
         row("Y / U", "left / right doors (standing)");
         ImGui::EndTable();
     }
-    note("RTS cannot drive a locomotive without a DLL; openRTS drives MSTS stock without one and Track control's test trains with these keys.");
+    note("RTS cannot drive a locomotive without a DLL; UndoRTS drives MSTS stock without one and Track control's test trains with these keys.");
     note("A locomotive with a DLL is driven from its cab with the mouse and the cab keys of its .sd, as in RTS: on foot (the 3D cab) the keys work at once; with the free camera \"Cab keys of the locomotive DLL\" in the Train window gives them the keyboard (the camera keys are off then, the F keys work).");
 
     if (begin_section("Engineer and cab", "##controls_cab")) {
         row("Enter", "in the chair: rise at the desk and sit back / sit down / open a door / climb up");
         row("Ctrl+Enter", "get up from the chair, step into the gangway; at a door outside: climb up");
-        if (key_layout() == KeyLayout::openrts) {
+        if (key_layout() == KeyLayout::undorts) {
             row("E", "on foot: as Enter (a door, a window, the chair, a switch); with nothing at hand the car menu at the coupling or bogie in front; seated: the cab's key");
             row("Shift+E", "on foot: as Ctrl+Enter (climb in, go out, go through, a ladder)");
         }
@@ -117,12 +118,12 @@ void draw_controls_help() {
     note("The 3D cab: \"3D cab view\" in the Train window.");
 
     if (begin_section("Information (as in RTS)", "##controls_info")) {
-        row("Esc", "the openRTS panel and the DLL cab window: show / hide");
+        row("Esc", "the UndoRTS panel and the DLL cab window: show / hide");
         row("F5", "the train's cars; again: the next page");
         row("Shift+F5", "the train as a whole");
         row("Ctrl+F5", "speed limits and the kilometre");
-        row("F4", "a small card: the time, the speed, the limit now and next, the signal ahead, the cab signal, ТЦ ТМ УР ЗР (openRTS)");
-        row("Ctrl+F4", "the track's profile at the top: the grade, the kilometres, the limits, the signals and the stations; the wheel over it changes the span, a drag shifts it, a double click puts it back (openRTS)");
+        row("F4", "a small card: the time, the speed, the limit now and next, the signal ahead, the cab signal, ТЦ ТМ УР ЗР (UndoRTS)");
+        row("Ctrl+F4", "the track's profile at the top: the grade, the kilometres, the limits, the signals and the stations; the wheel over it changes the span, a drag shifts it, a double click puts it back (UndoRTS)");
         row("F6", "the stations ahead and the sidings (yellow); in a scenario with a timetable, the timetable");
         row(board_key_name(), "a scenario's stop: start the boarding of the passengers");
         row("F7", "platform and siding names");
@@ -130,7 +131,7 @@ void draw_controls_help() {
         row("Ctrl+Alt+F7", "the Track control window");
         row("F11", "the scenario's window: its messages");
         row("F8", "the scenario's menu: reports");
-        row("Ctrl+F9", "the speed recorder tape: the tapes drawn as on a 3SL-2M's paper (openRTS)");
+        row("Ctrl+F9", "the speed recorder tape: the tapes drawn as on a 3SL-2M's paper (UndoRTS)");
         row("Ctrl+F6", "save the view for a bug report");
         ImGui::EndTable();
     }
@@ -158,7 +159,7 @@ void draw_controls_help() {
             } else if (b.code == GLFW_KEY_CAPS_LOCK) {
                 action = tr("Caps Lock: the mouse lock (the right stick turns the view)");
             } else if (b.code == GLFW_KEY_ESCAPE) {
-                action = tr("Esc: the openRTS panel");
+                action = tr("Esc: the UndoRTS panel");
             } else {
                 action = trf("the key %s", pad_target_name(b).c_str());
             }
@@ -180,4 +181,4 @@ void draw_controls_help() {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

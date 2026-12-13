@@ -8,19 +8,19 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/track_sections.hpp>
-#include <openrts/renderer/forest_clearance.hpp>
-#include <openrts/simulation/track_geometry.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/track_sections.hpp>
+#include <undorts/renderer/forest_clearance.hpp>
+#include <undorts/simulation/track_geometry.hpp>
 
 #include "crossing_view.hpp"
 #include "key_layout.hpp"
 #include "road_crossing.hpp"
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 [[nodiscard]] std::string world_file_name(const std::int32_t tile_x, const std::int32_t tile_z) {
@@ -283,7 +283,7 @@ void RoadTraffic::move(Spawner& spawner, const float elapsed, const CrossingView
             }
         }
         if (crossings) {
-            // RTS (0x49396C) holds a car at any lit crossing; openRTS's
+            // RTS (0x49396C) holds a car at any lit crossing; UndoRTS's
             // approach mode lets one through that could not stop when the
             // lights came on (road_crossing.hpp).
             const bool rts = crossing_mode() == simulation::CrossingMode::rts;
@@ -446,4 +446,4 @@ std::size_t RoadTraffic::cars() const noexcept {
     return total;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

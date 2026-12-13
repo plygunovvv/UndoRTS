@@ -1,6 +1,6 @@
-#include <openrts/net/packages.hpp>
+#include <undorts/net/packages.hpp>
 
-namespace openrts::net {
+namespace undorts::net {
 
 namespace {
 
@@ -89,7 +89,7 @@ constexpr Named names[] = {
     {0x463B, "sound_stream"},
     {0x4623, "state_request"},
     {0x461F, "helper_link"},
-    {0x45F4, "openrts_hello"},
+    {0x45F4, "undorts_hello"},
     {0x45F5, "helper"},
     {0x45F6, "helper_cab"},
     {0x45F7, "helper_input"},
@@ -125,31 +125,31 @@ constexpr Named names[] = {
     {0x45F9, "console_next_reply"},
     {0x45ED, "console_route"},
     {0x45EC, "console_route_reply"},
-    {0x45FA, "openrts_weather"},
-    {0x45EF, "openrts_clock"},
-    {0x45EE, "openrts_train_motion"},
-    {0x45E9, "openrts_signal_passed"},
-    {0x45E8, "openrts_car_view"},
-    {0x45E4, "openrts_handover_ask"},
-    {0x45E3, "openrts_handover"},
-    {0x45E7, "openrts_console_heads"},
-    {0x45E6, "openrts_console_waiting"},
-    {0x45E2, "openrts_console_releasing"},
-    {0x45E1, "openrts_console_free_routes"},
-    {0x45E0, "openrts_console_segment_waits"},
-    {0x45DF, "openrts_chat"},
-    {0x45DE, "openrts_voice"},
-    {0x45DD, "openrts_push"},
-    {0x45DC, "openrts_console_approach"},
-    {0x45DB, "openrts_radio_zone"},
-    {0x45DA, "openrts_radio_zones"},
-    {0x45D9, "openrts_state_ask"},
-    {0x45E5, "openrts_helper_cars"},
-    {0x45EB, "openrts_udp_offer"},
-    {0x45FB, "openrts_train_state"},
-    {0x45FC, "openrts_doors"},
-    {0x45FD, "openrts_cab_doors"},
-    {0x45FE, "openrts_car_action"},
+    {0x45FA, "undorts_weather"},
+    {0x45EF, "undorts_clock"},
+    {0x45EE, "undorts_train_motion"},
+    {0x45E9, "undorts_signal_passed"},
+    {0x45E8, "undorts_car_view"},
+    {0x45E4, "undorts_handover_ask"},
+    {0x45E3, "undorts_handover"},
+    {0x45E7, "undorts_console_heads"},
+    {0x45E6, "undorts_console_waiting"},
+    {0x45E2, "undorts_console_releasing"},
+    {0x45E1, "undorts_console_free_routes"},
+    {0x45E0, "undorts_console_segment_waits"},
+    {0x45DF, "undorts_chat"},
+    {0x45DE, "undorts_voice"},
+    {0x45DD, "undorts_push"},
+    {0x45DC, "undorts_console_approach"},
+    {0x45DB, "undorts_radio_zone"},
+    {0x45DA, "undorts_radio_zones"},
+    {0x45D9, "undorts_state_ask"},
+    {0x45E5, "undorts_helper_cars"},
+    {0x45EB, "undorts_udp_offer"},
+    {0x45FB, "undorts_train_state"},
+    {0x45FC, "undorts_doors"},
+    {0x45FD, "undorts_cab_doors"},
+    {0x45FE, "undorts_car_action"},
 };
 
 } // namespace
@@ -163,4 +163,4 @@ std::string_view package_name(const std::uint16_t id, const std::uint16_t parent
     return {};
 }
 
-} // namespace openrts::net
+} // namespace undorts::net

@@ -8,12 +8,12 @@
 #include <glm/geometric.hpp>
 #include <glm/mat4x4.hpp>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/simulation/track_network.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/simulation/track_network.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -150,4 +150,4 @@ std::vector<SpeedPostView::Batch> SpeedPostView::collect(const std::vector<rende
     return batches;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

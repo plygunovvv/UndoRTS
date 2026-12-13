@@ -1,14 +1,14 @@
 #pragma once
 
 // The start menu's look and its forms, shared by the menus drawn with ImGui
-// (openrts_game's launcher, openrts-zds-convert's window).
+// (undorts_game's launcher, undorts-zds-convert's window).
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <cfloat>
 
 #include <imgui.h>
 
-namespace openrts::viewer::menu {
+namespace undorts::viewer::menu {
 
 // The menu's look, pushed around its window only: rounded frames, more air,
 // a calm dark background, blue for what is chosen and green for Start.
@@ -105,5 +105,5 @@ inline void warning(const char* text) {
 
 inline constexpr auto panel_flags = ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding;
 
-} // namespace openrts::viewer::menu
+} // namespace undorts::viewer::menu
 #endif

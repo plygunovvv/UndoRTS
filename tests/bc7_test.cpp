@@ -14,13 +14,13 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/renderer/bc7.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/renderer/bc7.hpp>
 #include "test_temp.hpp"
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 int failures = 0;
 
 void check(const bool condition, const std::string& what) {
@@ -260,7 +260,7 @@ void uncompressed() {
 
 // The disk cache counted and cleared: its own files only.
 void cache_folder() {
-    const auto folder = openrts::tests::test_temp_folder("openrts_bc7_cache_test");
+    const auto folder = undorts::tests::test_temp_folder("undorts_bc7_cache_test");
     std::error_code ec;
     std::filesystem::remove_all(folder, ec);
     std::filesystem::create_directories(folder, ec);

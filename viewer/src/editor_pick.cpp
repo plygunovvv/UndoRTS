@@ -1,6 +1,6 @@
 #include "editor_pick.hpp"
 
-#include <openrts/renderer/depth.hpp>
+#include <undorts/renderer/depth.hpp>
 
 #include <webgpu/wgpu.h> // wgpuDevicePoll
 
@@ -10,7 +10,7 @@
 #include <map>
 #include <set>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct EditorPick::Job {
     float x0{}, y0{}, x1{}, y1{};
@@ -208,4 +208,4 @@ void EditorPick::poll() {
     }
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

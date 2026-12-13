@@ -1,6 +1,6 @@
--- openRTS's stock rules: freight locomotives (the pack openrts-stock,
+-- UndoRTS's stock rules: freight locomotives (the pack undorts-stock,
 -- docs/scripting.md "Stock rules"). RTS content does not name a car's
--- distributor, and openRTS infers a locomotive's as a 292 (with the EP flag,
+-- distributor, and UndoRTS infers a locomotive's as a 292 (with the EP flag,
 -- which freight locomotives carry too, a 305). A freight locomotive has the
 -- ВР 483 (testers, 2026-11-20), and with it the 418 (cab_brakes.hpp).
 -- Known here by the series in the folder's or the file's name.

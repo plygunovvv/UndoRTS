@@ -1,6 +1,6 @@
 #include "dynamic_track_shape.hpp"
 
-#include <openrts/assets/route_content.hpp>
+#include <undorts/assets/route_content.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -9,7 +9,7 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 std::optional<core::VirtualPath> dynamic_track_shape_path(const core::VirtualPath& world_file, const std::uint32_t uid) {
     const auto stem = world_file.with_extension("");
@@ -242,4 +242,4 @@ assets::Model bend_dynamic_track(const assets::Model& piece, const std::vector<f
     return out;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

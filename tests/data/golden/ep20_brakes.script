@@ -4,7 +4,7 @@
 # VЭ 2, IV 3, III 4, II 5, I 6. Then the independent valve (224, switch
 # 201) through its states, and the ЭПК key (207) on and off. RTS's air.
 #
-#   openrts-train-check <RTS root> --dll mdd_EP20-063 mdd_EP20-063 --start on
+#   undorts-train-check <RTS root> --dll mdd_EP20-063 mdd_EP20-063 --start on
 #       --script tests/data/golden/ep20_brakes.script --record ep20_brakes.tsv
 # 3 kV DC: started "on" its circuit is DC; under 25 kV AC it drops its
 # main switch and its compressors stop.

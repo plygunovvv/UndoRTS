@@ -7,7 +7,7 @@
 
 #include <zlib.h>
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 std::mutex written_lock;
@@ -86,4 +86,4 @@ bool write_packed(const std::filesystem::path& file, const std::string& text) {
     return static_cast<bool>(out);
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

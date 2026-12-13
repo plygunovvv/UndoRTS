@@ -11,7 +11,7 @@
 #include "ui_text.hpp"
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr std::size_t index(const PadControl control) noexcept { return static_cast<std::size_t>(control); }
@@ -466,4 +466,4 @@ std::uint8_t windows_virtual_button(const int b) noexcept {
     }
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -3,10 +3,10 @@
 // MCP server: its JSON-RPC answers (both protocol eras), the token, the
 // Origin check, the read-only mode, and a real HTTP round trip.
 
-#include <openrts/core/json5.hpp>
-#include <openrts/editor/host.hpp>
-#include <openrts/mcp/endpoint.hpp>
-#include <openrts/mcp/http_server.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/editor/host.hpp>
+#include <undorts/mcp/endpoint.hpp>
+#include <undorts/mcp/http_server.hpp>
 
 #include <cmath>
 #include <iostream>
@@ -15,9 +15,9 @@
 
 namespace {
 
-namespace json5 = openrts::core::json5;
-namespace mcp = openrts::mcp;
-namespace editor = openrts::editor;
+namespace json5 = undorts::core::json5;
+namespace mcp = undorts::mcp;
+namespace editor = undorts::editor;
 
 int failures = 0;
 
@@ -36,7 +36,7 @@ constexpr std::uint16_t test_port = 47615;
 constexpr const char* token = "secret-token";
 
 [[nodiscard]] mcp::Endpoint make_endpoint() {
-    mcp::Endpoint endpoint({.name = "openrts-editor", .title = "test", .version = "0.0.0", .instructions = "test instructions"}, token,
+    mcp::Endpoint endpoint({.name = "undorts-editor", .title = "test", .version = "0.0.0", .instructions = "test instructions"}, token,
                            test_port);
     endpoint.add_tool({.name = "echo",
                        .title = "Echo",
@@ -53,12 +53,12 @@ constexpr const char* token = "secret-token";
                        .input_schema = mcp::object_schema({}),
                        .changes = true,
                        .call = [](const json5::Value&, const mcp::Reply& reply) { reply(mcp::text_result("played")); }});
-    endpoint.add_resource({.uri = "openrts://editor/state", .name = "state", .description = "the state", .read = [] { return "{\"tab\":\"edit\"}"; }});
-    endpoint.add_resource_template({.uri_template = "openrts://editor/scene/{tile_x}/{tile_z}",
+    endpoint.add_resource({.uri = "undorts://editor/state", .name = "state", .description = "the state", .read = [] { return "{\"tab\":\"edit\"}"; }});
+    endpoint.add_resource_template({.uri_template = "undorts://editor/scene/{tile_x}/{tile_z}",
                                     .name = "scene",
                                     .description = "a tile's scene",
                                     .read = [](const std::string& uri) -> std::optional<std::string> {
-                                        if (uri == "openrts://editor/scene/1/2") return std::string("{objects: []}");
+                                        if (uri == "undorts://editor/scene/1/2") return std::string("{objects: []}");
                                         return std::nullopt;
                                     }});
     return endpoint;
@@ -123,7 +123,7 @@ void endpoint_tests() {
     const auto* version = at(body, {"result", "protocolVersion"});
     check(version && version->string == "2025-06-18", "initialize: the client's version kept");
     const auto* name = at(body, {"result", "serverInfo", "name"});
-    check(name && name->string == "openrts-editor", "initialize: the server's name");
+    check(name && name->string == "undorts-editor", "initialize: the server's name");
     check(at(body, {"result", "capabilities", "tools"}) != nullptr, "initialize: tools offered");
     check(endpoint.client() == "test-client 1.0", "the client's name remembered");
 
@@ -153,7 +153,7 @@ void endpoint_tests() {
     body = parsed(response);
     check(at(body, {"error", "code"}) && at(body, {"error", "code"})->number == -32602, "an unknown tool: invalid params");
 
-    response = endpoint.handle(post(R"({"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"openrts://editor/state"}})"));
+    response = endpoint.handle(post(R"({"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"undorts://editor/state"}})"));
     body = parsed(response);
     const auto* contents = at(body, {"result", "contents"});
     check(contents && contents->is_array() && !contents->items.empty() && at(contents->items[0], {"text"})
@@ -164,16 +164,16 @@ void endpoint_tests() {
     body = parsed(response);
     const auto* templates = at(body, {"result", "resourceTemplates"});
     check(templates && templates->is_array() && templates->items.size() == 1 && at(templates->items[0], {"uriTemplate"})
-              && at(templates->items[0], {"uriTemplate"})->string == "openrts://editor/scene/{tile_x}/{tile_z}",
+              && at(templates->items[0], {"uriTemplate"})->string == "undorts://editor/scene/{tile_x}/{tile_z}",
           "resources/templates/list: the template");
-    response = endpoint.handle(post(R"({"jsonrpc":"2.0","id":52,"method":"resources/read","params":{"uri":"openrts://editor/scene/1/2"}})"));
+    response = endpoint.handle(post(R"({"jsonrpc":"2.0","id":52,"method":"resources/read","params":{"uri":"undorts://editor/scene/1/2"}})"));
     body = parsed(response);
     contents = at(body, {"result", "contents"});
     check(contents && contents->is_array() && !contents->items.empty() && at(contents->items[0], {"text"})
               && at(contents->items[0], {"text"})->string == "{objects: []}" && at(contents->items[0], {"uri"})
-              && at(contents->items[0], {"uri"})->string == "openrts://editor/scene/1/2",
+              && at(contents->items[0], {"uri"})->string == "undorts://editor/scene/1/2",
           "resources/read: a template's resource");
-    response = endpoint.handle(post(R"({"jsonrpc":"2.0","id":53,"method":"resources/read","params":{"uri":"openrts://editor/scene/9/9"}})"));
+    response = endpoint.handle(post(R"({"jsonrpc":"2.0","id":53,"method":"resources/read","params":{"uri":"undorts://editor/scene/9/9"}})"));
     body = parsed(response);
     check(at(body, {"error", "code"}) && at(body, {"error", "code"})->number == -32602, "a template's missing resource: invalid params");
 

@@ -5,7 +5,7 @@
 
 #include <iterator>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
@@ -75,8 +75,8 @@ constexpr TextPair texts[] = {
      "DLL локомотивов: вагоны (%zu) поезда %s вернулись со своими DLL в том состоянии, в каком их оставили"},
     {"locomotive DLLs: asked to open %s", "DLL локомотивов: просит открыть %s"},
     {"locomotive DLLs: RTS's program folder (bass.dll and the like) %s", "DLL локомотивов: папка программы RTS (bass.dll и другие) — %s"},
-    {"locomotive DLLs: no rts1.exe or bass.dll by %s: a DLL that needs bass.dll will not load (put bass.dll beside openRTS)",
-     "DLL локомотивов: рядом с %s нет ни rts1.exe, ни bass.dll — DLL, которым нужна bass.dll, не загрузятся (положите bass.dll рядом с openRTS)"},
+    {"locomotive DLLs: no rts1.exe or bass.dll by %s: a DLL that needs bass.dll will not load (put bass.dll beside UndoRTS)",
+     "DLL локомотивов: рядом с %s нет ни rts1.exe, ни bass.dll — DLL, которым нужна bass.dll, не загрузятся (положите bass.dll рядом с UndoRTS)"},
     {"legacy: car %zu: its compressor's sound codes, on%s, off%s", "DLL локомотивов: вагон %zu: звуковые коды компрессора, включение:%s, выключение:%s"},
     {"%s: no 64-bit build of %s; the car runs without its DLL", "%s: нет 64-битной сборки %s — вагон идёт без своей DLL"},
     {"%s: no 32-bit build of %s; the car runs without its DLL", "%s: нет 32-битной сборки %s — вагон идёт без своей DLL"},
@@ -221,4 +221,4 @@ std::span<const TextPair> log_train_texts() {
     return {texts, std::size(texts)};
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

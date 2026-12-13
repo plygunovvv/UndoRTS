@@ -1,11 +1,11 @@
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/renderer/sky_renderer.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/renderer/sky_renderer.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
-#include <openrts/ui/text.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
+#include <undorts/ui/text.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -20,12 +20,12 @@
 #include <glm/mat3x3.hpp>
 #include <glm/trigonometric.hpp>
 
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/renderer/rts_material.hpp>
-#include <openrts/renderer/webgpu_texture.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/renderer/rts_material.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 struct SkyVertex {
@@ -188,7 +188,7 @@ struct SkyRenderer::Impl {
     WGPUBindGroupLayout frame_layout = nullptr;
     // [program][blend]
     std::array<std::array<WGPURenderPipeline, 2>, 2> pipelines{};
-    // Satellites behind the scene, over openRTS's own sky ([blend]).
+    // Satellites behind the scene, over UndoRTS's own sky ([blend]).
     std::array<WGPURenderPipeline, 2> behind_pipelines{};
     GpuMesh quad;
     WGPUBuffer frame_buffer = nullptr;
@@ -205,7 +205,7 @@ struct SkyRenderer::Impl {
     // the queue before the frame's commands run.
     static constexpr std::uint64_t draw_slots = 7;
 
-    // The reflection probe (openRTS): a cube of the target format, drawn
+    // The reflection probe (UndoRTS): a cube of the target format, drawn
     // multisampled as the sky's pipelines are, resolved into each face.
     static constexpr std::uint32_t probe_size = 128;
     WGPUTexture probe_texture = nullptr;
@@ -618,7 +618,7 @@ void SkyRenderer::Impl::draw(const WGPURenderPassEncoder pass, const glm::mat4& 
             const auto& element = self->satellites[i];
             const auto& satellite = state.satellites[i];
             if (!element.binding || !satellite.visible) continue;
-            // Over openRTS's sky the lighting satellite (the sun) is its own.
+            // Over UndoRTS's sky the lighting satellite (the sun) is its own.
             if (moons_only && i == 0) continue;
 
             DrawUniform uniform{.mvp = mvp};
@@ -729,11 +729,11 @@ void SkyRenderer::render_reflection_probe(const WGPUCommandEncoder encoder, cons
     const auto projection = reversed_z_perspective(glm::radians(90.0f), 1.0f, 1.0f, 100000.0f);
     const bool msaa = impl.probe_msaa_view != nullptr;
     // All six faces the first time, then one a frame (the sky changes
-    // slowly; openRTS's clouds cost a face as much as a sixth of the view).
+    // slowly; UndoRTS's clouds cost a face as much as a sixth of the view).
     const std::size_t first = impl.probe_drawn ? impl.probe_next : 0;
     const std::size_t count = impl.probe_drawn ? 1 : faces.size();
     impl.probe_next = (first + count) % faces.size();
-    // openRTS's sky draws itself over black (the satellites under it).
+    // UndoRTS's sky draws itself over black (the satellites under it).
     const glm::vec4 clear = draw ? glm::vec4{0.0f, 0.0f, 0.0f, 1.0f} : glm::vec4{state.clear_colour};
     for (std::size_t n = 0; n < count; ++n) {
         const std::size_t f = (first + n) % faces.size();
@@ -785,5 +785,5 @@ WGPUTextureView SkyRenderer::reflection_probe() const noexcept {
     return impl_ && impl_->probe_drawn ? impl_->probe_view : nullptr;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

@@ -1,4 +1,4 @@
-#include <openrts/renderer/model_assets.hpp>
+#include <undorts/renderer/model_assets.hpp>
 
 #include <algorithm>
 #include <cstdio>
@@ -9,12 +9,12 @@
 #include <mutex>
 #include <unordered_set>
 
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/msts_shape_import.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/formats/shape_file.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/msts_shape_import.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/formats/shape_file.hpp>
 
 #include "car_box_shape.hpp"
 #include "cargo_shape.hpp"
@@ -22,7 +22,7 @@
 #include "forest_shape.hpp"
 #include "transfer_shape.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 // One image: the first of `candidates` that exists, with the alternative
@@ -60,7 +60,7 @@ namespace {
         if (const auto it = cache->find(texture.source_path->key()); it != cache->end()) decoded = it->second;
     }
     if (!decoded) {
-        // openRTS's texture (assets/texture.hpp): built, or imported from the file.
+        // UndoRTS's texture (assets/texture.hpp): built, or imported from the file.
         decoded = std::make_shared<formats::AceDecodeResult>(assets::load_texture_image(vfs, *texture.source_path));
         if (cache) cache->emplace(texture.source_path->key(), decoded);
     }
@@ -72,7 +72,7 @@ namespace {
     return texture;
 }
 
-// A model openRTS makes (a transfer, forest, cargo pile, car box) as its own:
+// A model UndoRTS makes (a transfer, forest, cargo pile, car box) as its own:
 // through the shape importer, named for what made it.
 [[nodiscard]] assets::Model procedural_model(const formats::ShapeModel& shape, const char* importer) {
     auto model = assets::import_msts_shape(shape);
@@ -103,7 +103,7 @@ namespace {
     return result;
 }
 
-// openRTS's cargo pile or stream (cargo_shape.hpp), loaded as a shape; its
+// UndoRTS's cargo pile or stream (cargo_shape.hpp), loaded as a shape; its
 // texture from the folder it names.
 [[nodiscard]] StreamedModelAsset load_cargo_asset(const core::Vfs& vfs, const core::VirtualPath& path, TextureDecodeCache* cache,
                                                   const TextureVariant& variant) {
@@ -132,8 +132,8 @@ namespace {
         return result;
     }
     result.model = procedural_model(box.model, "car_box");
-    StreamedTextureAsset texture{.image_name = "openrts-car-box"};
-    texture.source_path = core::VirtualPath::parse("TRAINS/TRAINSET/openrts-car-box.ace");
+    StreamedTextureAsset texture{.image_name = "undorts-car-box"};
+    texture.source_path = core::VirtualPath::parse("TRAINS/TRAINSET/undorts-car-box.ace");
     texture.image = std::move(box.image);
     result.textures.push_back(std::move(texture));
     return result;
@@ -168,7 +168,7 @@ namespace {
 } // namespace
 
 core::VirtualPath shape_override_path(const core::VirtualPath& shape) {
-    return core::VirtualPath::parse(shape.str() + ".openrts").value_or(shape);
+    return core::VirtualPath::parse(shape.str() + ".undorts").value_or(shape);
 }
 
 namespace {
@@ -429,7 +429,7 @@ StreamedModelAsset load_model_asset_unguarded(const core::Vfs& vfs,
     }
     // A TrackObj's shape: SNOW in winter, whatever its .sd says (0x4BB7BC).
     if (is_track_shape(shape)) about.alternative_texture = 1;
-    // openRTS's own changes to it (the inspector's, from a mod): NightTextures
+    // UndoRTS's own changes to it (the inspector's, from a mod): NightTextures
     // ( 0 ) drops the night from its alternative textures (256 none, 257 the
     // snow alone), so every key made of them agrees.
     const auto own = find_shape_override(vfs, shape);
@@ -440,7 +440,7 @@ StreamedModelAsset load_model_asset_unguarded(const core::Vfs& vfs,
     }
     result.texture_folders = alternative_texture_folders(about.alternative_texture, variant);
 
-    // The geometry as openRTS's model: built, cached or imported (assets/model_loader.hpp).
+    // The geometry as UndoRTS's model: built, cached or imported (assets/model_loader.hpp).
     auto loaded = assets::load_msts_shape(vfs, geometry);
     result.model = std::move(loaded.model);
     if (!result.model.ok()) {
@@ -485,11 +485,11 @@ StreamedModelAsset load_model_asset_unguarded(const core::Vfs& vfs,
         }
         result.textures.push_back(resolve_texture(vfs, name, shape_texture_candidates(shape, name, texture_directories), folders, cache));
     }
-    // openRTS's materials (PBR stage 4).
+    // UndoRTS's materials (PBR stage 4).
     load_model_materials(vfs, result, cache);
     return result;
 }
 
 } // namespace
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

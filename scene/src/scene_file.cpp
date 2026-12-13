@@ -1,20 +1,20 @@
-#include <openrts/scene/scene_file.hpp>
+#include <undorts/scene/scene_file.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <map>
 #include <string>
 
-#include <openrts/reflect/binary.hpp>
-#include <openrts/scene/components.hpp>
+#include <undorts/reflect/binary.hpp>
+#include <undorts/scene/components.hpp>
 
-namespace openrts::scene {
+namespace undorts::scene {
 
 namespace json5 = core::json5;
 
 namespace {
 
-constexpr std::string_view format_name = "openrts.scene";
+constexpr std::string_view format_name = "undorts.scene";
 // A component longer than this on one line is written a member per line.
 constexpr std::size_t line_limit = 160;
 
@@ -141,7 +141,7 @@ std::string save_scene(const Scene& scene, const SaveOptions& options) {
     const auto& objects = tree.find("objects")->items;
 
     std::string out;
-    if (!strict) out += "// openRTS scene\n";
+    if (!strict) out += "// UndoRTS scene\n";
     out += "{\n";
     out += "  " + key("format") + json5::quote(format_name) + ",\n";
     out += "  " + key("version") + std::to_string(scene_format_version) + ",\n";
@@ -189,12 +189,12 @@ LoadResult scene_from_json5(const json5::Value& tree, const Registry& registry) 
     if (!tree.is_object()) return fail(tree, "an object { } expected");
     const auto* format = tree.find("format");
     if (!format || !format->is_string() || format->string != format_name)
-        return fail(format ? *format : tree, "not an openRTS scene (format: \"openrts.scene\" expected)");
+        return fail(format ? *format : tree, "not an UndoRTS scene (format: \"undorts.scene\" expected)");
     const auto* version = tree.find("version");
     if (!version || !version->is_number() || version->number < 1.0 || version->number != std::floor(version->number))
         return fail(version ? *version : tree, "version: a whole number from 1 expected");
     if (version->number > scene_format_version)
-        return fail(*version, "made by a newer openRTS (scene version " + json5::number(version->number) +
+        return fail(*version, "made by a newer UndoRTS (scene version " + json5::number(version->number) +
                                   ", this one reads up to " + std::to_string(scene_format_version) + ")");
     const auto* objects = tree.find("objects");
     if (!objects || !objects->is_array()) return fail(objects ? *objects : tree, "objects: an array [ ] expected");
@@ -326,7 +326,7 @@ json5::Value objects_to_json5(const std::span<const Object* const> roots) {
     }
     json5::Value root;
     root.kind = json5::Kind::object;
-    root.members.emplace_back("format", string("openrts.objects"));
+    root.members.emplace_back("format", string("undorts.objects"));
     root.members.emplace_back("version", number(scene_format_version));
     root.members.emplace_back("objects", std::move(objects));
     return root;
@@ -340,9 +340,9 @@ PasteResult paste_objects(Scene& scene, const json5::Value& list, const Registry
     PasteResult result;
     const auto* format = list.is_object() ? list.find("format") : nullptr;
     const auto* objects = list.is_object() ? list.find("objects") : nullptr;
-    if (!format || !format->is_string() || (format->string != "openrts.objects" && format->string != format_name) || !objects
+    if (!format || !format->is_string() || (format->string != "undorts.objects" && format->string != format_name) || !objects
         || !objects->is_array()) {
-        result.error = "not openRTS objects (format: \"openrts.objects\" expected)";
+        result.error = "not UndoRTS objects (format: \"undorts.objects\" expected)";
         return result;
     }
     if (parent && &parent->scene() != &scene) {
@@ -415,4 +415,4 @@ LoadResult load_built_scene(const std::span<const std::uint8_t> bytes, const Reg
     return scene_from_json5(*decoded.value, registry);
 }
 
-} // namespace openrts::scene
+} // namespace undorts::scene

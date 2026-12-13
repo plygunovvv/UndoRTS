@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -18,31 +18,31 @@
 #include <glm/vec4.hpp>
 #include <webgpu/webgpu.h>
 
-#include <openrts/audio/audio_engine.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/activity.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/net/connection.hpp>
-#include <openrts/net/snapshot.hpp>
-#include <openrts/renderer/model_renderer.hpp>
-#include <openrts/renderer/route_streamer.hpp>
-#include <openrts/renderer/rts_sky.hpp>
-#include <openrts/renderer/light_shafts.hpp>
-#include <openrts/renderer/scene_effects.hpp>
+#include <undorts/audio/audio_engine.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/activity.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/net/connection.hpp>
+#include <undorts/net/snapshot.hpp>
+#include <undorts/renderer/model_renderer.hpp>
+#include <undorts/renderer/route_streamer.hpp>
+#include <undorts/renderer/rts_sky.hpp>
+#include <undorts/renderer/light_shafts.hpp>
+#include <undorts/renderer/scene_effects.hpp>
 
 #include "key_repeat.hpp"
 
 #include "camera.hpp"
 
-namespace openrts::editor {
+namespace undorts::editor {
 class UndoStack;
 }
 
-namespace openrts::assets {
+namespace undorts::assets {
 class RouteContent;
 }
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct FrameView {
     glm::vec3 eye{};
@@ -82,7 +82,7 @@ struct SceneClock {
     float time_speed = 1.0f;               // the clock's speed (0: time stopped; elapsed still runs)
     renderer::rts::Season season = renderer::rts::Season::summer;
     renderer::rts::Weather weather = renderer::rts::Weather::clear;
-    // A thunderstorm (openRTS's own, with the weather rain): lightning
+    // A thunderstorm (UndoRTS's own, with the weather rain): lightning
     // (lightning.hpp), the clouds lower and darker, heavier rain.
     bool storm = false;
     // The window is in the background (frame_limiter.hpp: at most 30
@@ -147,7 +147,7 @@ struct SceneInput {
     bool toggle_track = false;   // T
     bool toggle_labels = false;  // L: junction and signal labels
     bool car_menu = false;       // Num3 / `: the car menu at a coupling or bogie, or a pickup (edge)
-    bool car_menu_unload = false; // with Ctrl (Alt+` in openRTS's keys): a pickup's unloading (RTS Ctrl+Num3)
+    bool car_menu_unload = false; // with Ctrl (Alt+` in UndoRTS's keys): a pickup's unloading (RTS Ctrl+Num3)
     bool walk_collision = false; // Num/ / Shift+=: on foot, collide with the world's objects or not (edge)
     bool flashlight = false;     // Num2 / Shift+`: RTS's flashlight on or off (edge)
     bool clock = false;          // Num4 / Shift+-: the world's time on the screen or not (edge; the viewer's)
@@ -166,7 +166,7 @@ struct SceneInput {
     bool independent_more = false; // .
     bool independent_less = false; // ,
     bool toggle_ep = false;        // K: ЭПТ on/off
-    // A train without a DLL (openRTS's default logic; a DLL's cab has its own keys).
+    // A train without a DLL (UndoRTS's default logic; a DLL's cab has its own keys).
     bool horn = false;             // Space held
     bool sander = false;           // X held
     bool bell = false;             // B: the bell (whistle) on / off
@@ -180,14 +180,14 @@ struct SceneInput {
     bool car_info_shift = false;  // Shift held with F5: the train as a whole
     bool limits_panel = false;    // Ctrl+F5: speed limits and the kilometre
     bool stations_panel = false;  // F6: the stations ahead
-    bool profile_strip = false;   // Ctrl+F4: the track's profile at the top (openRTS)
-    bool drive_card = false;      // F4: a small card: time, speed, limits, the signal ahead (openRTS)
+    bool profile_strip = false;   // Ctrl+F4: the track's profile at the top (UndoRTS)
+    bool drive_card = false;      // F4: a small card: time, speed, limits, the signal ahead (UndoRTS)
     bool car_view = false;        // F3: orbit the train's first car, then its last, then back
     bool signal_names = false;    // Ctrl+F7: signal names near the camera
     bool activity_journal = false; // F11 (RTS): the scenario's messages
     bool activity_menu = false;    // F8 (RTS): the scenario's menu (reports)
-    bool tape_window = false;      // Ctrl+F9 (openRTS): the tape window open or shut
-    // Ctrl+F (openRTS): from the engineer (in a cab, on foot) to the free
+    bool tape_window = false;      // Ctrl+F9 (UndoRTS): the tape window open or shut
+    // Ctrl+F (UndoRTS): from the engineer (in a cab, on foot) to the free
     // camera where his eyes are; again, back into the driving cab (edge).
     bool free_camera = false;
     // The game's window has the keyboard (focused, no text being typed):
@@ -261,7 +261,7 @@ struct SceneEnvironment {
     // Mid grey, so that black (missing-texture) materials stay visible.
     glm::vec4 clear_colour{0.35f, 0.35f, 0.35f, 1.0f};
     bool time_of_day_applies = false;
-    renderer::CloudShadow cloud_shadow; // openRTS's clouds on the ground (none: map null)
+    renderer::CloudShadow cloud_shadow; // UndoRTS's clouds on the ground (none: map null)
     // The sky's probe (SkyRenderer::reflection_probe; null until drawn): the
     // sky's light is made from it (renderer::SkyLight, PBR stage 2).
     WGPUTextureView sky_probe = nullptr;
@@ -288,7 +288,7 @@ struct ScenePresence {
     std::string details; // what the player does ("Ведёт VL80s-606")
     std::string state;   // where ("Маршрут Lviv")
     // A network game others may join from Discord (the server allows it):
-    // its party and the secret the one who joins gets ("openrts1 host:port").
+    // its party and the secret the one who joins gets ("undorts1 host:port").
     std::string party_id;
     int party_size = 0;
     int party_max = 0;
@@ -501,7 +501,7 @@ public:
     virtual void click_screen(std::uint32_t /*display*/, std::size_t /*object*/) {}
     // --capture-passage: the engineer at the passage door of car `index`.
     virtual void stand_at_passage(std::size_t) {}
-    // How closed in the listener is, for the sounds' echo (openRTS, the
+    // How closed in the listener is, for the sounds' echo (UndoRTS, the
     // "Echo" sound setting): 0 in the open .. 1 deep in a tunnel.
     [[nodiscard]] virtual float echo_amount() const { return 0.0f; }
     [[nodiscard]] virtual std::string car_menu_report() const { return {}; }
@@ -561,8 +561,8 @@ struct SceneContent {
     // camera at the route start), 1 the cab, 2 beside the cab car, 3 above
     // the train.
     int start_view = 0;
-    // Route scenes: every train on the openRTS realistic air (--realistic-air,
-    // the Train window's "Realistic air (openRTS)" from the start).
+    // Route scenes: every train on the UndoRTS realistic air (--realistic-air,
+    // the Train window's "Realistic air (UndoRTS)" from the start).
     bool realistic_air = false;
     // Route scenes: save the situation under this name once the train
     // stands on the track (--save-situation).
@@ -578,7 +578,7 @@ struct SceneContent {
     std::shared_ptr<net::RtsConnection> connection;
     std::string server_address; // as --mp-connect gave it
     std::vector<net::ReceivedPackage> early;
-    // Route scenes: logged in to an openRTS server as the dispatcher's
+    // Route scenes: logged in to an UndoRTS server as the dispatcher's
     // console (--mp-console): Track control and the console's window.
     bool console = false;
     // Route scenes: an RTS scenario to start (--activity,
@@ -595,5 +595,5 @@ struct SceneContent {
 [[nodiscard]] SceneLoadResult load_shape_scene(SceneContent content, const core::VirtualPath& shape);
 [[nodiscard]] SceneLoadResult load_route_scene(SceneContent content, const core::VirtualPath& route);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

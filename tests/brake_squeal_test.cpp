@@ -1,4 +1,4 @@
-// openRTS's braking sound (viewer/src/train_extra_sounds.hpp): an 11 kHz
+// UndoRTS's braking sound (viewer/src/train_extra_sounds.hpp): an 11 kHz
 // recording's highs remade; a train braking to a stop squeals car by car,
 // its stop's moan begins to end with the stop and the squeak comes at the
 // end; standing, all is quiet.
@@ -10,9 +10,9 @@
 #include <memory>
 #include <vector>
 
-#include <openrts/audio/audio_engine.hpp>
+#include <undorts/audio/audio_engine.hpp>
 
-using namespace openrts;
+using namespace undorts;
 
 namespace {
 

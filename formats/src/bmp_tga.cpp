@@ -1,5 +1,5 @@
-#include <openrts/formats/bmp_tga.hpp>
-#include <openrts/core/core.hpp>
+#include <undorts/formats/bmp_tga.hpp>
+#include <undorts/core/core.hpp>
 
 #include <algorithm>
 #include <array>
@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 [[nodiscard]] std::uint32_t u16(const std::string_view b, const std::size_t at) {
@@ -220,4 +220,4 @@ PngDecodeResult decode_image_path(const std::filesystem::path& file) {
     return decode_tga(bytes);
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

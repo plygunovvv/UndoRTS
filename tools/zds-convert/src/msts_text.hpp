@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 // The files the converter has written since the last take_written() (each
 // of its writes notes its file, from any thread): a conversion keeps the
@@ -23,7 +23,7 @@ void append_utf16(std::string& out, std::string_view text);
 bool write_unicode(const std::filesystem::path& file, const std::string& text);
 // An ASCII text file packed as RTS packs its files: "SIMISA@F", the body's
 // size, "@@@@", the body zlib-packed (the body: the text after its
-// "SIMISA@@@@@@@@@@"). openRTS reads a packed text shape (shape_file.cpp).
+// "SIMISA@@@@@@@@@@"). UndoRTS reads a packed text shape (shape_file.cpp).
 bool write_packed(const std::filesystem::path& file, const std::string& text);
 
 template <typename... Values>
@@ -33,4 +33,4 @@ template <typename... Values>
     return line;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

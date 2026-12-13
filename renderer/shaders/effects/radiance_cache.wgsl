@@ -27,7 +27,7 @@ const cache_update_every = 4u;
 const cache_average = 8.0;
 
 // The light the sky and the ground under it give a surface facing `n` (as
-// the main pass, effects_sky_light); without openRTS's sky, RTS's ambient.
+// the main pass, effects_sky_light); without UndoRTS's sky, RTS's ambient.
 fn cache_sky(n: vec3<f32>) -> vec3<f32> {
     if (effects.sky_light.x < 0.5) { return effects.haze.xyz; }
     var light = sky_irradiance[0].xyz * 0.282095;

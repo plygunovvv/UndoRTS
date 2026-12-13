@@ -1,24 +1,24 @@
-# openrts-dllhost32 / openrts-dllhost64: the process that runs legacy RTS
+# undorts-dllhost32 / undorts-dllhost64: the process that runs legacy RTS
 # locomotive DLLs (docs/train-dll.md). A separate project because the 32-bit
-# one must be built for Win32 while openRTS is x64; the top-level
+# one must be built for Win32 while UndoRTS is x64; the top-level
 # CMakeLists builds it as an external project for each platform (Win32:
 # the DLLs RTS has; x64: 64-bit builds of them) and copies both next to the
 # game.
 cmake_minimum_required(VERSION 3.24)
-project(openrts_dllhost LANGUAGES CXX)
+project(undorts_dllhost LANGUAGES CXX)
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-    set(host openrts-dllhost32)
-    set(fake_loco openrts_fake_loco)
+    set(host undorts-dllhost32)
+    set(fake_loco undorts_fake_loco)
 elseif(CMAKE_SIZEOF_VOID_P EQUAL 8)
-    set(host openrts-dllhost64)
-    set(fake_loco openrts_fake_loco64)
+    set(host undorts-dllhost64)
+    set(fake_loco undorts_fake_loco64)
 else()
-    message(FATAL_ERROR "openrts-dllhost: configure for Win32 (-A Win32) or x64 (-A x64)")
+    message(FATAL_ERROR "undorts-dllhost: configure for Win32 (-A Win32) or x64 (-A x64)")
 endif()
 
-set(OPENRTS_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." CACHE PATH "openRTS source root")
-set(OPENRTS_DLLHOST_OUTPUT "" CACHE PATH "Where the executable goes")
+set(UNDORTS_SOURCE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." CACHE PATH "UndoRTS source root")
+set(UNDORTS_DLLHOST_OUTPUT "" CACHE PATH "Where the executable goes")
 
 add_executable(${host}
     src/main.cpp
@@ -26,7 +26,7 @@ add_executable(${host}
     src/host_keys.cpp
     src/exports.cpp)
 target_compile_features(${host} PRIVATE cxx_std_20)
-target_include_directories(${host} PRIVATE "${OPENRTS_SOURCE_ROOT}/include")
+target_include_directories(${host} PRIVATE "${UNDORTS_SOURCE_ROOT}/include")
 target_compile_definitions(${host} PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 # Static runtime: no x86 Visual C++ Redistributable needed next to the x64
 # one (and the x64 host as the 32-bit one).
@@ -39,13 +39,13 @@ if(MSVC)
     target_link_options(${host} PRIVATE "/DEF:${CMAKE_CURRENT_SOURCE_DIR}/src/exports.def")
     set_property(TARGET ${host} APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/exports.def")
 endif()
-if(OPENRTS_DLLHOST_OUTPUT)
+if(UNDORTS_DLLHOST_OUTPUT)
     set_target_properties(${host} PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY "${OPENRTS_DLLHOST_OUTPUT}"
-        RUNTIME_OUTPUT_DIRECTORY_DEBUG "${OPENRTS_DLLHOST_OUTPUT}/Debug"
-        RUNTIME_OUTPUT_DIRECTORY_RELEASE "${OPENRTS_DLLHOST_OUTPUT}/Release"
-        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${OPENRTS_DLLHOST_OUTPUT}/RelWithDebInfo"
-        RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${OPENRTS_DLLHOST_OUTPUT}/MinSizeRel")
+        RUNTIME_OUTPUT_DIRECTORY "${UNDORTS_DLLHOST_OUTPUT}"
+        RUNTIME_OUTPUT_DIRECTORY_DEBUG "${UNDORTS_DLLHOST_OUTPUT}/Debug"
+        RUNTIME_OUTPUT_DIRECTORY_RELEASE "${UNDORTS_DLLHOST_OUTPUT}/Release"
+        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${UNDORTS_DLLHOST_OUTPUT}/RelWithDebInfo"
+        RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${UNDORTS_DLLHOST_OUTPUT}/MinSizeRel")
 endif()
 
 # A locomotive DLL with the RTS ABI for testing the host without RTS content
@@ -58,10 +58,10 @@ set_property(TARGET ${fake_loco} PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$
 if(MSVC)
     target_compile_options(${fake_loco} PRIVATE /W4 /permissive- /utf-8)
 endif()
-if(OPENRTS_DLLHOST_OUTPUT)
+if(UNDORTS_DLLHOST_OUTPUT)
     set_target_properties(${fake_loco} PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY_DEBUG "${OPENRTS_DLLHOST_OUTPUT}/Debug"
-        RUNTIME_OUTPUT_DIRECTORY_RELEASE "${OPENRTS_DLLHOST_OUTPUT}/Release"
-        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${OPENRTS_DLLHOST_OUTPUT}/RelWithDebInfo"
-        RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${OPENRTS_DLLHOST_OUTPUT}/MinSizeRel")
+        RUNTIME_OUTPUT_DIRECTORY_DEBUG "${UNDORTS_DLLHOST_OUTPUT}/Debug"
+        RUNTIME_OUTPUT_DIRECTORY_RELEASE "${UNDORTS_DLLHOST_OUTPUT}/Release"
+        RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${UNDORTS_DLLHOST_OUTPUT}/RelWithDebInfo"
+        RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${UNDORTS_DLLHOST_OUTPUT}/MinSizeRel")
 endif()

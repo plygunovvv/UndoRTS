@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -22,49 +22,49 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/audio/audio_engine.hpp>
-#include <openrts/audio/interior_acoustics.hpp>
-#include <openrts/formats/route_database.hpp>
-#include <openrts/net/placement.hpp>
-#include <openrts/audio/sound_bank.hpp>
-#include <openrts/audio/sound_instance.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/train_run.hpp>
-#include <openrts/simulation/cargo.hpp>
-#include <openrts/simulation/electronic_map.hpp>
-#include <openrts/simulation/milepost.hpp>
-#include <openrts/simulation/stock_rules.hpp>
-#include <openrts/simulation/track_profile.hpp>
-#include <openrts/formats/activity.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/train_path.hpp>
-#include <openrts/renderer/lightning.hpp>
-#include <openrts/renderer/snow_wind.hpp>
-#include <openrts/renderer/frustum.hpp>
-#include <openrts/renderer/model_assets.hpp>
-#include <openrts/renderer/model_library.hpp>
-#include <openrts/renderer/wide_lines.hpp>
-#include <openrts/renderer/model_renderer.hpp>
-#include <openrts/renderer/glow_sprites.hpp>
-#include <openrts/renderer/route_streamer.hpp>
-#include <openrts/renderer/light_shafts.hpp>
-#include <openrts/renderer/scene_effects.hpp>
-#include <openrts/assets/height_field.hpp>
-#include <openrts/formats/terrain.hpp>
-#include <openrts/simulation/auto_driver.hpp>
-#include <openrts/simulation/dispatcher.hpp>
-#include <openrts/simulation/electrification.hpp>
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/speed_limits.hpp>
-#include <openrts/simulation/tape.hpp>
-#include <openrts/simulation/timetable.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/simulation/train_lights.hpp>
-#include <openrts/simulation/train_route.hpp>
-#include <openrts/simulation/traffic.hpp>
-#include <openrts/trainplugin/native_plugin.hpp>
+#include <undorts/audio/audio_engine.hpp>
+#include <undorts/audio/interior_acoustics.hpp>
+#include <undorts/formats/route_database.hpp>
+#include <undorts/net/placement.hpp>
+#include <undorts/audio/sound_bank.hpp>
+#include <undorts/audio/sound_instance.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/train_run.hpp>
+#include <undorts/simulation/cargo.hpp>
+#include <undorts/simulation/electronic_map.hpp>
+#include <undorts/simulation/milepost.hpp>
+#include <undorts/simulation/stock_rules.hpp>
+#include <undorts/simulation/track_profile.hpp>
+#include <undorts/formats/activity.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/train_path.hpp>
+#include <undorts/renderer/lightning.hpp>
+#include <undorts/renderer/snow_wind.hpp>
+#include <undorts/renderer/frustum.hpp>
+#include <undorts/renderer/model_assets.hpp>
+#include <undorts/renderer/model_library.hpp>
+#include <undorts/renderer/wide_lines.hpp>
+#include <undorts/renderer/model_renderer.hpp>
+#include <undorts/renderer/glow_sprites.hpp>
+#include <undorts/renderer/route_streamer.hpp>
+#include <undorts/renderer/light_shafts.hpp>
+#include <undorts/renderer/scene_effects.hpp>
+#include <undorts/assets/height_field.hpp>
+#include <undorts/formats/terrain.hpp>
+#include <undorts/simulation/auto_driver.hpp>
+#include <undorts/simulation/dispatcher.hpp>
+#include <undorts/simulation/electrification.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/speed_limits.hpp>
+#include <undorts/simulation/tape.hpp>
+#include <undorts/simulation/timetable.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/simulation/train_lights.hpp>
+#include <undorts/simulation/train_route.hpp>
+#include <undorts/simulation/traffic.hpp>
+#include <undorts/trainplugin/native_plugin.hpp>
 
 #include "brake_settings_ui.hpp"
 #include "camera.hpp"
@@ -79,7 +79,7 @@
 #include "savpe_voice.hpp"
 #include "viewer_scene.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class CargoCatalog; // cargo_view.hpp
 
@@ -159,15 +159,15 @@ public:
     };
     void submit(renderer::ModelRenderer& renderer, renderer::ModelLibrary& library, const SubmitView& view = {});
     // The engineer into the driving cab's seat (--capture-cab); with
-    // OPENRTS_CAB_LOOK_ADD=<yaw>,<pitch> (radians) his head turned so much.
+    // UNDORTS_CAB_LOOK_ADD=<yaw>,<pitch> (radians) his head turned so much.
     void enter_cab();
-    // The id of the train put on the track last (OPENRTS_SPAWN_CHECK).
+    // The id of the train put on the track last (UNDORTS_SPAWN_CHECK).
     [[nodiscard]] std::uint64_t last_train_id() const;
     // Where a train `length` m long stands with its rear `gap` m ahead of
-    // the player's front (OPENRTS_SPAWN_CHECK=couple:...): its head.
+    // the player's front (UNDORTS_SPAWN_CHECK=couple:...): its head.
     [[nodiscard]] std::optional<simulation::TrackLocation> ahead_of_player(double length, double gap) const;
     // Where switch `id` of the cab the engineer is in is, in the scene (its
-    // .sd Position): for OPENRTS_SPAWN_CHECK's click, a mouse's ray at it.
+    // .sd Position): for UNDORTS_SPAWN_CHECK's click, a mouse's ray at it.
     [[nodiscard]] std::optional<glm::vec3> cab_switch_point(std::uint32_t id) const;
     // What the last pointer() found under the mouse: the switch's id, or -1.
     [[nodiscard]] std::int64_t hovered_switch() const {
@@ -183,7 +183,7 @@ public:
     void set_walking(bool on, const glm::vec3& eye);
     [[nodiscard]] bool walking() const noexcept { return engineer_.active(); }
     // The engineer up from the chair (walking() is also true seated at the
-    // desk: openRTS's cab is the engineer's chair).
+    // desk: UndoRTS's cab is the engineer's chair).
     [[nodiscard]] bool on_foot() const noexcept { return engineer_.on_foot(); }
     [[nodiscard]] bool in_passenger_seat() const noexcept { return engineer_.in_passenger_seat(); }
     // The cab the engineer is in as the last submit() drew it: a sphere
@@ -195,7 +195,7 @@ public:
     [[nodiscard]] std::optional<renderer::LightShaftRoom> light_shaft_room() const {
         return viewing_inside() ? cab_room_ : std::nullopt;
     }
-    // Raindrops on the glass of the cab or salon he is in (openRTS, the
+    // Raindrops on the glass of the cab or salon he is in (UndoRTS, the
     // "Raindrops on the glass" setting): `amount` the rain's (0: none),
     // `time` the scene's clock, `since` when it began on it. Each call marks
     // where the wipers are now as wiped at `time`.
@@ -218,7 +218,7 @@ public:
     // A cab control in the mouse's hand (a handle or a blind dragged, RTS
     // 0x4121BC): the helper's, else the engineer's.
     [[nodiscard]] bool control_in_hand() const noexcept;
-    // Brakes.dll's springs of the brake handles with openRTS's devices.
+    // Brakes.dll's springs of the brake handles with UndoRTS's devices.
     void spring_brake_handles();
     std::map<std::int32_t, double> spring_asked_; // a spring's switch -> when it was set back (step time)
     bool mouse_down_ = false; // the left button down, as the pointer last saw it
@@ -240,7 +240,7 @@ public:
         return !collision_off_.contains({tile_x, tile_z, uid});
     }
     void set_object_collides(std::int32_t tile_x, std::int32_t tile_z, std::uint32_t uid, bool collides);
-    // Whether the driving keys (the DLL's cab keys, openRTS's handles) reach
+    // Whether the driving keys (the DLL's cab keys, UndoRTS's handles) reach
     // the driven cab: not while the engineer is on foot out of the driven car
     // (on the platform, in another car). With the engineer off (an outside
     // camera) they do, as RTS lets one drive from any view.
@@ -281,7 +281,7 @@ public:
     // Every diesel exhaust of every train this frame (SmokeView).
     void collect_exhausts(std::vector<ExhaustSource>& out) const;
     // The lying snow blown up from under the bogies of running cars
-    // (openRTS): `cover` the snow lying (0..1), `level` 1 little, 2 normal;
+    // (UndoRTS): `cover` the snow lying (0..1), `level` 1 little, 2 normal;
     // cars beyond `reach` metres from `eye` none (the frame rate).
     void collect_snow_dust(std::vector<ExhaustSource>& out, float cover, int level, const glm::vec3& eye) const;
     // The same with the air round the eye (renderer::snow_wind_volume): each
@@ -294,7 +294,7 @@ public:
     [[nodiscard]] glm::vec3 head_position() const;
     // RTS's config.ini (engineer.Height, engineer.velocity, ...): it is not in the VFS.
     void set_rts_config(std::string text) { rts_config_ = std::move(text); }
-    // The installation (MODS_OPENRTS, openrts.ini): the car menu keeps a
+    // The installation (MODS_UNDORTS, undorts.ini): the car menu keeps a
     // car type's distributor in a mod there.
     void set_install_root(std::filesystem::path root) { install_root_ = std::move(root); }
     // Every train made from now on runs the realistic air (--realistic-air).
@@ -343,7 +343,7 @@ public:
     // in place (every car of that type, at once, paused too); nullptr for no
     // such car.
     [[nodiscard]] std::vector<formats::LightDefinition>* car_lights(std::uint64_t train, std::size_t car);
-    // Kept in the edits mod's companion (<file>.eng.openrts / .wag.openrts):
+    // Kept in the edits mod's companion (<file>.eng.undorts / .wag.undorts):
     // what was done, for the inspector.
     [[nodiscard]] std::string save_car_lights(std::uint64_t train, std::size_t car, const std::string& mod);
     // Back to the files' (the companion's in effect, if any).
@@ -537,7 +537,7 @@ public:
     // Puts a saved situation back at the next update (the trains there now
     // and their sounds go first).
     void request_situation(std::filesystem::path file) { pending_situation_ = std::move(file); }
-    // The Train window's "Load on the path" (OPENRTS_LOAD_CHECK as well).
+    // The Train window's "Load on the path" (UNDORTS_LOAD_CHECK as well).
     void request_load(std::string consist) { pending_load_ = std::move(consist); }
     // A train to put on the track: a situation's, or one from an RTS
     // snapshot (--mp-snapshot): its name, role, where car 0's front stands
@@ -683,7 +683,7 @@ public:
     // RTS draws another player's train only by these, its own lights'
     // conditions and pantograph rules are not worked out (0x4F07D4).
     void set_remote_light(std::uint64_t id, std::size_t car, std::size_t light, bool on);
-    // A car as its owner shows it, as a whole (openrts_car_view,
+    // A car as its owner shows it, as a whole (undorts_car_view,
     // 2026-11-29): every light set, the ones out too; on a whole (`whole`),
     // its sound's streams set right where the owner's stood the same since
     // the whole before and differ here (a release missed: the horn on for
@@ -725,7 +725,7 @@ public:
         const void* cab = nullptr; // the cab's view: made anew, its doors are not a change
     };
     [[nodiscard]] std::vector<CabDoors> cab_doors() const;
-    // `windows` null: an older openRTS's package, without them. `sound`:
+    // `windows` null: an older UndoRTS's package, without them. `sound`:
     // each one it moves sounds (another's hand; not a view made anew).
     void set_cab_doors(std::size_t car, const std::vector<std::uint8_t>& open, const std::vector<std::uint8_t>* windows, bool sound = true);
     // Car menu items done here, for the network (0x45FE), and one done on
@@ -1021,7 +1021,7 @@ public:
     [[nodiscard]] std::string air_report() const;
     void pointer(const glm::vec3& eye, const std::optional<glm::vec3>& direction, bool click, bool shift, float scroll,
                  bool release = false, const glm::vec2& cursor = {}, bool held = false);
-    // On foot by a car: its ExteriorDoor under the mouse (openRTS: a click
+    // On foot by a car: its ExteriorDoor under the mouse (UndoRTS: a click
     // opens or shuts it, as Enter there does).
     void outer_door_pointer(const glm::vec3& eye, const glm::vec3& direction, bool click);
     // Car `i` of unit `u`: open or shut its ExteriorDoor `door` (a cab's
@@ -1079,7 +1079,7 @@ public:
     void toggle_stations_panel() noexcept { stations_panel_ = !stations_panel_; }
     // Ctrl+F4: the profile strip at the top (profile_strip.hpp); remembered as profile_strip.
     void toggle_profile_strip();
-    // F4: a small card of what the driver looks at most (openRTS; like
+    // F4: a small card of what the driver looks at most (UndoRTS; like
     // RTS's old F4 in spirit, not its look): time, speed, limit now and
     // next, the signal ahead.
     void toggle_drive_card();
@@ -1252,7 +1252,7 @@ private:
     std::vector<std::unique_ptr<formats::WagonDefinition>> preview_stock_;
     std::vector<std::string> preview_trains_; // each preview train's included placement (empty: its own)
     bool preview_blocked_ = false;
-    bool placement_checked_ = false; // OPENRTS_PLACEMENT_CHECK done
+    bool placement_checked_ = false; // UNDORTS_PLACEMENT_CHECK done
     std::string preview_name_;
     // A placement of placement_folder() by name (included ones).
     [[nodiscard]] std::optional<std::string> placement_text(const std::string& name) const;
@@ -1412,7 +1412,7 @@ private:
     // The unit the information panels describe: the followed train, else the driven one.
     [[nodiscard]] const Unit* shown_unit() const;
     // Platforms ahead of the unit's leading end: (station and platform, metres).
-    // F6: the stations and stops ahead (RTS 0x466F70) and, openRTS, the
+    // F6: the stations and stops ahead (RTS 0x466F70) and, UndoRTS, the
     // sidings, nearest first; a name like "%3 мост" (a mark for the
     // announcer, САВПЭ) only with service_marks_.
     struct PlaceAhead {
@@ -1525,7 +1525,7 @@ private:
     // 0x436734): it becomes the player's (the DLLs' ChangeLoco, the keyboard
     // driver's master).
     void change_cab(std::size_t car);
-    // openRTS's default logic for the driven train without a DLL: horn,
+    // UndoRTS's default logic for the driven train without a DLL: horn,
     // bell, sander, pantographs, doors (SceneInput keys).
     void apply_default_systems(const SceneInput& input);
     void update_pantographs(float elapsed);
@@ -1619,7 +1619,7 @@ private:
     // How much of the body's move carries the cab camera: RTS's model moves
     // it by the offsets times engineer.Mass / 180 (0x4F5B34: 0.0111 * mass *
     // 0.5; config.ini, 90 by default: 0.5, the installations' 65: 0.36);
-    // openRTS's body carries the eye whole.
+    // UndoRTS's body carries the eye whole.
     [[nodiscard]] float cab_sway_share(const Unit& unit) const;
     // The driver's head in car `i` (head_motion.hpp, the setting
     // head_motion()): one frame of it, its nod, tilt and shift on `camera`.
@@ -1646,7 +1646,7 @@ private:
     };
     std::shared_future<std::shared_ptr<const SignalUnits>> signal_units_;
     [[nodiscard]] const SignalUnits* signal_units();
-    // openRTS's КЛУБ's electronic map (simulation/electronic_map.hpp) from
+    // UndoRTS's КЛУБ's electronic map (simulation/electronic_map.hpp) from
     // the route database's station tracks, made aside once the database
     // and the signals are there; the Train window's "ЭК" turns it off.
     std::shared_future<std::shared_ptr<const simulation::ElectronicMap>> electronic_map_;
@@ -1662,13 +1662,13 @@ private:
     const CabView* listener_cab_ = nullptr;
     glm::vec3 listener_local_{};
     int listener_room_ = audio::InteriorAcoustics::outside;
-    int traced_room_ = -2; // OPENRTS_SOUND_TRACE: the room last logged
+    int traced_room_ = -2; // UNDORTS_SOUND_TRACE: the room last logged
     float outside_gain_ = 1.0f;
     std::vector<audio::SoundSourceLevel> source_levels_; // the cab script's SoundSources as heard
     bool visit_requested_ = false;
     std::future<renderer::StreamedModelAsset> visit_loading_;
     std::optional<CabView::Picked> hovered_; // the control under the mouse
-    // A door under the mouse (openRTS): where the ray met it (scene) and
+    // A door under the mouse (UndoRTS): where the ray met it (scene) and
     // what a click does, for its label.
     struct DoorHover {
         glm::vec3 at{};
@@ -1705,7 +1705,7 @@ private:
     std::vector<LightGlow> light_glows_;
     std::vector<renderer::ModelExtraLight> light_beams_;
     std::vector<renderer::ModelExtraLight> interior_lights_;
-    // openRTS: through an open passage door of the car he is in, the next
+    // UndoRTS: through an open passage door of the car he is in, the next
     // car's salon or cab (its cab view, kept) instead of its outside: drawn
     // through the doorway (ModelPortal) only, its outside everywhere else.
     bool neighbour_rooms_ = true;
@@ -1719,7 +1719,7 @@ private:
     std::vector<renderer::ModelPortal> portals_;
     glm::vec3 portal_eye_{}; // the eye they were made for (the report's check)
     std::optional<glm::vec3> look_once_; // a test's turn of his head (world direction)
-    int door_pick_stage_ = 0;            // OPENRTS_DOOR_PICK: 0 closed, 1 opening, 2 done
+    int door_pick_stage_ = 0;            // UNDORTS_DOOR_PICK: 0 closed, 1 opening, 2 done
     float door_pick_time_ = 0.0f;
     std::unordered_map<std::uint32_t, std::vector<float>> neighbour_lamp_levels_; // by car key
     struct RoomLoad {
@@ -1781,7 +1781,7 @@ private:
     // Cab keys held down work again once per KeyDelay (RTS 0x414340).
     KeyRepeat cab_key_repeat_;
     double key_clock_ = 0.0; // s of frames, for the key delay
-    // The driven train without a DLL: openRTS's default systems.
+    // The driven train without a DLL: UndoRTS's default systems.
     bool horn_ = false;
     bool bell_ = false;
     bool pantographs_down_ = false;      // P: the driver lowered them
@@ -1864,7 +1864,7 @@ private:
     bool engineer_configured_ = false;
     std::string rts_config_; // RTS's config.ini text (set_rts_config)
     std::filesystem::path install_root_; // set_install_root
-    // openRTS's stock rules in Luau (TRAINS/OPENRTS/STOCK), read once.
+    // UndoRTS's stock rules in Luau (TRAINS/UNDORTS/STOCK), read once.
     mutable std::shared_ptr<simulation::StockRules> stock_rules_;
     [[nodiscard]] formats::WagonRules stock_rules() const;
     // The car menu's distributor for car `car`'s type: kept in the edits mod
@@ -1874,7 +1874,7 @@ private:
     // for every car type of `unit` but the locomotives', kept the same way.
     void choose_distributor_for_train(const Unit& unit, const Car& car);
     // Writes the companion of `car`'s type and gives it to its cars; how many
-    // cars took it; `listed` when the mod was added to openrts.ini.
+    // cars took it; `listed` when the mod was added to undorts.ini.
     std::size_t keep_distributor(const Car& car, formats::BrakeDistributor distributor, bool& listed, std::string& error);
     // The car menu's 418 for locomotive `car`'s type (none: as its
     // distributor gives), kept and given the same way.
@@ -1923,7 +1923,7 @@ private:
     std::size_t joints_ = 0, junctions_ = 0, coupler_breaks_ = 0, derailments_ = 0;
     bool end_of_track_ = false;
     std::unique_ptr<audio::SoundBank> bank_;
-    // openRTS's own braking sound (train_extra_sounds.hpp), and which scripts
+    // UndoRTS's own braking sound (train_extra_sounds.hpp), and which scripts
     // have a squeal of their own.
     // rain_glass: the cab whose glass it is, and when each cell of its
     // wipers' glass was last wiped.
@@ -1941,7 +1941,7 @@ private:
     [[nodiscard]] bool script_squeals(const formats::SoundScript* script);
     [[nodiscard]] static std::shared_ptr<const formats::SoundScript> epk_alert_script(const formats::SoundScript& script);
     void update_extra_sounds(float elapsed, const ViewerCamera& camera, audio::AudioEngine& sound);
-    // openRTS's САВПЭ (docs/savpe.md, stage 2) on the driven train with an
+    // UndoRTS's САВПЭ (docs/savpe.md, stage 2) on the driven train with an
     // installed САВПЭ left unloaded (own_savpe_): its announcements.
     void update_savpe(float elapsed, audio::AudioEngine* sound);
     std::unique_ptr<SavpeVoice> savpe_;
@@ -1950,7 +1950,7 @@ private:
     std::unique_ptr<simulation::TrainRoute> placed_route_;
     std::string placed_path_; // its file
     std::uint64_t placed_train_{};
-    // openRTS's arcs at the pantographs (pantograph_arcs.hpp): worked out
+    // UndoRTS's arcs at the pantographs (pantograph_arcs.hpp): worked out
     // with the lights, their cracks played with the sounds.
     PantographArcs arcs_;
     std::vector<PantographArcs::Start> arc_sounds_;
@@ -1969,7 +1969,7 @@ private:
     std::uint32_t flat_random_ = 0x9E3779B9u;
     [[nodiscard]] float flat_uniform(float low, float high);
     int substeps_ = 1;
-    // openRTS realistic air for every train (BrakeModel::realistic):
+    // UndoRTS realistic air for every train (BrakeModel::realistic):
     // remembered as realistic_air (the panel's checkbox, the launcher's),
     // read at the first train; never by itself in a network game.
     mutable bool realistic_air_ = false;
@@ -1979,30 +1979,30 @@ private:
     mutable bool distributor_stability_ = false;
     mutable bool distributor_stability_loaded_ = false;
     // The air of trains with DLLs under the realistic air (trainplugin::DllAir:
-    // 0 RTS's, 1 the DLL's valve, 2 openRTS's valve over Brakes.dll),
+    // 0 RTS's, 1 the DLL's valve, 2 UndoRTS's valve over Brakes.dll),
     // remembered as dll_air; read at the first update.
     int dll_air_ = 0;
     bool dll_air_loaded_ = false;
-    // The Train window's "Brakes": Brakes.dll's (0) or openRTS's cab brake
+    // The Train window's "Brakes": Brakes.dll's (0) or UndoRTS's cab brake
     // devices (1); "Brake numbers": as Brakes.dll (0) or the books' (1)
     // (docs/brakes-dll-replacement.md). Remembered as own_brakes and
     // brake_numbers.
     int own_brakes_ = 0;
     int brake_numbers_ = 1;
     bool own_brakes_loaded_ = false;
-    // The Train window's "КЛУБ": Brakes.dll's (0) or openRTS's (1)
+    // The Train window's "КЛУБ": Brakes.dll's (0) or UndoRTS's (1)
     // (docs/brakes-dll-replacement.md, step 3); remembered as own_klub.
     int own_klub_ = 0;
-    bool no_brakes_dll_ = false; // Brakes.dll not loaded where all of it is openRTS's (the next train)
+    bool no_brakes_dll_ = false; // Brakes.dll not loaded where all of it is UndoRTS's (the next train)
     int own_savpe_ = 0;
-    int passenger_gear_ = 0;     // under openRTS's couplers: 0 the files' couplings, 1 Р-2П, 2 Р-5П
-    int own_couplers_ = 0;       // 1: openRTS's couplers (draft gears)          // 1: openRTS's САВПЭ in place of Usavp.dll (the next train)
+    int passenger_gear_ = 0;     // under UndoRTS's couplers: 0 the files' couplings, 1 Р-2П, 2 Р-5П
+    int own_couplers_ = 0;       // 1: UndoRTS's couplers (draft gears)          // 1: UndoRTS's САВПЭ in place of Usavp.dll (the next train)
     bool dll_64_ = false;        // the DLLs' 64-bit builds where the train has them all (the next train)
     // Each engine's Brakes.dll parameters (trainplugin::brakes_parameters).
     mutable std::unordered_map<const formats::EngineDefinition*, trainplugin::BrakesParameters> brakes_parameters_;
     [[nodiscard]] const trainplugin::BrakesParameters& brakes_parameters_of(const formats::EngineDefinition& engine) const;
     // The cab's air gauges (DTM, DTC1/2, DGR) from the realistic air's model
-    // (CabView::AirGauges); remembered as gauges_openrts_air, on by default.
+    // (CabView::AirGauges); remembered as gauges_undorts_air, on by default.
     mutable bool gauges_air_ = true;
     mutable bool gauges_air_loaded_ = false;
     [[nodiscard]] std::optional<CabView::AirGauges> air_gauges(const Unit& unit, std::size_t car) const;
@@ -2032,10 +2032,10 @@ private:
     void apply_brake_settings(const BrakeSettings& settings);
     [[nodiscard]] BrakeSettingsStatus brake_settings_status();
     [[nodiscard]] simulation::RailCondition rails_now() const noexcept;
-    // cab_state() with openRTS's valve over Brakes.dll: the DLL's output with
+    // cab_state() with UndoRTS's valve over Brakes.dll: the DLL's output with
     // its УР gauge showing the valve's УР.
     mutable dllhost::CarOutput patched_output_;
-    // openRTS's brake log next to the tape (docs/tape.md, "The brake log"):
+    // UndoRTS's brake log next to the tape (docs/tape.md, "The brake log"):
     // twice a second and at every change of a handle, the valve's position
     // and УР, the ЭПТ, what the DLL gives, every car's pressures.
     std::unique_ptr<std::ofstream> brake_log_;
@@ -2130,5 +2130,5 @@ private:
     std::string message_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

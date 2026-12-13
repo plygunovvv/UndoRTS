@@ -6,10 +6,10 @@
 #include <cstdlib>
 #include <iostream>
 
-#include <openrts/renderer/forest_clearance.hpp>
-#include <openrts/renderer/grass_blockers.hpp>
+#include <undorts/renderer/forest_clearance.hpp>
+#include <undorts/renderer/grass_blockers.hpp>
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 namespace {
 
@@ -247,7 +247,7 @@ bool GrassField::update(const formats::RoutePosition& eye, const rts::Season sea
         group.count = static_cast<std::uint32_t>(instances_.size()) - group.first;
         if (group.count > 0) groups_.push_back(group);
     }
-    if (static const bool trace = std::getenv("OPENRTS_GRASS_TRACE") != nullptr; trace) {
+    if (static const bool trace = std::getenv("UNDORTS_GRASS_TRACE") != nullptr; trace) {
         std::cout << "grass: " << instances_.size() << " blades, " << groups_.size() << " groups, " << cells_.size() << " cells, settings "
                   << (settings_ ? settings_->grounds.size() : 0) << " grounds, blockers " << (grass_blockers() ? grass_blockers()->size() : 0) << std::endl;
         static int told = 0;
@@ -262,4 +262,4 @@ bool GrassField::update(const formats::RoutePosition& eye, const rts::Season sea
     return true;
 }
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail

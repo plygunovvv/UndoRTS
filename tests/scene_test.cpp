@@ -15,15 +15,15 @@
 #include <string>
 #include <vector>
 
-#include <openrts/core/json5.hpp>
-#include <openrts/reflect/binary.hpp>
-#include <openrts/reflect/reflect.hpp>
-#include <openrts/scene/components.hpp>
-#include <openrts/scene/scene.hpp>
-#include <openrts/scene/scene_file.hpp>
-#include <openrts/simulation/car_components.hpp>
-#include <openrts/simulation/cargo.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/reflect/binary.hpp>
+#include <undorts/reflect/reflect.hpp>
+#include <undorts/scene/components.hpp>
+#include <undorts/scene/scene.hpp>
+#include <undorts/scene/scene_file.hpp>
+#include <undorts/simulation/car_components.hpp>
+#include <undorts/simulation/cargo.hpp>
+#include <undorts/ui/text.hpp>
 
 namespace sample {
 
@@ -33,7 +33,7 @@ struct Nested {
     std::string tag = "a";
     float weight = 1.5f;
 };
-void describe(openrts::reflect::Type<Nested>& type);
+void describe(undorts::reflect::Type<Nested>& type);
 
 struct Sample {
     bool flag = false;
@@ -44,8 +44,8 @@ struct Sample {
     float single = 0.1f;
     double real = 0.1;
     std::string text = "текст";
-    openrts::reflect::AssetPath asset{"GLOBAL/SHAPES/a.s"};
-    openrts::reflect::ObjectRef target;
+    undorts::reflect::AssetPath asset{"GLOBAL/SHAPES/a.s"};
+    undorts::reflect::ObjectRef target;
     glm::vec2 flat{1.0f, 2.0f};
     glm::dvec3 place{0.0};
     glm::quat turn = glm::identity<glm::quat>();
@@ -62,13 +62,13 @@ struct Sample {
     void set_secret(const int value) { hidden = value; }
 };
 
-void describe(openrts::reflect::Type<Nested>& type) {
+void describe(undorts::reflect::Type<Nested>& type) {
     type.name("Nested");
     type.field("tag", &Nested::tag);
     type.field("weight", &Nested::weight);
 }
 
-void describe(openrts::reflect::Type<Sample>& type) {
+void describe(undorts::reflect::Type<Sample>& type) {
     type.name("Sample");
     type.field("flag", &Sample::flag);
     type.field("small", &Sample::small);
@@ -98,7 +98,7 @@ void describe(openrts::reflect::Type<Sample>& type) {
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 namespace json5 = core::json5;
 using reflect::Value;
 
@@ -253,10 +253,10 @@ void binary_trees() {
     check(clean == bytes.size(), "every shortened copy refused");
     auto newer = bytes;
     newer[4] = reflect::binary::version + 1;
-    check(contains(reflect::binary::decode(newer).error, "newer openRTS"), "a newer version refused");
+    check(contains(reflect::binary::decode(newer).error, "newer UndoRTS"), "a newer version refused");
     auto junk = bytes;
     junk[0] = 'X';
-    check(contains(reflect::binary::decode(junk).error, "not an openRTS built file"), "not one of ours");
+    check(contains(reflect::binary::decode(junk).error, "not an UndoRTS built file"), "not one of ours");
 }
 
 void scene_objects() {
@@ -295,9 +295,9 @@ scene::Registry registry() {
     return out;
 }
 
-const std::string station_text = R"(// openRTS scene
+const std::string station_text = R"(// UndoRTS scene
 {
-  format: "openrts.scene",
+  format: "undorts.scene",
   version: 1,
   objects: [
     { id: 4503599627370517, name: "Станция", components: [
@@ -305,7 +305,7 @@ const std::string station_text = R"(// openRTS scene
     ]},
     { id: 1125899906842701, name: "Фонарь", parent: 4503599627370517, components: [
         { type: "Transform", position: [3, 0, 5], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
-        { type: "Model", file: "ROUTES/Kuban_openrts/SHAPES/lamp.s" },
+        { type: "Model", file: "ROUTES/Kuban_undorts/SHAPES/lamp.s" },
         { type: "Light", colour: [1, 0.9, 0.7], intensity: 1, range: 25, half_angle: 30, kind: "cone" },
     ]},
   ],
@@ -320,7 +320,7 @@ void scene_files() {
         station.transform().position = {1024.5, 12.0, -340.25};
         auto& lamp = scene.create("Фонарь", &station, 1125899906842701);
         lamp.transform().position = {3.0, 0.0, 5.0};
-        lamp.add<scene::Model>().file.path = "ROUTES/Kuban_openrts/SHAPES/lamp.s";
+        lamp.add<scene::Model>().file.path = "ROUTES/Kuban_undorts/SHAPES/lamp.s";
         lamp.add<scene::Light>().colour = {1.0f, 0.9f, 0.7f};
         const auto text = scene::save_scene(scene);
         check(text == station_text, "the file as docs/scene.md shows it:\n" + text);
@@ -335,9 +335,9 @@ void scene_files() {
 
     // What is not known, kept as it was read; a child before its parent;
     // an object off; a long component a member per line.
-    const std::string other = R"(// openRTS scene
+    const std::string other = R"(// UndoRTS scene
 {
-  format: "openrts.scene",
+  format: "undorts.scene",
   version: 1,
   objects: [
     { id: 7, name: "Child", parent: 5, active: false, components: [
@@ -374,7 +374,7 @@ void scene_files() {
 
     // Plain JSON for MCP.
     const auto strict = scene::save_scene(*read.scene, {.strict = true});
-    check(strict.front() == '{' && contains(strict, "\"format\": \"openrts.scene\"") && contains(strict, ",\n") &&
+    check(strict.front() == '{' && contains(strict, "\"format\": \"undorts.scene\"") && contains(strict, ",\n") &&
               !contains(strict, ",\n    ]") && !contains(strict, ",\n  ]") && !contains(strict, "},\n    ]"),
           "strict JSON: keys quoted, no comma after the last item");
     const auto strict_read = scene::load_scene(strict, types);
@@ -383,18 +383,18 @@ void scene_files() {
 
 void bad_files() {
     const auto types = registry();
-    const auto syntax = scene::load_scene("{\n  format: \"openrts.scene\",\n  version: 1\n  objects: [],\n}", types);
+    const auto syntax = scene::load_scene("{\n  format: \"undorts.scene\",\n  version: 1\n  objects: [],\n}", types);
     check(!syntax.ok() && contains(syntax.error, "line 4"), "a syntax error with its line: " + syntax.error);
-    check(contains(scene::load_scene("{ format: \"x\", version: 1, objects: [] }", types).error, "not an openRTS scene"),
+    check(contains(scene::load_scene("{ format: \"x\", version: 1, objects: [] }", types).error, "not an UndoRTS scene"),
           "another format");
-    check(contains(scene::load_scene("{ format: \"openrts.scene\", version: 2, objects: [] }", types).error, "newer openRTS"),
+    check(contains(scene::load_scene("{ format: \"undorts.scene\", version: 2, objects: [] }", types).error, "newer UndoRTS"),
           "a newer version");
-    const auto twice = scene::load_scene("{ format: \"openrts.scene\", version: 1, objects: [\n { id: 3 },\n { id: 3 } ] }", types);
+    const auto twice = scene::load_scene("{ format: \"undorts.scene\", version: 1, objects: [\n { id: 3 },\n { id: 3 } ] }", types);
     check(!twice.ok() && contains(twice.error, "line 3") && contains(twice.error, "id 3 twice"), "an id twice: " + twice.error);
-    check(!scene::load_scene("{ format: \"openrts.scene\", version: 1, objects: [ { id: 9007199254740992 } ] }", types).ok(),
+    check(!scene::load_scene("{ format: \"undorts.scene\", version: 1, objects: [ { id: 9007199254740992 } ] }", types).ok(),
           "an id of 2^53 refused");
 
-    const auto warned = scene::load_scene(R"({ format: "openrts.scene", version: 1, objects: [
+    const auto warned = scene::load_scene(R"({ format: "undorts.scene", version: 1, objects: [
     { id: 1, name: "A", parent: 99, components: [
         { type: "Light", range: "far", kind: "laser" },
         { type: "Light" },
@@ -423,7 +423,7 @@ void many_objects() {
         auto& object = scene.create("Объект " + std::to_string(i), group);
         if (!group) group = &object;
         object.transform().position = {static_cast<double>(i) * 0.37, 1.25, -static_cast<double>(i) * 1.5};
-        object.add<scene::Model>().file.path = "ROUTES/Kuban_openrts/SHAPES/house" + std::to_string(i % 50) + ".s";
+        object.add<scene::Model>().file.path = "ROUTES/Kuban_undorts/SHAPES/house" + std::to_string(i % 50) + ".s";
         if (i % 10 == 0) object.add<scene::Light>().range = 10.0f + static_cast<float>(i % 7);
     }
     const auto text = scene::save_scene(scene);

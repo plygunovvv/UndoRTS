@@ -1,4 +1,4 @@
-#include <openrts/assets/thumbnail.hpp>
+#include <undorts/assets/thumbnail.hpp>
 
 #include <algorithm>
 #include <array>
@@ -6,7 +6,7 @@
 #include <iterator>
 #include <limits>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
@@ -236,4 +236,4 @@ std::vector<std::uint8_t> image_thumbnail(const ThumbnailTexture& image, const s
     return out;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

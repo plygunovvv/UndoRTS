@@ -8,7 +8,7 @@
 //   (whitespace allowed), and yields the content of its block.
 // - Values are read with C runtime semantics (`_wtof`, `_wtoi`): the leading
 //   number, the rest of the token ignored.
-// Internal to openrts_formats.
+// Internal to undorts_formats.
 
 #include <cstdlib>
 #include <optional>
@@ -18,7 +18,7 @@
 
 #include "text_tokenizer.hpp"
 
-namespace openrts::formats::detail {
+namespace undorts::formats::detail {
 
 struct TextRange {
     std::size_t begin{};
@@ -194,4 +194,4 @@ inline void rts_merge(std::string& text, std::string_view companion, const std::
     return text;
 }
 
-} // namespace openrts::formats::detail
+} // namespace undorts::formats::detail

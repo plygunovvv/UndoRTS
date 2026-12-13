@@ -1,14 +1,14 @@
-#include <openrts/trainplugin/legacy_driver.hpp>
+#include <undorts/trainplugin/legacy_driver.hpp>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <filesystem>
 #include <iostream>
 #include <system_error>
 #include <utility>
 
-namespace openrts::trainplugin {
+namespace undorts::trainplugin {
 
 namespace {
 
@@ -16,7 +16,7 @@ namespace {
 // import, live there; the DLL host adds it to the DLL search path). Looked
 // for by the content root: the root itself, its RTS subfolder, any folder
 // right under it with rts1.exe; else one of them with bass.dll; else
-// openRTS's own folder with bass.dll beside it. Testers 2026-12-07: the
+// UndoRTS's own folder with bass.dll beside it. Testers 2026-12-07: the
 // ЧМЭ3's chme3.dll (it imports bass.dll) failed with LoadLibrary error 126
 // where rts1.exe lay in neither the root nor RTS. Said in the log either
 // way.
@@ -25,7 +25,7 @@ std::filesystem::path rts_program_folder(const core::Vfs& vfs, const std::vector
     for (const auto& car : cars) {
         if (!car.definition) continue;
         const auto path = formats::wagon_path(car.folder, car.definition->name, car.definition->engine.has_value());
-        const auto real = vfs.real_path(path, std::filesystem::temp_directory_path() / "openrts");
+        const auto real = vfs.real_path(path, std::filesystem::temp_directory_path() / "undorts");
         if (!real) continue;
         // <root>/TRAINS/TRAINSET/<folder>/<file>
         root = real->parent_path().parent_path().parent_path().parent_path();
@@ -50,7 +50,7 @@ std::filesystem::path rts_program_folder(const core::Vfs& vfs, const std::vector
     if (found != said || said.empty()) {
         said = found.empty() ? root : found;
         if (found.empty())
-            std::cout << ui::trf("locomotive DLLs: no rts1.exe or bass.dll by %s: a DLL that needs bass.dll will not load (put bass.dll beside openRTS)",
+            std::cout << ui::trf("locomotive DLLs: no rts1.exe or bass.dll by %s: a DLL that needs bass.dll will not load (put bass.dll beside UndoRTS)",
                                  utf16_to_utf8(root.u16string()).c_str())
                       << std::endl;
         else
@@ -83,7 +83,7 @@ std::unique_ptr<LegacyDriver> LegacyDriver::attach(const core::Vfs& vfs, const s
         if (c.definition && c.definition->engine && !c.definition->engine->library_module.empty()) any = true;
     if (!any) return nullptr;
     std::string error;
-    auto consist = LegacyConsist::create(vfs, std::filesystem::temp_directory_path() / "openrts", legacy_cars(cars),
+    auto consist = LegacyConsist::create(vfs, std::filesystem::temp_directory_path() / "undorts", legacy_cars(cars),
                                          rts_program_folder(vfs, cars), &error, {}, route);
     if (!consist) {
         status = error;
@@ -195,4 +195,4 @@ const std::array<float, 8>* LegacyDriver::aux_sound_variables(const std::size_t 
     return out && library < out->aux_sound.size() ? &out->aux_sound[library].vars : nullptr;
 }
 
-} // namespace openrts::trainplugin
+} // namespace undorts::trainplugin

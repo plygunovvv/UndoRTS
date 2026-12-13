@@ -346,7 +346,7 @@ fn cache_light_at(world: vec3<f32>, towards: vec3<f32>, shift: vec2<f32>, keep: 
     if (best >= 0) {
         // The one taken kept (written once a frame).
         if (keep && cache_cells[u32(best)].stamps.y != frame) { cache_cells[u32(best)].stamps.y = frame; }
-        // A check (OPENRTS_CACHE_CHECK, effects.cache.w 1): the cells found
+        // A check (UNDORTS_CACHE_CHECK, effects.cache.w 1): the cells found
         // green, by their light's brightness.
         if ((effects.cache.w & 1u) == 1u && keep) { return vec4<f32>(0.0, 0.2 + dot(best_light, cache_luma) * 4.0, 0.0, 1.0); }
         return vec4<f32>(best_light, 1.0);

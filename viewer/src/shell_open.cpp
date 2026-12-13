@@ -8,7 +8,7 @@
 #include <shellapi.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 void shell_open(const std::string& what) {
 #ifdef _WIN32
@@ -22,4 +22,4 @@ void shell_open(const std::string& what) {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

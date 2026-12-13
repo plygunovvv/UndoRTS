@@ -1,13 +1,13 @@
-#include <openrts/simulation/rail_joints.hpp>
+#include <undorts/simulation/rail_joints.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
-constexpr double welded_from = 1000.0; // m: a node this long is welded (openRTS)
+constexpr double welded_from = 1000.0; // m: a node this long is welded (UndoRTS)
 constexpr double rail = 25.0;          // m: jointed track's rails
 constexpr double short_rail = 12.5;    // m: an equalizing span's rails
 constexpr double string_length = 800.0; // m: a welded string about this long
@@ -97,7 +97,7 @@ std::vector<double> RailJoints::lay_out(const std::uint32_t node, const double l
 void RailJoints::set_layout(const RailJointLayout layout, const std::vector<double>& lengths) {
     layout_ = layout;
     joints_.clear();
-    if (layout != RailJointLayout::openrts) return;
+    if (layout != RailJointLayout::undorts) return;
     joints_.resize(lengths.size());
     for (std::size_t n = 0; n < lengths.size(); ++n) joints_[n] = lay_out(static_cast<std::uint32_t>(n), lengths[n]);
 }
@@ -116,4 +116,4 @@ RailJointPlace RailJoints::place(const std::uint32_t node, const double length, 
     return place;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

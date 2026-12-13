@@ -7,7 +7,7 @@
 #include <glm/trigonometric.hpp>
 #include <glm/mat3x3.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -322,4 +322,4 @@ BoxStep step_among_boxes(const std::vector<PlacedBoxes>& objects, const glm::vec
     return out;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -5,15 +5,15 @@
 #include <string>
 #include <thread>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/core/zip_archive.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/core/zip_archive.hpp>
 
 namespace {
 
 namespace fs = std::filesystem;
-using openrts::core::VirtualPath;
+using undorts::core::VirtualPath;
 
 int failures = 0;
 
@@ -35,16 +35,16 @@ void write_file(const fs::path& file, const std::string_view text) {
 
 void write_zip(const fs::path& archive,
                const std::vector<std::pair<std::string, std::string>>& files,
-               const openrts::core::ZipMethod method = openrts::core::ZipMethod::deflate,
+               const undorts::core::ZipMethod method = undorts::core::ZipMethod::deflate,
                const bool zip64 = false) {
     fs::create_directories(archive.parent_path());
-    openrts::core::ZipWriter writer(archive);
+    undorts::core::ZipWriter writer(archive);
     writer.force_zip64(zip64);
     for (const auto& [name, data] : files) writer.add(name, data, {.method = method});
     check(writer.finish(), "zip written");
 }
 
-[[nodiscard]] std::string read_text(const openrts::core::Vfs& vfs, const std::string_view path) {
+[[nodiscard]] std::string read_text(const undorts::core::Vfs& vfs, const std::string_view path) {
     return vfs.read(vp(path)).value_or("<missing>");
 }
 
@@ -67,7 +67,7 @@ void test_virtual_paths() {
 }
 
 void test_zip_methods(const fs::path& work) {
-    using openrts::core::ZipMethod;
+    using undorts::core::ZipMethod;
     std::string text;
     for (int i = 0; i < 2000; ++i) text += "TrackObj ( UiD ( " + std::to_string(i) + " ) )\n";
     for (const auto method : {ZipMethod::stored, ZipMethod::deflate, ZipMethod::zstd}) {
@@ -75,7 +75,7 @@ void test_zip_methods(const fs::path& work) {
             const auto archive = work / (std::string("m_") + to_string(method) + (zip64 ? "64" : "") + ".zip");
             write_zip(archive, {{"WORLD/w.w", text}, {"TEXTURES/Кирпич.ace", "ACE"}}, method, zip64);
             std::string error;
-            const auto zip = openrts::core::ZipReader::open(archive, error);
+            const auto zip = undorts::core::ZipReader::open(archive, error);
             check(zip && zip->entries().size() == 2, "archive opens");
             if (!zip) continue;
             check(zip->read(zip->entries()[0], error) == text, "member round-trips");
@@ -91,14 +91,14 @@ void test_zip_methods(const fs::path& work) {
     const auto archive = work / "m_stored.zip";
     {
         std::string error;
-        const auto zip = openrts::core::ZipReader::open(archive, error);
+        const auto zip = undorts::core::ZipReader::open(archive, error);
         const auto offset = zip->data_offset(zip->entries()[0], error);
         std::fstream file(archive, std::ios::in | std::ios::out | std::ios::binary);
         file.seekp(static_cast<std::streamoff>(*offset + 10));
         file.put('#');
     }
     std::string error;
-    const auto zip = openrts::core::ZipReader::open(archive, error);
+    const auto zip = undorts::core::ZipReader::open(archive, error);
     check(zip && !zip->read(zip->entries()[0], error) && error.find("CRC") != std::string::npos, "CRC mismatch detected");
 }
 
@@ -106,7 +106,7 @@ void test_zip_methods(const fs::path& work) {
 //   PACKS/base/route.zip   ROUTES/Demo/SHAPES/house.s -> ../TEXTURES/wall.ace (in folder)
 //   ROUTES/Demo/...        folder files, overriding one base file
 //   PACKS/patch/fix.zip    patches a folder file
-//   MODS_OPENRTS/hd/       overrides a texture only
+//   MODS_UNDORTS/hd/       overrides a texture only
 void build_installation(const fs::path& root) {
     write_zip(root / "PACKS" / "base" / "route.zip",
               {
@@ -121,16 +121,16 @@ void build_installation(const fs::path& root) {
     write_file(root / "ROUTES" / "Demo" / "TEXTURES" / "roof.ace", "roof from folder");
     write_file(root / "TRAINS" / "TRAINSET" / "Loco" / "loco.s", "loco in folder");
     write_zip(root / "PACKS" / "patch" / "fix.zip", {{"ROUTES/Demo/SHAPES/tower.s", "tower patched"}},
-              openrts::core::ZipMethod::zstd);
-    write_file(root / "MODS_OPENRTS" / "hd" / "ROUTES" / "Demo" / "TEXTURES" / "WALL.ACE", "wall from mod");
-    write_file(root / "openrts.ini", "[Vfs]\nHotReload = 1\n[Mods]\n1 = hd\n");
+              undorts::core::ZipMethod::zstd);
+    write_file(root / "MODS_UNDORTS" / "hd" / "ROUTES" / "Demo" / "TEXTURES" / "WALL.ACE", "wall from mod");
+    write_file(root / "undorts.ini", "[Vfs]\nHotReload = 1\n[Mods]\n1 = hd\n");
 }
 
 void test_layers_and_references(const fs::path& root) {
-    openrts::core::Vfs vfs;
-    const auto config = openrts::core::load_installation_config(root);
-    check(config.mods.size() == 1 && config.hot_reload == true, "openrts.ini parsed");
-    openrts::core::mount_installation(vfs, root, config);
+    undorts::core::Vfs vfs;
+    const auto config = undorts::core::load_installation_config(root);
+    check(config.mods.size() == 1 && config.hot_reload == true, "undorts.ini parsed");
+    undorts::core::mount_installation(vfs, root, config);
 
     check(read_text(vfs, "routes/demo/shapes/house.s") == "house from base", "base pack provides files");
     check(read_text(vfs, "ROUTES/Demo/SHAPES/SHED.S") == "shed from folder", "folder overrides base pack");
@@ -149,7 +149,7 @@ void test_layers_and_references(const fs::path& root) {
     check(cab && read_text(vfs, cab->str()) == "cab texture from pack", "folder model -> pack texture");
 
     const auto origin = vfs.origin(vp("ROUTES/Demo/SHAPES/tower.s"));
-    check(origin && origin->archive && origin->layer == openrts::core::VfsLayer::patch_pack, "origin reports the patch");
+    check(origin && origin->archive && origin->layer == undorts::core::VfsLayer::patch_pack, "origin reports the patch");
 
     const auto shapes = vfs.list(vp("ROUTES/Demo/SHAPES"));
     check(shapes.size() == 3, "listing merges sources");
@@ -173,7 +173,7 @@ void test_layers_and_references(const fs::path& root) {
     // Lost events: changes made without a watcher are found by a rescan.
     write_file(root / "ROUTES" / "Demo" / "TEXTURES" / "roof.ace", "roof edited");
     write_file(root / "ROUTES" / "Demo" / "SHAPES" / "new.s", "new");
-    fs::remove(root / "MODS_OPENRTS" / "hd" / "ROUTES" / "Demo" / "TEXTURES" / "WALL.ACE");
+    fs::remove(root / "MODS_UNDORTS" / "hd" / "ROUTES" / "Demo" / "TEXTURES" / "WALL.ACE");
     const auto changed = vfs.rescan_all();
     check(changed.size() == 3, "rescan reports exactly the changed paths");
     check(read_text(vfs, "ROUTES/Demo/TEXTURES/wall.ace") == "wall from folder", "removing a mod file uncovers the folder");
@@ -196,8 +196,8 @@ bool wait_for(Predicate predicate) {
 }
 
 void test_watching(const fs::path& root) {
-    openrts::core::Vfs vfs;
-    openrts::core::mount_installation(vfs, root, openrts::core::load_installation_config(root));
+    undorts::core::Vfs vfs;
+    undorts::core::mount_installation(vfs, root, undorts::core::load_installation_config(root));
     vfs.start_watching({.debounce = std::chrono::milliseconds(50), .reconcile_interval = std::chrono::seconds(0)});
 
     std::vector<VirtualPath> seen;
@@ -254,9 +254,9 @@ void test_path_mounts(const fs::path& work) {
     write_file(work / "ROUTES" / "Other" / "SHAPES" / "house.s", "house");
     write_zip(work / "pack.zip", {{"ROUTES/ZDS_General/SHAPES/wagon.s", "wagon from the pack"}});
 
-    openrts::core::Vfs vfs;
+    undorts::core::Vfs vfs;
     vfs.mount_directory(work);
-    vfs.mount_zip(work / "pack.zip", {.layer = openrts::core::VfsLayer::mod});
+    vfs.mount_zip(work / "pack.zip", {.layer = undorts::core::VfsLayer::mod});
     const auto id = vfs.mount_path(vp("ROUTES/ZDS_General"), vp("ROUTES/Kyiv"));
     vfs.build_index();
     check(read_text(vfs, "routes/kyiv/shapes/fonar.s") == "lamp from general", "a general file under the route");
@@ -303,11 +303,11 @@ void test_route_mods(const fs::path& work) {
     write_zip(work / "fix.zip", {{"ROUTES/Kuban/Kuban.trk", "fixed trk"}});
     write_zip(work / "textures.zip", {{"ROUTES/Uspensk/TEXTURES/brick.ace", "hd brick"}});
 
-    openrts::core::Vfs vfs;
+    undorts::core::Vfs vfs;
     vfs.mount_directory(work);
-    vfs.mount_zip(work / "new.zip", {.layer = openrts::core::VfsLayer::mod, .priority = 1});
-    vfs.mount_zip(work / "fix.zip", {.layer = openrts::core::VfsLayer::mod, .priority = 2});
-    vfs.mount_zip(work / "textures.zip", {.layer = openrts::core::VfsLayer::mod, .priority = 3});
+    vfs.mount_zip(work / "new.zip", {.layer = undorts::core::VfsLayer::mod, .priority = 1});
+    vfs.mount_zip(work / "fix.zip", {.layer = undorts::core::VfsLayer::mod, .priority = 2});
+    vfs.mount_zip(work / "textures.zip", {.layer = undorts::core::VfsLayer::mod, .priority = 3});
     vfs.build_index();
     check(read_text(vfs, "ROUTES/Uspensk/Uspensk24.trk") == "new trk", "the mod's route: its .trk");
     check(!vfs.exists(vp("ROUTES/Uspensk/Uspensk.trk")), "the old .trk not shown");
@@ -323,7 +323,7 @@ void test_route_mods(const fs::path& work) {
     check(read_text(vfs, "ROUTES/Kuban/Kuban.trk") == "fixed trk", "a .trk alone: laid over the route");
     check(read_text(vfs, "ROUTES/Kuban/SHAPES/house.s") == "kuban house", "the route's other files stay");
     if (const auto origin = vfs.origin(vp("ROUTES/Uspensk/Uspensk24.trk")))
-        check(origin->layer == openrts::core::VfsLayer::mod, "its origin: a mod");
+        check(origin->layer == undorts::core::VfsLayer::mod, "its origin: a mod");
     else
         check(false, "the mod's .trk has an origin");
 }
@@ -331,7 +331,7 @@ void test_route_mods(const fs::path& work) {
 } // namespace
 
 int main() {
-    const auto work = fs::temp_directory_path() / "openrts-vfs-test";
+    const auto work = fs::temp_directory_path() / "undorts-vfs-test";
     fs::remove_all(work);
     fs::create_directories(work);
 
@@ -345,7 +345,7 @@ int main() {
 
     // The installation Windows knows of (RTS's registry key): none, or a
     // folder that holds ROUTES (this machine's own, printed).
-    if (const auto registered = openrts::core::registered_installation()) {
+    if (const auto registered = undorts::core::registered_installation()) {
         check(fs::is_directory(*registered / "ROUTES"), "the registered installation holds ROUTES");
         std::cout << "registered installation: " << registered->string() << '\n';
     } else {

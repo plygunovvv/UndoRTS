@@ -7,11 +7,11 @@
 
 #include <sstream>
 
-#include <openrts/formats/cargo.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/cargo.hpp>
-#include <openrts/simulation/state_text.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/formats/cargo.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/cargo.hpp>
+#include <undorts/simulation/state_text.hpp>
+#include <undorts/simulation/train.hpp>
 
 namespace {
 
@@ -28,7 +28,7 @@ bool near(float a, float b, float tolerance = 1e-3f) {
     return std::abs(a - b) < tolerance;
 }
 
-using namespace openrts;
+using namespace undorts;
 
 formats::WagonCargoDescription gondola() {
     formats::WagonCargoDescription d;
@@ -99,7 +99,7 @@ void bulk_loading() {
     for (int i = 0; i < 5; ++i) small.step(1.0f, cars);
     check(near(car.load_mass(), 4500.0f, 1.0f) && small.state() == simulation::PickupState::empty, "the stock runs out");
 
-    // openRTS's own kind by its ID as openRTSCargo.dat writes it (ASH): the
+    // UndoRTS's own kind by its ID as UndoRTSCargo.dat writes it (ASH): the
     // pickup's CargoType and CargoTable name it so, the stock read.
     {
         formats::CargoKinds own;

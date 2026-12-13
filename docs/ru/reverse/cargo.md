@@ -1,7 +1,7 @@
 # Грузы и погрузка (RTS)
 
 Что есть в RTS для грузов, пунктов погрузки и самой погрузки и что из
-этого берёт openRTS. Источники: справка RTS по файлам
+этого берёт UndoRTS. Источники: справка RTS по файлам
 (`RTS\RTSFileReference.html`, идёт с игрой), строки и таблицы `rts1.exe`,
 файлы RTS 0.44.1 и маршруты нынешней сборки, а также рассказы тестеров о
 самой игре.
@@ -148,7 +148,7 @@ ESD_Pickup_Object (
 ### В других местах
 
 - Состав: `FreightAnim` с `FreightAnimCargoID`, `FreightAnimCargoType`,
-  `CargoObjectID`, `ServiceObjectID`, `FreightAnimRemove` (openRTS его
+  `CargoObjectID`, `ServiceObjectID`, `FreightAnimRemove` (UndoRTS его
   читает: `ConsistFreight`, масса вагона, окно груза).
 - Сценарий: условие `PickupEvent` (`Location`, `Radius`, `WagonList`,
   `CargoMassLoad`, `CargoMassUnload`, `CargoType`, `PickupTask`,
@@ -255,16 +255,16 @@ ESD_Pickup_Object (
   погрузить груз для крытых вагонов, но не влезающий груз не грузится.
 - Запас у пункта погрузки бесконечный.
 
-## openRTS
+## UndoRTS
 
 Сделано 2026-11-25..26 (`cargo.md`): этапы 1–6 (с топливом и песком,
 звуками, сетью, опусканием и узлами кранов, LoadingAnimation вагонов);
 осталось: этап 7.
 
-План (запрос 2026-11-25-1: двенадцать своих насыпных грузов openRTS и сама
+План (запрос 2026-11-25-1: двенадцать своих насыпных грузов UndoRTS и сама
 погрузка, с анимацией):
 
-1. Форматы: `RTSCargo.dat` + `RTSCargoCustom.dat` + свой файл openRTS (в
+1. Форматы: `RTSCargo.dat` + `RTSCargoCustom.dat` + свой файл UndoRTS (в
    моде), `RTSObjects.dat` (общий и маршрута), `ESD_Pickup_Object`,
    `WagonCargoDescription` и `WagonTypes`, подобранные к вагону.
 2. Симуляция (`simulation/`, чтобы её вёл сервер): груз вагона (вид,
@@ -275,15 +275,15 @@ ESD_Pickup_Object (
    грузовые объекты по местам и в штабелях, люки и опрокидывание
    (`LoadingAnimation`).
 4. Меню (Num3) как в RTS, сначала по-русски.
-5. Своё openRTS: анимированные погрузчики (струя из бункера, мост,
+5. Своё UndoRTS: анимированные погрузчики (струя из бункера, мост,
    тележка, лебёдка и крюк крана, если модель их называет), звуки.
-6. Свои грузы openRTS: ASH, CLAY, GYPSUM, SHALE, GLASSSHARDS, WOODCHIPS,
+6. Свои грузы UndoRTS: ASH, CLAY, GYPSUM, SHALE, GLASSSHARDS, WOODCHIPS,
    SALT, PORODA, COKE (у RTS есть свой), SLAG, CASTIRON, SINTER, OILCAKE; текстуры
    `oRTSCargo_<груз><n>.ace`, ищутся так же, как RTS ищет `RTSCargo_`.
    Плотности от тестеров, кг/м³: зола 1000, глина 1500, гипс 2300,
    сланец 2700, стеклобой 1500, щепа 400, соль 2100, рудная порода 3000,
    кокс 450, шлак 750, чугун 7200, агломерат 2300, жмых 600.
-7. Индустрии с переработкой (своё openRTS, как в Trainz; пункты погрузки
+7. Индустрии с переработкой (своё UndoRTS, как в Trainz; пункты погрузки
    RTS остаются бесконечными): у индустрии запас каждого груза, который
    она принимает и выдаёт; привезённое она потребляет и выпускает
    продукты в заданных пропорциях с заданной периодичностью (нефть

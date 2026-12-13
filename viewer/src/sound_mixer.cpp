@@ -9,12 +9,12 @@
 
 #include <imgui.h>
 
-#include <openrts/ui/layout.hpp>
+#include <undorts/ui/layout.hpp>
 
 #include "ui_text.hpp"
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 using audio::SoundCategory;
@@ -128,4 +128,4 @@ void draw_sound_mixer(audio::AudioEngine* sound, const bool voice_only, const fl
         set_voice_ducking(static_cast<float>(percent) / 100.0f);
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

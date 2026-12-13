@@ -6,7 +6,7 @@
 
 #include <glm/geometric.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 float PantographArcs::icy_rate(const float speed) noexcept {
     // None at a walk; about one a second at 60 km/h, two at 120 and over.
@@ -187,4 +187,4 @@ std::shared_ptr<const audio::AudioClip> make_arc_buzz(const bool ac, const std::
     return clip;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

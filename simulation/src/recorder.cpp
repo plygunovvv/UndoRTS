@@ -1,4 +1,4 @@
-#include <openrts/simulation/recorder.hpp>
+#include <undorts/simulation/recorder.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -6,10 +6,10 @@
 #include <cstring>
 #include <limits>
 
-// openRTS's speed recorder and ALSN vigilance (docs/brakes-dll-replacement.md,
-// "The rest", 4), set against Brakes.dll's by openrts-train-check --klub
+// UndoRTS's speed recorder and ALSN vigilance (docs/brakes-dll-replacement.md,
+// "The rest", 4), set against Brakes.dll's by undorts-train-check --klub
 // shadow: the same readings, to the rounding.
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -931,7 +931,7 @@ void step_recorder(RecorderState& s, const RecorderSettings& k, const RecorderIn
             } else if (static_cast<std::uint32_t>(static_cast<std::int64_t>(s.aspect_seen)) >= aspect || aspect == 8 || aspect <= 1) {
                 // A worse aspect: a request.
                 if (speed < 0.1) s.flags |= f::stood;
-                // openRTS: the РБ answers a worse aspect's request, standing
+                // UndoRTS: the РБ answers a worse aspect's request, standing
                 // too (Brakes.dll's only while moving); the РБС stays for a
                 // missed one.
                 s.request_at_switch_on = true;
@@ -1092,4 +1092,4 @@ void recorder_switched(RecorderState& s, const RecorderSettings& k, const Record
     }
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

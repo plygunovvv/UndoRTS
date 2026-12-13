@@ -1,21 +1,21 @@
-"""Sets a run with openRTS's cab brake devices against a golden run of
-Brakes.dll (openrts-train-check --dll ... --record; --brakes openrts for
+"""Sets a run with UndoRTS's cab brake devices against a golden run of
+Brakes.dll (undorts-train-check --dll ... --record; --brakes undorts for
 the second; docs/brakes-dll-replacement.md, steps 1 and 2). Phase by
 phase, between the script's moves (the golden run's switches), it prints
 at each phase's end the УР, the independent brake's target, the ЭПТ's
 level, BrakeSystemsEngaged, the pipe and the cylinder of both, and the
 given displays (gauges, lamps); a difference over the tolerance is marked.
 
-    python golden_compare.py golden.tsv openrts.tsv [--car 0] [--displays 2,3,4,5,21] [--tolerance 0.05]
+    python golden_compare.py golden.tsv undorts.tsv [--car 0] [--displays 2,3,4,5,21] [--tolerance 0.05]
 
-The golden runs are on RTS's air and openRTS's devices on the realistic
+The golden runs are on RTS's air and UndoRTS's devices on the realistic
 air: the pipe and the cylinders differ by the air itself; the УР, the
 targets and the lamps are the devices'."""
 import argparse
 
 parser = argparse.ArgumentParser()
 parser.add_argument('golden')
-parser.add_argument('openrts')
+parser.add_argument('undorts')
 parser.add_argument('--car', type=int, default=0)
 parser.add_argument('--displays', default='', help='display ids to set against each other, comma list')
 parser.add_argument('--tolerance', type=float, default=0.05)
@@ -43,7 +43,7 @@ def load(path):
 
 
 golden = load(args.golden)
-ours = load(args.openrts)
+ours = load(args.undorts)
 if not golden or not ours:
     raise SystemExit('no rows for car %d' % args.car)
 
@@ -59,7 +59,7 @@ def at(rows, t):
 
 
 # Brakes.dll with BR_MODE 1 (a multiple unit) gives the ЭПТ as the
-# independent brake's target; openRTS's devices give it to the line: the
+# independent brake's target; UndoRTS's devices give it to the line: the
 # higher of the two is the brake asked of the car.
 for rows in (golden, ours):
     for row in rows:
@@ -69,7 +69,7 @@ devices = {'ur', 'asked'}
 phases = [float(r['t']) for i, r in enumerate(golden) if i > 0 and r['switches'] != '-']
 ends = phases[1:] + [float(golden[-1]['t'])]
 marked = 0
-print('car %d: %d golden rows, %d openRTS rows' % (args.car, len(golden), len(ours)))
+print('car %d: %d golden rows, %d UndoRTS rows' % (args.car, len(golden), len(ours)))
 for start, end in zip(phases, ends):
     g = at(golden, end - 0.05)
     o = at(ours, end - 0.05)

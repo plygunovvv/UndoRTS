@@ -12,32 +12,32 @@
 #include <string_view>
 #include <vector>
 
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/assets.hpp>
-#include <openrts/renderer/renderer.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/assets.hpp>
+#include <undorts/renderer/renderer.hpp>
 
 #include "log_console.hpp"
 #include "exit_codes.hpp"
 #include "frame_limiter.hpp"
 #include "ui_text.hpp"
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/formats/activity.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/environment.hpp>
-#include <openrts/net/connection.hpp>
-#include <openrts/net/packages.hpp>
-#include <openrts/net/play.hpp>
-#include <openrts/renderer/shader_directory.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/webgpu_texture.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/formats/activity.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/environment.hpp>
+#include <undorts/net/connection.hpp>
+#include <undorts/net/packages.hpp>
+#include <undorts/net/play.hpp>
+#include <undorts/renderer/shader_directory.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
 
-#include <openrts/core/crash_report.hpp>
+#include <undorts/core/crash_report.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -59,29 +59,29 @@ namespace {
 
 void print_banner() {
     // The version first: a player's log says which build wrote it.
-    std::cout << "openRTS " << openrts::core::version_text() << '\n'
-              << "assets: " << openrts::assets::module_name() << '\n'
-              << "renderer backend: " << openrts::renderer::backend_name() << '\n';
+    std::cout << "UndoRTS " << undorts::core::version_text() << '\n'
+              << "assets: " << undorts::assets::module_name() << '\n'
+              << "renderer backend: " << undorts::renderer::backend_name() << '\n';
 }
 
-#ifdef OPENRTS_HAS_WGPU
-namespace exit_code = openrts::viewer::exit_code;
+#ifdef UNDORTS_HAS_WGPU
+namespace exit_code = undorts::viewer::exit_code;
 
 // `--ace <file>`: decodes the texture and uploads it to a headless device.
 int run_ace_upload_check(const std::string_view file) {
-    const auto image = openrts::formats::decode_structured_ace_rgba_path(file);
+    const auto image = undorts::formats::decode_structured_ace_rgba_path(file);
     if (!image.ok()) {
         std::cerr << "ACE decode failed: " << image.error << '\n';
         return exit_code::content_failed;
     }
 
-    auto context = openrts::renderer::create_headless_wgpu_device();
+    auto context = undorts::renderer::create_headless_wgpu_device();
     if (!context.ok()) {
         std::cerr << "WebGPU device failed: " << context.error << '\n';
         return exit_code::device_failed;
     }
 
-    const auto texture = openrts::renderer::upload_rgba8_texture(
+    const auto texture = undorts::renderer::upload_rgba8_texture(
         context.context.device(),
         {.width = image.image->width, .height = image.image->height, .pixels = &image.image->pixels});
     if (!texture.ok()) {
@@ -94,9 +94,9 @@ int run_ace_upload_check(const std::string_view file) {
 }
 
 namespace fs = std::filesystem;
-using openrts::core::VirtualPath;
-using openrts::viewer::tr;
-using openrts::viewer::trf;
+using undorts::core::VirtualPath;
+using undorts::viewer::tr;
+using undorts::viewer::trf;
 
 // The installation and the content path a command-line path refers to:
 // an existing file or folder inside an installation, or (with --root) a
@@ -114,7 +114,7 @@ struct ContentTarget {
     if (fs::exists(given, error)) {
         const auto absolute = fs::weakly_canonical(fs::absolute(given, error), error);
         const auto installation = root ? std::optional<fs::path>(fs::weakly_canonical(*root, error))
-                                       : openrts::core::find_installation_root(absolute);
+                                       : undorts::core::find_installation_root(absolute);
         if (installation) {
             const auto relative = absolute.lexically_relative(*installation);
             if (auto path = VirtualPath::from_filesystem(relative); path && !relative.empty() && *relative.begin() != "..") {
@@ -140,21 +140,21 @@ struct ContentTarget {
 // extra mod-layer source), `--no-hot-reload`, `--consist <name>` and `--path <name>` (a train to drive, on a
 // route path start, or by Track control), `--track-control` (open the
 // Track control window at start), (
-// the route start), `--experimental`, `--backend auto|vulkan|dx12|opengl`, `--reshade-depth on|off`, `--situation <name|file>`, `--spawn cab|car|above`, `--realistic-air` (every train on the openRTS realistic air), `--no-vsync`, `--no-batching`, `--msaa 1|2|4|8` (default 4; 2 and 8 where the video card takes them, else 4), `--no-sound`, `--no-discord` (nothing in the Discord profile), `--sound-offline`, `--volume <0..1>` (default 0.5),
+// the route start), `--experimental`, `--backend auto|vulkan|dx12|opengl`, `--reshade-depth on|off`, `--situation <name|file>`, `--spawn cab|car|above`, `--realistic-air` (every train on the UndoRTS realistic air), `--no-vsync`, `--no-batching`, `--msaa 1|2|4|8` (default 4; 2 and 8 where the video card takes them, else 4), `--no-sound`, `--no-discord` (nothing in the Discord profile), `--sound-offline`, `--volume <0..1>` (default 0.5),
 // `--time HH:MM[:SS]`, `--speed <multiplier>`, `--paused` (start paused),
 // `--window-mode windowed|borderless|fullscreen`, `--shader-dir <folder>`
 // (the renderer's WGSL read from there, docs/shaders.md),
 // `--season spring|summer|autumn|winter` and `--weather clear|snow|rain|storm`.
 // A step of joining a server for the start menu (game/src/launcher.cpp reads
-// openrts.log): one line "status: <word> [detail]".
+// undorts.log): one line "status: <word> [detail]".
 void report_status(const std::string_view what) { std::cout << "status: " << what << std::endl; }
 
 // Logs in to an RTS server as a player (docs/net.md, "Observer"). The reply
 // names the route, its season and weather. Nothing on failure, said on the
 // console and in a status line.
-std::optional<openrts::net::LoginReply> login_server(openrts::net::RtsConnection& connection, const std::string& address,
+std::optional<undorts::net::LoginReply> login_server(undorts::net::RtsConnection& connection, const std::string& address,
                                                      const std::string& nick, const bool console, const std::string& password) {
-    namespace net = openrts::net;
+    namespace net = undorts::net;
     report_status("connecting " + address);
     const auto login = connection.connect(address, net::from_utf8(nick), 10000, console, net::from_utf8(password));
     if (!login.ok()) {
@@ -194,11 +194,11 @@ std::optional<openrts::net::LoginReply> login_server(openrts::net::RtsConnection
 // sends the world only then: 0x44ECAC), then the startup snapshot. Packages
 // after its end go to `early`. Nothing on failure, said on the console and
 // in a status line.
-std::optional<openrts::net::Bytes> wait_for_world(openrts::net::RtsConnection& connection, const std::string& address,
+std::optional<undorts::net::Bytes> wait_for_world(undorts::net::RtsConnection& connection, const std::string& address,
                                                   const std::string& nick, const std::string& route,
-                                                  std::vector<openrts::net::ReceivedPackage>& early, const bool console,
+                                                  std::vector<undorts::net::ReceivedPackage>& early, const bool console,
                                                   const bool without_train) {
-    namespace net = openrts::net;
+    namespace net = undorts::net;
     bool asked = false;
     if (console) {
         // The dispatcher's console needs no train: the world at once.
@@ -209,9 +209,9 @@ std::optional<openrts::net::Bytes> wait_for_world(openrts::net::RtsConnection& c
     } else {
         std::cout << trf("net: waiting for a train: assign one to %s on the dispatcher console", nick.c_str()) << std::endl;
         report_status("waiting " + route);
-        // An openRTS server answers it and lets an openRTS player in without
+        // An UndoRTS server answers it and lets an UndoRTS player in without
         // a train (docs/net.md, "Players and helpers"); rts_server.exe leaves it.
-        connection.send(net::id(net::Package::openrts_hello), net::encode_openrts_hello(net::openrts_player_features));
+        connection.send(net::id(net::Package::undorts_hello), net::encode_undorts_hello(net::undorts_player_features));
     }
 
     bool collecting = false;
@@ -231,16 +231,16 @@ std::optional<openrts::net::Bytes> wait_for_world(openrts::net::RtsConnection& c
             }
             // The chat's lines while waiting (its history, the dispatcher's
             // word) go on to the game's chat; the voice waits for the world.
-            if (package.id == net::id(net::Package::openrts_chat)) {
+            if (package.id == net::id(net::Package::undorts_chat)) {
                 if (early.size() < 200) early.push_back(std::move(package));
                 continue;
             }
-            if (package.id == net::id(net::Package::openrts_voice)) continue;
-            // An openRTS server lets an openRTS player in without a train;
+            if (package.id == net::id(net::Package::undorts_voice)) continue;
+            // An UndoRTS server lets an UndoRTS player in without a train;
             // only when asked (--mp-no-train): as RTS, the player waits for
             // the dispatcher's train (testers 2026-11-21).
-            if (!asked && without_train && package.id == net::id(net::Package::openrts_hello)) {
-                std::cout << tr("net: an openRTS server: into the world without a train (the dispatcher may give one, a player may take you as his helper)")
+            if (!asked && without_train && package.id == net::id(net::Package::undorts_hello)) {
+                std::cout << tr("net: an UndoRTS server: into the world without a train (the dispatcher may give one, a player may take you as his helper)")
                           << std::endl;
                 report_status("loading");
                 connection.send(net::id(net::Package::snapshot), {});
@@ -261,7 +261,7 @@ std::optional<openrts::net::Bytes> wait_for_world(openrts::net::RtsConnection& c
                 // step 5 part 6): at its controls as the server's helper; the
                 // note goes on to the session with the world.
                 // An owner of a train (docs/train-owners.md): its world too,
-                // at its controls or waiting for its openRTS.
+                // at its controls or waiting for its UndoRTS.
                 if (package.id == net::id(net::Package::helper)) {
                     if (const auto note = net::decode_helper_note(package.body);
                         note && note->kind == net::HelperKind::helping &&
@@ -302,20 +302,20 @@ std::optional<openrts::net::Bytes> wait_for_world(openrts::net::RtsConnection& c
 }
 
 int run_window(std::string_view mode, std::string_view path, const std::vector<std::string_view>& flags) {
-    openrts::viewer::apply_settings_defaults();
+    undorts::viewer::apply_settings_defaults();
     // The interface language chosen last time (Russian by default): the
     // log's lines from here on are in it.
-    openrts::viewer::set_ui_language(openrts::viewer::remembered("language").value_or("ru") == "en" ? openrts::viewer::UiLanguage::english
-                                                                                                     : openrts::viewer::UiLanguage::russian);
-    openrts::viewer::WindowOptions options;
+    undorts::viewer::set_ui_language(undorts::viewer::remembered("language").value_or("ru") == "en" ? undorts::viewer::UiLanguage::english
+                                                                                                     : undorts::viewer::UiLanguage::russian);
+    undorts::viewer::WindowOptions options;
     // The volume last set (viewer panel or the start menu); --volume overrides it.
-    if (const auto volume = openrts::viewer::remembered("volume")) {
+    if (const auto volume = undorts::viewer::remembered("volume")) {
         try {
             options.sound_volume = std::clamp(std::stof(*volume), 0.0f, 1.0f);
         } catch (...) {
         }
     }
-    options.title = "openRTS " + openrts::core::version_text();
+    options.title = "UndoRTS " + undorts::core::version_text();
     // --view first: it sets what to open and the conditions; later flags win.
     std::string view_mode;
     std::string view_content;
@@ -323,19 +323,19 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
     for (std::size_t i = 0; i + 1 < flags.size(); ++i) {
         if (flags[i] != "--view") continue;
         std::string error;
-        const auto file = openrts::viewer::resolve_debug_view(std::string(flags[i + 1]));
-        auto view = openrts::viewer::load_debug_view(file, error);
+        const auto file = undorts::viewer::resolve_debug_view(std::string(flags[i + 1]));
+        auto view = undorts::viewer::load_debug_view(file, error);
         if (!view) {
             std::cerr << trf("Debug view: %s", error.c_str()) << '\n';
             return exit_code::content_failed;
         }
-        std::cout << trf("debug view: %s", openrts::core::path_text(file).c_str()) << '\n';
+        std::cout << trf("debug view: %s", undorts::core::path_text(file).c_str()) << '\n';
         options.time_of_day = view->time_of_day;
         options.time_speed = 0.0f;
-        options.season = static_cast<openrts::renderer::rts::Season>(view->season);
-        options.weather = view->weather == 3 ? openrts::renderer::rts::Weather::rain : static_cast<openrts::renderer::rts::Weather>(view->weather);
+        options.season = static_cast<undorts::renderer::rts::Season>(view->season);
+        options.weather = view->weather == 3 ? undorts::renderer::rts::Weather::rain : static_cast<undorts::renderer::rts::Weather>(view->weather);
         options.storm = view->weather == 3;
-        if (view->experimental) options.shading = openrts::renderer::ShadingPath::experimental;
+        if (view->experimental) options.shading = undorts::renderer::ShadingPath::experimental;
         if (mode == "--view") {
             view_mode = "--" + view->mode;
             view_content = view->content;
@@ -363,11 +363,11 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
     std::string save_situation;      // --save-situation
     std::filesystem::path mp_snapshot; // --mp-snapshot
     std::string mp_connect;          // --mp-connect host:port
-    std::string mp_nick = "openRTS"; // --mp-nick
+    std::string mp_nick = "UndoRTS"; // --mp-nick
     bool mp_console = false;         // --mp-console: as the dispatcher's console
     bool mp_no_train = false;        // --mp-no-train: in without a train (to look, to help)
     // --mp-password: the server's dispatcher password (a console from another
-    // computer); else OPENRTS_MP_PASSWORD, as the start menu passes it (not
+    // computer); else UNDORTS_MP_PASSWORD, as the start menu passes it (not
     // on the command line, which the log and the task manager show).
     std::string mp_password;
     std::filesystem::path mp_save;   // --mp-save-snapshot: the snapshot the server sent
@@ -448,7 +448,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             const auto text = flags[++i];
             options.editor_project = std::filesystem::path(std::u8string(text.begin(), text.end()));
         } else if (flags[i] == "--editor-fps" && has_value) {
-            options.editor_fps = openrts::viewer::clamp_fps_limit(std::atoi(std::string(flags[++i]).c_str()));
+            options.editor_fps = undorts::viewer::clamp_fps_limit(std::atoi(std::string(flags[++i]).c_str()));
         } else if (flags[i] == "--sound-offline") {
             options.sound_offline = true;
         } else if (flags[i] == "--capture" && has_value) {
@@ -464,7 +464,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             const auto state = static_cast<std::uint32_t>(std::atoi(std::string(flags[++i]).c_str()));
             options.capture_switches.emplace_back(id, state);
         } else if (flags[i] == "--capture-switch-at" && i + 3 < flags.size()) {
-            openrts::viewer::WindowOptions::TimedSwitch s;
+            undorts::viewer::WindowOptions::TimedSwitch s;
             s.at = std::atof(std::string(flags[++i]).c_str());
             s.id = static_cast<std::uint32_t>(std::atoi(std::string(flags[++i]).c_str()));
             s.state = static_cast<std::uint32_t>(std::atoi(std::string(flags[++i]).c_str()));
@@ -535,20 +535,20 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             if (i + 1 < flags.size() && !flags[i + 1].empty() && flags[i + 1][0] != '-')
                 options.fly_turn = static_cast<float>(std::atof(std::string(flags[++i]).c_str()));
         } else if (flags[i] == "--fps-limit" && has_value) {
-            options.fps_limit = openrts::viewer::clamp_fps_limit(std::atoi(std::string(flags[++i]).c_str()));
+            options.fps_limit = undorts::viewer::clamp_fps_limit(std::atoi(std::string(flags[++i]).c_str()));
             fps_given = true;
         } else if (flags[i] == "--capture-drive" && has_value) {
             options.capture_drive = static_cast<std::size_t>(std::atoi(std::string(flags[++i]).c_str()));
         } else if (flags[i] == "--developer") {
             // "For developers" on for this run only (viewer_state.hpp).
-            openrts::viewer::set_developer_mode(true, false);
+            undorts::viewer::set_developer_mode(true, false);
         } else if (flags[i] == "--capture-panel" && has_value) {
             // The panels on a tab with their sections open: general,
             // graphics, train, world, performance, controls.
             const std::string tab(flags[++i]);
             const char* tabs[] = {"general", "graphics", "train", "world", "performance", "controls"};
             for (int k = 0; k < 6; ++k)
-                if (tab == tabs[k]) openrts::viewer::set_capture_panel(k);
+                if (tab == tabs[k]) undorts::viewer::set_capture_panel(k);
             options.capture_ui = true;
         } else if (flags[i] == "--capture-cab") {
             options.capture_cab = true;
@@ -588,7 +588,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             // The renderer's WGSL read from this folder (renderer/shaders of a
             // source tree) instead of the built-in copy (docs/shaders.md).
             const auto folder = std::string(flags[++i]);
-            openrts::renderer::set_shader_directory(fs::path(std::u8string(folder.begin(), folder.end())));
+            undorts::renderer::set_shader_directory(fs::path(std::u8string(folder.begin(), folder.end())));
         } else if (flags[i] == "--native-sky" && has_value) {
             const auto value = flags[++i];
             if (value != "on" && value != "off") {
@@ -609,7 +609,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             options.reshade_depth = std::string(flags[++i]) != "off";
         } else if (flags[i] == "--backend" && has_value) {
             const auto value = std::string(flags[++i]);
-            options.backend = openrts::renderer::parse_graphics_backend(value);
+            options.backend = undorts::renderer::parse_graphics_backend(value);
             if (!options.backend) std::cerr << trf("Unknown --backend %s (auto, vulkan, dx12, opengl).", value.c_str()) << std::endl;
         } else if (flags[i] == "--volume" && has_value) {
             options.sound_volume = std::clamp(std::stof(std::string(flags[++i])), 0.0f, 1.0f);
@@ -639,7 +639,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             options.cab_shadows = std::string(flags[++i]) != "off";
         } else if (flags[i] == "--window-mode" && has_value) {
             const auto value = std::string(flags[++i]);
-            options.window_mode = openrts::viewer::parse_window_mode(value);
+            options.window_mode = undorts::viewer::parse_window_mode(value);
             if (!options.window_mode)
                 std::cerr << trf("Unknown --window-mode %s (windowed, borderless, fullscreen).", value.c_str()) << std::endl;
         } else if (flags[i] == "--parallel-recording" && has_value) {
@@ -657,8 +657,8 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
         } else if (flags[i] == "--ground-bounce" && has_value) {
             options.ground_bounce = static_cast<float>(std::atof(std::string(flags[++i]).c_str()));
         } else if (flags[i] == "--terrain-lod") {
-            // openRTS's own tiles by their CDLOD levels (docs/editor.md 3.2).
-            openrts::renderer::terrain_lod_view() = true;
+            // UndoRTS's own tiles by their CDLOD levels (docs/editor.md 3.2).
+            undorts::renderer::terrain_lod_view() = true;
         } else if (flags[i] == "--material-view" && has_value) {
             const std::string view(flags[++i]);
             const char* names[] = {"none",     "base",       "roughness",  "metallic",     "normal",      "ao",        "emissive",
@@ -689,9 +689,9 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             const double seconds = std::atof(std::string(flags[++i]).c_str());
             options.effects_later = std::pair{seconds, std::string(flags[++i])};
         } else if (flags[i] == "--experimental") {
-            options.shading = openrts::renderer::ShadingPath::experimental;
+            options.shading = undorts::renderer::ShadingPath::experimental;
         } else if (flags[i] == "--time" && has_value) {
-            options.time_of_day = openrts::formats::parse_time_of_day(std::string(flags[++i]));
+            options.time_of_day = undorts::formats::parse_time_of_day(std::string(flags[++i]));
             time_given = true;
         } else if (flags[i] == "--speed" && has_value) {
             options.time_speed = std::stof(std::string(flags[++i]));
@@ -703,7 +703,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
                 std::cerr << trf("Unknown season: %s", std::string(value).c_str()) << '\n';
                 return exit_code::content_failed;
             }
-            options.season = static_cast<openrts::renderer::rts::Season>(it - std::begin(seasons));
+            options.season = static_cast<undorts::renderer::rts::Season>(it - std::begin(seasons));
             season_given = true;
         } else if (flags[i] == "--snow-eddies") {
             options.snow_eddies = true;
@@ -713,7 +713,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             options.wind = std::clamp(static_cast<float>(std::atof(std::string(flags[++i]).c_str())), 0.0f, 40.0f);
         } else if (flags[i] == "--weather" && has_value) {
             const auto value = flags[++i];
-            // storm: openRTS's thunderstorm, rain with lightning.
+            // storm: UndoRTS's thunderstorm, rain with lightning.
             constexpr std::string_view weathers[] = {"clear", "snow", "rain", "storm"};
             const auto it = std::find(std::begin(weathers), std::end(weathers), value);
             if (it == std::end(weathers)) {
@@ -722,7 +722,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             }
             const auto index = it - std::begin(weathers);
             options.storm = index == 3;
-            options.weather = options.storm ? openrts::renderer::rts::Weather::rain : static_cast<openrts::renderer::rts::Weather>(index);
+            options.weather = options.storm ? undorts::renderer::rts::Weather::rain : static_cast<undorts::renderer::rts::Weather>(index);
             weather_given = true;
         } else {
             std::cerr << trf("Unknown viewer option: %s", std::string(flags[i]).c_str()) << '\n';
@@ -732,15 +732,15 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
 
     // A server (--mp-connect) names the route, its season and weather at the
     // login: the route it plays is opened (a --route given is only checked).
-    std::shared_ptr<openrts::net::RtsConnection> connection;
+    std::shared_ptr<undorts::net::RtsConnection> connection;
     std::string server_route;
     if (!mp_connect.empty()) {
-        connection = std::make_shared<openrts::net::RtsConnection>();
+        connection = std::make_shared<undorts::net::RtsConnection>();
 #ifdef _WIN32
         if (mp_password.empty()) {
             wchar_t* value = nullptr;
             std::size_t size = 0;
-            if (_wdupenv_s(&value, &size, L"OPENRTS_MP_PASSWORD") == 0 && value) {
+            if (_wdupenv_s(&value, &size, L"UNDORTS_MP_PASSWORD") == 0 && value) {
                 const auto text = std::filesystem::path(std::wstring(value)).u8string();
                 mp_password.assign(text.begin(), text.end());
                 std::free(value);
@@ -749,13 +749,13 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
 #endif
         const auto reply = login_server(*connection, mp_connect, mp_nick, mp_console, mp_password);
         if (!reply) return exit_code::network_failed;
-        server_route = openrts::net::to_utf8(reply->route);
-        if (!season_given && reply->season < 4) options.season = static_cast<openrts::renderer::rts::Season>(reply->season);
-        if (!weather_given && reply->weather < 3) options.weather = static_cast<openrts::renderer::rts::Weather>(reply->weather);
+        server_route = undorts::net::to_utf8(reply->route);
+        if (!season_given && reply->season < 4) options.season = static_cast<undorts::renderer::rts::Season>(reply->season);
+        if (!weather_given && reply->weather < 3) options.weather = static_cast<undorts::renderer::rts::Weather>(reply->weather);
         const auto given = fs::path(std::u8string(path.begin(), path.end())).filename().u8string();
         if (path.empty()) {
             mode = "--route";
-        } else if (openrts::core::fold_case(std::string(given.begin(), given.end())) != openrts::core::fold_case(server_route)) {
+        } else if (undorts::core::fold_case(std::string(given.begin(), given.end())) != undorts::core::fold_case(server_route)) {
             std::cout << trf("net: the server plays route %s, not %s: %s is opened", server_route.c_str(), std::string(path).c_str(),
                              server_route.c_str())
                       << std::endl;
@@ -771,7 +771,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
     if (!load_game.empty()) {
         std::ifstream save(load_game, std::ios::binary);
         if (!save) {
-            std::cerr << trf("Cannot read the saved game %s", openrts::core::path_text(load_game).c_str()) << '\n';
+            std::cerr << trf("Cannot read the saved game %s", undorts::core::path_text(load_game).c_str()) << '\n';
             return exit_code::content_failed;
         }
         std::map<std::string, std::string> header;
@@ -780,8 +780,8 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             const auto equals = line.find('=');
             if (equals != std::string::npos && !line.starts_with('#')) header[line.substr(0, equals)] = line.substr(equals + 1);
         }
-        if (mode == "--route" && !path.empty() && openrts::core::fold_case(openrts::core::path_text(fs::path(std::u8string(path.begin(), path.end())).filename()))
-                                                       != openrts::core::fold_case(header["route"])) {
+        if (mode == "--route" && !path.empty() && undorts::core::fold_case(undorts::core::path_text(fs::path(std::u8string(path.begin(), path.end())).filename()))
+                                                       != undorts::core::fold_case(header["route"])) {
             std::cerr << trf("The saved game is from route %s, not %s", header["route"].c_str(), std::string(path).c_str()) << '\n';
             return exit_code::content_failed;
         }
@@ -791,26 +791,26 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             time_given = true;
         }
         if (!season_given && header.contains("season")) {
-            options.season = static_cast<openrts::renderer::rts::Season>(std::clamp(std::atoi(header["season"].c_str()), 0, 3));
+            options.season = static_cast<undorts::renderer::rts::Season>(std::clamp(std::atoi(header["season"].c_str()), 0, 3));
             season_given = true;
         }
         if (!weather_given && header.contains("weather")) {
-            options.weather = static_cast<openrts::renderer::rts::Weather>(std::clamp(std::atoi(header["weather"].c_str()), 0, 2));
+            options.weather = static_cast<undorts::renderer::rts::Weather>(std::clamp(std::atoi(header["weather"].c_str()), 0, 2));
             options.storm = header["storm"] == "1";
             weather_given = true;
         }
-        std::cout << (activity_name.empty() ? trf("saved game: %s (route %s)", openrts::core::path_text(load_game).c_str(), header["route"].c_str())
-                                            : trf("saved game: %s (route %s, scenario %s)", openrts::core::path_text(load_game).c_str(), header["route"].c_str(),
+        std::cout << (activity_name.empty() ? trf("saved game: %s (route %s)", undorts::core::path_text(load_game).c_str(), header["route"].c_str())
+                                            : trf("saved game: %s (route %s, scenario %s)", undorts::core::path_text(load_game).c_str(), header["route"].c_str(),
                                                   activity_name.c_str()))
                   << std::endl;
     }
 
     if (!fps_given) {
-        if (const auto fps = openrts::viewer::remembered("fps_limit")) options.fps_limit = openrts::viewer::clamp_fps_limit(std::atoi(fps->c_str()));
+        if (const auto fps = undorts::viewer::remembered("fps_limit")) options.fps_limit = undorts::viewer::clamp_fps_limit(std::atoi(fps->c_str()));
     }
     if (!options.window_mode) {
-        if (const auto remembered_mode = openrts::viewer::remembered("window_mode"))
-            options.window_mode = openrts::viewer::parse_window_mode(*remembered_mode);
+        if (const auto remembered_mode = undorts::viewer::remembered("window_mode"))
+            options.window_mode = undorts::viewer::parse_window_mode(*remembered_mode);
     }
 
     if (mode != "--shape" && mode != "--route") return exit_code::success;
@@ -821,18 +821,18 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
         return exit_code::content_failed;
     }
 
-    // Content VFS: packs, folders, patches, mods (openrts.ini), plus --mount.
-    auto vfs = std::make_shared<openrts::core::Vfs>();
-    const auto config = target->installation ? openrts::core::load_installation_config(target->root)
-                                             : openrts::core::InstallationConfig{};
+    // Content VFS: packs, folders, patches, mods (undorts.ini), plus --mount.
+    auto vfs = std::make_shared<undorts::core::Vfs>();
+    const auto config = target->installation ? undorts::core::load_installation_config(target->root)
+                                             : undorts::core::InstallationConfig{};
     if (target->installation) {
-        openrts::core::mount_installation(*vfs, target->root, config);
+        undorts::core::mount_installation(*vfs, target->root, config);
     } else {
-        vfs->mount_directory(target->root, {.layer = openrts::core::VfsLayer::folder});
+        vfs->mount_directory(target->root, {.layer = undorts::core::VfsLayer::folder});
     }
     int mount_order = 1000;
     for (const auto& extra : mounts) {
-        const openrts::core::VfsMountOptions mount{.layer = openrts::core::VfsLayer::mod, .priority = mount_order++};
+        const undorts::core::VfsMountOptions mount{.layer = undorts::core::VfsLayer::mod, .priority = mount_order++};
         if (fs::is_directory(extra)) {
             vfs->mount_directory(extra, mount);
         } else {
@@ -841,26 +841,26 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
     }
     vfs->build_index();
     // A server names its route as rts_server.exe does: the .trk's RouteID in
-    // lower case. A route a mod gives (its .trk from MODS_OPENRTS, docs/vfs.md
+    // lower case. A route a mod gives (its .trk from MODS_UNDORTS, docs/vfs.md
     // "A route as a mod") of that name or RouteID first (since 2026-12-11: a
     // new version of a map with the old one's RouteID in another folder lost
     // to the old one's folder of that name); else the folder of that name in
     // its own spelling; else the folder whose RouteID it is (Suojarvi V2's
     // is suojarvi).
     if (connection) {
-        if (const auto folder = openrts::core::VirtualPath::parse("ROUTES")) {
-            const auto is_server_route = [&](const openrts::core::VirtualPath& route) {
+        if (const auto folder = undorts::core::VirtualPath::parse("ROUTES")) {
+            const auto is_server_route = [&](const undorts::core::VirtualPath& route) {
                 try {
-                    const auto definition = openrts::formats::load_route_definition(*vfs, route);
-                    return !definition.route_id.empty() && openrts::core::fold_case(definition.route_id) == openrts::core::fold_case(server_route);
+                    const auto definition = undorts::formats::load_route_definition(*vfs, route);
+                    return !definition.route_id.empty() && undorts::core::fold_case(definition.route_id) == undorts::core::fold_case(server_route);
                 } catch (const std::exception&) {
                     return false; // not a route (no .trk, or one that does not read)
                 }
             };
-            const auto from_mod = [&](const openrts::core::VirtualPath& route) {
+            const auto from_mod = [&](const undorts::core::VirtualPath& route) {
                 for (const auto& file : vfs->list(route)) {
-                    if (file.directory || openrts::core::fold_case(file.path.extension()) != ".trk") continue;
-                    if (const auto origin = vfs->origin(file.path); origin && origin->layer == openrts::core::VfsLayer::mod) return true;
+                    if (file.directory || undorts::core::fold_case(file.path.extension()) != ".trk") continue;
+                    if (const auto origin = vfs->origin(file.path); origin && origin->layer == undorts::core::VfsLayer::mod) return true;
                 }
                 return false;
             };
@@ -892,7 +892,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
     // The shared content the route's .trk mounts (ORTSAddMountRoutePath: a
     // converted ZDS route's ZDS_General) shows under its own folders.
     if (mode == "--route") {
-        for (const auto& mount : openrts::formats::mount_route_paths(*vfs, target->path))
+        for (const auto& mount : undorts::formats::mount_route_paths(*vfs, target->path))
             std::cout << (mount.error.empty()
                               ? trf("content: ROUTES/%s mounted onto %s", mount.name.c_str(), target->path.str().c_str())
                               : trf("content: ROUTES/%s mounted onto %s failed: %s", mount.name.c_str(), target->path.str().c_str(),
@@ -900,13 +900,13 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
                       << '\n';
     }
     const auto stats = vfs->stats();
-    std::cout << trf("content: %s -> %s (%zu sources, %zu files)", openrts::core::path_text(target->root).c_str(), target->path.str().c_str(), stats.sources,
+    std::cout << trf("content: %s -> %s (%zu sources, %zu files)", undorts::core::path_text(target->root).c_str(), target->path.str().c_str(), stats.sources,
                      stats.files)
               << '\n';
     // MVer = 1 in RTS's registry key (core/installation.hpp), where the
     // rights let it be set.
-    if (openrts::core::registry_mver() == false) {
-        if (openrts::core::set_registry_mver()) {
+    if (undorts::core::registry_mver() == false) {
+        if (undorts::core::set_registry_mver()) {
             std::cout << tr("RTS's registry: MVer set to 1 (without it traction motors trip on some trains)") << '\n';
         } else {
             std::cout << tr("RTS's registry: MVer is not 1 and cannot be set without an administrator's rights: traction motors may trip on some trains. The launcher's Settings set it (Windows asks for the rights).")
@@ -915,12 +915,12 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
     }
     for (const auto& source : vfs->sources()) {
         // The layer's name as the log's language has it.
-        const char* layer = openrts::core::to_string(source.layer);
+        const char* layer = undorts::core::to_string(source.layer);
         switch (source.layer) {
-        case openrts::core::VfsLayer::base_pack: layer = tr("base"); break;
-        case openrts::core::VfsLayer::folder: layer = tr("folder"); break;
-        case openrts::core::VfsLayer::patch_pack: layer = tr("patch"); break;
-        case openrts::core::VfsLayer::mod: layer = tr("mod"); break;
+        case undorts::core::VfsLayer::base_pack: layer = tr("base"); break;
+        case undorts::core::VfsLayer::folder: layer = tr("folder"); break;
+        case undorts::core::VfsLayer::patch_pack: layer = tr("patch"); break;
+        case undorts::core::VfsLayer::mod: layer = tr("mod"); break;
         }
         std::cout << (source.error.empty() ? trf("  %s: %s (%zu files)", layer, source.name.c_str(), source.files)
                                            : trf("  %s: %s (%zu files) error: %s", layer, source.name.c_str(), source.files, source.error.c_str()))
@@ -935,13 +935,13 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
     // An RTS startup snapshot (docs/net.md): from a file (--mp-snapshot) or
     // from a live server (--mp-connect, then the scene watches its game). Its
     // time of day here, the rest when the route scene is up.
-    std::shared_ptr<const openrts::net::Snapshot> snapshot;
-    std::vector<openrts::net::ReceivedPackage> early;
-    std::optional<openrts::net::Bytes> snapshot_bytes;
+    std::shared_ptr<const undorts::net::Snapshot> snapshot;
+    std::vector<undorts::net::ReceivedPackage> early;
+    std::optional<undorts::net::Bytes> snapshot_bytes;
     std::string snapshot_source;
     if (connection) {
         if (!vfs->is_directory(target->path)) {
-            std::cerr << trf("The server plays route %s: it is not in %s", server_route.c_str(), openrts::core::path_text(target->root).c_str()) << std::endl;
+            std::cerr << trf("The server plays route %s: it is not in %s", server_route.c_str(), undorts::core::path_text(target->root).c_str()) << std::endl;
             report_status("no-route " + server_route);
             return exit_code::content_failed;
         }
@@ -951,24 +951,24 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
         // The world as the server sent it, kept for opening it again without
         // the network (--mp-snapshot): the last one in the settings folder
         // always, and where --mp-save-snapshot says.
-        const auto last = openrts::viewer::user_data_directory() / "last_server_snapshot.bin";
+        const auto last = undorts::viewer::user_data_directory() / "last_server_snapshot.bin";
         for (const auto& file : {last, mp_save}) {
             if (file.empty()) continue;
             std::ofstream(file, std::ios::binary)
                 .write(reinterpret_cast<const char*>(snapshot_bytes->data()), static_cast<std::streamsize>(snapshot_bytes->size()));
-            std::cout << trf("net: snapshot saved to %s", openrts::core::path_text(file).c_str()) << std::endl;
+            std::cout << trf("net: snapshot saved to %s", undorts::core::path_text(file).c_str()) << std::endl;
         }
     } else if (!mp_snapshot.empty()) {
         std::ifstream in(mp_snapshot, std::ios::binary);
         if (!in) {
-            std::cerr << trf("Cannot read %s", openrts::core::path_text(mp_snapshot).c_str()) << '\n';
+            std::cerr << trf("Cannot read %s", undorts::core::path_text(mp_snapshot).c_str()) << '\n';
             return exit_code::content_failed;
         }
-        snapshot_bytes = openrts::net::Bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        snapshot_source = openrts::core::path_text(mp_snapshot);
+        snapshot_bytes = undorts::net::Bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        snapshot_source = undorts::core::path_text(mp_snapshot);
     }
     if (snapshot_bytes) {
-        auto read = openrts::net::read_snapshot(*snapshot_bytes);
+        auto read = undorts::net::read_snapshot(*snapshot_bytes);
         for (const auto& problem : read.problems) std::cout << trf("snapshot: %s", problem.c_str()) << '\n';
         std::cout << trf("snapshot: %s: %zu junctions, %zu signal heads, %zu trains", snapshot_source.c_str(), read.snapshot.junctions.size(),
                          read.snapshot.signals.size(), read.snapshot.trains.size())
@@ -979,19 +979,19 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
                              static_cast<int>(options.time_of_day / 60 % 60 / 10), static_cast<int>(options.time_of_day / 60 % 10))
                       << std::endl;
         }
-        snapshot = std::make_shared<const openrts::net::Snapshot>(std::move(read.snapshot));
+        snapshot = std::make_shared<const undorts::net::Snapshot>(std::move(read.snapshot));
     }
 
     // An RTS scenario (docs/activities.md): its time, season and weather
     // unless given; its trains and the player's start in the scene.
-    std::shared_ptr<const openrts::formats::Activity> activity;
-    openrts::core::VirtualPath activity_folder;
+    std::shared_ptr<const undorts::formats::Activity> activity;
+    undorts::core::VirtualPath activity_folder;
     if (!activity_name.empty()) {
         if (mode != "--route") {
             std::cerr << tr("--activity needs a route") << '\n';
             return exit_code::content_failed;
         }
-        auto file = openrts::formats::load_activity(*vfs, target->path, activity_name);
+        auto file = undorts::formats::load_activity(*vfs, target->path, activity_name);
         if (!file) {
             std::cerr << trf("No scenario %s in %s/RTS_ACT", activity_name.c_str(), target->path.str().c_str()) << '\n';
             return exit_code::content_failed;
@@ -1006,21 +1006,21 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
                          static_cast<int>(a.start_time / 60 % 10))
                   << std::endl;
         if (!time_given) options.time_of_day = a.start_time;
-        if (!season_given) options.season = static_cast<openrts::renderer::rts::Season>(a.season);
-        if (!weather_given) options.weather = static_cast<openrts::renderer::rts::Weather>(a.weather);
-        activity_folder = openrts::formats::activity_folder(target->path, file->file).value_or(openrts::core::VirtualPath{});
-        activity = std::make_shared<const openrts::formats::Activity>(std::move(file->activity));
+        if (!season_given) options.season = static_cast<undorts::renderer::rts::Season>(a.season);
+        if (!weather_given) options.weather = static_cast<undorts::renderer::rts::Weather>(a.weather);
+        activity_folder = undorts::formats::activity_folder(target->path, file->file).value_or(undorts::core::VirtualPath{});
+        activity = std::make_shared<const undorts::formats::Activity>(std::move(file->activity));
     }
 
-    const openrts::viewer::SceneContent content{
+    const undorts::viewer::SceneContent content{
         .vfs = vfs, .watching = watching, .consist = consist, .path = train_path, .track_control = track_control,
         .start_state = start_state, .start_chocks = start_chocks, .situation = situation, .start_view = start_view, .realistic_air = realistic_air,
         .save_situation = save_situation, .root = target->root, .snapshot = snapshot, .connection = connection,
         .server_address = mp_connect,
         .early = std::move(early), .console = mp_console, .activity = activity, .activity_folder = activity_folder,
         .load_game = load_game, .activity_name = activity_name};
-    auto loaded = mode == "--shape" ? openrts::viewer::load_shape_scene(content, target->path)
-                                    : openrts::viewer::load_route_scene(content, target->path);
+    auto loaded = mode == "--shape" ? undorts::viewer::load_shape_scene(content, target->path)
+                                    : undorts::viewer::load_route_scene(content, target->path);
 
     const auto root_text = target->root.u8string();
     options.identity = {
@@ -1033,7 +1033,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
         return exit_code::content_failed;
     }
     if (connection) report_status("playing");
-    return openrts::viewer::run_window_viewer(*loaded.scene, options);
+    return undorts::viewer::run_window_viewer(*loaded.scene, options);
 }
 
 #ifdef _WIN32
@@ -1075,7 +1075,7 @@ std::wstring wide_text(const std::string_view text) {
 // The map editor once more, on its project's built route (the Edit panel's
 // "Open the project's route"): the same flags, the route and the project
 // replaced, the log going on where this one's went.
-void start_editor_again(const openrts::viewer::EditorRestart& again, const std::vector<std::string_view>& flags) {
+void start_editor_again(const undorts::viewer::EditorRestart& again, const std::vector<std::string_view>& flags) {
 #ifdef _WIN32
     std::vector<std::string> args{"--editor", "--route", again.route};
     for (std::size_t i = 0; i < flags.size(); ++i) {
@@ -1125,14 +1125,14 @@ int main(const int argc, char* argv[]) {
     SetConsoleCP(CP_UTF8);
 #endif
     // The console's lines (F2) from the first one on.
-    openrts::viewer::start_log_capture();
-    openrts::core::install_crash_report({.program = "openRTS"});
+    undorts::viewer::start_log_capture();
+    undorts::core::install_crash_report({.program = "UndoRTS"});
     print_banner();
     // Imported models are kept between runs (assets/model_loader.hpp); the
     // key holds the file's size and time and the importer's version.
-    openrts::assets::set_model_cache_directory(openrts::viewer::user_data_directory() / "cache" / "assets");
+    undorts::assets::set_model_cache_directory(undorts::viewer::user_data_directory() / "cache" / "assets");
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #ifdef _WIN32
     // Every argument as UTF-8, as the rest of the program takes text. The C
     // runtime's argv is in the system code page: a Cyrillic path name, consist,
@@ -1177,7 +1177,7 @@ int main(const int argc, char* argv[]) {
         // `--editor ...` did, and from the menu the editor just closed.
         const std::vector<std::string_view> flags(args.begin() + 3, args.end());
         const int code = run_window(args[1], args[2], flags);
-        if (const auto again = openrts::viewer::take_editor_restart()) start_editor_again(*again, flags);
+        if (const auto again = undorts::viewer::take_editor_restart()) start_editor_again(*again, flags);
         return code;
     }
     // `--editor [--route <name>] [flags]`: the map editor (docs/editor.md)
@@ -1188,21 +1188,21 @@ int main(const int argc, char* argv[]) {
         if (rest.size() >= 2 && rest[0] == "--route") {
             route = std::string(rest[1]);
             rest.erase(rest.begin(), rest.begin() + 2);
-        } else if (const auto last = openrts::viewer::remembered("editor_route")) {
+        } else if (const auto last = undorts::viewer::remembered("editor_route")) {
             route = *last;
-        } else if (const auto chosen = openrts::viewer::remembered("launcher_route")) {
+        } else if (const auto chosen = undorts::viewer::remembered("launcher_route")) {
             route = *chosen;
         }
         if (route.empty()) {
-            std::cerr << tr("The map editor: which route? openrts_viewer --editor --route <name>") << '\n';
+            std::cerr << tr("The map editor: which route? undorts_viewer --editor --route <name>") << '\n';
             return exit_code::content_failed;
         }
-        openrts::viewer::remember("editor_route", route);
+        undorts::viewer::remember("editor_route", route);
         const std::vector<std::string_view> flags = rest;
         rest.emplace_back("--editor");
         // The strings live on in `route` and `args` till the window closes.
         const int code = run_window("--route", route, rest);
-        if (const auto again = openrts::viewer::take_editor_restart()) start_editor_again(*again, flags);
+        if (const auto again = undorts::viewer::take_editor_restart()) start_editor_again(*again, flags);
         return code;
     }
 #else

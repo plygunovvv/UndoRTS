@@ -14,7 +14,7 @@
 # IV 3, V 5), the controller 0 (5 zero, 6 М, 7 the first notch), the
 # reverser 1.
 #
-#   openrts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
+#   undorts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
 #       mdd_ED9M-0060_M mdd_ED9M-0060_MR mdd_ED9M-0060_GR --script tests/data/golden/ed9m_klub.script
 #       --record ed9m_klub.tsv
 0    voltage 25000 50
@@ -71,7 +71,7 @@
 0    when 3400 expect speed > 20
 0    then 30 expect var24 == 45
 # The ЭПК's exhaust against the valve in II: the pipe held at 2.0-2.5
-# (openRTS's air; RTS's empties it); III, nothing feeds it: empty.
+# (UndoRTS's air; RTS's empties it); III, nothing feeds it: empty.
 0    then 30 expect pipe < 2.6
 0    then 31 switch 2 2
 0    then 70 expect pipe < 1

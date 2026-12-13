@@ -1,11 +1,11 @@
-#include <openrts/renderer/hdr_output.hpp>
+#include <undorts/renderer/hdr_output.hpp>
 
 #include <algorithm>
 #include <array>
 
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 namespace {
 [[nodiscard]] WGPUStringView name(const char* text) { return {.data = text, .length = WGPU_STRLEN}; }
@@ -186,4 +186,4 @@ void HdrCalibration::draw(const WGPUCommandEncoder encoder, const WGPUTextureVie
     wgpuBindGroupRelease(group);
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

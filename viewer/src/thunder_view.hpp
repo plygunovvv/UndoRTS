@@ -2,8 +2,8 @@
 
 // A thunderstorm's thunder (docs/weather.md, "Thunder"): each strike heard
 // distance / 343 m/s after its light, a clap for its distance (near within
-// 1.5 km, middle to 5 km, far beyond) from SOUND/OPENRTS/THUNDER (openRTS's
-// own pack openrts-thunder; a mod may replace or add claps:
+// 1.5 km, middle to 5 km, far beyond) from SOUND/UNDORTS/THUNDER (UndoRTS's
+// own pack undorts-thunder; a mod may replace or add claps:
 // thunder_near_*.wav, thunder_mid_*.wav, thunder_far_*.wav), the one picked
 // by the strike's seed, so every player of a game hears the same; panned
 // from where it struck.
@@ -17,12 +17,12 @@
 
 #include <glm/vec3.hpp>
 
-#include <openrts/audio/audio_engine.hpp>
-#include <openrts/audio/sound_bank.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/renderer/lightning.hpp>
+#include <undorts/audio/audio_engine.hpp>
+#include <undorts/audio/sound_bank.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/renderer/lightning.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The thunder's volume (0..2, 1 as made). Read each frame.
 inline float& thunder_volume() {
@@ -80,4 +80,4 @@ private:
     std::vector<Playing> playing_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

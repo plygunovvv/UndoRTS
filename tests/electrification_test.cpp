@@ -11,17 +11,17 @@
 #include <string>
 #include <vector>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/electrification.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/electrification.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/electrification.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/electrification.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using simulation::Electrification;
 using simulation::LineState;
 
@@ -189,7 +189,7 @@ void test_line() {
     Electrification by_engine(route(false, false, true), *network);
     check(by_engine.at(1, 0.0, {}, &*dc.engine).supply.voltage == 3250.0f, "only Electrified: the middle of the first range");
     check(by_engine.at(1, 0.0, {}, &*dual.engine).supply.frequency == 50.0f, "a dual-system engine: its first range (AC)");
-    check(by_engine.at(1, 0.0, {}, &*bare.engine).supply.voltage == 3000.0f, "no WorksOnLineVoltages: 3 kV DC (openRTS)");
+    check(by_engine.at(1, 0.0, {}, &*bare.engine).supply.voltage == 3000.0f, "no WorksOnLineVoltages: 3 kV DC (UndoRTS)");
     Electrification none(route(false, false, false), *network);
     check(none.at(1, 0.0, {}, &*dc.engine).supply.voltage == 0.0f, "not electrified: nothing");
 

@@ -1,9 +1,9 @@
-#include <openrts/assets/route_content.hpp>
+#include <undorts/assets/route_content.hpp>
 
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/world_scene.hpp>
-#include <openrts/scene/scene_file.hpp>
-#include <openrts/core/json5.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/world_scene.hpp>
+#include <undorts/scene/scene_file.hpp>
+#include <undorts/core/json5.hpp>
 
 #include <condition_variable>
 #include <cstdio>
@@ -12,7 +12,7 @@
 #include <mutex>
 #include <set>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
@@ -239,7 +239,7 @@ const core::VirtualPath& RouteContent::route() const noexcept { return impl_->ro
 
 RouteContent::Kind RouteContent::kind() const {
     if (live()) return Kind::live;
-    return manifest() ? Kind::openrts : Kind::msts;
+    return manifest() ? Kind::undorts : Kind::msts;
 }
 
 void RouteContent::set_live(const bool on) {
@@ -399,4 +399,4 @@ RouteContent::Stats RouteContent::stats() const {
     return impl_->stats;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

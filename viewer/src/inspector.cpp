@@ -15,9 +15,9 @@
 #include <glm/mat4x4.hpp>
 #include <glm/matrix.hpp>
 
-#include <openrts/renderer/model_assets.hpp>
-#include <openrts/renderer/model_library.hpp>
-#include <openrts/renderer/model_renderer.hpp>
+#include <undorts/renderer/model_assets.hpp>
+#include <undorts/renderer/model_library.hpp>
+#include <undorts/renderer/model_renderer.hpp>
 
 #include "mod_files.hpp"
 #include "train_view.hpp"
@@ -25,13 +25,13 @@
 #include "ui_text.hpp"
 #include "viewer_state.hpp"
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 namespace fs = std::filesystem;
@@ -242,7 +242,7 @@ std::string Inspector::report(const InspectorWorld& world) const {
         for (const auto& primitive : model->primitives())
             if (primitive.light_material == -8) ++fullbright;
         text += ", " + std::to_string(model->primitives().size()) + " primitive states (" + std::to_string(fullbright) + " FullBright)";
-        // openRTS's materials (PBR stage 4): the parts with layers over RTS's.
+        // UndoRTS's materials (PBR stage 4): the parts with layers over RTS's.
         for (const auto& p : model->primitives()) {
             if (p.material_layers.empty()) continue;
             const auto& m = p.material;
@@ -291,7 +291,7 @@ void Inspector::save_edit(const InspectorWorld& world, const core::VirtualPath& 
         return;
     }
     const auto virtual_file = renderer::shape_override_path(shape).str();
-    const fs::path relative = fs::path("MODS_OPENRTS") / from_utf8(mod) / from_utf8(virtual_file);
+    const fs::path relative = fs::path("MODS_UNDORTS") / from_utf8(mod) / from_utf8(virtual_file);
     const fs::path file = world.root / relative;
     std::error_code error;
     if (edited_.empty()) {
@@ -309,7 +309,7 @@ void Inspector::save_edit(const InspectorWorld& world, const core::VirtualPath& 
     remember("inspector_mod", mod);
     dirty_ = false;
     status_ = edited_.empty() ? trf("Removed: %s", utf8(relative).c_str()) : trf("Saved: %s", utf8(relative).c_str());
-    if (added) status_ += std::string("\n") + tr("The mod was added to openrts.ini: it is mounted from the next start (here the change is on already).");
+    if (added) status_ += std::string("\n") + tr("The mod was added to undorts.ini: it is mounted from the next start (here the change is on already).");
 }
 
 formats::ShapeMaterialFile& Inspector::material_file(const InspectorWorld& world, const core::VirtualPath& shape) {
@@ -338,7 +338,7 @@ void Inspector::save_material(const InspectorWorld& world, const core::VirtualPa
         return;
     }
     const auto virtual_file = renderer::shape_material_path(shape).str();
-    const fs::path relative = fs::path("MODS_OPENRTS") / from_utf8(mod) / from_utf8(virtual_file);
+    const fs::path relative = fs::path("MODS_UNDORTS") / from_utf8(mod) / from_utf8(virtual_file);
     const fs::path file = world.root / relative;
     std::error_code error;
     if (material_.empty()) {
@@ -356,11 +356,11 @@ void Inspector::save_material(const InspectorWorld& world, const core::VirtualPa
     remember("inspector_mod", mod);
     material_dirty_ = false;
     material_status_ = material_.empty() ? trf("Removed: %s", utf8(relative).c_str()) : trf("Saved: %s", utf8(relative).c_str());
-    if (added) material_status_ += std::string("\n") + tr("The mod was added to openrts.ini: it is mounted from the next start (here the change is on already).");
+    if (added) material_status_ += std::string("\n") + tr("The mod was added to undorts.ini: it is mounted from the next start (here the change is on already).");
 }
 
 void Inspector::draw(const InspectorWorld& world) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     apply_lamp_requests(world);
     if (!open_) return;
     if (!objects_mode_) draw_tree(world);
@@ -376,7 +376,7 @@ std::string Inspector::chosen_name(const InspectorWorld& world) const {
 }
 
 void Inspector::draw_tree(const InspectorWorld& world) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     ImGui::SetNextWindowPos({16.0f, 96.0f}, ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize({380.0f, 560.0f}, ImGuiCond_FirstUseEver);
     // In the map editor: its Hierarchy, docked, never closed.
@@ -480,7 +480,7 @@ void Inspector::draw_tree(const InspectorWorld& world) {
 }
 
 void Inspector::draw_properties(const InspectorWorld& world) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     ImGui::SetNextWindowPos({412.0f, 96.0f}, ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize({520.0f, 560.0f}, ImGuiCond_FirstUseEver);
     if (editor_) ui::dockable_next_window();
@@ -592,7 +592,7 @@ void Inspector::draw_properties(const InspectorWorld& world) {
 }
 
 void Inspector::draw_materials(const InspectorWorld& world, const core::VirtualPath& shape) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!ImGui::CollapsingHeader(tr("Materials"), ImGuiTreeNodeFlags_DefaultOpen)) return;
     auto* model = world.library ? world.library->find(shape) : nullptr;
     if (!model) {
@@ -684,7 +684,7 @@ void Inspector::draw_materials(const InspectorWorld& world, const core::VirtualP
         }
         ImGui::EndTable();
     }
-    ImGui::TextUnformatted(tr("Mod (MODS_OPENRTS):"));
+    ImGui::TextUnformatted(tr("Mod (MODS_UNDORTS):"));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(200.0f);
     ImGui::InputText("##inspector_mod", mod_, sizeof mod_);
@@ -709,8 +709,8 @@ void Inspector::draw_materials(const InspectorWorld& world, const core::VirtualP
 }
 
 void Inspector::draw_pbr_material(const InspectorWorld& world, const core::VirtualPath& shape) {
-#ifdef OPENRTS_HAS_IMGUI
-    if (!ImGui::CollapsingHeader(tr("PBR material (openRTS)"))) return;
+#ifdef UNDORTS_HAS_IMGUI
+    if (!ImGui::CollapsingHeader(tr("PBR material (UndoRTS)"))) return;
     auto* model = world.library ? world.library->find(shape) : nullptr;
     if (!model || model->primitives().empty()) {
         ImGui::TextDisabled("%s", tr("The shape is not loaded."));
@@ -844,4 +844,4 @@ void Inspector::draw_pbr_material(const InspectorWorld& world, const core::Virtu
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

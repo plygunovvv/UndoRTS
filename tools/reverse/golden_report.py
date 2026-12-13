@@ -1,4 +1,4 @@
-"""Reads a golden run (openrts-train-check --dll ... --record) and tells
+"""Reads a golden run (undorts-train-check --dll ... --record) and tells
 what the library did: the car's air and its Engine outputs at the start
 and end of each phase between the script's moves, the library's sound
 triggers, and given variables of its stack whenever they change.

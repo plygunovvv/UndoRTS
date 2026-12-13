@@ -1,6 +1,6 @@
 # The speed recorder without Brakes.dll, a 2ТЭ116 (SL_SETUP 7, ALSN_DELAY 5;
 # ВК 40, РБС 42, ЭПК key 45), against Brakes.dll's on the same script.
-# Brakes.dll's _ALSN: no code ahead is Б (openRTS's showed К and asked for
+# Brakes.dll's _ALSN: no code ahead is Б (UndoRTS's showed К and asked for
 # the РБ: a depot start with no signal ahead, testers 2026-12-12); after КЖ
 # the red stays, К. The ВК on К gives Б, and it stays: its 2, written into
 # the cab's aspect for the rest of the step as Brakes.dll does, came back

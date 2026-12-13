@@ -1,4 +1,4 @@
-#include <openrts/core/core.hpp>
+#include <undorts/core/core.hpp>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -11,7 +11,7 @@
 #include <shellapi.h>
 #endif
 
-namespace openrts::core {
+namespace undorts::core {
 
 std::vector<std::string> utf8_arguments(const int argc, char** argv) {
 #ifdef _WIN32
@@ -38,16 +38,16 @@ void utf8_console() {
 }
 
 std::string_view module_name() noexcept {
-    return "openrts_core";
+    return "undorts_core";
 }
 
 std::string_view version() noexcept {
-    return OPENRTS_VERSION;
+    return UNDORTS_VERSION;
 }
 
 std::string_view build_label() noexcept {
-#ifdef OPENRTS_BUILD_LABEL
-    return OPENRTS_BUILD_LABEL;
+#ifdef UNDORTS_BUILD_LABEL
+    return UNDORTS_BUILD_LABEL;
 #else
     return {};
 #endif
@@ -59,4 +59,4 @@ std::string version_text() {
     return text;
 }
 
-} // namespace openrts::core
+} // namespace undorts::core

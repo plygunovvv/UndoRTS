@@ -5,7 +5,7 @@ with besides its scene's objects (`scene.md`): models, textures, materials,
 shaders, sounds, scripts, text, data. Modelled on Unity's assets, kept
 simple and on top of the VFS (`vfs.md`). **Proposed** marks what is
 suggested. Changed 2026-12-05 (the user): a project's sources are imported
-into a representation of openRTS's own and built into a route; the
+into a representation of UndoRTS's own and built into a route; the
 details and the order of work are in `editor.md` (stage 2).
 
 ## What an asset is (proposed)
@@ -28,8 +28,8 @@ details and the order of work are in `editor.md` (stage 2).
   the references to it (below, "Where used").
 - **The editor writes into the project only** (`editor.md`, 2.3); the
   built route is the build's output. On MSTS / RTS routes the F12
-  inspector keeps writing what it does now: its `.openrts` files, into a
-  mod folder `MODS_OPENRTS/<mod>/` or beside the shape (`inspector.md`).
+  inspector keeps writing what it does now: its `.undorts` files, into a
+  mod folder `MODS_UNDORTS/<mod>/` or beside the shape (`inspector.md`).
   Everything else is read-only: an asset from a pack, `GLOBAL` or another
   mod is edited as a copy put into the project at the same path, the way
   mods work. Never into an RTS installation.
@@ -56,7 +56,7 @@ details and the order of work are in `editor.md` (stage 2).
   a valve's table, a station's list of destinations. Written like a
   component:
   ```json5
-  { format: "openrts.data", version: 1, type: "CargoKind",
+  { format: "undorts.data", version: 1, type: "CargoKind",
     name: "Уголь", density: 0.85, loading: "pour" }
   ```
 - **A registry of types,** as for components: extension → type, how to
@@ -82,11 +82,11 @@ details and the order of work are in `editor.md` (stage 2).
   in the editor kept up to date by watching the project's folder.
 - Questions it answers: a folder's assets, by type, by name.
 - **Where used:** what refers to an asset.
-  - openRTS files: the `AssetPath` fields of scenes, prefabs, materials and
+  - UndoRTS files: the `AssetPath` fields of scenes, prefabs, materials and
     data, found through `Fields`.
   - MSTS files, where `formats` knows them: `.w` → shapes, `.s` →
     textures, `.eng` → `.s` / `.sd` / `.sms`, `.con` → `.eng` / `.wag`.
-  - Renaming or moving an asset in the project rewrites the openRTS files
+  - Renaming or moving an asset in the project rewrites the UndoRTS files
     that refer to it; MSTS files referring to it are listed, not changed.
 
 ## Loading (proposed)
@@ -153,7 +153,7 @@ layout"; `editor.md`, stage 1):
 
 ## Steps
 
-The order of work is `editor.md`: the container, the model of openRTS's
+The order of work is `editor.md`: the container, the model of UndoRTS's
 own and its importers, then projects and building (stage 2, 2.2–2.3); the
 asset inspector, glTF and thumbnails with the objects (stage 3, 3.1;
 glTF and thumbnails built 2026-12-08, the asset inspector not yet).

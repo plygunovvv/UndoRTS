@@ -1,7 +1,7 @@
 # Track network in RTS
 
 Status: static analysis of `rts1.exe` plus measurements on the 7 installed
-routes (`openrts-track-check`). Implemented in `formats` (`track_sections`,
+routes (`undorts-track-check`). Implemented in `formats` (`track_sections`,
 `track_database`) and `simulation` (`track_geometry`, `track_network`,
 `track_traveller`). Plan and acceptance: `docs/track.md`.
 
@@ -29,13 +29,13 @@ routes (`openrts-track-check`). Implemented in `formats` (`track_sections`,
   is read from; `TrackSections`, `SectionIdx`: dynamic track's sections).
   So a route with its own rails can keep a global file of its own beside
   the shared one instead of replacing it. No installed route uses
-  `UseTSection`; openRTS does not read it yet.
+  `UseTSection`; UndoRTS does not read it yet.
 - **Dynamic track (2026-11-30).** RTS reads the world object `Dyntrack`
   (`dyntrack` among its world types) and draws it by bending a piece of
   track: `GLOBAL/SHAPES/dyntrack.s` (20 m along +z: ballast, sleepers,
   rails, snow), whose `.sd` gives `ESD_Dyntrack ( ShapeLength ( 20.0 )
   CurveSubdivision ( 5.0 ) )`. No installed route has dynamic track.
-  openRTS draws it so too (`renderer/src/dynamic_track_shape.cpp`): the
+  UndoRTS draws it so too (`renderer/src/dynamic_track_shape.cpp`): the
   piece repeated along the object's sections, the last one cut where the
   track ends, cut across every 5 m to follow a curve, one model a
   `Dyntrack` (`<world file>.<UiD>.dyntrack`). The object's sections:
@@ -48,7 +48,7 @@ routes (`openrts-track-check`). Implemented in `formats` (`track_sections`,
   its rails go to -x). `Elevation` is read, not used (Open Rails does not
   use it either). Open Rails lays the sections by the object's whole turn
   (a pitch: the track's grade) but keeps each cross-section level (the
-  mesh turned by the heading alone, no roll); openRTS turns the bent model
+  mesh turned by the heading alone, no roll); UndoRTS turns the bent model
   with the whole object, so on a curve with a grade the cross-section leans
   by about the grade (under a degree at 0.02).
 - **A route's own sections.** A route's `tsection.dat` keeps its dynamic
@@ -58,7 +58,7 @@ routes (`openrts-track-check`). Implemented in `formats` (`track_sections`,
   radians), and `SectionIdx ( n TrackPath ( id count sections… ) … )`, a
   path a `Dyntrack` (its `SectionIdx`; the track database's vector
   sections name it as their shape). Open Rails reads them so
-  (`RouteTrackSection`, `TrackPath` in `TrackSectionsFile.cs`). openRTS
+  (`RouteTrackSection`, `TrackPath` in `TrackSectionsFile.cs`). UndoRTS
   reads these sections beside the global ones
   (`formats/src/track_sections.cpp`); before 2026-11-30 it took them for
   the global form and lost them.
@@ -74,7 +74,7 @@ routes (`openrts-track-check`). Implemented in `formats` (`track_sections`,
   - A junction's default and initially selected branch is the shape's
     `MainRoute`.
   - `ClearanceDist` is the facing-tail clearance.
-- **Position in a section (`0x4882A8`).** In MSTS axes, as openRTS uses
+- **Position in a section (`0x4882A8`).** In MSTS axes, as UndoRTS uses
   them; RTS works with X negated:
   - the start of the section is (x, y, z) with pitch `ax` and heading `ay`;
     forward is `(sin ay, 0, cos ay)`;
@@ -145,13 +145,13 @@ For each vector node near the point (tile ±1), section by section:
   within tolerance + 2.6 m;
 - the last section before an end node also tries its very end (−1 cm).
 
-openRTS `TrackNetwork::locate` returns the nearest point instead (2 m
+UndoRTS `TrackNetwork::locate` returns the nearest point instead (2 m
 samples, refined).
 
 ### CONFIRMED (`0x47F214`, `0x48106C`)
 
 Look-ahead stops only at a matching item or an end node, and never keeps
-visited nodes; see `signals.md` for the closed-loop hang. openRTS bounds it
+visited nodes; see `signals.md` for the closed-loop hang. UndoRTS bounds it
 by distance and visited (node, direction) pairs.
 
 ### CONFIRMED (`0x483694`, `0x414D24`, `0x4121BC`) — hand switches
@@ -180,7 +180,7 @@ by distance and visited (node, direction) pairs.
   RTS server takes a player's `0x460A` as sent, its lock byte too, with no
   check (`rts_server.exe` `0x40C52C`); `0x4642` only when the junction is
   neither locked nor reserved (`0x40C5A4`).
-- openRTS: `TrainView::junction_at_hand` / `throw_by_hand`; the free
+- UndoRTS: `TrainView::junction_at_hand` / `throw_by_hand`; the free
   run's throw goes through `TrackNetwork::throw_junction` (refused while
   occupied or held).
 
@@ -197,7 +197,7 @@ by distance and visited (node, direction) pairs.
 Hump retarders: a world object that brakes the cars near it with a force
 the dispatcher sets. They come only from the route's `.objectindex`;
 nothing in the shape's `.sd` or in the `.w` makes one (the shape alone, as
-on Kuban_RTS, is a plain static). openRTS: `track.md`, "Track retarders".
+on Kuban_RTS, is a plain static). UndoRTS: `track.md`, "Track retarders".
 
 | Address | Role |
 |---|---|
@@ -230,7 +230,7 @@ on Kuban_RTS, is a plain static). openRTS: `track.md`, "Track retarders".
   `<base>GLOBAL\SHAPES\<shape>d`, the same base string for both
   (`0x4ED08C`), and read for the token `esd_retarder` (type 2; type 1 has
   its own block). PROBABLE: the base is the route's folder, so the second
-  path is never found. No installed shape's `.sd` has the block. openRTS
+  path is never found. No installed shape's `.sd` has the block. UndoRTS
   looks in the route's `SHAPES`, then in `GLOBAL/SHAPES`.
 - The retarder's `ObjDescr`:
   - `BrakeForceRange ( min max )`, newtons;
@@ -293,7 +293,7 @@ on Kuban_RTS, is a plain static). openRTS: `track.md`, "Track retarders".
   - `Variable3Controlled` — the set force `F`, N.
 
   `Variable*_Inc_Past` / `_Dec_Past` triggers work on the same values.
-  openRTS plays it, and its own sound where a retarder has none:
+  UndoRTS plays it, and its own sound where a retarder has none:
   `track.md`, "Track retarders".
 
 ### CONFIRMED — network and saves
@@ -319,7 +319,7 @@ on Kuban_RTS, is a plain static). openRTS: `track.md`, "Track retarders".
 None has `InitialState`, `Sound` or `Animation`: every retarder starts
 released and does not move.
 
-## Measurements on installed routes (`openrts-track-check`)
+## Measurements on installed routes (`undorts-track-check`)
 
 | Route | Vector / junction / end | Joints median / p95 / max | Components |
 |---|---|---|---|

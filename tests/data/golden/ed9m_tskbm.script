@@ -9,7 +9,7 @@
 # (II 1, III 2), the controller 0 (5 zero, 7 the first notch), the
 # reverser 1. RTS's air.
 #
-#   openrts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
+#   undorts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
 #       mdd_ED9M-0060_M mdd_ED9M-0060_MR mdd_ED9M-0060_GR --script tests/data/golden/ed9m_tskbm.script
 #       --klub shadow
 0    voltage 25000 50

@@ -10,11 +10,11 @@
 #include <iostream>
 #include <string>
 
-#include <openrts/renderer/pbr.hpp>
+#include <undorts/renderer/pbr.hpp>
 
 namespace {
 
-using namespace openrts::renderer;
+using namespace undorts::renderer;
 
 int failures = 0;
 

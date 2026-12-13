@@ -1,4 +1,4 @@
-#include <openrts/script/luau.hpp>
+#include <undorts/script/luau.hpp>
 
 #include <cstdlib>
 
@@ -6,7 +6,7 @@
 #include <luacode.h>
 #include <lualib.h>
 
-namespace openrts::script {
+namespace undorts::script {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -105,4 +105,4 @@ bool Vm::call(const int arguments, const int results, std::string& error) {
     return false;
 }
 
-} // namespace openrts::script
+} // namespace undorts::script

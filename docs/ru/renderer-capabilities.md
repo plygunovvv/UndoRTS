@@ -4,11 +4,11 @@
 
 - что предлагает адаптер;
 - с чем создано устройство;
-- что openRTS видел работающим (конвейер или ресурс с ней создан без
+- что UndoRTS видел работающим (конвейер или ресурс с ней создан без
   ошибки).
 
 Пределы устройства записываются такими, какие они у адаптера и какие
-получило устройство. Код — в `include/openrts/renderer/renderer_capabilities.hpp`
+получило устройство. Код — в `include/undorts/renderer/renderer_capabilities.hpp`
 и `renderer/src/renderer_capabilities.cpp`. Данные заполняются при создании
 устройства (`create_wgpu_device`, `renderer/src/wgpu_context.cpp`).
 
@@ -78,7 +78,7 @@
 
 ## Что есть и чего нет в wgpu 27
 
-Форк wgpu-native для openRTS:
+Форк wgpu-native для UndoRTS:
 
 - ветка `openrts`, пакеты `v27.0.4.0-openrts.N`;
 - wgpu-core 27.0.3, wgpu-hal 27.0.4 со своими правками;

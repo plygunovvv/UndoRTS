@@ -3,15 +3,15 @@
 #include <filesystem>
 #include <fstream>
 
-#include <openrts/assets/assets.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/renderer/renderer.hpp>
+#include <undorts/assets/assets.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/renderer/renderer.hpp>
 
 namespace {
 
@@ -55,7 +55,7 @@ void append_f32(std::string& bytes, const float value) {
 
 int main() {
     namespace fs = std::filesystem;
-    const auto fixture = fs::temp_directory_path() / "openrts-content-resolver-smoke";
+    const auto fixture = fs::temp_directory_path() / "undorts-content-resolver-smoke";
     fs::remove_all(fixture);
     fs::create_directories(fixture / "ROUTES" / "Demo" / "TEXTURES");
     fs::create_directories(fixture / "GLOBAL" / "TEXTURES");
@@ -78,40 +78,40 @@ int main() {
                      static_cast<std::streamsize>(utf16_sd.size() * sizeof(char16_t)));
     }
 
-    const openrts::assets::ContentResolver resolver(openrts::assets::ContentRoots{.installation_root = fixture});
-    const openrts::assets::AssetContext route_context{.route_name = "demo"};
-    const openrts::assets::AssetContext train_context{.trainset_name = "loco"};
-    const auto route_texture = resolver.resolve(openrts::assets::AssetKind::texture, "route.ace", route_context);
-    const auto global_texture = resolver.resolve(openrts::assets::AssetKind::texture, "global.ace", route_context);
-    const auto train_texture = resolver.resolve(openrts::assets::AssetKind::train_asset, "cab/panel.ace", train_context);
+    const undorts::assets::ContentResolver resolver(undorts::assets::ContentRoots{.installation_root = fixture});
+    const undorts::assets::AssetContext route_context{.route_name = "demo"};
+    const undorts::assets::AssetContext train_context{.trainset_name = "loco"};
+    const auto route_texture = resolver.resolve(undorts::assets::AssetKind::texture, "route.ace", route_context);
+    const auto global_texture = resolver.resolve(undorts::assets::AssetKind::texture, "global.ace", route_context);
+    const auto train_texture = resolver.resolve(undorts::assets::AssetKind::train_asset, "cab/panel.ace", train_context);
     // RTS lets content leave its search folder with `..`; only rooted paths are refused.
-    const auto parent_path = resolver.resolve(openrts::assets::AssetKind::texture, "../outside.ace", route_context);
+    const auto parent_path = resolver.resolve(undorts::assets::AssetKind::texture, "../outside.ace", route_context);
     const auto backslash_parent_path =
-        resolver.resolve(openrts::assets::AssetKind::texture, "..\\Outside.ace", route_context);
+        resolver.resolve(undorts::assets::AssetKind::texture, "..\\Outside.ace", route_context);
     const auto rejected_path = resolver.resolve(
-        openrts::assets::AssetKind::texture, (fixture / "GLOBAL" / "TEXTURES" / "Global.ace").string(), route_context);
+        undorts::assets::AssetKind::texture, (fixture / "GLOBAL" / "TEXTURES" / "Global.ace").string(), route_context);
     const auto relative_shape = resolver.resolve_relative_to_directory(
-        openrts::assets::AssetKind::shape,
-        *openrts::core::VirtualPath::parse("GLOBAL/TEXTURES"),
+        undorts::assets::AssetKind::shape,
+        *undorts::core::VirtualPath::parse("GLOBAL/TEXTURES"),
         "global.ace");
     const auto relative_alias_texture = resolver.resolve_relative_to_directory(
-        openrts::assets::AssetKind::texture,
-        *openrts::core::VirtualPath::parse("TRAINS/TRAINSET/Loco"),
+        undorts::assets::AssetKind::texture,
+        *undorts::core::VirtualPath::parse("TRAINS/TRAINSET/Loco"),
         "../Alias/TEXTURES/shared.ace");
-    const auto shape_description = openrts::formats::parse_shape_description(
+    const auto shape_description = undorts::formats::parse_shape_description(
         "SIMISA@@@@@@@@@@JINX0t1t______\nShape ( \"Example.s\" )\n");
-    const auto utf16_shape_description = openrts::formats::load_shape_description(
+    const auto utf16_shape_description = undorts::formats::load_shape_description(
         fixture / "GLOBAL" / "TEXTURES" / "Fixture.sd");
-    const auto route_definition = openrts::formats::load_route_definition(fixture / "ROUTES" / "Demo");
-    const auto world_tile = openrts::formats::load_world_tile(
+    const auto route_definition = undorts::formats::load_route_definition(fixture / "ROUTES" / "Demo");
+    const auto world_tile = undorts::formats::load_world_tile(
         fixture / "ROUTES" / "Demo" / "WORLD" / "w-000001+000002.w");
     const std::string compressed_bytes = std::string("SIMISA@F", 8)
         + std::string("\x34\x12\x00\x00", 4) + std::string(4, '\0');
-    const auto compressed_shape = openrts::formats::probe_shape_file(std::string_view(compressed_bytes));
+    const auto compressed_shape = undorts::formats::probe_shape_file(std::string_view(compressed_bytes));
     const std::string compressed_abc = std::string("SIMISA@F", 8)
         + std::string("\x03\x00\x00\x00", 4) + std::string(4, '\0')
         + std::string("\x78\x9C\x4B\x4C\x4A\x06\x00\x02\x4D\x01\x27", 11);
-    const auto inflated_abc = openrts::formats::inflate_narrow_compressed_shape(std::string_view(compressed_abc));
+    const auto inflated_abc = undorts::formats::inflate_narrow_compressed_shape(std::string_view(compressed_abc));
     std::string image_payload(1, '\0');
     image_payload += ascii_utf16("fixture.ace");
     std::string images_payload(1, '\0');
@@ -120,7 +120,7 @@ int main() {
     std::string root_payload(1, '\0');
     root_payload += block(14, std::move(images_payload));
     const std::string binary_shape = "JINX0s1b________" + block(71, std::move(root_payload));
-    const auto images = openrts::formats::extract_image_filenames_from_binary_shape(binary_shape);
+    const auto images = undorts::formats::extract_image_filenames_from_binary_shape(binary_shape);
     std::string ace_fixture = "SIMISA@@@@@@@@@@";
     append_u32(ace_fixture, 1);
     append_u32(ace_fixture, 5);
@@ -128,7 +128,7 @@ int main() {
     append_u32(ace_fixture, 128);
     append_u32(ace_fixture, 14);
     append_u32(ace_fixture, 3);
-    const auto ace_probe = openrts::formats::probe_ace_file(ace_fixture);
+    const auto ace_probe = undorts::formats::probe_ace_file(ace_fixture);
     std::string structured_ace = "SIMISA@@@@@@@@@@";
     append_u32(structured_ace, 1);
     append_u32(structured_ace, 0);
@@ -143,7 +143,7 @@ int main() {
     // Scanline offsets count from the body after the 16-byte SIMISA envelope.
     append_u32(structured_ace, 204);
     structured_ace += std::string("\x10\x20\x30\x40\x50\x60", 6);
-    const auto decoded_ace = openrts::formats::decode_structured_ace_rgba(structured_ace);
+    const auto decoded_ace = undorts::formats::decode_structured_ace_rgba(structured_ace);
     // A broken scanline table (Pavlovsk's terrain.ace): the rows are read in
     // order right after it.
     std::string broken_ace = "SIMISA@@@@@@@@@@";
@@ -155,7 +155,7 @@ int main() {
     append_u32(broken_ace, 208);
     append_u32(broken_ace, 99999);
     broken_ace += std::string("\x10\x20\x30\x40\x50\x60\x11\x21\x31\x41\x51\x61", 12);
-    const auto decoded_broken = openrts::formats::decode_structured_ace_rgba(broken_ace);
+    const auto decoded_broken = undorts::formats::decode_structured_ace_rgba(broken_ace);
     std::string point_table;
     append_u32(point_table, 3);
     for (const auto& point : {std::array<float, 3>{0.0f, 0.0f, 0.0f},
@@ -216,22 +216,22 @@ int main() {
     mesh_root += binary_node(9, std::move(uv_table));
     mesh_root += binary_node(31, std::move(lod_controls));
     const std::string mesh_shape = "JINX0s1b________" + binary_node(71, std::move(mesh_root));
-    const auto mesh = openrts::formats::extract_first_mesh_from_binary_shape(mesh_shape);
-    const auto model = openrts::formats::parse_binary_shape_model(mesh_shape);
-    const auto malformed_mesh = openrts::formats::extract_first_mesh_from_binary_shape(
+    const auto mesh = undorts::formats::extract_first_mesh_from_binary_shape(mesh_shape);
+    const auto model = undorts::formats::parse_binary_shape_model(mesh_shape);
+    const auto malformed_mesh = undorts::formats::extract_first_mesh_from_binary_shape(
         std::string_view(mesh_shape).substr(0, mesh_shape.size() - 1));
 
     // A path as UTF-8 text whatever the code page (testers 2026-12-09:
     // path::string() threw on a Russian save's name and F2 crashed):
     // Cyrillic, an arrow and a CJK sign, none of one code page.
     const std::u8string odd_name = u8"быстрое → 中.save";
-    const bool path_text_ok = openrts::core::path_text(fs::path(odd_name)) == std::string(odd_name.begin(), odd_name.end());
+    const bool path_text_ok = undorts::core::path_text(fs::path(odd_name)) == std::string(odd_name.begin(), odd_name.end());
 
-    const bool passed = openrts::core::module_name() == "openrts_core"
+    const bool passed = undorts::core::module_name() == "undorts_core"
         && path_text_ok
-        && openrts::assets::module_name() == "openrts_assets"
-        && (openrts::renderer::backend_name() == "null"
-            || openrts::renderer::backend_name() == "wgpu-native")
+        && undorts::assets::module_name() == "undorts_assets"
+        && (undorts::renderer::backend_name() == "null"
+            || undorts::renderer::backend_name() == "wgpu-native")
         && route_texture.found() && route_texture.attempts.size() == 1
         && global_texture.found() && global_texture.attempts.size() == 2
         && train_texture.found() && parent_path.found() && backslash_parent_path.found()
@@ -244,10 +244,10 @@ int main() {
         && route_definition.start->tile_z == 2 && world_tile.ok() && world_tile.objects.size() == 1
         && world_tile.objects[0].uid == 17 && world_tile.objects[0].position.tile_x == -1
         && world_tile.objects[0].position.tile_z == 2
-        && compressed_shape.representation == openrts::formats::ShapeRepresentation::compressed_binary
+        && compressed_shape.representation == undorts::formats::ShapeRepresentation::compressed_binary
         && compressed_shape.declared_inflated_size == std::uint32_t{0x1234}
         && inflated_abc.ok() && *inflated_abc.body == "abc"
-        && ace_probe.representation == openrts::formats::AceRepresentation::uncompressed
+        && ace_probe.representation == undorts::formats::AceRepresentation::uncompressed
         && ace_probe.header && ace_probe.header->width == 256 && ace_probe.header->height == 128
         && decoded_ace.ok() && decoded_ace.image->pixels
         == std::vector<std::uint8_t>({0x10, 0x30, 0x50, 0xFF, 0x20, 0x40, 0x60, 0xFF})

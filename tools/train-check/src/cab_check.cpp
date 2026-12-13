@@ -1,4 +1,4 @@
-// openrts-train-check <root> --cab <TRAINSET folder> <eng>
+// undorts-train-check <root> --cab <TRAINSET folder> <eng>
 //
 // The 3-D cab of an engine: its cab shape (EngExtended Cabin, through a
 // .repaint when there is one) and .sd, and how the .sd's switches and
@@ -17,14 +17,14 @@
 #include <string>
 #include <vector>
 
-#include <openrts/audio/interior_acoustics.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
+#include <undorts/audio/interior_acoustics.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
 
-namespace openrts {
+namespace undorts {
 
 namespace {
 
@@ -383,7 +383,7 @@ int cab_check(const core::Vfs& vfs, const std::vector<std::string>& args) {
     return 0;
 }
 
-// openrts-train-check <root> --prim-flags <virtual folder>: the prim_state
+// undorts-train-check <root> --prim-flags <virtual folder>: the prim_state
 // flags (the first field, RTS reads it as hex; bit 0x100: drawn unlit,
 // 0x4B042C) of every .s in the folder, with the shapes that set any.
 int prim_flags_check(const core::Vfs& vfs, const std::vector<std::string>& args) {
@@ -420,7 +420,7 @@ int prim_flags_check(const core::Vfs& vfs, const std::vector<std::string>& args)
     return 0;
 }
 
-// openrts-train-check <root> --shape <virtual .s path> [--image-nodes] [--node-bounds A,B]
+// undorts-train-check <root> --shape <virtual .s path> [--image-nodes] [--node-bounds A,B]
 int shape_check(const core::Vfs& vfs, const std::vector<std::string>& args) {
     const auto path = args.empty() ? std::nullopt : core::VirtualPath::parse(args[0]);
     if (!path) {
@@ -495,7 +495,7 @@ int shape_check(const core::Vfs& vfs, const std::vector<std::string>& args) {
     return 0;
 }
 
-// openrts-train-check <root> --wheel-profile <virtual .s path> [verts
+// undorts-train-check <root> --wheel-profile <virtual .s path> [verts
 // [node]]: each WHEELS* node of the nearest level: its axle's height, its
 // geometry's box in its own space, and across the wheel (|x| in 1 cm bands)
 // the largest radius about the axle, to tell the tread from the flange.
@@ -568,7 +568,7 @@ int wheel_profile(const core::Vfs& vfs, const std::vector<std::string>& args) {
     return 0;
 }
 
-// openrts-train-check <root> --wheels [all] [margin m]: every .eng and .wag
+// undorts-train-check <root> --wheels [all] [margin m]: every .eng and .wag
 // of TRAINS/TRAINSET, how the viewer puts it on the rails (TrainView's lift:
 // the axle node, WheelRadius against the drawn wheel), by the rule before
 // 2026-12-03 (the drawn wheel's half height, only a WheelRadius larger by
@@ -663,4 +663,4 @@ int wheel_survey(const core::Vfs& vfs, const std::vector<std::string>& args) {
     return 0;
 }
 
-} // namespace openrts
+} // namespace undorts

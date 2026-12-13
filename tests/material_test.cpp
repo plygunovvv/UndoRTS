@@ -1,4 +1,4 @@
-// openRTS's materials (PBR stage 4): the JSON5 reader (core/json5.hpp), the
+// UndoRTS's materials (PBR stage 4): the JSON5 reader (core/json5.hpp), the
 // material files, their merging field by field and the shape files'
 // selectors (formats/material.hpp).
 #include <algorithm>
@@ -10,16 +10,16 @@
 #include <string>
 #include <vector>
 
-#include <openrts/assets/msts_shape_import.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/material.hpp>
-#include <openrts/formats/png_file.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/renderer/model_assets.hpp>
+#include <undorts/assets/msts_shape_import.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/material.hpp>
+#include <undorts/formats/png_file.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/renderer/model_assets.hpp>
 
-using namespace openrts;
+using namespace undorts;
 
 namespace {
 
@@ -74,7 +74,7 @@ two',
 void material_checks() {
     using namespace formats;
     const auto file = parse_material(R"({
-  format: "openrts-material/1",
+  format: "undorts-material/1",
   orm: "body_orm.png",
   layout: "mrao",
   normal: "body_n.png", normal_y: "down",
@@ -96,7 +96,7 @@ void material_checks() {
         const auto resolved = resolve_material(Material{}, std::vector<MaterialPatch>{file.patch});
         check(resolved.height && resolved.height_scale == 0.015f && resolved.height_reference == 0.11f, "the height resolved");
         check(Material{}.height_scale == 0.01f && Material{}.height_reference == 1.0f, "a height map's defaults: 1 cm, white the surface");
-        check(!parse_material("{ format: 'openrts-material/1', height_scale: 0.5 }", "x").patch.height_scale, "a depth over 0.1 m left out");
+        check(!parse_material("{ format: 'undorts-material/1', height_scale: 0.5 }", "x").patch.height_scale, "a depth over 0.1 m left out");
     }
     check(file.warnings.size() == 2, "two warnings (" + std::to_string(file.warnings.size()) + ")");
     {
@@ -209,10 +209,10 @@ void material_checks() {
         own.alpha_mode = AlphaMode::mask;
         check(shadow_caster(&own, false, false, 100).kind == Kind::mask, "auto with alpha_mode mask: a mask");
 
-        const auto modes = parse_material("{ format: 'openrts-material/1', shadow_mode: 'none', alpha_cutoff: 0.4 }", "x");
+        const auto modes = parse_material("{ format: 'undorts-material/1', shadow_mode: 'none', alpha_cutoff: 0.4 }", "x");
         check(modes.ok() && modes.patch.shadow_mode == ShadowMode::none && modes.patch.alpha_cutoff == 0.4f && modes.warnings.empty(),
               "shadow_mode and alpha_cutoff read");
-        const auto glass = parse_material("{ format: 'openrts-material/1', shadow_mode: 'transmission', shadow_transmission: [0.85, 0.9, 1] }", "x");
+        const auto glass = parse_material("{ format: 'undorts-material/1', shadow_mode: 'transmission', shadow_transmission: [0.85, 0.9, 1] }", "x");
         check(glass.ok() && glass.patch.shadow_mode == ShadowMode::transmission && glass.warnings.empty()
                   && glass.patch.shadow_transmission == std::array<float, 3>{0.85f, 0.9f, 1.0f},
               "transmission and its colour read");
@@ -220,15 +220,15 @@ void material_checks() {
         const auto through = shadow_caster(&glass_resolved, false, true, 100);
         check(through.kind == ShadowCaster::Kind::transmission && through.transmission[1] == 0.9f, "transmission: a caster letting light by, its colour");
         check(Material{}.shadow_transmission == std::array<float, 3>{0.8f, 0.8f, 0.8f}, "transmission's colour by default: 0.8 grey");
-        check(!parse_material("{ format: 'openrts-material/1', shadow_transmission: [2, 0, 0] }", "x").patch.shadow_transmission,
+        check(!parse_material("{ format: 'undorts-material/1', shadow_transmission: [2, 0, 0] }", "x").patch.shadow_transmission,
               "a transmission over 1 left out");
         const auto resolved = resolve_material(Material{}, std::vector<MaterialPatch>{modes.patch});
         check(resolved.shadow_mode == ShadowMode::none && resolved.alpha_cutoff == 0.4f, "shadow_mode and alpha_cutoff resolved");
     }
-    check(!parse_material("{ format: 'openrts-material/2' }", "x").ok(), "another major version is not taken");
-    check(parse_material("{ format: 'openrts-material/1.3' }", "x").ok(), "a minor version is");
+    check(!parse_material("{ format: 'undorts-material/2' }", "x").ok(), "another major version is not taken");
+    check(parse_material("{ format: 'undorts-material/1.3' }", "x").ok(), "a minor version is");
     check(!parse_material("{ roughness: 1 }", "x").ok(), "no format: not taken");
-    check(!parse_material("{ format: 'openrts-material/1', orm: '/abs.png' }", "x").patch.orm, "an absolute map path is not taken");
+    check(!parse_material("{ format: 'undorts-material/1', orm: '/abs.png' }", "x").patch.orm, "an absolute map path is not taken");
 
     // Merging: a new map without its partner resets the partner; numbers
     // never drop a map; a new orm drops single maps below it.
@@ -281,7 +281,7 @@ void selector_checks() {
     check(signatures.size() == 3 && signatures[1].matrix == "DOOR" && signatures[2].image == "glass.ace" && signatures[1].light_material == -7,
           "signatures: name, image, node, light material");
     const auto file = parse_shape_material(R"({
-  format: "openrts-shape-material/1",
+  format: "undorts-shape-material/1",
   primitives: [
     { match: { name: "glass" }, roughness: 0.05 },
     { match: { name: "Body" }, roughness: 0.4 },
@@ -377,7 +377,7 @@ void tangent_checks() {
 // file (mrao, a normal map green down), the shape's entry by name.
 void loading_checks() {
     namespace fs = std::filesystem;
-    const auto work = fs::temp_directory_path() / "openrts-material-test";
+    const auto work = fs::temp_directory_path() / "undorts-material-test";
     fs::remove_all(work);
     fs::create_directories(work / "SHAPES");
     const auto write = [&](const std::string& name, const std::string& text) {
@@ -386,8 +386,8 @@ void loading_checks() {
     // 2 x 1 maps: mrao texels (metal 10, rough 20, ao 30), (40, 50, 60).
     write("body_mrao.png", formats::encode_png(2, 1, {10, 20, 30, 255, 40, 50, 60, 255}));
     write("body_n.png", formats::encode_png(2, 1, {128, 200, 255, 255, 128, 100, 255, 255}));
-    write("body.material.json5", "{ format: \"openrts-material/1\", orm: \"body_mrao.png\", layout: \"mrao\", normal: \"body_n.png\", normal_y: \"down\", roughness: 0.5 }");
-    write("loco.s.material.json5", "{ format: \"openrts-shape-material/1\", primitives: [ { match: { name: \"Body\" }, metallic: 0.25 } ] }");
+    write("body.material.json5", "{ format: \"undorts-material/1\", orm: \"body_mrao.png\", layout: \"mrao\", normal: \"body_n.png\", normal_y: \"down\", roughness: 0.5 }");
+    write("loco.s.material.json5", "{ format: \"undorts-shape-material/1\", primitives: [ { match: { name: \"Body\" }, metallic: 0.25 } ] }");
     core::Vfs vfs;
     vfs.mount_directory(work, {});
     vfs.build_index();
@@ -425,7 +425,7 @@ void loading_checks() {
           "the material file and its maps are dependencies (hot reload)");
 
     // A broken file keeps its last good reading.
-    write("body.material.json5", "{ format: \"openrts-material/1\", roughness: }");
+    write("body.material.json5", "{ format: \"undorts-material/1\", roughness: }");
     vfs.build_index();
     renderer::StreamedModelAsset again;
     again.source_path = asset.source_path;
@@ -438,9 +438,9 @@ void loading_checks() {
 
 // The SDK's templates and the demo mod read without errors or warnings.
 void sdk_checks() {
-#ifdef OPENRTS_SOURCE_DIR
+#ifdef UNDORTS_SOURCE_DIR
     namespace fs = std::filesystem;
-    const fs::path folder = fs::path(OPENRTS_SOURCE_DIR) / "sdk" / "materials";
+    const fs::path folder = fs::path(UNDORTS_SOURCE_DIR) / "sdk" / "materials";
     std::size_t files = 0;
     for (const auto& entry : fs::recursive_directory_iterator(folder)) {
         const auto name = entry.path().filename().string();

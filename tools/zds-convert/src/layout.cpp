@@ -8,7 +8,7 @@
 
 #include <glm/geometric.hpp>
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 // A change of a side track's offset takes about 100 m of the main track
@@ -262,4 +262,4 @@ bool write_dump(const Layout& layout, const std::filesystem::path& file) {
     return static_cast<bool>(out);
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

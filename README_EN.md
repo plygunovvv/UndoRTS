@@ -1,8 +1,8 @@
-# openRTS
+# UndoRTS
 
 [Русская версия](README.md) · **[Installing and running](INSTALL_EN.md)** · [Discord](https://discord.gg/NGTU7mKJXZ) · [Contributing](CONTRIBUTING_EN.md)
 
-**openRTS** is an open, independent implementation of the RTrainSim (RTS)
+**UndoRTS** is an open, independent implementation of the RTrainSim (RTS)
 train simulator. The goal is to run existing RTS and MSTS content (routes and
 rolling stock of the former USSR railways: ED4M, ED9M, ChS4T, VL10, 2TE10
 and others) on a modern engine, and to bring back RTS's behaviour wherever
@@ -18,7 +18,7 @@ analysis of `rts1.exe`. Every finding is marked with its confidence
 > level crossings, road traffic, water, rain and snow, smoke), sound by the
 > cab's rooms, coupling and uncoupling with the DLLs, RTS scenarios with
 > traffic trains, network play on an RTS server together with `rts1.exe`
-> and on openRTS's own server, automatic updates, walking as in RTS, the
+> and on UndoRTS's own server, automatic updates, walking as in RTS, the
 > tape as in RTS with a speed recorder window, car bodies on their springs
 > over the bogies, scripting in Luau (your own brake distributor and a test
 > stand for it), and now the realistic air with locomotive DLLs, brake
@@ -29,7 +29,7 @@ Questions, discussion and bug reports: our
 
 ## What works
 
-- **The start menu** `openrts_game.exe` in tabs: "Single player" (route,
+- **The start menu** `undorts_game.exe` in tabs: "Single player" (route,
   consist, path, time, season, weather, how the train starts), "Network
   game" (the server's address and the nick; the menu follows the login and
   the wait for a train), "Settings" (the RTS folder, language, keys,
@@ -67,7 +67,7 @@ Questions, discussion and bug reports: our
   - an optional "realistic air" brake model: flow along the brake pipe,
     483 / 292 / 305 distributors, a 280 m/s emergency wave (RTS's brakes by
     default); trains with DLLs too: the pipe follows their valve's УР, or
-    openRTS's valve over Brakes.dll (experimental, the Train window);
+    UndoRTS's valve over Brakes.dll (experimental, the Train window);
   - the car menu (Num3 / the key left of `1`): at a coupling — end cocks,
     hoses, the EP cable, the SME cable and the high-voltage bus,
     uncoupling, fixing a broken coupler; at a bogie — brake shoe,
@@ -77,7 +77,7 @@ Questions, discussion and bug reports: our
   - loading as in RTS (`docs/cargo.md`): Num3 on a pickup switches it,
     bulk loaders pour into the cars under them (the pile grows, the car's
     mass too), racks and trestles fill and empty, cranes open a "Load
-    cargo" window with containers and other cargo objects; openRTS's own
+    cargo" window with containers and other cargo objects; UndoRTS's own
     cargo kinds (ash, clay, wood chips, cast iron and more);
   - derailment as RTS does it (overturning in curves, running off the end
     of the track);
@@ -95,12 +95,12 @@ Questions, discussion and bug reports: our
   - passenger doors worked from the cab, with their sound;
   - standing consists go to sleep (STATIC) and cost no simulation time.
 - **RTS locomotive DLLs** run unchanged in the 32-bit
-  `openrts-dllhost32.exe`: RTS's call order, masters and slaves over the
+  `undorts-dllhost32.exe`: RTS's call order, masters and slaves over the
   SME cable, auxiliary libraries (AuxLibraries such as `Brakes.dll`),
   adapters for older ts.h versions, ALSN with the full signal data, taking
   another cab (`ChangeLoco`). A DLL that crashes is switched off and the
   game goes on.
-- **openRTS native plugins** (64-bit DLLs, `ORTSTrainPlugin` in the
+- **UndoRTS native plugins** (64-bit DLLs, `ORTSTrainPlugin` in the
   `.eng`) drive an engine, its cab, gauges and sound; the example is the
   VL10k's logic (`sdk/samples/vl10k`).
 - **The 3-D cab:**
@@ -136,13 +136,13 @@ Questions, discussion and bug reports: our
     by the dispatcher (a train taken away stands still with its DLLs);
   - speed posts by the train's category from the server, electric trains'
     load on the substations to the dispatchers.
-- **Own server** `openrts-server` (RTS-compatible, Legacy mode,
-  [more](docs/server.md)): `rts1.exe` and openRTS log in to it as to
+- **Own server** `undorts-server` (RTS-compatible, Legacy mode,
+  [more](docs/server.md)): `rts1.exe` and UndoRTS log in to it as to
   `rts_server.exe`. It decides junctions and runs the signals with every
   train, carries out couplings and cuts, engineers' helpers. The
   dispatcher works in its window, a console on the route's map as
   `rts_server.exe`'s: trains, assignments, station routes, junctions,
-  signals, time, pause, messages; or from another computer with openRTS's
+  signals, time, pause, messages; or from another computer with UndoRTS's
   remote dispatcher's console, by the dispatcher password. The start menu
   starts it too.
 - **Signalling:**
@@ -202,7 +202,7 @@ In the order of the plan (`docs/roadmap.md`):
    close-ups and LINK scenes, lamps and displays fading (`DisplayFade`),
    native plugins on every section, not only the driven one; RTS's volume
    law, the route's sounds. There will be no 2-D cabs.
-2. The openRTS server's own protocol (Legacy off) and plugins, helpers and
+2. The UndoRTS server's own protocol (Legacy off) and plugins, helpers and
    the dispatcher console (Пульт ДСП). The client for an RTS server and the
    server in Legacy mode are there.
 3. Cars as entities with their own logic (the cab is the car's) and
@@ -219,7 +219,7 @@ menu, the game, the locomotive DLL host, the tools, `wgpu_native.dll`) are in
 **Releases**; how to install and run them is in [INSTALL_EN.md](INSTALL_EN.md):
 - **nightly** — a pre-release with the latest `master` build, replaced
   automatically; the window's title and the settings mark its version with
-  the commit, e.g. "openRTS 0.19.0 (nightly abc1234)";
+  the commit, e.g. "UndoRTS 0.19.0 (nightly abc1234)";
 - **vX.Y.Z** — versions; the release is created automatically when a version
   tag is pushed.
 
@@ -245,22 +245,22 @@ The main platform is Windows 10/11 x64. You need:
 CMake fetches GLFW, Dear ImGui, glm, miniaudio, Opus, zlib, zstd and Luau by itself.
 
 ```powershell
-cmake -S . -B build -DOPENRTS_ENABLE_WGPU=ON -DOPENRTS_WGPU_ROOT=C:\sdk\wgpu-native
+cmake -S . -B build -DUNDORTS_ENABLE_WGPU=ON -DUNDORTS_WGPU_ROOT=C:\sdk\wgpu-native
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Without `OPENRTS_ENABLE_WGPU` only the libraries, tools and tests are built,
-with no window. `-DOPENRTS_ENABLE_TRACY=ON` builds the Tracy profiler's
+Without `UNDORTS_ENABLE_WGPU` only the libraries, tools and tests are built,
+with no window. `-DUNDORTS_ENABLE_TRACY=ON` builds the Tracy profiler's
 client in ([profiling](docs/profiling.md)).
 
 ## Running
 
 The interface is in Russian by default; English is chosen in the start menu
-(Settings → "Язык / Language") or in the game's openRTS panel, and
+(Settings → "Язык / Language") or in the game's UndoRTS panel, and
 remembered.
 
-You need an RTS installation with content: openRTS changes nothing in it and
+You need an RTS installation with content: UndoRTS changes nothing in it and
 ships no content of its own. A computer without Visual Studio needs the
 Visual C++ Redistributable (x64), see "Prebuilt binaries".
 
@@ -275,20 +275,20 @@ The easiest way is the start menu. It has four tabs:
   "Connect". The server gives the route, season, weather and
   time, the dispatcher the train. Until there is one the menu shows the
   wait, which can be cancelled. "Join as: Dispatcher (console)" is an
-  openRTS server's dispatcher's console (from another computer with the
+  UndoRTS server's dispatcher's console (from another computer with the
   dispatcher password). On the right "Own server": "Open the server's start
-  window" (`openrts-server` with the RTS folder, in its own window,
+  window" (`undorts-server` with the RTS folder, in its own window,
   [docs/server.md](docs/server.md)) and "Join my server".
 - **Settings:** the RTS folder (typed, or "Browse..." to pick it), language, key layout, the key hints at the
   bottom of the screen (they can be turned off; the game's panel too), the
   mouse sensitivity and the head motion in the cab (the game's panel too),
-  sound and volume, the rail joints (as RTS, or openRTS: 25 m rails, welded
-  strings with equalizing spans), the body motion (openRTS or as RTS), the
+  sound and volume, the rail joints (as RTS, or UndoRTS: 25 m rails, welded
+  strings with equalizing spans), the body motion (UndoRTS or as RTS), the
   settings and log folder, updates, the game in the Discord profile
-  ("Playing openRTS": in the menu or driving which engine, the route, the
+  ("Playing UndoRTS": in the menu or driving which engine, the route, the
   time; on by default, told only to the Discord program on this computer).
-  When an openRTS server allows "Join from Discord", the profile has
-  "Join": a friend's openRTS menu opens and connects to the same server.
+  When an UndoRTS server allows "Join from Discord", the profile has
+  "Join": a friend's UndoRTS menu opens and connects to the same server.
 - **Graphics:** every graphics setting of the game's panel in groups
   (screen, renderer, shadows, ambient occlusion, lamps, sky and water,
   world), presets from Low to Ultra and Watt-burning (everything at its most, the rays too), and each setting's load on the CPU
@@ -302,24 +302,24 @@ The easiest way is the start menu. It has four tabs:
 - **Information:** the version, "What's new: the list of changes" (every
   version from the `CHANGELOG.md` beside the game, scrolled), the Discord
   and GitHub buttons, the simulator's hotkeys (as in "Controls" below);
-  the in-game openRTS panel has the keys too, in its Controls tab.
+  the in-game UndoRTS panel has the keys too, in its Controls tab.
 - **What's new:** after an update the menu shows once what changed since
   the version before (in short: "В игре" and "Технически", in Russian as
   the changelog is). The update's offer shows the same for the new
   version, with every version between yours and it.
 
-All of it is remembered in `%LOCALAPPDATA%\openRTS\viewer_state.ini`. The
-game runs as a process of its own (its output goes to `openrts.log` there
+All of it is remembered in `%LOCALAPPDATA%\UndoRTS\viewer_state.ini`. The
+game runs as a process of its own (its output goes to `undorts.log` there
 too); the menu comes back when the game is closed.
 
 ```powershell
-.\build\game\Release\openrts_game.exe
+.\build\game\Release\undorts_game.exe
 ```
 
 The game can also be started directly:
 
 ```powershell
-.\build\viewer\Release\openrts_viewer.exe --window --route Kuban_RTS --root D:\Games\RTS --consist "ED4M-0050 12vag"
+.\build\viewer\Release\undorts_viewer.exe --window --route Kuban_RTS --root D:\Games\RTS --consist "ED4M-0050 12vag"
 ```
 
 | Option | What it does |
@@ -334,7 +334,7 @@ The game can also be started directly:
 | `--track-control` | open Track control at once |
 | `--situation <name\|file>` | put the trains of a saved situation back |
 | `--spawn cab\|car\|above` | start in the cab, beside the car or above the train |
-| `--realistic-air` | every train on the openRTS realistic air (as the Train window's checkbox) |
+| `--realistic-air` | every train on the UndoRTS realistic air (as the Train window's checkbox) |
 | `--time 06:30:00`, `--speed <x>` | time of day and how fast it runs |
 | `--season spring\|summer\|autumn\|winter` | season |
 | `--weather clear\|snow\|rain` | weather |
@@ -357,7 +357,7 @@ The game can also be started directly:
 | `--experimental` | experimental renderer instead of RTS's |
 | `--pbr on\|off` | the experimental renderer's physically based light (with HDR) for one run ([details](docs/experimental-effects.md)) |
 | `--sky-light on\|off` | with the physically based light, the sky's light from its probe (off: the old sky light) for one run |
-| `--native-sky on\|off` | openRTS's sky or RTS's dome for one run |
+| `--native-sky on\|off` | UndoRTS's sky or RTS's dome for one run |
 | `--effects shadows,clusters,ao,aerial,shafts\|none`, `--cab-shadows on\|off`, `--lamp-shadows 0..4`, `--lamps-daylight 0..1`, `--ground-bounce 0..0.5`, `--sky-light-strength 0..2`, `--sky-reflections 0..2`, `--sky-reflections-indoors 0..1`, `--sky-light-tunnel 0..0.5`, `--auto-exposure on\|off`, `--auto-exposure-strength 0..1`, `--material-view base\|roughness\|metallic\|normal\|ao\|emissive` | experimental renderer settings for one run ([details](docs/experimental-effects.md)) |
 | `--capture <file.ppm>` | take one frame and exit; `--capture-at <s>`, `--capture-car <n>`, `--capture-camera ex ey ez tx ty tz`, `--capture-cab` say when and from where |
 | `--mp-connect <address>[:port]`, `--mp-nick <nick>` | join an RTS server (port 800 by default); the route, season and weather are the server's, no `--route` needed |
@@ -367,8 +367,8 @@ The game can also be started directly:
 
 ### Controls
 
-Two key layouts (the start menu or the openRTS panel → Keys): RTS, with the
-numeric keypad (Num0, Num1, Num2, Num3), and openRTS, without it, for
+Two key layouts (the start menu or the UndoRTS panel → Keys): RTS, with the
+numeric keypad (Num0, Num1, Num2, Num3), and UndoRTS, without it, for
 laptops (`-`, `=`, Shift and the key left of `1`, that key); RTS by
 default. The keys at hand: the
 start menu's "Information" tab and the game panel's "Controls".
@@ -389,9 +389,9 @@ start menu's "Information" tab and the game panel's "Controls".
 | Pause | pause |
 | Alt+Enter | full screen / window |
 
-**A locomotive without a DLL** (openRTS only)
+**A locomotive without a DLL** (UndoRTS only)
 
-RTS cannot drive a locomotive without a DLL. In openRTS these keys drive
+RTS cannot drive a locomotive without a DLL. In UndoRTS these keys drive
 MSTS stock without one and Track control's test trains ("Drive it
 (keyboard)").
 
@@ -429,10 +429,10 @@ the Train window)
 | Ctrl+Num3 / Alt + the key left of `1` | a pickup: drain, unload |
 | Num2 / Shift + the key left of `1` | the flashlight, as in RTS: a beam from the eyes along the view, 50 m |
 | Num4 / Shift+`-` | the time of day on the screen, as in RTS (shown anyway, with "x60", while time runs faster) |
-| Ctrl+Num5 / Ctrl + the key left of `1` | the tape, as in RTS: start it on the locomotive driven / stop it; the files go to `%LOCALAPPDATA%\openRTS\RTS_TAPES`, RTS's `lenta.xls` reads them; next to it openRTS's brake log `…_openrts.csv`: the valve's position, the УР, the ЭПТ, every car's pressures (`docs/tape.md`) |
+| Ctrl+Num5 / Ctrl + the key left of `1` | the tape, as in RTS: start it on the locomotive driven / stop it; the files go to `%LOCALAPPDATA%\UndoRTS\RTS_TAPES`, RTS's `lenta.xls` reads them; next to it UndoRTS's brake log `…_undorts.csv`: the valve's position, the УР, the ЭПТ, every car's pressures (`docs/tape.md`) |
 | Num5 | while the tape rolls: which locomotive it records |
-| Ctrl+F9 | the speed recorder tape (openRTS): the tapes on a paper in the manner of the 3СЛ-2М — the speed and the limit, the time, the signal, the pressures, the path and the kilometres; the one rolling as it is written |
-| F2 | the console: the game's messages (as in `openrts.log`), warnings yellow, errors red, a filter, ticks for the kinds of messages (the `perf` reports hidden at first) and copying |
+| Ctrl+F9 | the speed recorder tape (UndoRTS): the tapes on a paper in the manner of the 3СЛ-2М — the speed and the limit, the time, the signal, the pressures, the path and the kilometres; the one rolling as it is written |
+| F2 | the console: the game's messages (as in `undorts.log`), warnings yellow, errors red, a filter, ticks for the kinds of messages (the `perf` reports hidden at first) and copying |
 | F12 | the inspector: a tree of the map's objects and trains, the chosen one's properties, the shape's materials (FullBright as ordinary, into a mod), `docs/inspector.md` |
 | RMB + mouse | look round |
 | Mouse | click works a control, the wheel moves a handle a step (never a button or a switch), dragging moves handles and blinds |
@@ -444,11 +444,11 @@ the Train window)
 
 | Keys | Action |
 |---|---|
-| Esc | the openRTS panel and the DLL cab window: show / hide (hidden at the start) |
+| Esc | the UndoRTS panel and the DLL cab window: show / hide (hidden at the start) |
 | Tab | a network game: to the chat's line; a chat hidden by its cross shown again |
 | F5, Shift+F5, Ctrl+F5 | cars (a car a row: pipe, auxiliary, cylinder, force, brake, coupler), the whole train (with the driven car's pipe, equalising reservoir and cylinder), limits and the kilometre |
 | Ctrl+F4 | the track's profile at the top: the grades (by colour and per mille by element), kilometres, limits, signals, stations, the train with its mass; the wheel: the span, a drag: a shift |
-| F6 | stations ahead and (openRTS) the sidings in yellow; the "marks (%n ...)" box shows the announcer's marks such as "%3 мост" too |
+| F6 | stations ahead and (UndoRTS) the sidings in yellow; the "marks (%n ...)" box shows the announcer's marks such as "%3 мост" too |
 | F7, Ctrl+F7 | platform names, signal names |
 | Ctrl+Alt+F7 | Track control |
 | Ctrl+F6 | save a debug view |
@@ -472,24 +472,24 @@ and the like) are gamepads to Windows too.
 | Right stick | the mouse: in the mouse lock the view, else the cursor |
 | Left stick | the arrows: walk |
 | L3 (held), R3 | the radio; the wheel held (with RT / LT the zoom) |
-| View, Menu | the mouse lock (Caps Lock), the openRTS panel (Esc) |
+| View, Menu | the mouse lock (Caps Lock), the UndoRTS panel (Esc) |
 
 ## Tools
 
 | Program | Purpose |
 |---|---|
-| `openrts-ace` | ACE textures to PNG and back (DXT1, RGB, RGB + mask, RGBA; openRTS only: BC7, DXT5, DXT3, BC5, BC4), a file or a folder; `--register`: a double click on an `.ace` shows it as PNG, PNG files and folders get "to ACE (openRTS)" (also a button in the menu's Settings; the format: `docs/reverse/ace.md`) |
-| `openrts-shape` | `export <file.s> [--out <folder>]`: a shape as glTF 2.0 with its textures as PNG for Substance Painter and Blender: nodes, a material per part and what openRTS's material files select it by ([openRTS materials](docs/pbr-materials.md)) |
-| `openrts-pack` | build and inspect content packs (`docs/vfs.md`) |
-| `openrts-track-check` | check the track network, `.pat` paths and speed posts |
-| `openrts-path-check` | drive test trains along paths: reservations, the planner |
-| `openrts-signal-check` | compile every `sigscr.dat`, compare with RTS's assembly |
-| `openrts-sound-check` | parse every `.sms` / `.ws` and the sound files |
-| `openrts-brake-stand` | the ВР test stand: the built-in 292 / 483 / 305 or your own in Luau through a fixed program — charging, a step, release, stability, emergency (`docs/scripting.md`) |
-| `openrts-train-check` | load every consist and drive it on a test track; `--dll` runs a locomotive DLL by a script (with `--screens` the cab screens, `--triggers` its sound triggers), `--cab` shows how a cab binds, `--brake ... --realistic` brakes |
-| `openrts-dllhost32 --probe <folder>` | versions and layouts of every locomotive DLL |
-| `openrts_asset_dump` | resolve assets the way RTS looks them up; `--lights <route\|all>` counts the placed shapes' lamps by kind |
-| `openrts-net-dump` | an RTS server's snapshot package by package; `--root`/`--route` check it against the route |
+| `undorts-ace` | ACE textures to PNG and back (DXT1, RGB, RGB + mask, RGBA; UndoRTS only: BC7, DXT5, DXT3, BC5, BC4), a file or a folder; `--register`: a double click on an `.ace` shows it as PNG, PNG files and folders get "to ACE (UndoRTS)" (also a button in the menu's Settings; the format: `docs/reverse/ace.md`) |
+| `undorts-shape` | `export <file.s> [--out <folder>]`: a shape as glTF 2.0 with its textures as PNG for Substance Painter and Blender: nodes, a material per part and what UndoRTS's material files select it by ([UndoRTS materials](docs/pbr-materials.md)) |
+| `undorts-pack` | build and inspect content packs (`docs/vfs.md`) |
+| `undorts-track-check` | check the track network, `.pat` paths and speed posts |
+| `undorts-path-check` | drive test trains along paths: reservations, the planner |
+| `undorts-signal-check` | compile every `sigscr.dat`, compare with RTS's assembly |
+| `undorts-sound-check` | parse every `.sms` / `.ws` and the sound files |
+| `undorts-brake-stand` | the ВР test stand: the built-in 292 / 483 / 305 or your own in Luau through a fixed program — charging, a step, release, stability, emergency (`docs/scripting.md`) |
+| `undorts-train-check` | load every consist and drive it on a test track; `--dll` runs a locomotive DLL by a script (with `--screens` the cab screens, `--triggers` its sound triggers), `--cab` shows how a cab binds, `--brake ... --realistic` brakes |
+| `undorts-dllhost32 --probe <folder>` | versions and layouts of every locomotive DLL |
+| `undorts_asset_dump` | resolve assets the way RTS looks them up; `--lights <route\|all>` counts the placed shapes' lamps by kind |
+| `undorts-net-dump` | an RTS server's snapshot package by package; `--root`/`--route` check it against the route |
 | `tools/render-check/render_check.py` | render check (Python): ten scenes in several variants (the frame's encoding, PBR, the sky's light, RTS's dome, the RTS path), captures as PNG, the HDR frame's light by region, GPU time, bindings, video memory (`docs/experimental-effects.md`, "The frame's encoding", "Physically based light", "The sky's light") |
 
 ## Layout
@@ -503,10 +503,10 @@ and the like) are gamepads to Windows too.
 | `simulation` | track network, trains, brakes, signals, electrification, dispatcher |
 | `audio` | the `.sms` runner and audio output |
 | `trainplugin` | locomotive logic: the bridge to RTS's DLLs and native plugins |
-| `dllhost` | `openrts-dllhost32.exe`: the 32-bit process RTS's DLLs run in |
-| `sdk` | a sample native plugin (the API is `include/openrts/plugin/train_plugin.h`) |
+| `dllhost` | `undorts-dllhost32.exe`: the 32-bit process RTS's DLLs run in |
+| `sdk` | a sample native plugin (the API is `include/undorts/plugin/train_plugin.h`) |
 | `net` | the RTS protocol: packages, the world snapshot, the server connection |
-| `server` | `openrts-server`: the openRTS server (Legacy), its copy of the route, the dispatcher's console |
+| `server` | `undorts-server`: the UndoRTS server (Legacy), its copy of the route, the dispatcher's console |
 | `viewer` | the game: window, input, camera, cab, panels |
 | `game` | the start menu |
 | `tools` | command-line checks |
@@ -523,7 +523,7 @@ RTS's DLLs.
 - `docs/car-architecture.md` — a design: cars as entities, components,
   modules, standard classes;
 - `docs/editor.md` — the map editor's plan: the game in Edit and Play tabs,
-  a project built into a route, the RTS → openRTS converter, terrain,
+  a project built into a route, the RTS → UndoRTS converter, terrain,
   track, the objects on the track, MCP; built on `docs/scene.md` (objects
   and components) and `docs/assets.md` (importing, hot reload);
 - `docs/train.md`, `docs/track.md`, `docs/signals.md`, `docs/paths.md`,
@@ -531,19 +531,19 @@ RTS's DLLs.
   `docs/electrification.md` — how the subsystems work;
 - `docs/train-dll.md` — the locomotive DLL bridge and the native plugin API;
 - `docs/dll-vs-real.md` — where the locomotive DLLs differ from real stock
-  (left as they are until openRTS's own systems) and what to tell a player;
+  (left as they are until UndoRTS's own systems) and what to tell a player;
 - `docs/experimental-effects.md` — the experimental renderer: what it does
   and what it costs;
 - `docs/profiling.md` — building with Tracy, what is marked, adding a zone;
 - `docs/shaders.md` — where the renderer's WGSL lives, how it gets into the program, editing it without a build (`--shader-dir`);
 - `docs/world-objects.md` — forests, level crossings, road traffic, water,
   rain and snow and smoke, as RTS builds and runs them;
-- `docs/weather.md` — RTS's weather and openRTS's thunderstorm: lightning,
+- `docs/weather.md` — RTS's weather and UndoRTS's thunderstorm: lightning,
   its light on the clouds and the scene, its channel, the same strikes for
   every player;
 - `docs/net.md` — playing on an RTS server: the protocol, own and other
   players' trains, couplings, sound, the line;
-- `docs/server.md` — the openRTS server: running it, the dispatcher's
+- `docs/server.md` — the UndoRTS server: running it, the dispatcher's
   commands, what it decides and relays;
 - `docs/tape.md` — the tape as in RTS: the keys, the file, the line's
   fields, what `lenta.xls` reads; the speed recorder tape window;
@@ -565,22 +565,22 @@ to its Russian copy in the same change.
 RTrainSim (RTS) is the work of V. Skvortsov; all rights to RTS belong to its
 right holder. RTS is downloaded from its author:
 <https://bobstar.online/RTS/download.php>; RTS on the forum:
-<https://www.trainsim.ru/forum/showthread.php?t=15633>. openRTS is a separate
+<https://www.trainsim.ru/forum/showthread.php?t=15633>. UndoRTS is a separate
 program written from scratch: it holds no RTS code and does not modify RTS.
-openRTS is not affiliated with the authors of RTrainSim or MSTS. Routes,
+UndoRTS is not affiliated with the authors of RTrainSim or MSTS. Routes,
 rolling stock, documentation and other RTS files are not part of this
 repository or its releases; you need your own lawfully installed copy of RTS.
-The RTS documentation openRTS's documents refer to (`RTSFileFormat.dat`,
+The RTS documentation UndoRTS's documents refer to (`RTSFileFormat.dat`,
 `RTSFileReference.html`, `export.pdf`, `ext.pdf`) comes with the game, in the
 installation's `RTS\` folder.
 
-The thunder (the `openrts-thunder` pack, `packs/thunder`) is cut from
+The thunder (the `undorts-thunder` pack, `packs/thunder`) is cut from
 Freesound.org recordings: "Thunder, Very Close, No Rain, C.wav" and
 "Thunder, Very Close, Rain, A.wav" by InspectorJ (www.jshaw.co.uk), Creative
 Commons Attribution 4.0; "Extreme Thunder Impact - Munich Trudering" by
 TSP-Talk, Creative Commons 0. Details in `packs/thunder/CREDITS.txt`.
 
-openRTS is licensed under the **GNU General Public License v3.0**: you may
+UndoRTS is licensed under the **GNU General Public License v3.0**: you may
 use, study, change and share it, and modified versions only under the same
 licence and with their source. The full text is in [LICENSE](LICENSE). An
 additional permission, for the release carrying Microsoft's DXC shader

@@ -1,6 +1,6 @@
-#include <openrts/trainplugin/legacy_host.hpp>
+#include <undorts/trainplugin/legacy_host.hpp>
 
-#include <openrts/core/profile.hpp>
+#include <undorts/core/profile.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -21,9 +21,9 @@
 #include <filesystem>
 #include <vector>
 
-#include <openrts/core/user_data.hpp>
+#include <undorts/core/user_data.hpp>
 
-namespace openrts::trainplugin {
+namespace undorts::trainplugin {
 
 using namespace dllhost;
 
@@ -92,7 +92,7 @@ std::filesystem::path LegacyHost::default_executable(const bool bits64) {
     wchar_t buffer[MAX_PATH * 2];
     const DWORD n = GetModuleFileNameW(nullptr, buffer, static_cast<DWORD>(std::size(buffer)));
     std::filesystem::path self(std::wstring(buffer, n));
-    return self.parent_path() / (bits64 ? L"openrts-dllhost64.exe" : L"openrts-dllhost32.exe");
+    return self.parent_path() / (bits64 ? L"undorts-dllhost64.exe" : L"undorts-dllhost32.exe");
 }
 
 std::unique_ptr<LegacyHost> LegacyHost::start(std::string* error, const std::filesystem::path& executable) {
@@ -107,7 +107,7 @@ std::unique_ptr<LegacyHost> LegacyHost::start(std::string* error, const std::fil
     if (!std::filesystem::exists(exe, ec)) return fail(name_text + ".exe not found: " + exe.string());
 
     static std::atomic<unsigned> counter{0};
-    const std::wstring name = L"Local\\openrts-dllhost-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+    const std::wstring name = L"Local\\undorts-dllhost-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
                               std::to_wstring(counter++);
     std::unique_ptr<LegacyHost> host(new LegacyHost());
     host->name_ = name_text;
@@ -415,4 +415,4 @@ bool LegacyHost::drag_switch(const DragSwitchRequest& request, bool& moved, Swit
         step_timeout_);
 }
 
-} // namespace openrts::trainplugin
+} // namespace undorts::trainplugin

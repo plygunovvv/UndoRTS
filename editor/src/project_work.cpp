@@ -1,9 +1,9 @@
 #include "project_work.hpp"
 
-#include <openrts/route_convert/route_convert.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/route_convert/route_convert.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <imgui.h>
 
@@ -12,7 +12,7 @@
 #include <iostream>
 #include <sstream>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 namespace fs = std::filesystem;
 using ui::tr;
@@ -77,7 +77,7 @@ std::vector<std::pair<fs::path, fs::path>> companions(const fs::path& file, std:
                 break;
             }
         }
-        for (const char* tail : {".openrts", ".material.json5"}) {
+        for (const char* tail : {".undorts", ".material.json5"}) {
             auto extra = file;
             extra += tail;
             if (fs::exists(extra, ec)) out.emplace_back(extra, extra.filename());
@@ -440,7 +440,7 @@ void ProjectWork::drop(const std::vector<fs::path>& files, const fs::path& folde
         const auto it = project_->drop_folders.find(kind);
         const auto target = project_->root / from_utf8(it != project_->drop_folders.end() ? it->second : "Content/Other");
         if (kind == "other")
-            for (const auto& file : list) say(trf("%s: not a kind openRTS imports, copied as it is", utf8(file.filename()).c_str()));
+            for (const auto& file : list) say(trf("%s: not a kind UndoRTS imports, copied as it is", utf8(file.filename()).c_str()));
         waiting_.push_back({std::move(list), target});
     }
 }
@@ -514,4 +514,4 @@ void ProjectWork::draw_dialogs() {
     if (!sources.empty()) build(sources);
 }
 
-} // namespace openrts::editor
+} // namespace undorts::editor

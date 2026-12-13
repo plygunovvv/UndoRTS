@@ -2,18 +2,18 @@
 
 Status: under way (2026-11-19): steps 0, 1 and 2 done; step 2's devices
 (`simulation/cab_brakes.hpp`) in the game as an experimental setting
-(docs/train.md, "openRTS's cab brakes over Brakes.dll"), Brakes.dll by
+(docs/train.md, "UndoRTS's cab brakes over Brakes.dll"), Brakes.dll by
 default. Step 3: 3.1 .. 3.4 done, the КЛУБ-У (`simulation/klub.hpp`)
 step for step with Brakes.dll's, in the game as an experimental setting
-(docs/train.md, "openRTS's КЛУБ-У over Brakes.dll"). The developer's
+(docs/train.md, "UndoRTS's КЛУБ-У over Brakes.dll"). The developer's
 request:
-stop patching openRTS around MaDaDev's `Brakes.dll` and replace it, after
+stop patching UndoRTS around MaDaDev's `Brakes.dll` and replace it, after
 learning how a train's DLL talks to it.
 
-Why: every brake fix of 2026-11 was a patch around it. openRTS's valve
+Why: every brake fix of 2026-11 was a patch around it. UndoRTS's valve
 over its УР, the cocks it reads, the ЭП20's second cab, the КЛУБ's
 thresholds that the routes' +3 km/h hides (docs/paths.md). Its air and
-openRTS's realistic air keep diverging.
+UndoRTS's realistic air keep diverging.
 
 ## What Brakes.dll is
 
@@ -123,41 +123,41 @@ rest:
   sound triggers are mapped there; `_Run`'s brakes inside are left for
   step 2.
 
-## The way: an openRTS "BRAKES" in the host
+## The way: an UndoRTS "BRAKES" in the host
 
 A train's DLL must find a `BRAKES` library where it looks, with the
 variables it writes, or it stops working (the ЭД9М's ЭПТ). So the
-replacement is a library of openRTS's own at that boundary. Patching
-openRTS around a running Brakes.dll, as now, is what this replaces.
+replacement is a library of UndoRTS's own at that boundary. Patching
+UndoRTS around a running Brakes.dll, as now, is what this replaces.
 
 - **dllhost** keeps presenting an `AuxLibrary` named `BRAKES` per car,
   with a variable stack of Brakes.dll's size, but runs no Brakes.dll
   code.
-  - Each step it hands openRTS what the train's DLL wrote (`var + 32`,
+  - Each step it hands UndoRTS what the train's DLL wrote (`var + 32`,
     the switches).
   - It writes back what the train's DLLs read: `Engine`'s fields,
     gauges, lamps, `var`.
-- **simulation** does the work as openRTS's own modules, testable without
+- **simulation** does the work as UndoRTS's own modules, testable without
   a DLL:
   - 395 (`driver_valve`, done), 254, 367 and the cocks (the
     `BrakesLibrary` reading is done), 130 / 224, ЭПТ, ЭПК with its key
     and whistle;
   - then the КЛУБ-У, the recorder, САУТ;
   - all on the realistic air.
-- **A switch per locomotive:** Brakes.dll or openRTS's. Any car whose
-  parameters openRTS does not understand keeps Brakes.dll, so nothing that
+- **A switch per locomotive:** Brakes.dll or UndoRTS's. Any car whose
+  parameters UndoRTS does not understand keeps Brakes.dll, so nothing that
   works breaks. Brakes.dll stays the default until testers have had
-  openRTS's on the ЭД9М and the ЭП20.
+  UndoRTS's on the ЭД9М and the ЭП20.
 - **A second setting, its numbers** (the user's, 2026-11-18): "as
-  Brakes.dll" or "openRTS" (the books'). The books' are the default since
+  Brakes.dll" or "UndoRTS" (the books'). The books' are the default since
   2026-12-05 (the user's; testers: with Brakes.dll's the УР charged in II
   in 20 s, the real valve's 30-40). Every player not on the RTS preset was
   moved to them once (`brake_defaults` 2), and the server's own trains
   take them too.
-  - With openRTS's brakes it picks the coefficients: the rates, the
+  - With UndoRTS's brakes it picks the coefficients: the rates, the
     pressures, the times.
   - "As Brakes.dll" takes them from `docs/reverse/brakes-dll.md` §10.
-  - "openRTS" takes the real devices' where the books or testers' videos
+  - "UndoRTS" takes the real devices' where the books or testers' videos
     differ, each difference listed for the user to decide.
   - Brakes.dll's own numbers cannot change without changing its code.
 
@@ -171,7 +171,7 @@ openRTS around a running Brakes.dll, as now, is what this replaces.
    repo.
 1. **Golden runs** (done 2026-11-18, `docs/reverse/brakes-dll.md` §9:
    `--record`, `tests/data/golden/`, `tools/reverse/golden_report.py`).
-   - Scripted drives through `openrts-train-check --dll ... --script` with
+   - Scripted drives through `undorts-train-check --dll ... --script` with
      Brakes.dll (`tests/data/*.script`, as `ep20_cabs`).
    - Each run records its `var`, `Engine`'s outputs, sounds and the
      screens' texts.
@@ -179,7 +179,7 @@ openRTS around a running Brakes.dll, as now, is what this replaces.
      the books give the real device where Brakes.dll differs.
 2. **The brakes part:** 395, 254, 367 and cocks, 130 / 224, ЭПТ (with
    `var + 32`), ЭПК, gauges and lamps.
-   - In "openRTS brakes" mode Brakes.dll still runs for the КЛУБ and the
+   - In "UndoRTS brakes" mode Brakes.dll still runs for the КЛУБ and the
      rest, and its brake outputs are not used.
    - First on the ЭД9М and the ЭП20, whose cabs differ most.
    - 2.1 (done): `_Run`'s brakes read (`docs/reverse/brakes-dll.md` §10).
@@ -197,19 +197,19 @@ openRTS around a running Brakes.dll, as now, is what this replaces.
      Brakes.dll's `Run`, or in its place when it is not loaded: a train's
      DLL draws a needle of its own from them (the 2ЭС6's ТЦ1 from its
      ТЦ2; without Brakes.dll it stood at 0).
-   - 2.4 (done): the harness (`--brakes openrts [--numbers books]`) and
+   - 2.4 (done): the harness (`--brakes undorts [--numbers books]`) and
      `tools/reverse/golden_compare.py` against the golden runs. The ЭД9М
      and the ЭП20 match them in the УР, the independent brake and the
      ЭПТ; the pipe and the cylinders differ by the air (RTS's in the
      golden runs). In III the УР follows the realistic pipe down as the
      ЭПТ's reservoirs refill from it (the book: the УР follows the pipe
      in III). In VI Brakes.dll applies the ЭПТ only once the pipe is under
-     0.1 atm; openRTS's devices not at all (the pneumatic emergency brakes
+     0.1 atm; UndoRTS's devices not at all (the pneumatic emergency brakes
      fully).
    - 2.5 (done): the two settings in the Train window; a car with a
      `BR_334ID`, `BR_292CUSTOM` or a parameter not known keeps Brakes.dll.
    - Left for testers: the ЭД9М and the ЭП20 in the game with
-     "Brakes: openRTS"; the differences below.
+     "Brakes: UndoRTS"; the differences below.
 3. **КЛУБ-У on one locomotive** (the ЭД9М), as its own module:
    - the map from the track items;
    - the permitted speed and the braking curve;
@@ -220,12 +220,12 @@ openRTS around a running Brakes.dll, as now, is what this replaces.
    option becomes the КЛУБ's own setting. The developer's choice
    (2026-11-19): first the КЛУБ as Brakes.dll has it, the real КЛУБ-У's
    features (the ЭК by track numbers, the ALSN's frequency, the shunting
-   codes) later as openRTS's settings.
+   codes) later as UndoRTS's settings.
    - 3.1 (done): `_ALSN`, `updateKLUB`, `SwitchKLUB` and the КЛУБ's parts
      of `_Run` and `Switched` read: docs/reverse/brakes-dll.md §11. Brakes.dll
      keeps no map and no track numbers: a number entered only switches the
      "ЭК" mode on, and the КЛУБ follows what RTS's ALSN gives along the
-     set path. openRTS needs none either.
+     set path. UndoRTS needs none either.
    - 3.2 (done): the harness's line (`line_signal`, `line_post`,
      `line_aspect`, `when` / `then` by the front's metres, `press` for the
      keys; the record gains the cab's aspect and the screens' texts) and
@@ -235,17 +235,17 @@ openRTS around a running Brakes.dll, as now, is what this replaces.
      (commands, 799 / 800, the МП's shunting mode, the ЭПК key, the
      КЛУБ's power, "РЕЖИМ БЕЗ ЭК", КОН).
    - 3.3 (done): `simulation/klub.hpp` (`step_klub`), its tests
-     (`tests/klub_test.cpp`) and `openrts-train-check --klub shadow`:
-     openRTS's КЛУБ beside Brakes.dll's on the same inputs, every step
+     (`tests/klub_test.cpp`) and `undorts-train-check --klub shadow`:
+     UndoRTS's КЛУБ beside Brakes.dll's on the same inputs, every step
      set against Brakes.dll's variables (the aspect, the limits, the
      target, the permitted speed, the vigilance timer, the flags, the
      track number, the entry, the ЭПК, the КЛУБ's sounds). Both scripts:
-     every step the same (openrts.content.klub_ed9m,
-     openrts.content.klub_ed9m_modes). Brakes.dll's arithmetic matters
+     every step the same (undorts.content.klub_ed9m,
+     undorts.content.klub_ed9m_modes). Brakes.dll's arithmetic matters
      there: its km/h are a double product kept in a float (the own limit
      at a signal is let go past it only so).
    - 3.4 (done): in the game: the Train window's "КЛУБ: Brakes.dll /
-     openRTS".
+     UndoRTS".
      - Brakes.dll's КЛУБ is switched off by its `PB_SETUP` without 2
        (protocol 15, `AuxParameterSet`).
      - The module's ЭПК and КОН vent the pipe.
@@ -255,8 +255,8 @@ openRTS around a running Brakes.dll, as now, is what this replaces.
      - Its sounds go on Brakes.sms.
      - What the train's DLL reads of a КЛУБ is written into Brakes.dll's
        variables (protocol 15, `AuxVarWrite`).
-     - Both scripts pass that way too (openrts.content.klub_ed9m_own,
-       openrts.content.klub_ed9m_modes_own).
+     - Both scripts pass that way too (undorts.content.klub_ed9m_own,
+       undorts.content.klub_ed9m_modes_own).
      - The +3 km/h option stays the game's own (the limits reach the КЛУБ
        through it).
    - 3.5 (in part, 2026-11-19): what the testers told of the real
@@ -268,35 +268,35 @@ openRTS around a running Brakes.dll, as now, is what this replaces.
      ЭП20, 2ЭС6) and `KLUB_BILTYPE` 2's (the ЭП2К), the assistant's ALSN
      lamps (`KLUB_B<n>POM<cab>`, read by a wrong name length until then),
      and what Brakes.dll's other parts keep, read back from its variables
-     every step (protocol: `want_aux_vars` while openRTS's КЛУБ works):
+     every step (protocol: `want_aux_vars` while UndoRTS's КЛУБ works):
      САУТ's "on" (`+4` bit `0x40`) and permitted speed (`+256`) in the
      game too, its coefficient (`Engine +120`) and distance (`+308`),
      ТСКБМ's timer (`+12`). The limit and the next target go into
      Brakes.dll's variables after its `Run` (`AuxVarWrite::after_run`):
      САУТ reads `_ALSN`'s there before the КЛУБ. Its sounds go on the
      locomotive's SMS with `TRANS_SOUND` 1 as Brakes.dll's do. Set against
-     Brakes.dll's step by step: `openrts.content.klub_2es6`, `_ep20`,
+     Brakes.dll's step by step: `undorts.content.klub_2es6`, `_ep20`,
      `_ep2k`, `_ep1` (standing: the ЭК, К799, the aspects).
-   - Not in it yet: САУТ and ТСКБМ of openRTS's own (Brakes.dll's run on),
+   - Not in it yet: САУТ and ТСКБМ of UndoRTS's own (Brakes.dll's run on),
      `Engine::CurrentMilepost` (the coordinate).
 4. **The other cabs**, by the `KLUB_*` and `BR_*` ids of each family; then
    the recorder, САУТ, ТСКБМ.
-5. **Brakes.dll not loaded** for a locomotive switched to openRTS's.
+5. **Brakes.dll not loaded** for a locomotive switched to UndoRTS's.
 
 Each step keeps the switch back to Brakes.dll.
 
 ### The rest (2026-11-20)
 
-The testers asked for openRTS's own devices in place of Brakes.dll's
+The testers asked for UndoRTS's own devices in place of Brakes.dll's
 altogether (the request accepted 2026-11-20): ТСКБМ, САУТ and the 3СЛ-2М
 behave as the content expects them to, as the КЛУБ does. Brakes.dll is
-MaDaDev's library; openRTS neither ships nor changes it, and with
+MaDaDev's library; UndoRTS neither ships nor changes it, and with
 "Brakes.dll" chosen everything works as before. Each stage below keeps the
 switch back to it. Compatibility is checked as for the КЛУБ: the same
-scenarios run with Brakes.dll and with openRTS side by side
-(`openrts-train-check --klub shadow`), and their results compared.
+scenarios run with Brakes.dll and with UndoRTS side by side
+(`undorts-train-check --klub shadow`), and their results compared.
 
-1. **The springs and the air sounds** (done 2026-11-20). openRTS's cab
+1. **The springs and the air sounds** (done 2026-11-20). UndoRTS's cab
    brake devices play the content's air sounds (Brakes.sms, on the
    locomotive's SMS too with `TRANS_SOUND`; the 31xx forms with
    `BR_130MODE` / `BR_224MODE`): the valve's I and II feeding, V, the pipe
@@ -308,21 +308,21 @@ scenarios run with Brakes.dll and with openRTS side by side
    (`trainplugin::brake_springs`): the 254's, 254Д's and КПТ's last
    position back once neither its key nor the mouse holds it. The 4ВК's
    direction now follows `BR_FLIPCABS`. Against the golden runs
-   (`ed9m_brakes`, `ep20_brakes`, `--brakes openrts`): the same sounds
+   (`ed9m_brakes`, `ep20_brakes`, `--brakes undorts`): the same sounds
    phase by phase; the times differ by the air (in VI the realistic pipe is
-   empty in under a second). In VI openRTS's ЭПТ does nothing.
-2. **ТСКБМ** (done 2026-11-20): with "КЛУБ: openRTS" ТСКБМ is openRTS's
+   empty in under a second). In VI UndoRTS's ЭПТ does nothing.
+2. **ТСКБМ** (done 2026-11-20): with "КЛУБ: UndoRTS" ТСКБМ is UndoRTS's
    too, part of the КЛУБ's step: its timer for the screens and the train's
    DLLs, its display and lamps (`TSKBM_DISP`, `PIT`, `L1` .. `L3`, L2's
    blink), its whistle, request, warning and the ЭПК at 0; any switch
-   starts it again. Checked: `openrts.content.klub_ed9m_tskbm` (a new
+   starts it again. Checked: `undorts.content.klub_ed9m_tskbm` (a new
    script) and the ЭП20's (the БЛОК), with the КЛУБ's own runs
    (`..._own`).
-3. **САУТ** (done 2026-11-20): with "КЛУБ: openRTS" САУТ is openRTS's too
+3. **САУТ** (done 2026-11-20): with "КЛУБ: UndoRTS" САУТ is UndoRTS's too
    (`simulation/src/saut.cpp`), part of the КЛУБ's step, for the КЛУБ's
    screens and the train's DLLs: its keys in the working cab, its modes
    (ГР, УК, КОМ, ПОД, К20, ОТП), its target and distance, its braking (the
-   DLLs cut traction; beyond Brakes.dll, 2026-11-26, on openRTS's brakes:
+   DLLs cut traction; beyond Brakes.dll, 2026-11-26, on UndoRTS's brakes:
    a service application as the real САУТ-ЦМ makes, the УР taken 0.5 atm
    under the charging pressure at 0.3 atm/s once over its permitted speed,
    0.3 atm deeper every 5 s it stays over, 1.5 at most, let go 3 km/h
@@ -332,26 +332,26 @@ scenarios run with Brakes.dll and with openRTS side by side
    Новокузнецк, Чернышевск, Павловск, Кубань and Степи Приазовья have
    them); the КЛУБ's screen shows "СРЫВ ЭПК САУТ". Checked: every КЛУБ
    script (the ЭД9М's, 2ЭС6, ЭП20, ЭП2К, ЭП1) and a new one,
-   `openrts.content.klub_ed9m_saut_own` (the modes, the aspects, a red at
-   90 .. 100 m) on openRTS's own КЛУБ and brakes. Its run beside Brakes.dll's
+   `undorts.content.klub_ed9m_saut_own` (the modes, the aspects, a red at
+   90 .. 100 m) on UndoRTS's own КЛУБ and brakes. Its run beside Brakes.dll's
    (`klub_ed9m_saut`) was dropped 2026-11-23: late in its 600 s the content's
    DLL parts from it for reasons outside the КЛУБ. Not in the checks: the ЭД9М's
    braking coefficient (it brakes with its ЭПТ), the announcements (the
    check runs on a line without them).
 4. **The speed recorder** (done 2026-11-20 for the 3СЛ-2М): with "КЛУБ:
-   openRTS" the cabs without the КЛУБ that have `SL_SPEED1` take openRTS's
+   UndoRTS" the cabs without the КЛУБ that have `SL_SPEED1` take UndoRTS's
    speed recorder and ALSN vigilance (`simulation/recorder.cpp`): the
    needle, the clock wound by its key, the rolling odometer, the periodic
    check by the aspect and the speed with its whistle, the requests, the
    ЭПК venting when overdue or when the train runs with the ALSN off, the
    lamps (`SL_PSS`, `SL_HL`), the ВК on К, the РБ, the РБС, the ВК and the
    clock's key, its sounds. Checked on the ВЛ10
-   (`openrts.content.recorder_vl10`: the КЖ's check and its venting, the
+   (`undorts.content.recorder_vl10`: the КЖ's check and its venting, the
    ALSN off on the move, the РБ and the РБС, the clock), with its own run
-   (`..._own`). Not openRTS's yet: the КПД-3 (`SL_KPDSPD1`: ВЛ60к, ВЛ60пк,
+   (`..._own`). Not UndoRTS's yet: the КПД-3 (`SL_KPDSPD1`: ВЛ60к, ВЛ60пк,
    2ВЛ60к, ВЛ80С), the УКБМ (`SL_SETUP` 8: 2ТЭ10У, 2ТЭ10В, 3ТЭ10У, 2М62У),
    the МУ blocks (`SL_SETUP` `0x10`: no content of the installation);
-   openRTS's tape (docs/tape.md) from it. Its state goes with the DLL's
+   UndoRTS's tape (docs/tape.md) from it. Its state goes with the DLL's
    state, before its КЛУБ's (a saved game, cars handed over in a network
    game; 2026-12-07: until then it started afresh, and a ВЛ10 given back at
    a network cut vented its pipe by the ЭПК at once). The ALSN's state each step starts from
@@ -359,7 +359,7 @@ scenarios run with Brakes.dll and with openRTS side by side
    the shared field. The ТУ2's tu2.dll keeps it 1 and its recorder
    (`SL_SETUP` `0x20`, no ЭПК key) leaves it so: the "ALSN off on the move"
    rule never runs. Ours kept its own 0 and vented 12 s after starting on
-   openRTS's brakes (testers). `OPENRTS_RECORDER_TRACE` prints each second the
+   UndoRTS's brakes (testers). `UNDORTS_RECORDER_TRACE` prints each second the
    ALSN, the DLL's ALSNOn, the 12 s timer and the vent.
 5. **The rest of the cab** (done 2026-11-20): the coordinate
    (`Engine::CurrentMilepost`) as RTS works it out
@@ -373,15 +373,15 @@ scenarios run with Brakes.dll and with openRTS side by side
 6. **The cars Brakes.dll keeps whole** (the list made 2026-11-20, over the
    installation's 2517 `.eng` with Brakes.dll in 52 families):
    - Taken now: the cars with `BR_KID` and the ВЛ82м's `BR_OTID` take
-     openRTS's cab brakes (223 + 16 `.eng`: the 2ТЭ10М, 2ТЭ10Л, 2ТЭ10У,
+     UndoRTS's cab brakes (223 + 16 `.eng`: the 2ТЭ10М, 2ТЭ10Л, 2ТЭ10У,
      2ТЭ10В, 3ТЭ10М, 3ТЭ10У, ТЭП10Л, ВЛ80С, ВЛ82м). Of 2517, 263 keep
      Brakes.dll's brakes.
    - 2026-11-24: the 334 (`BR_334ID`, the ЭР2's and ЭР9's valve: 51
-     `.eng`) is openRTS's (`CabBrakeControls::valve334`: 0 emergency, 1
+     `.eng`) is UndoRTS's (`CabBrakeControls::valve334`: 0 emergency, 1
      braking, with the ЭПТ on the ЭПТ alone, 2 lap, 3 train holding the
      ЭПТ, 4 and 5 train and charge, the УР to the charge at 0.5 atm/s), and
      the custom 292 (`BR_292CUSTOM`: 170) no longer keeps Brakes.dll: on
-     openRTS's air the engine's distributor is a real one. Their trains have
+     UndoRTS's air the engine's distributor is a real one. Their trains have
      no КЛУБ, so Brakes.dll is still loaded for its vigilance, ЭПК and ALSN;
      the Train window says that it then keeps the train under 40 km/h out of
      MDD Launcher.
@@ -390,7 +390,7 @@ scenarios run with Brakes.dll and with openRTS side by side
      IV, 5 V, `BR_FLIPCABS 1`) is turned by `BR_FLIPCABS` as the 395's and
      then counted from V (`5 - direct_state`). Taken as it was, I vented
      the pipe and V released (testers). Measured against Brakes.dll on the
-     ЭР9П-199 (`openrts-train-check --dll`, each position from a charged
+     ЭР9П-199 (`undorts-train-check --dll`, each position from a charged
      train): I takes the УР to the main reservoir (now as the 395's I,
      the pipe through the relay valve), IIA and II to the charge, III and
      IV lap the pipe (IV with the ЭПТ braking), V vents it.
@@ -402,7 +402,7 @@ scenarios run with Brakes.dll and with openRTS side by side
      5.7 to 4.5 in 3 s and the cars braked (testers, the 2026-11-28
      event: the overcharge came off too fast). The 395 was measured as it
      should be: its stabiliser, 0.002 atm/s.
-   - 2026-11-30: openRTS's САУТ braking (it takes the УР down past the
+   - 2026-11-30: UndoRTS's САУТ braking (it takes the УР down past the
      valve, `LegacyConsist`, `klub_saut_service`) plays the valve's V
      sound (128 / 129, `CabBrakeControls::saut_venting`) while it lowers
      the УР and the pipe follows; it braked silently (testers, the
@@ -412,14 +412,14 @@ scenarios run with Brakes.dll and with openRTS side by side
      cars, their brakes only) no longer counts as "no КЛУБ": it needs
      nothing more of Brakes.dll (until then one such car kept it loaded for
      the whole train). Of the installation's cars with Brakes.dll, 2217 are
-     now all openRTS's (722 before), the ЭР9ПК's whole trains among them.
+     now all UndoRTS's (722 before), the ЭР9ПК's whole trains among them.
    - 2026-11-24: a cab without the КЛУБ whose vigilance is the speed
-     recorder's (`SL_SPEED1`, openRTS's recorder) no longer keeps
+     recorder's (`SL_SPEED1`, UndoRTS's recorder) no longer keeps
      Brakes.dll: the ALSN delay (`ALSN_DELAY`: a new aspect taken once it
-     has stood that long, Б after КЖ shown as К) is openRTS's then
+     has stood that long, Б after КЖ shown as К) is UndoRTS's then
      (`LegacyConsist::RecorderCar`). Test
-     `openrts.content.recorder_vl10_no_brakes_dll`. Of the installation's
-     cars with Brakes.dll, 2648 are all openRTS's.
+     `undorts.content.recorder_vl10_no_brakes_dll`. Of the installation's
+     cars with Brakes.dll, 2648 are all UndoRTS's.
      2026-12-12 (testers: a 2ТЭ116 and a 2ТЭ10Л in a depot with no signal
      ahead showed К, Б by the ВК went back to К a few seconds on, then the
      whistle and the ЭПК):
@@ -432,7 +432,7 @@ scenarios run with Brakes.dll and with openRTS side by side
        the recorder writes into the cab's aspect for the rest of its step
        as Brakes.dll does, came back as the track's code, and past the
        delay that "better" code took the ВК off.
-     Test `openrts.content.recorder_vk_white` (Brakes.dll's) and `_own`, on
+     Test `undorts.content.recorder_vk_white` (Brakes.dll's) and `_own`, on
      one script.
    - 2026-11-24, the rest of the recorders (`simulation/recorder.hpp`):
      - the КПД-3 (`SL_KPDSPD1`): its screen (the speed, in tenths under 10
@@ -449,9 +449,9 @@ scenarios run with Brakes.dll and with openRTS side by side
        (on КЖ falling after 700 m), the speed blinking near it, the clock,
        the coordinate, the date, the self-test;
      - САУТ or ТСКБМ alone (the ВЛ85's `PB_SETUP` 1, the 2ТЭ116's 4) run in
-       openRTS's КЛУБ's step without the КЛУБ;
+       UndoRTS's КЛУБ's step without the КЛУБ;
      - `BR_AUTO` (the ДТ116's) only keeps Brakes.dll from the slave
-       sections: openRTS's devices work each car's air anyway;
+       sections: UndoRTS's devices work each car's air anyway;
      - a cab not driven (another section's, `LocoFlags` without 1) shows its
        car's pipe, main reservoir and cylinder on its gauges, its УР at 0,
        as Brakes.dll's there (2026-11-26; before, every needle stood at 0:
@@ -468,45 +468,45 @@ scenarios run with Brakes.dll and with openRTS side by side
 
      Every one of the installation's 3187 cars with Brakes.dll can run
      without it ("Brakes.dll не загружать", from the next train). Tests:
-     `openrts.recorder` (the УКБМ, the КПД-3, the МУ), and runs without
+     `undorts.recorder` (the УКБМ, the КПД-3, the МУ), and runs without
      Brakes.dll of the ЧМЭ3, ВЛ85, ДТ116, 2ТЭ10В, 2ТЭ116, 2ТЭ10М.
-   - 2026-11-22: the ЭП2Д's ППТ (`BR_PPTID`, 26 `.eng`) is openRTS's: at
+   - 2026-11-22: the ЭП2Д's ППТ (`BR_PPTID`, 26 `.eng`) is UndoRTS's: at
      0, with the ЭПТ on, its КПТ commands the ЭПТ by itself (VI, V, VЭ
      hold and apply, IV and III hold; PROBABLE, from Brakes.dll's `_Run`).
      The ЧС2's `BR_OTIDID1` (a typo, 23 `.eng`) is a name Brakes.dll never
-     reads and no longer keeps it. `openrts-train-check <root>
+     reads and no longer keeps it. `undorts-train-check <root>
      --brakes-survey` lists every family and why "without Brakes.dll"
      leaves it loaded (`trainplugin::brakes_dll_kept_reason`).
    - Every other parameter the installation gives Brakes.dll is read by
-     openRTS's devices (the brakes' `understood()` rules over every
+     UndoRTS's devices (the brakes' `understood()` rules over every
      `.eng`).
 7. **Brakes.dll not loaded** (done 2026-11-20 for the КЛУБ's cabs): with
-   "Without Brakes.dll where all of it is openRTS's" (the Train window, from
+   "Without Brakes.dll where all of it is UndoRTS's" (the Train window, from
    the next train; `LegacyConsist::set_without_brakes_dll`, train-check
-   `--brakes-dll none`) a car whose every part openRTS has — its brakes
-   understood, a КЛУБ openRTS takes (with ТСКБМ and САУТ), no speed
+   `--brakes-dll none`) a car whose every part UndoRTS has — its brakes
+   understood, a КЛУБ UndoRTS takes (with ТСКБМ and САУТ), no speed
    recorder — gets a `BRAKES` library without code
    (`AuxLibrarySpec::stub`: no DLL loaded; its parameters and Brakes.sms
    kept). Not in the host's process at all (2026-11-21): until then the
    host loaded it at its start to report it, mapped with nothing of it
-   called; the Cab window says "не загружена (приборы openRTS)". The first
+   called; the Cab window says "не загружена (приборы UndoRTS)". The first
    train of a run too: it is made before the first frame, which read the
    box only then (until 2026-11-21 it always had Brakes.dll loaded, the
    testers' ВЛ10У-053 with 75 cars; a train loaded later had not). Checked
    on the stand with MaDaDev's Brakes.dll, its modules listed
    (`EnumProcessModulesEx`): with the box on, the ВЛ10У-053's host has
-   vl10.dll and RTSConnector.dll, not Brakes.dll. openRTS's КЛУБ and cab brakes stay on for that train on the
+   vl10.dll and RTSConnector.dll, not Brakes.dll. UndoRTS's КЛУБ and cab brakes stay on for that train on the
    realistic air (to go back, load the train again with the box off). What
    the train's DLL reads from the brakes there (that they run, the
    distance, the ЭПТ's pressure, the 418, a braking position, the ALSN, the
-   switches' sounds) openRTS gives. Without it every КЛУБ script passes (the
+   switches' sounds) UndoRTS gives. Without it every КЛУБ script passes (the
    ЭД9М's КЛУБ, modes, ТСКБМ, САУТ; the 2ЭС6, ЭП20, ЭП2К, ЭП1); tests
-   `openrts.content.klub_ed9m_no_brakes_dll`, `klub_ep20_no_brakes_dll`. A
+   `undorts.content.klub_ed9m_no_brakes_dll`, `klub_ep20_no_brakes_dll`. A
    multiple unit's other cars (the ЭД9М's motor and trailer cars, no КЛУБ)
    keep Brakes.dll. Not yet without it: the speed recorder's cabs (their
    ALSN delay), the 334 / 292 / ППТ, the КПД-3, УКБМ, МУ; the 367's lock
    while moving and the cassette's state; the cab's aspect as the train's
-   DLL reads it (openRTS's КЛУБ keeps its own); a saved game without it
+   DLL reads it (UndoRTS's КЛУБ keeps its own); a saved game without it
    not checked.
 
 In a network game the modules run in `simulation`, so the server can run
@@ -514,12 +514,12 @@ them later as it does the air.
 
 ## The numbers
 
-`CabBrakeNumbers::brakes_dll()` and `openrts()`. openRTS's are Brakes.dll's
+`CabBrakeNumbers::brakes_dll()` and `undorts()`. UndoRTS's are Brakes.dll's
 where those fall within what the books give, else the books'. Sources:
 Крылов В. И., Крылов В. В., «Автоматические тормоза подвижного состава»,
 1983 (the book's pages); `docs/reverse/air-brakes-real.md`.
 
-| What | Brakes.dll | The books | openRTS |
+| What | Brakes.dll | The books | UndoRTS |
 |---|---|---|---|
 | V: the УР down | 0.22 atm/s | 0.5 → 0.4 MPa in 4–6 s, 0.17–0.25 (p. 102) | 0.22 |
 | VЭ (Va): the УР down | 0.03 atm/s | 0.5 → 0.45 MPa in 15–20 s, 0.025–0.033 (p. 103) | 0.03 |
@@ -574,7 +574,7 @@ Brakes.dll's numbers keep its max(УР, T) and its 0.25 atm/s.
 
 **The overcharge let out (sound 136, `kran395lik.wav`).** Brakes.dll
 plays it while its ТМ needle is 0.2 atm over the pipe, its needle
-falling behind the pipe. openRTS's devices: the same, and while II lets
+falling behind the pipe. UndoRTS's devices: the same, and while II lets
 the pipe's overcharge out through the relay's exhaust (the pipe 0.1 atm
 over what the valve holds; off under 0.02). With the books' numbers the
 needle shows the pipe as it is: the needle's rule alone broke the sound
@@ -585,17 +585,17 @@ into pieces with the pipe's own steps as it fell (testers 2026-12-03, the
 1. **The charging pressure.** Brakes.dll holds the УР 0.1 atm below the
    one `BR_ZARPRESS` or the reducer's label names (the ЭД9М's 4.6 gives
    4.5, the ЭП20's 5.1 gives 5.0). The reducer holds what it is set to,
-   within 0.005 MPa (p. 100). openRTS: the pressure named.
+   within 0.005 MPa (p. 100). UndoRTS: the pressure named.
 2. **The 254's I.** It lets the engine's own train brake off (p. 114);
    Brakes.dll does so only with `BR_BUFERKVT` (0 on the ЭД9М and the
-   ЭП20). openRTS: always.
+   ЭП20). UndoRTS: always.
 3. **The 254's II.** Brakes.dll lowers its target 0.1 a step (about
-   3 atm/s); openRTS drops it at once and the cylinder lets out at the
+   3 atm/s); UndoRTS drops it at once and the cylinder lets out at the
    engine's own rate (the book: fully released within 13 s, p. 114). In
    the game they look alike.
 4. **The gauges' needles.** Brakes.dll's lag: the ТЦ 0.2 atm/s within 0.5
-   of the pressure and 1 atm/s beyond, the ТМ falling 0.5 atm/s. openRTS:
-   the pressures as they are, as the cab gauges under openRTS's air
+   of the pressure and 1 atm/s beyond, the ТМ falling 0.5 atm/s. UndoRTS:
+   the pressures as they are, as the cab gauges under UndoRTS's air
    already show them (testers, 2026-11-17).
 
 **Not modelled, for a decision:** the УР warms after a braking and gains
@@ -612,7 +612,7 @@ The 418 (2026-11-20, the testers' request; Афонин и др. §4.7, Асад
 §4.3.5) works as the real one with both sets of numbers under the realistic
 air, on a locomotive with the ВР 483 only (`simulation::sensor418_fitted`):
 the testers: the 418 is a freight locomotive's, a 292's (the ЭП1's, a ЧС's,
-a multiple unit's) has none. openRTS's stock rules give freight
+a multiple unit's) has none. UndoRTS's stock rules give freight
 locomotives the 483 (`packs/stock/freight_locomotives.luau`,
 docs/scripting.md), and the car menu takes the 418 off or the 483 away
 (docs/train.md). Its ДДР closes when that 483 starts an application with
@@ -649,10 +649,10 @@ read from the block's own entries only.
 
 What the testers, drivers of real КЛУБ-У, told (the Discord thread,
 2026-11-18 .. 19) against what Brakes.dll's КЛУБ does
-(docs/reverse/brakes-dll.md §11), and so openRTS's (step 3 repeats it).
+(docs/reverse/brakes-dll.md §11), and so UndoRTS's (step 3 repeats it).
 Their recordings (the approach to a signal, К282) are not posted yet.
 
-| The real КЛУБ-У (testers) | Brakes.dll's (and openRTS's) |
+| The real КЛУБ-У (testers) | Brakes.dll's (and UndoRTS's) |
 |---|---|
 | The position by GPS against the electronic map (ЭК) of its section; "ЭК" in the ALSN line | no map: a track number entered switches the "ЭК" mode on |
 | The target comes from the map by the track number entered, even when the train is on another track | the next signal on the path the train takes (its switches as set); the number chooses nothing |
@@ -664,33 +664,33 @@ Their recordings (the approach to a signal, К282) are not posted yet.
 | The +3 km/h depends on the depot; without it the speed blinks from 97, sounds from 98, whistles over 100 | the same with round limits (the routes' +3 taken off by the game's option) |
 | The ALSN's frequency: no codes off the section's | "50ГЦ" / "25ГЦ" shown by the line's current (DC / AC); no frequency logic |
 | The shunting mode: the signal ahead keeps giving КЖ (the testers' wish) | the shunting mode (МП on Б) shows Б at 60, whatever the codes |
-| The shunting mode gives 60 whatever the track's limits, with a track entered too | САУТ went on braking to the ЭК's limits (the switches ahead); openRTS's since 2026-12-05: 60 for САУТ too, no target shown |
-| Switched on before a prohibiting train signal: КЖ; before a shunting signal: Б. КЖ to a train come in the train order to a train signal (route, exit) at stop, kept when that signal opens on shunting | КЖ at once, whatever stands ahead. openRTS's since 2026-12-05: with a shunting signal (its shunting head alone) nearer than the train signal a КЖ is Б unless the train came in the train order (`KlubState::train_order`: З or Ж in the train mode since the КЛУБ was switched on; off with the power and in the shunting mode). Switched off, the КЛУБ forgets the codes taken (Brakes.dll's showed К after a КЖ) |
-| The МП key on З or Ж: the shunting mode, no Б needed first | on Б only. openRTS's since 2026-12-05: on Б, Ж and З, standing |
-| The КЛУБ block's подтяг, отпр, ОС and К20 keys work as the САУТ block's | `KLUB_BSPID`, `KLUB_BSOID`, `KLUB_BSKID` as САУТ's подтяг, отпр, К20; its ОС did nothing. openRTS's since 2026-12-05: all four (`KLUB_BSCID` the ОС) |
-| The acceleration with its sign, + speeding up the way the cab faces | openRTS's showed it towards the train's front: after a cab change speeding up read "-" (fixed 2026-12-05) |
-| К on the cab signal only once the train passes the signal (even on a white shunting aspect), or on the КЛУБ at a change of the codes' frequency | К as soon as the signal that gave КЖ opens without codes (a shunting aspect), before the train passes it. openRTS's since 2026-12-02 (`KlubState::kzh_distance`): that signal keeps giving КЖ until the train is past it (`klub_kzh_until_passed()`, off in the shadow against Brakes.dll); no frequency logic |
+| The shunting mode gives 60 whatever the track's limits, with a track entered too | САУТ went on braking to the ЭК's limits (the switches ahead); UndoRTS's since 2026-12-05: 60 for САУТ too, no target shown |
+| Switched on before a prohibiting train signal: КЖ; before a shunting signal: Б. КЖ to a train come in the train order to a train signal (route, exit) at stop, kept when that signal opens on shunting | КЖ at once, whatever stands ahead. UndoRTS's since 2026-12-05: with a shunting signal (its shunting head alone) nearer than the train signal a КЖ is Б unless the train came in the train order (`KlubState::train_order`: З or Ж in the train mode since the КЛУБ was switched on; off with the power and in the shunting mode). Switched off, the КЛУБ forgets the codes taken (Brakes.dll's showed К after a КЖ) |
+| The МП key on З or Ж: the shunting mode, no Б needed first | on Б only. UndoRTS's since 2026-12-05: on Б, Ж and З, standing |
+| The КЛУБ block's подтяг, отпр, ОС and К20 keys work as the САУТ block's | `KLUB_BSPID`, `KLUB_BSOID`, `KLUB_BSKID` as САУТ's подтяг, отпр, К20; its ОС did nothing. UndoRTS's since 2026-12-05: all four (`KLUB_BSCID` the ОС) |
+| The acceleration with its sign, + speeding up the way the cab faces | UndoRTS's showed it towards the train's front: after a cab change speeding up read "-" (fixed 2026-12-05) |
+| К on the cab signal only once the train passes the signal (even on a white shunting aspect), or on the КЛУБ at a change of the codes' frequency | К as soon as the signal that gave КЖ opens without codes (a shunting aspect), before the train passes it. UndoRTS's since 2026-12-02 (`KlubState::kzh_distance`): that signal keeps giving КЖ until the train is past it (`klub_kzh_until_passed()`, off in the shadow against Brakes.dll); no frequency logic |
 | К282 | not in Brakes.dll |
 | К799: on white only once the speed on white is entered and confirmed | on white at once, at the speed before, while the speed is entered |
 
-openRTS's КЛУБ does К799 the real КЛУБ-У's way (2026-11-19, the
+UndoRTS's КЛУБ does К799 the real КЛУБ-У's way (2026-11-19, the
 developer's choice; `KlubState::white_799_entry`); К809 and К800 as
 Brakes.dll's. The shadow sets only the entry against Brakes.dll's from К799
 until its screen redraws after the speed is entered.
 
 The testers' rules of 2026-12-05 (no КЖ before a shunting signal, the МП on З and
-Ж, the shunting mode's 60 for САУТ) are openRTS's under one switch,
+Ж, the shunting mode's 60 for САУТ) are UndoRTS's under one switch,
 `klub_real_rules()`; the shadow against Brakes.dll's golden runs turns it
 off.
 
 So the real КЛУБ-У's map (a target by the track number) and the ALSN's
-frequency are openRTS's to add later as settings (the developer's choice,
+frequency are UndoRTS's to add later as settings (the developer's choice,
 2026-11-19). Open with the testers: the frequency of a section; the
 shunting mode (how it comes on, its speed, vigilance, the way out); К282.
 
-### openRTS's electronic map (ЭК), first version
+### UndoRTS's electronic map (ЭК), first version
 
-With openRTS's КЛУБ the Train window's "Electronic map (ЭК) from the route
+With UndoRTS's КЛУБ the Train window's "Electronic map (ЭК) from the route
 database" (on by default, remembered as `klub_map`) gives the leading cab
 the map's target (`simulation/electronic_map.hpp`, the testers' rules of
 2026-11-19 .. 20). Off, or on a route whose database has no station tracks:
@@ -881,7 +881,7 @@ Brakes.dll's way above.
   facing switch, 43 km/h. The ЭК takes its way by it since 2026-12-05
   (below). Routes
   without a table (ZDS conversions, routes without a route database) have
-  none. `openrts-path-check <root> <route> x --station-routes <station|*>`
+  none. `undorts-path-check <root> <route> x --station-routes <station|*>`
   prints them ("@<file>" for a name in UTF-8); the log line of the map
   says how many were laid.
 - **The ЭК by the table** (2026-12-05, the testers' station schemes and
@@ -1024,12 +1024,12 @@ Brakes.dll's way above.
 
 - **Licence:** Brakes.dll is MaDaDev's, under its own licence
   (`mdd_Libraries/License_for_RTrainSim_Add-ons_MaDaDev.pdf`).
-  openRTS's is written anew from behaviour; the content's `.eng`
+  UndoRTS's is written anew from behaviour; the content's `.eng`
   parameters are read as data.
 - **Content:** other authors' content may use Brakes.dll in ways the
   installation's does not show.
 - **The 2ЭС4К with the ЭК** (found 2026-11-19, the shadow): with a track
   number Brakes.dll keeps the limit at `KLUB_GRSPD` (120) and the target
-  at 120 / 10 000 m, as without the ЭК, where openRTS's takes the line's
+  at 120 / 10 000 m, as without the ЭК, where UndoRTS's takes the line's
   100: its `_ALSN` seems to see another limit there (the 2ЭС4К's DLL?).
   Not traced.

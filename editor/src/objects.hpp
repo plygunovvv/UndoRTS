@@ -7,9 +7,9 @@
 // Ctrl+C/V, Ctrl+G, F2, hide, lock, F), a model dragged from the Assets
 // window, and the MCP tools on objects. The host (host.cpp) runs it.
 
-#include <openrts/editor/host.hpp>
-#include <openrts/editor/world.hpp>
-#include <openrts/mcp/endpoint.hpp>
+#include <undorts/editor/host.hpp>
+#include <undorts/editor/world.hpp>
+#include <undorts/mcp/endpoint.hpp>
 
 #include <imgui.h>
 
@@ -24,11 +24,11 @@
 #include <thread>
 #include <vector>
 
-namespace openrts::project {
+namespace undorts::project {
 struct Project;
 }
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 // What the host tells it each frame.
 struct ObjectsFrame {
@@ -131,4 +131,4 @@ private:
     void begin_rename(const ObjectKey& key);
 };
 
-} // namespace openrts::editor
+} // namespace undorts::editor

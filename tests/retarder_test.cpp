@@ -13,18 +13,18 @@
 #include <memory>
 #include <string>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/object_index.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/simulation/retarders.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/object_index.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/simulation/retarders.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using simulation::Retarders;
 
 int failures = 0;
@@ -86,7 +86,7 @@ Shape ( zamedl.s
 void test_route_merge() {
     // Its own folder: the content test runs beside this one.
     const auto root = std::filesystem::temp_directory_path() /
-                      ("openrts_retarder_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                      ("undorts_retarder_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     std::error_code ec;
     std::filesystem::remove_all(root, ec);
     std::filesystem::create_directories(root / "ROUTES" / "Hump" / "SHAPES", ec);

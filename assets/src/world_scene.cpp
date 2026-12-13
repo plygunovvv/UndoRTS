@@ -1,4 +1,4 @@
-#include <openrts/assets/world_scene.hpp>
+#include <undorts/assets/world_scene.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/trigonometric.hpp>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 using formats::WorldObjectKind;
 using formats::WorldObjectPlacement;
@@ -612,4 +612,4 @@ bool same_placement(const WorldObjectPlacement& a, const WorldObjectPlacement& b
     return diff.tellp() == 0;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

@@ -7,7 +7,7 @@
 //
 // The game's own library (data/global, data/traffic: signals, cabinets,
 // trees, standing stock) goes once into ZDS_General, a folder of ROUTES
-// beside the routes (convert_general_content); a route made for openRTS
+// beside the routes (convert_general_content); a route made for UndoRTS
 // mounts it (ORTSAddMountRoutePath in its .trk) and places its shapes
 // instead of converting the library's models and images into its own.
 
@@ -22,7 +22,7 @@
 #include "route_writer.hpp"
 #include "textures.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 // What is being done and how far along it is (0..1), from the working thread.
 using Progress = std::function<void(const std::string& stage, double fraction)>;
@@ -34,7 +34,7 @@ inline constexpr const char* general_list = "zds-general.txt";
 struct GeneralContent {
     std::filesystem::path folder; // <ROUTES>/ZDS_General
     std::string steam_build;      // the ZDS build it was made from
-    TextureTarget target = TextureTarget::openrts;
+    TextureTarget target = TextureTarget::undorts;
     bool winter = false;          // made with the winter images (TEXTURES/SNOW)
     struct Shape {
         std::string name; // its file name without .s
@@ -54,7 +54,7 @@ struct SceneryRequest {
     std::filesystem::path zds_folder;   // the ZDS route
     std::filesystem::path game_folder;  // ZDSimulator's (its data/global, data/traffic); empty: none
     std::filesystem::path route_folder; // the RTS route being written
-    TextureTarget target = TextureTarget::openrts;
+    TextureTarget target = TextureTarget::undorts;
     double bc1_psnr = default_bc1_psnr;
     // ZDS's winter images (<name>_snow beside the day one) into
     // TEXTURES/SNOW, the shapes naming them (ESD_Alternative_Texture).
@@ -97,7 +97,7 @@ struct GeneralRequest {
     std::filesystem::path game_folder;   // ZDSimulator's
     std::filesystem::path routes_folder; // ZDS_General goes in it (one it made before is replaced)
     std::string steam_build;
-    TextureTarget target = TextureTarget::openrts;
+    TextureTarget target = TextureTarget::undorts;
     double bc1_psnr = default_bc1_psnr;
     bool winter = true; // as SceneryRequest's
     Progress progress;
@@ -109,4 +109,4 @@ struct GeneralRequest {
 // converted.
 [[nodiscard]] SceneryResult convert_general_content(const GeneralRequest& request);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

@@ -2,7 +2,7 @@
 // block tree as binary shapes, written as `name [label] ( values blocks )`.
 // They are transcoded into the binary token stream, so one parser reads both.
 
-#include <openrts/formats/shape_file.hpp>
+#include <undorts/formats/shape_file.hpp>
 
 #include <bit>
 #include <cstdint>
@@ -14,7 +14,7 @@
 
 #include "text_tokenizer.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 // Value types of a block's scalars, in order (child blocks are not counted):
@@ -316,4 +316,4 @@ ShapeInflateResult transcode_text_shape(const std::string_view file_bytes) {
     return {.body = std::move(body)};
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

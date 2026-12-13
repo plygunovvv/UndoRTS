@@ -4,7 +4,7 @@
 // world's objects by tile, the trains by car) and the chosen one's
 // properties in a window of its own: where it is, its shape and the file it
 // comes from, its materials. A material drawn FullBright can be lit as an
-// ordinary one; that goes into a mod as the shape's `<shape>.openrts`
+// ordinary one; that goes into a mod as the shape's `<shape>.undorts`
 // (formats/shape_override.hpp), the shape itself left as it is.
 
 #include <cstdint>
@@ -19,23 +19,23 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/material.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/shape_override.hpp>
-#include <openrts/renderer/route_streamer.hpp>
-#include <openrts/renderer/wide_lines.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/material.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/shape_override.hpp>
+#include <undorts/renderer/route_streamer.hpp>
+#include <undorts/renderer/wide_lines.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 class ModelLibrary;
 }
 
-namespace openrts::editor {
+namespace undorts::editor {
 class UndoStack;
 }
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class TrainView;
 
@@ -46,7 +46,7 @@ struct InspectorWorld {
     const core::Vfs* vfs = nullptr;
     formats::RoutePosition origin{};
     TrainView* trains = nullptr;
-    std::filesystem::path root; // the installation (MODS_OPENRTS, openrts.ini)
+    std::filesystem::path root; // the installation (MODS_UNDORTS, undorts.ini)
     // The tile the camera is in: marked in the tree (2026-12-05).
     std::optional<std::pair<std::int32_t, std::int32_t>> camera_tile;
 };
@@ -174,7 +174,7 @@ private:
     void draw_tree(const InspectorWorld& world);
     void draw_properties(const InspectorWorld& world);
     void draw_materials(const InspectorWorld& world, const core::VirtualPath& shape);
-    // openRTS's material of a part (PBR stage 4): as drawn, where each field
+    // UndoRTS's material of a part (PBR stage 4): as drawn, where each field
     // came from, the inspector's numbers (the shape's material file).
     void draw_pbr_material(const InspectorWorld& world, const core::VirtualPath& shape);
     formats::ShapeMaterialFile& material_file(const InspectorWorld& world, const core::VirtualPath& shape);
@@ -333,4 +333,4 @@ private:
     void step_lamps(const InspectorWorld& world, const core::VirtualPath& shape, bool redo);
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

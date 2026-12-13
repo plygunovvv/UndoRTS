@@ -1,4 +1,4 @@
-// openrts-ace's formats: PNG read and written (palette with tRNS, 16-bit
+// undorts-ace's formats: PNG read and written (palette with tRNS, 16-bit
 // grey, interlaced), ACE written in each kind and read back by the game's own
 // reader (structured exactly, DXT1 closely, its mask, the file's mipmaps).
 // With an RTS root: a real DXT1 texture written again reads back alike.
@@ -10,16 +10,16 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/ace_writer.hpp>
-#include <openrts/formats/block_compression.hpp>
-#include <openrts/formats/png_file.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/ace_writer.hpp>
+#include <undorts/formats/block_compression.hpp>
+#include <undorts/formats/png_file.hpp>
 
 #include <zlib.h>
 
 namespace {
 
-using namespace openrts::formats;
+using namespace undorts::formats;
 
 int failures = 0;
 
@@ -205,7 +205,7 @@ void ace_tests() {
 
 } // namespace
 
-// openRTS's block formats: BC7's tables, each format through its encoder and
+// UndoRTS's block formats: BC7's tables, each format through its encoder and
 // decoder, and each written as an ACE and read back (its blocks kept for the
 // GPU, its levels down to 1 x 1).
 void block_tests() {

@@ -1,4 +1,4 @@
-#include <openrts/core/vfs.hpp>
+#include <undorts/core/vfs.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -13,11 +13,11 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include <openrts/core/zip_archive.hpp>
+#include <undorts/core/zip_archive.hpp>
 
-#include <openrts/core/directory_watcher.hpp>
+#include <undorts/core/directory_watcher.hpp>
 
-namespace openrts::core {
+namespace undorts::core {
 namespace fs = std::filesystem;
 
 const char* to_string(const VfsLayer layer) noexcept {
@@ -188,7 +188,7 @@ void scan_tree(FileTable& table, const VirtualPath& mount_point, const fs::path&
 
 // `Priority = n` from the pack manifest, if any.
 [[nodiscard]] std::optional<int> manifest_priority(const ZipReader& zip) {
-    const auto text = member_text(zip, "openrts-pack.ini");
+    const auto text = member_text(zip, "undorts-pack.ini");
     if (!text) return std::nullopt;
     std::size_t at = 0;
     while (at < text->size()) {
@@ -454,7 +454,6 @@ struct PathBind {
         }
     }
 
-    std::unordered_map<std::string, std::unordered_set<std::string>> children;
     index->directories[""] = {};
     for (const auto& [key, hit] : index->files) {
         std::string child = key;
@@ -462,23 +461,23 @@ struct PathBind {
         while (true) {
             const auto slash = child.rfind('/');
             const auto parent = slash == std::string::npos ? std::string() : child.substr(0, slash);
-            auto& set = children[parent];
-            const bool fresh = set.insert(child).second;
             auto [dir, created] = index->directories.try_emplace(parent);
             if (created) {
                 const auto spelled_slash = spelled.rfind('/');
                 dir->second.path = std::string(spelled.substr(0, spelled_slash == std::string_view::npos ? 0 : spelled_slash));
             }
-            if (!fresh || parent.empty()) break;
+            dir->second.children.push_back(std::move(child));
+            // An existing directory was already linked to its ancestors.
+            if (!created || parent.empty()) break;
             child = parent;
             const auto spelled_slash = spelled.rfind('/');
             spelled = spelled.substr(0, spelled_slash == std::string_view::npos ? 0 : spelled_slash);
         }
     }
-    for (auto& [key, set] : children) {
-        auto& dir = index->directories[key];
-        dir.children.assign(set.begin(), set.end());
-        std::sort(dir.children.begin(), dir.children.end());
+    for (auto& [key, dir] : index->directories) {
+        auto& entries = dir.children;
+        std::sort(entries.begin(), entries.end());
+        entries.erase(std::unique(entries.begin(), entries.end()), entries.end());
     }
     return index;
 }
@@ -1169,4 +1168,4 @@ std::vector<VirtualPath> Vfs::rescan_all() {
     return impl_->process(true);
 }
 
-} // namespace openrts::core
+} // namespace undorts::core

@@ -8,14 +8,14 @@
 
 #include <glm/geometric.hpp>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/formats/sound.hpp>
-#include <openrts/simulation/track_traveller.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/formats/sound.hpp>
+#include <undorts/simulation/track_traveller.hpp>
 
 #include "key_layout.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 [[nodiscard]] bool starts_with_ignoring_case(const std::string& name, const std::string_view prefix) {
@@ -222,7 +222,7 @@ std::optional<std::vector<renderer::NodeAdjustment>> CrossingView::adjustments(c
         const float last = last_frame(*rig, static_cast<std::int32_t>(m));
         nodes.push_back({.matrix = static_cast<std::int32_t>(m), .frame = (gate ? found->second.gates : found->second.lights) * last});
     }
-    // openRTS, as MSTS and Open Rails: a crossing's shape with neither gate*
+    // UndoRTS, as MSTS and Open Rails: a crossing's shape with neither gate*
     // nor signal* nodes swings every animated node as its gates. Pavlovsk's
     // depot gates rm_vorota2.s (nodes Box, Box.1; frame 0 across the track,
     // frame 1 open) stood shut while trains went through them. UNKNOWN
@@ -250,4 +250,4 @@ std::size_t CrossingView::closed() const noexcept {
     return crossings_sim_ ? crossings_sim_->closed_count() : 0;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

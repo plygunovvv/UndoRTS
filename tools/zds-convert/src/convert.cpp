@@ -11,16 +11,16 @@
 #include <sstream>
 #include <utility>
 
-#include <openrts/core/core.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/zds_route.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/zds_route.hpp>
 
 #include "layout.hpp"
 #include "msts_text.hpp"
 #include "route_writer.hpp"
 #include "signal_set.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 namespace fs = std::filesystem;
@@ -166,7 +166,7 @@ void list_files(const fs::path& folder, const std::map<std::string, ListedFile>&
     std::error_code error;
     if (!fs::is_directory(folder, error)) return;
     std::ofstream out(folder / files_list, std::ios::binary);
-    out << "# openrts-zds-convert: the files it made in this folder (size, time). Converting the route again, it removes\n"
+    out << "# undorts-zds-convert: the files it made in this folder (size, time). Converting the route again, it removes\n"
            "# those of them it no longer makes and nobody changed; every other file stays.\n";
     for (const auto& [key, entry] : made) {
         out << entry.path;
@@ -193,12 +193,12 @@ std::vector<EnvironmentSource> environment_routes(const fs::path& rts_root) {
 }
 
 fs::path mod_routes_folder(const fs::path& rts_root) {
-    const auto mods = child(rts_root, "MODS_OPENRTS").value_or(rts_root / "MODS_OPENRTS");
+    const auto mods = child(rts_root, "MODS_UNDORTS").value_or(rts_root / "MODS_UNDORTS");
     return child(mods, mod_name).value_or(mods / mod_name) / "ROUTES";
 }
 
 bool register_mod(const fs::path& rts_root, std::string& error) {
-    const auto file = rts_root / "openrts.ini";
+    const auto file = rts_root / "undorts.ini";
     std::string text;
     {
         std::ifstream in(file, std::ios::binary);
@@ -357,7 +357,7 @@ void make_route(const ConvertRequest& request, const formats::ZdsRoute& route, c
     // The game's library once for every route (ZDS_General beside them):
     // made first when it is not there or is of another ZDS build.
     GeneralContent library;
-    const bool shared = request.scenery && request.shared_library && request.textures == TextureTarget::openrts && !request.game_folder.empty();
+    const bool shared = request.scenery && request.shared_library && request.textures == TextureTarget::undorts && !request.game_folder.empty();
     if (shared) {
         library = load_general_content(request.routes_folder);
         if (!library.ok() || library.steam_build != request.steam_build || library.target != request.textures
@@ -498,7 +498,7 @@ void make_route(const ConvertRequest& request, const formats::ZdsRoute& route, c
         if (!request.source.workshop_item.empty()) file << "workshop-item " << request.source.workshop_item << "\n";
         file << "place " << request.place << "\ntile " << request.origin.x << " " << request.origin.z << "\n";
         if (!request.environment_from.empty()) file << "environment " << utf8(request.environment_from.filename()) << "\n";
-        file << "converter openRTS " << core::version() << "\n";
+        file << "converter UndoRTS " << core::version() << "\n";
     }
     for (std::size_t t = 0; t < 2; ++t) {
         result.elements[t] = route.tracks[t].size();
@@ -520,4 +520,4 @@ void make_route(const ConvertRequest& request, const formats::ZdsRoute& route, c
 
 } // namespace
 
-} // namespace openrts::zds
+} // namespace undorts::zds

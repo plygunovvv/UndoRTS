@@ -11,7 +11,7 @@
 
 #include "msts_text.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 namespace fs = std::filesystem;
@@ -146,7 +146,7 @@ WrittenShape write_shape(const formats::ZdsModel& model, const ShapeOptions& opt
     const double distance = radius > 500.0 ? (std::max)(options.distance, radius + 1500.0) : options.distance;
     const bool textured = !options.image.empty();
     // An image with clear parts takes BlendATexDiff, as RTS's leaves and
-    // fences do: RTS (and openRTS, rts_material.cpp) alpha-tests only the
+    // fences do: RTS (and UndoRTS, rts_material.cpp) alpha-tests only the
     // BlendATex shaders, TexDiff draws its clear texels black. Its alpha test
     // on (a cut-out; MSAA's alpha to coverage keeps a soft edge soft), off
     // for glass (blended).
@@ -206,7 +206,7 @@ WrittenShape write_shape(const formats::ZdsModel& model, const ShapeOptions& opt
     fs::create_directories(folder, ec);
     const auto stem = fs::path(std::u8string(name.begin(), name.end()));
     bool ok = options.packed ? write_packed(folder / (stem.u8string() + u8".s"), s) : write_unicode(folder / (stem.u8string() + u8".s"), s);
-    // No ESD_Bounding_Box: RTS and openRTS walk the engineer among an
+    // No ESD_Bounding_Box: RTS and UndoRTS walk the engineer among an
     // object's boxes (a box is solid; his head in one pushes him out across
     // its nearer side), and a ZDS model's box is the whole of a station with
     // its platforms or a field 700 m wide: stepping off a cab there threw
@@ -220,4 +220,4 @@ WrittenShape write_shape(const formats::ZdsModel& model, const ShapeOptions& opt
     return result;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

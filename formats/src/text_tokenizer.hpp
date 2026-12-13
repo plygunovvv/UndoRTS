@@ -1,7 +1,7 @@
 #pragma once
 
 // Shared reader for the MSTS/RTS bracketed text format (.trk, .w, .env, ...).
-// Internal to openrts_formats.
+// Internal to undorts_formats.
 
 #include <cctype>
 #include <charconv>
@@ -14,9 +14,9 @@
 #include <string>
 #include <string_view>
 
-#include <openrts/core/core.hpp>
+#include <undorts/core/core.hpp>
 
-namespace openrts::formats::detail {
+namespace undorts::formats::detail {
 
 [[nodiscard]] inline bool is_space(const char character) {
     return std::isspace(static_cast<unsigned char>(character)) != 0;
@@ -233,4 +233,4 @@ template <typename Integer>
     return result;
 }
 
-} // namespace openrts::formats::detail
+} // namespace undorts::formats::detail

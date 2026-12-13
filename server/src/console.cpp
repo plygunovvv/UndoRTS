@@ -1,4 +1,4 @@
-#include <openrts/server/console.hpp>
+#include <undorts/server/console.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -13,17 +13,17 @@
 #include <set>
 #include <sstream>
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/ui/text.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/net/placement.hpp>
-#include <openrts/net/wire.hpp>
-#include <openrts/server/packet_dump.hpp>
-#include <openrts/simulation/electrification.hpp>
-#include <openrts/simulation/electronic_map.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/ui/text.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/net/placement.hpp>
+#include <undorts/net/wire.hpp>
+#include <undorts/server/packet_dump.hpp>
+#include <undorts/simulation/electrification.hpp>
+#include <undorts/simulation/electronic_map.hpp>
 
-namespace openrts::server {
+namespace undorts::server {
 
 // The answers in the interface language (ui/src/text_console.cpp has their
 // Russian; the commands and their words stay as they are typed).
@@ -69,7 +69,7 @@ constexpr const char* help_text =
     "  head <train> first|last|cab   its head at its first or last car's end, or as its driver's cab says\n"
     "  way <train> ahead|back|auto   standing: it goes head first or backs away from its head, or head first\n"
     "  remove <train>                 delete a train\n"
-    "  weather [clear|snow|rain|storm|dynamic [seed]]  the weather while the game runs (openRTS players)\n"
+    "  weather [clear|snow|rain|storm|dynamic [seed]]  the weather while the game runs (UndoRTS players)\n"
     "  placement save <name>          every train on the track saved (its cars, place, number, name, kind, state, chocks)\n"
     "  placement load <name> [add]    the saved trains put back, with those of the placements it includes (the ones on the track removed first, unless add)\n"
     "  placement list | delete <name> the placements saved; get [name] one's file (none: the trains now); clear: every train removed\n"
@@ -107,8 +107,8 @@ constexpr const char* help_text =
     "                                 100 % its greatest (the dispatchers' consoles see it)\n"
     "  pause | resume                 stop or start the game\n"
     "  time [HH:MM[:SS]]              show or set the time of day\n"
-    "  speed [1|60|600|3600]          show or set how fast the clock runs (openRTS players follow)\n"
-    "  season [spring|summer|autumn|winter]  show or set the season (openRTS players at once)\n"
+    "  speed [1|60|600|3600]          show or set how fast the clock runs (UndoRTS players follow)\n"
+    "  season [spring|summer|autumn|winter]  show or set the season (UndoRTS players at once)\n"
     "  route <train> <signal> [signal...]  set and hold the junctions from the train to a signal\n"
     "                                 (its name, \"литера\", from the route database), through the others in turn;\n"
     "                                 the track it ends on free of other trains\n"
@@ -144,11 +144,11 @@ constexpr const char* help_text =
     "  owner <train> <nick> [off]     make a player one more owner of a train (at its controls with its engineer), or not\n"
     "  kick <nick>                    drop a player\n"
     "  admit on|off                   take new players or not\n"
-    "  fastpos on|off                 openRTS players send their trains' motion 10 times a second, or as RTS every 1.5 s\n"
-    "  serverruns on|off              the server runs the trains it gives openRTS players (experimental), or their clients\n"
+    "  fastpos on|off                 UndoRTS players send their trains' motion 10 times a second, or as RTS every 1.5 s\n"
+    "  serverruns on|off              the server runs the trains it gives UndoRTS players (experimental), or their clients\n"
     "  udppos on|off                  experimental: that motion by UDP where it gets through, else TCP\n"
-    "  chat <text>                    a line in the openRTS players' and dispatchers' chat, from the server\n"
-    "  voice on|off                   the voice between openRTS players and dispatchers (on by default)\n"
+    "  chat <text>                    a line in the UndoRTS players' and dispatchers' chat, from the server\n"
+    "  voice on|off                   the voice between UndoRTS players and dispatchers (on by default)\n"
     "  quit                          stop the server\n";
 
 // The help in Russian (the interface language's, 2026-12-03): the commands as
@@ -171,7 +171,7 @@ constexpr const char* help_text_ru =
     "  head <train> first|last|cab   голова поезда: у его первого или последнего вагона или по кабине машиниста\n"
     "  way <train> ahead|back|auto   стоящий поезд едет головой вперёд или назад, от головы, или головой вперёд\n"
     "  remove <train>                 удалить поезд\n"
-    "  weather [clear|snow|rain|storm|dynamic [seed]]  погода, пока идёт игра (у игроков openRTS)\n"
+    "  weather [clear|snow|rain|storm|dynamic [seed]]  погода, пока идёт игра (у игроков UndoRTS)\n"
     "  placement save <name>          сохранить все поезда на путях (вагоны, место, номер, название, тип, состояние,\n"
     "                                 тормозные башмаки)\n"
     "  placement load <name> [add]    вернуть сохранённые поезда вместе с поездами включённых в неё расстановок\n"
@@ -215,8 +215,8 @@ constexpr const char* help_text_ru =
     "                                 сила, 100 % — наибольшая (консоли ДСП видят это)\n"
     "  pause | resume                 остановить или продолжить игру\n"
     "  time [HH:MM[:SS]]              показать или задать время суток\n"
-    "  speed [1|60|600|3600]          показать или задать скорость часов (игроки openRTS идут по ним)\n"
-    "  season [spring|summer|autumn|winter]  показать или задать время года (у игроков openRTS сразу)\n"
+    "  speed [1|60|600|3600]          показать или задать скорость часов (игроки UndoRTS идут по ним)\n"
+    "  season [spring|summer|autumn|winter]  показать или задать время года (у игроков UndoRTS сразу)\n"
     "  route <train> <signal> [signal...]  задать и держать стрелки от поезда до светофора\n"
     "                                 (его имя, «литера», из базы маршрута), через остальные по очереди;\n"
     "                                 путь, на котором он кончается, свободен от других поездов\n"
@@ -255,12 +255,12 @@ constexpr const char* help_text_ru =
     "                                 или снять\n"
     "  kick <nick>                    отключить игрока\n"
     "  admit on|off                   принимать новых игроков или нет\n"
-    "  fastpos on|off                 игроки openRTS шлют движение своих поездов 10 раз в секунду или, как в RTS, раз в 1,5 с\n"
-    "  serverruns on|off              поезда, которые сервер выдаёт игрокам openRTS, ведёт сервер (экспериментально)\n"
+    "  fastpos on|off                 игроки UndoRTS шлют движение своих поездов 10 раз в секунду или, как в RTS, раз в 1,5 с\n"
+    "  serverruns on|off              поезда, которые сервер выдаёт игрокам UndoRTS, ведёт сервер (экспериментально)\n"
     "                                 или их клиенты\n"
     "  udppos on|off                  экспериментально: это движение по UDP, где он проходит, иначе по TCP\n"
-    "  chat <текст>                   строка в чате игроков openRTS и диспетчеров от имени сервера\n"
-    "  voice on|off                   голосовая связь игроков openRTS и диспетчеров (по умолчанию включена)\n"
+    "  chat <текст>                   строка в чате игроков UndoRTS и диспетчеров от имени сервера\n"
+    "  voice on|off                   голосовая связь игроков UndoRTS и диспетчеров (по умолчанию включена)\n"
     "  quit                          остановить сервер\n";
 
 std::string time_text(const double seconds) {
@@ -756,10 +756,10 @@ std::string lift_train(GameServer& server, ServerRoute& route, const std::uint32
     const auto it = std::find_if(standing.begin(), standing.end(), [&](const StandingTrain& t) { return t.id == train; });
     if (it == standing.end()) return std::string(tr("error: ")) + trf("no train %u on the track", static_cast<unsigned>(train));
     const auto by = server.command_by();
-    // A player's openRTS sends its state every 30 s: asked for it now, the
+    // A player's UndoRTS sends its state every 30 s: asked for it now, the
     // train is lifted as it comes (finish_lifts).
     if (server.ask_train_state(train, by)) {
-        return trf("train %u: %s's openRTS asked for its state; lifted once it comes (in a few seconds)", static_cast<unsigned>(train),
+        return trf("train %u: %s's UndoRTS asked for its state; lifted once it comes (in a few seconds)", static_cast<unsigned>(train),
                    net::to_utf8(it->owner).c_str());
     }
     return lift_now(server, route, train, by);
@@ -1222,7 +1222,7 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
                 out << (std::find(u.owns.begin(), u.owns.end(), u.helping) != u.owns.end() ? tr("; at the controls of train ") : tr("; helps on train "))
                     << u.helping;
             if (u.asking) out << tr("; asks to help on train ") << u.asking;
-            if (u.openrts) out << "; openRTS";
+            if (u.undorts) out << "; UndoRTS";
             if (!u.where.empty()) out << "; " << u.where;
             out << '\n';
         }
@@ -1968,7 +1968,7 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
     }
     if (command == "heads") {
         // Every head as the players get it (0x460C): its TDB item, aspect,
-        // draw state, mode; what openrts-net-dump --heads prints of a snapshot.
+        // draw state, mode; what undorts-net-dump --heads prints of a snapshot.
         if (const auto* signals = route.signals()) {
             for (const auto& head : signals->heads()) {
                 // The mode as 0x460C carries it: the head's `enabled`, its unit's mode.
@@ -2144,4 +2144,4 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
     return trf("unknown command %s (help)", words[0].c_str());
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

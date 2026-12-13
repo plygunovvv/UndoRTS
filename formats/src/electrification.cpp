@@ -1,4 +1,4 @@
-#include <openrts/formats/electrification.hpp>
+#include <undorts/formats/electrification.hpp>
 
 #include <cctype>
 #include <cstdlib>
@@ -6,7 +6,7 @@
 
 #include "text_tree.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::TextNode;
@@ -243,4 +243,4 @@ RouteElectrification load_route_electrification(const core::Vfs& vfs, const core
     return out;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

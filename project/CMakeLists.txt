@@ -1,9 +1,9 @@
 # Projects and building them into routes (docs/editor.md, 2.3).
-add_library(openrts_project STATIC
+add_library(undorts_project STATIC
     src/build.cpp
     src/project.cpp)
-openrts_configure_target(openrts_project)
-target_link_libraries(openrts_project PUBLIC openrts_assets openrts_formats openrts_core)
+undorts_configure_target(undorts_project)
+target_link_libraries(undorts_project PUBLIC undorts_assets undorts_formats undorts_core)
 if(WIN32)
-    target_link_libraries(openrts_project PRIVATE shell32 ole32)
+    target_link_libraries(undorts_project PRIVATE shell32 ole32)
 endif()

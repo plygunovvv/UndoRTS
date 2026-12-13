@@ -22,7 +22,7 @@
 
 #include <glm/vec3.hpp>
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 // A vector node of the track database: the elements of one main track on
 // it, in order, each with where it starts on the node and its length.
@@ -62,4 +62,4 @@ struct Electrification {
 // Nothing (empty) when no element has current.
 [[nodiscard]] Electrification make_electrification(const ElectrificationInput& input);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

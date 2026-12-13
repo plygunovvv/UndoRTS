@@ -5,9 +5,9 @@
 // source changes, the project's sources with their state in "Assets", and
 // files dropped in from Explorer.
 
-#include <openrts/core/directory_watcher.hpp>
-#include <openrts/project/build.hpp>
-#include <openrts/project/project.hpp>
+#include <undorts/core/directory_watcher.hpp>
+#include <undorts/project/build.hpp>
+#include <undorts/project/project.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -22,13 +22,13 @@
 #include <thread>
 #include <vector>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 // How a dropped file whose name is taken is copied.
 enum class Clash : std::uint8_t { replace, keep_both, skip };
 
 // Copies `files` (folders whole) into `folder`, each with what it needs: a
-// .s with its .sd, .openrts and .material.json5 beside it; a .gltf with
+// .s with its .sd, .undorts and .material.json5 beside it; a .gltf with
 // the files its "uri"s name. `decide` is asked for each name taken (nullopt:
 // ask later, the file waits in `waiting`). Returns the copies made
 // (relative to `base`, '/'), `missing` what a file names but was not there.
@@ -138,4 +138,4 @@ private:
     std::filesystem::path asked_;
 };
 
-} // namespace openrts::editor
+} // namespace undorts::editor

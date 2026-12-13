@@ -1,4 +1,4 @@
-#include <openrts/renderer/video_memory.hpp>
+#include <undorts/renderer/video_memory.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -8,7 +8,7 @@
 #include <windows.h>
 #endif
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 struct VideoMemoryProbe::Impl {
 #ifdef _WIN32
@@ -78,4 +78,4 @@ VideoMemory VideoMemoryProbe::query() const {
     return out;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

@@ -2,7 +2,7 @@
 # 2" at 0): its DLL's rate halves, and so does the charging: from 7 to 9
 # atm in some 50 s.
 #
-#   openrts-train-check <RTS root> --dll tsrLoco_CHS2-077 tsrLoco_chs2-077 --start on --brakes openrts
+#   undorts-train-check <RTS root> --dll tsrLoco_CHS2-077 tsrLoco_chs2-077 --start on --brakes undorts
 #       --script tests/data/chs2_compressors_one.script --seconds 31
 0    voltage 3000
 0.5  switch 25 0

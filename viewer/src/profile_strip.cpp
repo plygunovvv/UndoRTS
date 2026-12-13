@@ -4,14 +4,14 @@
 #include <cmath>
 #include <cstdio>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
-#include <openrts/ui/game_view.hpp>
+#include <undorts/ui/game_view.hpp>
 #endif
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -20,7 +20,7 @@ constexpr int span_count = static_cast<int>(std::size(spans));
 // How far a drag may take it from the train: 4 km behind, 30 km ahead.
 constexpr double shift_back = -4000.0, shift_ahead = 30000.0;
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 ImU32 mix(const int r0, const int g0, const int b0, const int r1, const int g1, const int b1, double t, const int alpha) {
     t = std::clamp(t, 0.0, 1.0);
     const auto c = [&](const int a, const int b) { return static_cast<int>(a + (b - a) * t + 0.5); };
@@ -55,7 +55,7 @@ std::string grade_text(const double grade) {
 double ProfileStrip::span() const noexcept { return spans[std::clamp(span_index_, 0, span_count - 1)]; }
 
 float ProfileStrip::height() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     return ImGui::GetFontSize() * 9.8f;
 #else
     return 0.0f;
@@ -69,7 +69,7 @@ bool ProfileStrip::take_changed() noexcept {
 }
 
 void ProfileStrip::draw(const ProfileView& view) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!view.profile || view.profile->points.size() < 2) return;
     const auto& profile = *view.profile;
     const auto& io = ImGui::GetIO();
@@ -269,4 +269,4 @@ void ProfileStrip::draw(const ProfileView& view) {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -11,7 +11,7 @@
 #include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 [[nodiscard]] glm::dvec3 msts(const formats::ZdsPoint& p) { return {p.x, p.z, p.y}; }
@@ -141,4 +141,4 @@ std::vector<formats::ShapeLight> find_lamps(const formats::ZdsModel& model, cons
     return out;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

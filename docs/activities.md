@@ -5,7 +5,7 @@ folder of its own files beside it (`RTS_ACT/<name>/`: consists, paths,
 sounds). The format is RTS's own, not MSTS's activity format. Sources:
 RTS's `activity.pdf` and `activity_WagonStateVariables.pdf` (in the `RTS`
 folder of the 2026-11 build; the semantics below quote them),
-`RTS\RTSFileReference.html` (comes with RTS) ("Activity"). openRTS reads it in
+`RTS\RTSFileReference.html` (comes with RTS) ("Activity"). UndoRTS reads it in
 `formats/src/activity.cpp` (`formats::Activity`), puts the trains on the
 track in `TrainView::start_activity` and runs the events in
 `viewer/src/activity_view.cpp` (`ActivityView`, which sees the world
@@ -128,9 +128,9 @@ The car: `WagonNum` (from the head from 0, negative from the tail) or
 `WagonID`; without either the relations are checked for each car looked
 at (activity.pdf 27: the tracking's or the check's `WagonRange` /
 `WagonList`, else every car of the train) and the event comes when one
-car meets them (openRTS took car 0 before: the exam's "moving on chocks"
+car meets them (UndoRTS took car 0 before: the exam's "moving on chocks"
 looked at the locomotive only). The tracking's `Interval` is not kept:
-openRTS looks every frame. Variables read (activity_WagonStateVariables): `BrakeCylinder`,
+UndoRTS looks every frame. Variables read (activity_WagonStateVariables): `BrakeCylinder`,
 `Auxiliary`, `PipePressure` (SubIdx 0 the brake pipe, 1 the feed pipe),
 `MainReservoir`, `IndependentBrake` (kgf/cm2), `Handbrake` (%),
 `Velocity`, `Acceleration` (Idx 0 the magnitude, 1 towards the head, 2
@@ -199,7 +199,7 @@ A train's `TrainSchedule` lists its stops. Each `Station` has
 `StationName`, `NumSkipped`, `NumPassengers`, `ArrivalTime`,
 `DepartureTime` (without it the arrival), `AlignWhenStops` (traffic) and
 `SuppressErrors`. RTS reads it with the train (`0x471B9C` → `0x4751E4`)
-and openRTS keeps it in `simulation::Timetable`
+and UndoRTS keeps it in `simulation::Timetable`
 (`simulation/timetable.hpp`). The player's train gets the timetable of
 its train in the service whose path it has: the start's, or one that
 `AssignService` gives. Both installed scenarios with timetables give it
@@ -236,10 +236,10 @@ that way: Novokuznetsk's "Скорый поезд 77" after the shunting, Kuban'
     half a car of the end; anything else is yellow.
   - Under the table: "Passengers are boarding train", or, when standing
     green or lime at a stop not boarded yet, the key to press.
-  - openRTS also shows the stops not found, in grey, and a last stop's
+  - UndoRTS also shows the stops not found, in grey, and a last stop's
     00:00:00 departure as "-". Without a timetable F6 is the stations
     ahead, as before.
-- **The boarding** (Ctrl+Num7, `0x424488`, CONFIRMED). In openRTS's key
+- **The boarding** (Ctrl+Num7, `0x424488`, CONFIRMED). In UndoRTS's key
   layout it is Ctrl+=. Standing (under 0.5 m/s) with some of the train on
   the platform of the first stop not left yet (`0x46AE0C`), the key starts
   the boarding and notes the arrival.
@@ -259,7 +259,7 @@ that way: Novokuznetsk's "Скорый поезд 77" after the shunting, Kuban'
     open and can be boarded again, its arrival noted anew.
   - With `TrainCheckOpenedDoorsAtStop ( 1 )` (train flag 0x2000) RTS
     counts only the doors on the platform's side (the side is UNKNOWN in
-    openRTS). openRTS asks for a door side open on a train without DLLs
+    UndoRTS). UndoRTS asks for a door side open on a train without DLLs
     (Y / U) and takes a DLL train's doors as open. No installed scenario
     sets it.
   - The messages: the boarding started with its time, over ("the train may
@@ -292,11 +292,11 @@ that way: Novokuznetsk's "Скорый поезд 77" after the shunting, Kuban'
   objects other than sounds.
 - With the sound off (`--no-sound`) no sound plays, so `SMSStream` stays 0
   and Kuban's scenario waits at its first call. An automated run makes the
-  call with `--volume 0` and `OPENRTS_TEST_CAB_TRIGGER=<code>@<s>[,...]`:
+  call with `--volume 0` and `UNDORTS_TEST_CAB_TRIGGER=<code>@<s>[,...]`:
   the code goes to the cab sound of the car driven from at that time after
   the train is placed, as its DLL would send it (the ЧС7's call to the
   station's ДСП is 157: its cab's stream 3, `SMSStream 0 3`).
-  `OPENRTS_TEST_HELD_SIGNALS` logs every 5 s the heads a scenario holds
+  `UNDORTS_TEST_HELD_SIGNALS` logs every 5 s the heads a scenario holds
   (`SignalOverride`), how far the player's way is reserved, what stops it
   (a block point, a junction and the train holding it), and the next signal.
 

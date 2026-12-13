@@ -21,9 +21,9 @@ for arg in "$@"; do
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
-repo="${GITHUB_REPOSITORY:-SmileDoge/openRTS}"
+repo="${GITHUB_REPOSITORY:-noudoski-debug/UndoRTS}"
 url="https://github.com/$repo/releases/tag/$tag"
-download="https://github.com/$repo/releases/download/$tag/openRTS-windows-x64-$tag.zip"
+download="https://github.com/$repo/releases/download/$tag/UndoRTS-windows-x64-$tag.zip"
 # The date of the version: its tag's commit; a version not tagged yet has
 # no release (the links go to the releases page) and today's date.
 if when=$(git log -1 --format=%ct "refs/tags/$tag" 2>/dev/null) && [ -n "$when" ]; then

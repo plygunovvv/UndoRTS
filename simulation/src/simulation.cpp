@@ -1,9 +1,9 @@
-#include <openrts/simulation/simulation.hpp>
+#include <undorts/simulation/simulation.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 std::string_view module_name() noexcept {
-    return "openrts_simulation";
+    return "undorts_simulation";
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

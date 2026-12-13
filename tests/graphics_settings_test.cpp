@@ -15,7 +15,7 @@
 namespace {
 
 namespace fs = std::filesystem;
-using namespace openrts::viewer;
+using namespace undorts::viewer;
 
 int failures = 0;
 
@@ -36,13 +36,13 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    // A settings folder of its own (viewer_state: %LOCALAPPDATA%\openRTS).
-    const auto folder = fs::temp_directory_path() / "openrts_graphics_settings_test";
+    // A settings folder of its own (viewer_state: %LOCALAPPDATA%\UndoRTS).
+    const auto folder = fs::temp_directory_path() / "undorts_graphics_settings_test";
     std::error_code error;
     fs::remove_all(folder, error);
-    fs::create_directories(folder / "openRTS");
+    fs::create_directories(folder / "UndoRTS");
     // An empty one there: no older settings copied in from beside the program.
-    std::ofstream(folder / "openRTS" / "viewer_state.ini").close();
+    std::ofstream(folder / "UndoRTS" / "viewer_state.ini").close();
 #ifdef _WIN32
     _putenv_s("LOCALAPPDATA", folder.string().c_str());
 #else
@@ -120,7 +120,7 @@ int main() {
     mine.settings.texture_size = 2;
     mine.settings.native_water = false;
     const auto code = graphics_preset_code(mine);
-    check(code.starts_with("openRTS-graphics:1:"), "the code's prefix: " + code.substr(0, 24));
+    check(code.starts_with("UndoRTS-graphics:1:"), "the code's prefix: " + code.substr(0, 24));
     check(code.size() < 1500, "the code fits a Discord message: " + std::to_string(code.size()));
     std::cout << "a preset's code: " << code.size() << " characters\n";
     const auto back = read_graphics_preset(code, GraphicsSettings{});
@@ -131,8 +131,8 @@ int main() {
     broken[broken.size() / 2] = broken[broken.size() / 2] == 'A' ? 'B' : 'A';
     check(!read_graphics_preset(broken, GraphicsSettings{}) || read_graphics_preset(broken, GraphicsSettings{})->settings != mine.settings,
           "a damaged code does not read as the preset");
-    check(!read_graphics_preset("openRTS-graphics:1:", GraphicsSettings{}), "an empty code");
-    check(!read_graphics_preset("openRTS-graphics:7:AAAA", GraphicsSettings{}), "a later version's code");
+    check(!read_graphics_preset("UndoRTS-graphics:1:", GraphicsSettings{}), "an empty code");
+    check(!read_graphics_preset("UndoRTS-graphics:7:AAAA", GraphicsSettings{}), "a later version's code");
     check(!read_graphics_preset("привет, как дела", GraphicsSettings{}), "a message without a preset");
     // An older code without some keys: they stay as the player has them.
     auto base = defaults;

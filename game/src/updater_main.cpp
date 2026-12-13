@@ -1,4 +1,4 @@
-// openrts-updater: the start menu's update without the menu or the game
+// undorts-updater: the start menu's update without the menu or the game
 // (update.hpp), for a dedicated server's computer and for anyone who would
 // rather not open the game (the organiser, 2026-11-21): the latest release
 // on GitHub against this build, its archive downloaded, checked (size,
@@ -8,13 +8,13 @@
 //
 // A plain Windows window by default (no GPU needed: a server's computer
 // often has none worth the name): what is installed, what is new, a
-// progress bar, "Обновить", "Страница релиза", "Запустить openRTS".
+// progress bar, "Обновить", "Страница релиза", "Запустить UndoRTS".
 // Without a window, for a script or the task scheduler:
 //
-//   openrts-updater --check | --yes [--folder <dir>]
+//   undorts-updater --check | --yes [--folder <dir>]
 //
 // --check: only tells (exit 0: up to date, 3: a newer release); --yes:
-// installs a newer one without a question; --folder: another openRTS folder
+// installs a newer one without a question; --folder: another UndoRTS folder
 // than the updater's own (also with the window). The lines go to the
 // console it was started from ("start /wait" in a .bat waits for it).
 // Exit codes: 0 done or up to date, 1 failed, 2 usage, 3 (--check) newer.
@@ -49,9 +49,9 @@
 #endif
 #endif
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/user_data.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/user_data.hpp>
 
 #include "update.hpp"
 
@@ -59,15 +59,15 @@ namespace {
 
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
-namespace update = openrts::update;
+namespace update = undorts::update;
 using Stage = update::Updater::Stage;
 
 constexpr const char* usage =
-    "openrts-updater [--check | --yes] [--folder <папка>]\n"
-    "  без параметров: окно - проверить последний релиз openRTS и установить его\n"
+    "undorts-updater [--check | --yes] [--folder <папка>]\n"
+    "  без параметров: окно - проверить последний релиз UndoRTS и установить его\n"
     "  --check     без окна: только проверить (код выхода 0 - последняя версия, 3 - есть новее)\n"
     "  --yes       без окна: установить новую версию без вопроса (сервер, планировщик, скрипт)\n"
-    "  --folder    папка openRTS (по умолчанию - папка самого openrts-updater.exe)\n";
+    "  --folder    папка UndoRTS (по умолчанию - папка самого undorts-updater.exe)\n";
 
 struct Options {
     bool check_only = false, yes = false;
@@ -99,7 +99,7 @@ std::string megabytes(const std::uint64_t bytes) {
     return text;
 }
 
-// openRTS's programs running from `folder`: they go on in the old version
+// UndoRTS's programs running from `folder`: they go on in the old version
 // until started again (Windows lets their files be renamed, not replaced).
 std::vector<std::string> running_from(const fs::path& folder) {
     std::vector<std::string> out;
@@ -114,7 +114,7 @@ std::vector<std::string> running_from(const fs::path& folder) {
         if (entry.th32ProcessID == GetCurrentProcessId()) continue;
         std::wstring name = entry.szExeFile;
         for (auto& c : name) c = static_cast<wchar_t>(towlower(c));
-        if (name.rfind(L"openrts", 0) != 0) continue;
+        if (name.rfind(L"undorts", 0) != 0) continue;
         const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, entry.th32ProcessID);
         if (!process) continue;
         wchar_t path[MAX_PATH * 4]{};
@@ -132,19 +132,19 @@ std::vector<std::string> running_from(const fs::path& folder) {
     return out;
 }
 
-// This build's version; OPENRTS_UPDATER_AS another (a check of the update
+// This build's version; UNDORTS_UPDATER_AS another (a check of the update
 // on a folder of its own: an older version is offered the latest).
 std::string current_version() {
 #ifdef _WIN32
     wchar_t as[64]{};
-    if (const DWORD n = GetEnvironmentVariableW(L"OPENRTS_UPDATER_AS", as, 64); n > 0 && n < 64) {
+    if (const DWORD n = GetEnvironmentVariableW(L"UNDORTS_UPDATER_AS", as, 64); n > 0 && n < 64) {
         const auto utf8 = fs::path(std::wstring(as, n)).u8string();
         return std::string(utf8.begin(), utf8.end());
     }
 #else
-    if (const char* as = std::getenv("OPENRTS_UPDATER_AS"); as && *as) return as;
+    if (const char* as = std::getenv("UNDORTS_UPDATER_AS"); as && *as) return as;
 #endif
-    return std::string(openrts::core::version());
+    return std::string(undorts::core::version());
 }
 
 // A version as the releases' tags write it: "v0.33.0" (core::version()
@@ -153,14 +153,14 @@ std::string tag_of(const std::string& version) {
     return !version.empty() && version[0] != 'v' && version[0] != 'V' ? "v" + version : version;
 }
 
-fs::path work_folder() { return openrts::core::find_user_data_directory() / "update"; }
+fs::path work_folder() { return undorts::core::find_user_data_directory() / "update"; }
 fs::path old_list() { return work_folder() / "old_files.txt"; }
 
 // ---- Without a window ------------------------------------------------------
 
 int run_headless(const Options& options) {
     const auto current = current_version();
-    std::cout << "openRTS: обновление. Папка: " << openrts::core::path_text(options.folder) << "\nЭта версия: " << tag_of(current) << "\n";
+    std::cout << "UndoRTS: обновление. Папка: " << undorts::core::path_text(options.folder) << "\nЭта версия: " << tag_of(current) << "\n";
     update::remove_old_files(old_list());
     update::Updater updater;
     updater.check(current);
@@ -183,7 +183,7 @@ int run_headless(const Options& options) {
         return 1;
     }
     if (!update::folder_writable(options.folder)) {
-        std::cout << "В папку нельзя записывать: запустите от имени администратора или перенесите openRTS из Program Files.\n";
+        std::cout << "В папку нельзя записывать: запустите от имени администратора или перенесите UndoRTS из Program Files.\n";
         return 1;
     }
     for (const auto& name : running_from(options.folder))
@@ -298,7 +298,7 @@ struct Window {
             if (update::development_build(options.folder)) {
                 why = "Это папка сборки из исходников: её обновляет сборка, а не релиз.";
             } else if (!update::folder_writable(options.folder)) {
-                why = "В папку нельзя записывать: запустите openrts-updater от имени администратора или перенесите openRTS из Program Files.";
+                why = "В папку нельзя записывать: запустите undorts-updater от имени администратора или перенесите UndoRTS из Program Files.";
             }
             if (!why.empty()) {
                 can_update = false;
@@ -345,7 +345,7 @@ struct Window {
         ShowWindow(run_button, can_run ? SW_SHOW : SW_HIDE);
         EnableWindow(update_button, can_update);
         EnableWindow(page_button, can_page);
-        EnableWindow(run_button, can_run && fs::exists(options.folder / "openrts_game.exe"));
+        EnableWindow(run_button, can_run && fs::exists(options.folder / "undorts_game.exe"));
         EnableWindow(close_button, status.stage != Stage::installing);
     }
 
@@ -362,7 +362,7 @@ struct Window {
             if (status.release) ShellExecuteW(window, L"open", wide(status.release->page).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             break;
         case id_run:
-            update::start_process(options.folder / "openrts_game.exe", "");
+            update::start_process(options.folder / "undorts_game.exe", "");
             DestroyWindow(window);
             break;
         case id_close:
@@ -436,7 +436,7 @@ int run_window(HINSTANCE instance, const Options& options) {
     cls.hIconSm = cls.hIcon;
     cls.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)); // IDC_ARROW
     cls.hbrBackground = GetSysColorBrush(COLOR_WINDOW);
-    cls.lpszClassName = L"openrts_updater";
+    cls.lpszClassName = L"undorts_updater";
     RegisterClassExW(&cls);
     const HDC screen = GetDC(nullptr);
     w.dpi = GetDeviceCaps(screen, LOGPIXELSY);
@@ -444,7 +444,7 @@ int run_window(HINSTANCE instance, const Options& options) {
     const DWORD style = WS_OVERLAPPEDWINDOW;
     RECT frame{0, 0, w.px(600), w.px(380)};
     AdjustWindowRect(&frame, style, FALSE);
-    w.window = CreateWindowExW(0, cls.lpszClassName, wide("openRTS — обновление").c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT,
+    w.window = CreateWindowExW(0, cls.lpszClassName, wide("UndoRTS — обновление").c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT,
                                frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, instance, &w);
     if (!w.window) return 1;
     if (const auto user32 = GetModuleHandleW(L"user32.dll")) {
@@ -471,7 +471,7 @@ int run_window(HINSTANCE instance, const Options& options) {
     w.progress = make(PROGRESS_CLASSW, 0, 0, "", w.font);
     SendMessageW(w.progress, PBM_SETRANGE32, 0, 1000);
     w.update_button = make(L"BUTTON", BS_DEFPUSHBUTTON | WS_TABSTOP, id_update, "Обновить", w.font);
-    w.run_button = make(L"BUTTON", BS_PUSHBUTTON | WS_TABSTOP, id_run, "Запустить openRTS", w.font);
+    w.run_button = make(L"BUTTON", BS_PUSHBUTTON | WS_TABSTOP, id_run, "Запустить UndoRTS", w.font);
     w.page_button = make(L"BUTTON", BS_PUSHBUTTON | WS_TABSTOP, id_page, "Страница релиза", w.font);
     w.close_button = make(L"BUTTON", BS_PUSHBUTTON | WS_TABSTOP, id_close, "Закрыть", w.font);
     w.layout();
@@ -497,7 +497,7 @@ int run_window(HINSTANCE instance, const Options& options) {
 
 // The arguments; false: not ours (the usage shown).
 bool parse(const std::vector<std::string>& args, Options& options) {
-    options.folder = openrts::core::program_directory();
+    options.folder = undorts::core::program_directory();
     for (std::size_t i = 0; i < args.size(); ++i) {
         if (args[i] == "--check") {
             options.check_only = true;

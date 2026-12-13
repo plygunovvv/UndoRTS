@@ -1,11 +1,11 @@
-#include <openrts/formats/track_sections.hpp>
+#include <undorts/formats/track_sections.hpp>
 
 #include <cmath>
 #include <numbers>
 
 #include "text_tokenizer.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::equals_ignore_case;
@@ -211,4 +211,4 @@ TrackSectionLibrary load_track_sections(const core::Vfs& vfs, const core::Virtua
     return library;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

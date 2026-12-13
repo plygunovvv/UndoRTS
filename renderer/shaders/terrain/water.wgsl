@@ -1,4 +1,4 @@
-// The openRTS water (RTS had nothing of it): waves from three octaves of a
+// The UndoRTS water (RTS had nothing of it): waves from three octaves of a
 // wave map, the sky reflected by Fresnel (Schlick, water's 0.02), the sun's
 // highlight (normalised Blinn-Phong, wider where the far map averages its
 // ripples out: Toksvig), the water's own colour lit by the sun and the sky,

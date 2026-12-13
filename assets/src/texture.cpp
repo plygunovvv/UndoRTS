@@ -1,11 +1,11 @@
-#include <openrts/assets/texture.hpp>
+#include <undorts/assets/texture.hpp>
 
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/formats/bmp_tga.hpp>
-#include <openrts/formats/png_file.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/formats/bmp_tga.hpp>
+#include <undorts/formats/png_file.hpp>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
@@ -42,7 +42,7 @@ Texture import_image(const std::string_view bytes, const std::string_view extens
     else if (kind == ".tga") decoded = formats::decode_tga(bytes);
     else if (kind == ".jpg" || kind == ".jpeg") decoded = formats::decode_jpeg(bytes);
     else {
-        texture.error = "not an image openRTS reads: " + std::string(extension);
+        texture.error = "not an image UndoRTS reads: " + std::string(extension);
         return texture;
     }
     if (!decoded.ok()) {
@@ -91,4 +91,4 @@ formats::AceDecodeResult load_texture_image(const core::Vfs& vfs, const core::Vi
     return result;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

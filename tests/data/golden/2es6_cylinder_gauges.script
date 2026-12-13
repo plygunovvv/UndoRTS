@@ -1,6 +1,6 @@
-# The 2ЭС6-474 on openRTS's brakes without Brakes.dll: its DLL draws the
+# The 2ЭС6-474 on UndoRTS's brakes without Brakes.dll: its DLL draws the
 # ТЦ1 needle (display 1, red) from the ТЦ2's (display 2, BR_MANC1), 0.1
-# lower; openRTS's gauges go on the cab's displays it reads, and the ТЦ1
+# lower; UndoRTS's gauges go on the cab's displays it reads, and the ТЦ1
 # stood at 0 until 2026-12-11 (testers: "стрелка ТЦ1 всегда в нуле").
 # The 254 to full: the ТЦ2 at 4, the ТЦ1 0.1 under it.
 3    switch 1 0

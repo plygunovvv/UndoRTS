@@ -1,7 +1,7 @@
-#include <openrts/renderer/wide_lines.hpp>
+#include <undorts/renderer/wide_lines.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
 
 #include <array>
 #include <cmath>
@@ -10,7 +10,7 @@
 #include <glm/vec4.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 struct StripVertex {
@@ -166,5 +166,5 @@ void WideLineRenderer::render(const WGPURenderPassEncoder pass, const std::vecto
     wgpuRenderPassEncoderDraw(pass, static_cast<std::uint32_t>(out.size()), 1, 0, 0);
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

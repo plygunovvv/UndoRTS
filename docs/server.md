@@ -1,14 +1,14 @@
-# The openRTS server
+# The UndoRTS server
 
-`openrts-server` is openRTS's own game server (roadmap step 6, stage 3).
+`undorts-server` is UndoRTS's own game server (roadmap step 6, stage 3).
 This is its first mode, **Legacy on**: it speaks the RTS protocol, so the
-original `rts1.exe` and openRTS clients log in to it as they log in to
+original `rts1.exe` and UndoRTS clients log in to it as they log in to
 `rts_server.exe`. How RTS's server behaves: `reverse/multiplayer.md`,
 `reverse/multiplayer-protocol.md`. The client side of the same protocol:
 `net.md`.
 
 Not yet:
-- the openRTS protocol (Legacy off) and its settings for everyone;
+- the UndoRTS protocol (Legacy off) and its settings for everyone;
 - a scenario's traffic on the server (its paths and timetables, step 7):
   a TRAFFIC train goes the way the junctions lie ("Traffic");
 - `rts_server_DSP.exe` consoles: they would get the player's login reply,
@@ -16,14 +16,14 @@ Not yet:
 
 ## Running it
 
-To update openRTS on the server's computer without the game:
-`openrts-updater.exe` beside it (a window, no graphics card needed), or
-`openrts-updater.exe --yes` from a script; then start the server again
+To update UndoRTS on the server's computer without the game:
+`undorts-updater.exe` beside it (a window, no graphics card needed), or
+`undorts-updater.exe --yes` from a script; then start the server again
 and put the placement `autosave-previous` back (INSTALL_EN.md,
 "Without the game").
 
 ```
-openrts-server --route Kuban_RTS --root D:\Games\MDDRTS --port 800 --season summer --weather clear --time 10:00
+undorts-server --route Kuban_RTS --root D:\Games\MDDRTS --port 800 --season summer --weather clear --time 10:00
 ```
 
 | Flag | |
@@ -31,20 +31,20 @@ openrts-server --route Kuban_RTS --root D:\Games\MDDRTS --port 800 --season summ
 | `--route <folder>` | the route, a folder under `ROUTES` (case ignored) |
 | `--root <folder>` | the RTS installation (the current folder by default) |
 | `--port <n>` | 800 by default, as `rts_server.exe` |
-| `--season`, `--weather` | `spring`..`winter` or 0..3; `clear`, `snow`, `rain` or 0..2, `storm` or 3: openRTS's thunderstorm (rain to RTS players, docs/weather.md) |
+| `--season`, `--weather` | `spring`..`winter` or 0..3; `clear`, `snow`, `rain` or 0..2, `storm` or 3: UndoRTS's thunderstorm (rain to RTS players, docs/weather.md) |
 | `--time HH:MM` | the time of day at the start (12:00) |
 | `--no-admit` | take no new players |
 | `--max-players <n>` | places: a new player beyond so many connected is refused (`0x4702`, as with `--no-admit`); one coming back under his nick and the dispatcher's consoles are not counted against it; 0 (the default): no limit |
 | `--autosave <minutes>` | every train on the track saved as the placement `autosave` so often and at the stop (2 by default, 0 never); at the start the last run's kept as `autosave-previous` (Placements) |
-| `--discord-join`, `--public-address <host:port>` | openRTS players' Discord profiles get "Join" with that address (none given: the one each player connected to); net.md, "Joining from Discord" |
-| `--server-runs-trains` | experimental: the server runs the trains it gives openRTS players (their physics and DLLs here, the players at the controls as its helpers; car-architecture.md, step 5 part 6; the window's "The server runs the players' trains", the console's `serverruns on\|off`) |
+| `--discord-join`, `--public-address <host:port>` | UndoRTS players' Discord profiles get "Join" with that address (none given: the one each player connected to); net.md, "Joining from Discord" |
+| `--server-runs-trains` | experimental: the server runs the trains it gives UndoRTS players (their physics and DLLs here, the players at the controls as its helpers; car-architecture.md, step 5 part 6; the window's "The server runs the players' trains", the console's `serverruns on\|off`) |
 | `--no-fast-positions` | the players send their trains' positions as RTS, every 1.5 s, not 10 times a second (net.md, "Fast positions"; the window's "Fast train positions", the console's `fastpos on\|off` at any time) |
 | `--udp-positions` | experimental: those positions by UDP on the same port number where it gets through, else TCP (net.md, "Positions by UDP"; the window's "Positions by UDP (experimental)", the console's `udppos on\|off`) |
-| `--no-voice` | no voice between openRTS players and dispatchers, the text chat alone (net.md, "Chat and voice"; the window's "Voice between players and dispatchers", the console's `voice on\|off` at any time) |
+| `--no-voice` | no voice between UndoRTS players and dispatchers, the text chat alone (net.md, "Chat and voice"; the window's "Voice between players and dispatchers", the console's `voice on\|off` at any time) |
 | `--record-voice` | each talk kept, with the times of the talks ("Voice records" below; the window's "Record the voice") |
 | `--packet-dump [file]` | every package in and out written from the start, for taking a game apart ("The packet dump" below; the window's "Packet dump", the console's `packets on\|off`) |
 | `--dispatcher-password <text>` | the dispatcher's console from another computer logs in with it (none: only from this one; "The dispatcher's console (in the game)" below) |
-| `--data <folder>` | where the server keeps its files (the route database it saves); openRTS's user data folder by default (`%LOCALAPPDATA%\openRTS`, or next to the program with a `portable.txt`), never the RTS installation |
+| `--data <folder>` | where the server keeps its files (the route database it saves); UndoRTS's user data folder by default (`%LOCALAPPDATA%\UndoRTS`, or next to the program with a `portable.txt`), never the RTS installation |
 | `--command "<line>"` | a console line run at the start (repeatable) |
 | `--run <s>` | stop after so many seconds (tests); runs at the console |
 | `--no-window` | run at the console, without the window (`--route` needed) |
@@ -53,14 +53,14 @@ openrts-server --route Kuban_RTS --root D:\Games\MDDRTS --port 800 --season summ
 
 The start menu starts it too ("Сетевая игра", "Свой сервер": "Открыть
 окно запуска сервера") with the RTS folder, its window (the port is set
-there) and its log (`openrts-server.log` beside the settings) of its own;
+there) and its log (`undorts-server.log` beside the settings) of its own;
 "Подключиться к своему серверу" then joins 127.0.0.1 at the port its
 window was last started with (`server_window.ini`), with the nick and the
 role given in the menu.
 
 It loads the route in about a second (Kuban: 1653 track nodes, 1951 signal
 heads, 0.9 s) and then listens. Players connect with the start menu's
-"Сетевая игра" or `openrts_viewer --mp-connect host[:port]`, or with
+"Сетевая игра" or `undorts_viewer --mp-connect host[:port]`, or with
 `rts1.exe`. Arguments and console lines are read as UTF-16 on Windows, so
 Russian path names and messages work.
 
@@ -97,7 +97,7 @@ nothing written before it. In it:
   was in, a C++ exception's type and `what()`, the thread, the memory,
   the stack (names from the `.pdb` beside the program; module+offset
   otherwise, looked up in the release's `.pdb`, kept by CI as
-  `openRTS-windows-x64-pdb`), what the game's thread was doing (the
+  `UndoRTS-windows-x64-pdb`), what the game's thread was doing (the
   package it handled, the step) and the last 256 network events; a
   minidump `crash_<date>_<time>.dmp` beside the journal (the newest ten
   kept). std::terminate (an exception nobody caught, also in a thread),
@@ -186,7 +186,7 @@ testers).
   let go), the clock's speed (pause, x1, x60, x600, x3600), the season,
   the weather, the dynamic weather with its climate and pace (by the
   season or the sliders, how long a weather lasts and turns, another
-  one): as the game's panel has them, for everyone. openRTS players' own
+  one): as the game's panel has them, for everyone. UndoRTS players' own
   controls are then greyed out with "В сетевой игре время, его скорость,
   сезон и погоду задаёт сервер" (until then a time set there went back
   at the next sync, testers).
@@ -200,7 +200,7 @@ The log also goes to the console behind the window. The log, the answers
 to the commands and requests and the routes' reasons are in the
 interface's language, Russian by default (2026-12-03; `tr`/`trf`, the
 server's texts in `ui/src/text_server.cpp` and `ui/src/text_console.cpp`,
-the library `openrts_text` without ImGui). A TRAFFIC train is started
+the library `undorts_text` without ImGui). A TRAFFIC train is started
 and stopped from its menu ("Traffic").
 
 ## The dispatcher's console
@@ -222,22 +222,22 @@ and stopped from its menu ("Traffic").
 | `traffic <train> speed <km/h> [<up> [<down>]]` | its top speed and its rates up and down, m/s² (0: its own) |
 | `traffic <train> couple on\|off` | it couples to the cars standing on its way, or stops short of them |
 | `remove <train>` | deleted (`0x4602` 1); its owner is told first |
-| `weather [clear\|snow\|rain\|storm\|dynamic [seed]]` | the weather while the game runs, to openRTS players and consoles (`0x45FA`, docs/weather.md); also the window's top bar ("Динамическая погода", "Другая": another seed) |
+| `weather [clear\|snow\|rain\|storm\|dynamic [seed]]` | the weather while the game runs, to UndoRTS players and consoles (`0x45FA`, docs/weather.md); also the window's top bar ("Динамическая погода", "Другая": another seed) |
 | `number <train> <number>` | its train number (`0x4605` to everyone, as `rts_server.exe` sends it when the console changes it: RTS numbers its cars by it); not one another train has |
 | `move <train> <node> <offset> <0\|1>`, `chocks <train> none\|head\|tail\|both` | a standing train put again: elsewhere, or with chocks under its ends (Placements) |
 | `lift <train>`, `lifted`, `lifted put <key> [<node> <offset> <0\|1>]`, `lifted forget <key>` | a train lifted off the track with its state and put again later, where it stood or elsewhere; the list; one deleted for good (Placements) |
 | `name <train> [text]`, `notes <train> [text]` | its name (the console's map shows it after the number) and its notes, one line here (the console's train form takes several); `0x461A` to everyone and in the snapshot; no text: cleared |
 | `say <nick\|*> <text>` | a message (`0x4611`) |
 | `packets [on [<name>] \| off]` | the packet dump: on (into `packet_dumps`, a name or the date), off, or whether it writes ("The packet dump") |
-| `chat <text>` | a line in the openRTS players' and dispatchers' chat from the server (`0x45DF`, net.md, "Chat and voice"); the chat's lines to everyone are in the log |
-| `voice on\|off` | the voice between openRTS players and dispatchers relayed or not; the players are told at once |
+| `chat <text>` | a line in the UndoRTS players' and dispatchers' chat from the server (`0x45DF`, net.md, "Chat and voice"); the chat's lines to everyone are in the log |
+| `voice on\|off` | the voice between UndoRTS players and dispatchers relayed or not; the players are told at once |
 | `pause`, `resume` | `0x4616`; nothing goes out while paused, as RTS |
 | `time [HH:MM[:SS]]` | shown or set (`0x460D` to everyone) |
-| `speed [1\|60\|600\|3600]` | how fast the clock runs (1 to 3600): the server's time and its dynamic weather run so; `0x45EF` `openrts_clock` to openRTS players and consoles, who run their clocks alike, and the time again to everyone (RTS's players see it jump at each sync) |
-| `season [spring\|summer\|autumn\|winter]` | the season: `0x45EF` to openRTS players and consoles at once; RTS's players take it when they log in again (the login's season) |
+| `speed [1\|60\|600\|3600]` | how fast the clock runs (1 to 3600): the server's time and its dynamic weather run so; `0x45EF` `undorts_clock` to UndoRTS players and consoles, who run their clocks alike, and the time again to everyone (RTS's players see it jump at each sync) |
+| `season [spring\|summer\|autumn\|winter]` | the season: `0x45EF` to UndoRTS players and consoles at once; RTS's players take it when they log in again (the login's season) |
 | `route <train> <signal> [signal...]` | a train's route, as the console's assembly: from the train's front (or its rear, running rear first) to the signal named so in the route database (its "литера"), through the others in turn, the shortest way; of several signals with one name the nearest along the way. Every junction on it is set, facing and trailing, and held: players cannot throw it until the train's rear has passed it (and 30 m). Its manual signals facing the train open ("Signals" below). A TDB item number works too |
 | `route <train> cancel` | the route's junctions freed (they stay as they are), the signals it opened closed |
-| `heads` | every signal head as the players get it: TDB item, aspect, draw state, mode (to compare with `openrts-net-dump --heads`) |
+| `heads` | every signal head as the players get it: TDB item, aspect, draw state, mode (to compare with `undorts-net-dump --heads`) |
 | `signals [text]` | the signals' names and how many stand under each |
 | `stations [text]` | the stations of the route database's station routes, with how many routes each |
 | `routes <station> [text]` | a station's routes: ID, name, from, to, flags, whether its way is laid |
@@ -255,10 +255,10 @@ and stopped from its menu ("Traffic").
 | `signal type <type> normal on\|off` | the type shown as normal (its heads count for their signal's aspect; the console's "Отображать как поездной") |
 | `signal save` | the defaults and the types shown as normal into the server's copy of the route database (`<data>/server/<route>/<file>.rtsdb`, the one before kept as `.bak`): the console's "Сохранить всё" for the signals; the server reads that copy first from then on |
 | `couple <train> <train>` | the second joins the first where they stand end to end (the nearest ends within 50 m), as `rts_server.exe` couples a LOOSE train run into another: `0x460F` to everyone, the first's owner too |
-| `runby <train> server\|client` | who runs it (docs/car-architecture.md, step 5 part 6): the server (its physics here, its DLLs in the 32-bit host beside the server, its places sent to everyone as an owner's openRTS sends them) or its player's client; for now a train no player has |
+| `runby <train> server\|client` | who runs it (docs/car-architecture.md, step 5 part 6): the server (its physics here, its DLLs in the 32-bit host beside the server, its places sent to everyone as an owner's UndoRTS sends them) or its player's client; for now a train no player has |
 | `hand <train> <switch> <state>` | a switch of the cab of a train the server runs to a state (its DLL's CanSwitch / Switched) |
 | `cut <train> <car>` | cut before car `car` (from 0): the cars from it on are a train of their own, kind and owner as the train's; `0x460E` to everyone, the owner too |
-| `helper <nick> <train\|off>` | the player is the helper (помощник машиниста) on the train's cab, or no more (openRTS players: "Helpers" below) |
+| `helper <nick> <train\|off>` | the player is the helper (помощник машиниста) on the train's cab, or no more (UndoRTS players: "Helpers" below) |
 | `kick <nick>`, `admit on\|off`, `quit` | |
 
 ## The dispatcher's console (in the game)
@@ -267,20 +267,20 @@ The remote dispatcher (from 2026-11-21; hidden from 2026-11-09 until the
 server was done, the user's call): the start menu's "Сетевая игра", "Войти
 как: Диспетчер (пульт)", with the server's dispatcher password.
 
-openRTS itself is the console (the user's choice, 2026-11-09):
-`openrts_viewer --mp-connect host --mp-nick <nick> --mp-console
+UndoRTS itself is the console (the user's choice, 2026-11-09):
+`undorts_viewer --mp-connect host --mp-nick <nick> --mp-console
 [--mp-password <text>]` (the start menu passes the password in
-`OPENRTS_MP_PASSWORD`, off the command line and the log).
+`UNDORTS_MP_PASSWORD`, off the command line and the log).
 - **Who is let in** (`ServerOptions::consoles`, on; `dispatcher_password`):
   from the server's own computer (127.0.0.1) any nick, no password; from
   another one only with the dispatcher password set at the server (its
   window's start form or `--dispatcher-password`): a wrong or missing one
-  gets `0x4707` (openRTS's own code), a server without a password `0x4702`.
+  gets `0x4707` (UndoRTS's own code), a server without a password `0x4702`.
   Until 2026-11-21 a nick given with `--dispatcher` let a console in from
   anywhere without a password; such nicks now only narrow who may (when
   given, the nick must be one of them as well). The password goes in
   plain text, as the whole protocol does.
-- It logs in with `0x4500` (openRTS's own: the password, `u16` length and
+- It logs in with `0x4500` (UndoRTS's own: the password, `u16` length and
   UTF-16 units with a zero, after the nick's zero; such a login may be 256
   bytes, a player's 64) and gets the world at once, no train needed.
 - Track control is its map, open at the start. A junction thrown there or
@@ -402,7 +402,7 @@ openRTS itself is the console (the user's choice, 2026-11-09):
   runs (not paused), in real seconds. A removed train's junctions are free
   at once. The window's train menu, the console and the server's answer
   say what is held and for how long; both maps draw the stretch still held
-  in red (`GameServer::releasing_routes`, `openrts_console_releasing`
+  in red (`GameServer::releasing_routes`, `undorts_console_releasing`
   `0x45E2`).
 - **Occupied tracks, by the track sections (2026-12-03, as an ЭЦ's):** the
   way search stepped round other trains everywhere but the node a route
@@ -467,7 +467,7 @@ openRTS itself is the console (the user's choice, 2026-11-09):
     longer found so (looked for once a second: it stopped short).
   - Both maps draw them by their order (green, white, pale blue) with their
     number at the start of what is still held; `route free` lists them.
-    Over the wire: `openrts_console_free_routes` `0x45E1` and the start in
+    Over the wire: `undorts_console_free_routes` `0x45E1` and the start in
     `console_route`'s flag 16 (`docs/net.md`).
 - **The approach bell (2026-12-10, testers):** the console rings a bell
   of half a second as a train takes one of the two block sections right
@@ -487,10 +487,10 @@ openRTS itself is the console (the user's choice, 2026-11-09):
     place jittering across it).
   - The bell is made by the console (`viewer/src/console_bell.cpp`, an
     electric bell's hammer some 22 times a second); a mod's
-    `SOUND/OPENRTS/CONSOLE/approach_bell.wav` replaces it. The console's
+    `SOUND/UNDORTS/CONSOLE/approach_bell.wav` replaces it. The console's
     "Log and commands" has it on or off (off by default since 2026-12-11,
     remembered; the notices below stay on).
-    Over the wire: `openrts_console_approach` `0x45DC` (`docs/net.md`).
+    Over the wire: `undorts_console_approach` `0x45DC` (`docs/net.md`).
   - For every station (the default) or only for the stations ticked there
     (the route database's, "Tick all", "Untick all"; remembered): a
     dispatcher with half the map rang all the time (testers 2026-12-10).
@@ -508,7 +508,7 @@ openRTS itself is the console (the user's choice, 2026-11-09):
   route" (or "Edit the route" for a route it holds), the same route mode
   on the console's map: the request goes to the server, which answers with
   the way it would take (`console_route` `0x45ED` and
-  `console_route_reply` `0x45EC`, openRTS's own: `net::ConsoleRouteAsk`,
+  `console_route_reply` `0x45EC`, UndoRTS's own: `net::ConsoleRouteAsk`,
   kind preview, set or fetch, the end, points to pass, junctions' branches,
   rear first, the order; the answer the way's spans of vector nodes, its
   junctions, the error or the result, a fetch's request to edit). The
@@ -600,7 +600,7 @@ openRTS itself is the console (the user's choice, 2026-11-09):
     not;
   - the log: the commands sent and what the server answered; any server
     command typed.
-- The packages are openRTS's own (no RTS program has them):
+- The packages are UndoRTS's own (no RTS program has them):
   - `0x45F0` console → server: a command line, as typed at the server
     (all but `quit`);
   - `0x45F1` the answer, what the server printed;
@@ -657,7 +657,7 @@ train comes back nobody's) and state. The file is the one the single
 player and the dispatcher's console write too (docs/placements.md, "The
 file"), in `<data>/server/<route>/placements/<name>.placement` on the
 server and `placements/<route>/` in the user data folder of the
-dispatcher's openRTS (the single player's placements of the route among
+dispatcher's UndoRTS (the single player's placements of the route among
 them: one a player sends is put there, or on the server, as it is). A
 placement includes others (`include` lines): they are put with it.
 
@@ -699,10 +699,10 @@ The chocks hold it on the server too (10 kN each, as RTS's PlaceDrag).
 
 **The drivers' trains kept** (2026-11-21): a placement keeps whose each
 train is (`owner <nick>`) and its own state (`state`: what its owner's
-openRTS sends every 30 s as `0x45FB` `openrts_train_state`, the cars' air,
+UndoRTS sends every 30 s as `0x45FB` `undorts_train_state`, the cars' air,
 switches and flags and its DLLs' saved states, compressed, in parts).
 Put back, a train with an owner waits for him: logging in under that
-nick, he gets it at once (no dispatcher), and his openRTS puts its state
+nick, he gets it at once (no dispatcher), and his UndoRTS puts its state
 back into it (its DLLs' once they run). A player coming back while the
 server runs gets his train and its state the same way. Put back: the cab
 (handles, switches, the modules, the DLLs), the air and the cars' systems;
@@ -711,18 +711,18 @@ player coming back found his train on the track it stood on minutes
 before): those are the server's as they are now (`Train::restore_state`
 `place`). A state of another number of cars (kept before a coupling or a
 cut) is not put back at all, its DLLs' neither; at a coupling or a cut
-the server forgets the state it kept and asks the owner's openRTS
-(`openrts_state_ask`) for the new one at its next step. A placement and a
+the server forgets the state it kept and asks the owner's UndoRTS
+(`undorts_state_ask`) for the new one at its next step. A placement and a
 moved train keep the cars' loads too (`cargo`, 2026-12-12).
 
 **Lifted off the track** (2026-12-12, the organiser): `lift <train>` takes
 a train off the track, not for good: kept as a placement's train with
 everything above (number, names, notes, kind, state, chocks, cars, their
-loads, its player and his openRTS's state of it) in the route's
+loads, its player and his UndoRTS's state of it) in the route's
 placements folder, `lifted/lifted.placement` (not a placement of the
-list; a restart or a crash keeps it). A train an openRTS player has is
-asked for its state at once (`0x45D9` `openrts_state_ask`, the train: his
-openRTS sends `0x45FB` in the next frame, not in up to 30 s) and lifted as
+list; a restart or a crash keeps it). A train an UndoRTS player has is
+asked for its state at once (`0x45D9` `undorts_state_ask`, the train: his
+UndoRTS sends `0x45FB` in the next frame, not in up to 30 s) and lifted as
 it comes, at most 5 s later; rts1.exe's and nobody's trains at once. The
 player loses the train meanwhile, as when it is taken back. `lifted`
 lists them (key, number, name, cars, whose, when and by whom; the
@@ -738,7 +738,7 @@ map: the train menu's "Снять с путей (с состоянием, что
 снова)", a track's "Поставить сюда снятый поезд" (the preview, as a moved
 train); the server window's train menu and its Placements tab the same.
 A train the server drives (traffic) keeps the state it had: its DLLs run
-on no player's openRTS.
+on no player's UndoRTS.
 
 **The autosave**: every train on the track saved as the placement
 `autosave` every 2 minutes (`--autosave <minutes>`, 0 never) and when the
@@ -783,7 +783,7 @@ the rules, one a track, at random, numbered from the lowest free; then
 - What it tells: a line a train (what, where, t, m, the line over it,
   depot / stabling), how many consists and places fit.
 
-Checked: `openrts.content.server_kuban` saves Kuban's train named and
+Checked: `undorts.content.server_kuban` saves Kuban's train named and
 numbered, clears the track, puts it back (number, name, notes, kind,
 state, cars, its place within 0.5 m) and reads the file as a console
 does; puts it again with chocks under both ends (in its records, 0x100
@@ -791,7 +791,7 @@ and 0x200) and 60 m further (its number, notes and chocks kept), refuses
 a place off the track (the train kept); a placement including it (and
 not itself) puts it, `placement get` marks it `from`; an upload of 41
 trains in several parts written as sent; the autosave and the last run's
-kept. `openrts.server` reads the single player's older file, writes and
+kept. `undorts.server` reads the single player's older file, writes and
 reads the new fields, resolves includes (a loop, a missing one) and the
 upload's lines back to the text. The generator: on Kuban 8 trains within
 50-700 t and 10-250 m, none electric where no line hangs, the placement
@@ -837,7 +837,7 @@ dispatchers set them follow the trains (`0x464B` for each point set): see
   and relayed to everyone else; `0x4606` too, with the train's place;
 - `0x4617`, `0x4639`, `0x463A`, `0x463C`, `0x463D` (lights, sounds, looks)
   go to players within 3 km of the train. A player's place is its camera's
-  (`0x462D`), not its train's. openRTS: for 15 s after a player asked the
+  (`0x462D`), not its train's. UndoRTS: for 15 s after a player asked the
   owner for the train's look (`0x4623` mode 2, forwarded to the owner), the
   answer reaches them wherever their camera is: a client asks when it loads
   the train, its camera may still be kilometres off then (where it
@@ -857,7 +857,7 @@ dispatchers set them follow the trains (`0x464B` for each point set): see
 "Сборка маршрута поезда", `0x450B`) are not read yet: `route` runs to
 named signals instead, which is what a station route joins. Both it and
 the console's hand route send the distance left (`0x4619`) as
-rts_server.exe does; RTS clients have no case for it, openRTS's consoles
+rts_server.exe does; RTS clients have no case for it, UndoRTS's consoles
 draw it.
 
 **Junctions and signals** are the server's:
@@ -875,7 +875,7 @@ draw it.
   table's order (the route database's `SignalUnit`s are in that order).
 - Each has a mode: **manual** (its heads hold what they were given and run
   no script), **open** (they run until a train's leading end has passed
-  the signal, then it is manual again: mostly STOP; openRTS waits until the
+  the signal, then it is manual again: mostly STOP; UndoRTS waits until the
   head is 5 m and one second of run past it, since the server knows players'
   trains late, as of 0.52.0), **automatic block** (they
   always run). A running head sees `enabled` = the mode and the units ahead
@@ -1000,8 +1000,8 @@ make couplings and cuts exact:
 - `0x460E` (a cut): the part gets the lowest free id, keeps the kind, owner,
   number and state; the sender gets `0x4610` (its local id → the server's),
   the others `0x460E` with the new id and the part's `0x4603`, then (since
-  2026-12-07, openRTS's own) the train's own `0x4603` where the server
-  knows it: openRTS drops its view of both parts at a cut and waits for
+  2026-12-07, UndoRTS's own) the train's own `0x4603` where the server
+  knows it: UndoRTS drops its view of both parts at a cut and waits for
   their places, and the cars left could be given back to another player
   (net.md, the handover).
 - Standing trains grow cold as on RTS's server: `0x4605` "Включен" 480 s
@@ -1012,12 +1012,12 @@ and when the dispatcher sets it.
 
 ## The line (2026-11-29)
 
-RTS's console "Электроснабжение" on openRTS's server: the route's
+RTS's console "Электроснабжение" on UndoRTS's server: the route's
 substations and electrosections (`.electrotype`, `.electrodb`, loaded as
 the clients load them, `simulation::Electrification`).
 - **Seen:** each substation, its supply type, on or off, its voltage and
   what the trains draw from it by phase, MW and A (the players' `0x4649`
-  of the last 5 s; `rts1.exe` and openRTS send them every 2 s); each
+  of the last 5 s; `rts1.exe` and UndoRTS send them every 2 s); each
   electrosection, the supply type it gives now and its sources. The
   server window's tab "Электроснабжение", with the line on the map in its
   supply types' colours (grey: no voltage); the console's `power [text]`.
@@ -1080,7 +1080,7 @@ RTS's ДСП works a traffic train:
   standing on its way (nobody's, not a player's nor the server's) and takes
   them in, going on with them; off, it stops 10 m short.
 - **The players see it:** its place (`0x4603`) every 0.5 s while it moves
-  (1.5 s standing), and openRTS players its motion (`0x45EE`) as for the
+  (1.5 s standing), and UndoRTS players its motion (`0x45EE`) as for the
   trains the server runs.
 - **They hear it** as a traffic train (2026-12-10, testers). Its engines
   go by the seeming throttle, which each client works out from the
@@ -1091,12 +1091,12 @@ RTS's ДСП works a traffic train:
   each goes to the other consoles), the console's `traffic`, the server
   window (the train menu on the map and the "Trains" tab: "Start moving" /
   "Stop it", "Change direction", "Couple to cars standing on its way", the
-  speed), openRTS's dispatcher's console in the game (its train panel; the
+  speed), UndoRTS's dispatcher's console in the game (its train panel; the
   state comes in `0x45E7`).
 - **Uncoupling, from the menus too** (2026-12-09; any train, TRAFFIC
   among them): "Uncouple cars" in the train menu on the server window's
   map lists the couplings by their cars ("between cars 2 and 3: VL10k |
-  gondola"). The "Trains" tab and the train panel of openRTS's
+  gondola"). The "Trains" tab and the train panel of UndoRTS's
   dispatcher's console in the game have a list of them and an
   "Uncouple" button. Each does the console's `cut`: the cars after the
   coupling become a train of their own, of the same kind and owner, and a
@@ -1111,10 +1111,10 @@ RTS's ДСП works a traffic train:
 ## Industry statistics (2026-12-09)
 
 For an event that works the industry, the server counts what each player
-did with the cargo (`include/openrts/server/industry_stats.hpp`):
+did with the cargo (`include/undorts/server/industry_stats.hpp`):
 
 - **Loaded and unloaded** (tonnes and cars, by cargo): from the cars' loads
-  a player's openRTS sends as it works a pickup (`0x461C`, openRTS's body,
+  a player's UndoRTS sends as it works a pickup (`0x461C`, UndoRTS's body,
   `cargo.md`). What grew on a car he loaded, what shrank he unloaded; an
   empty car he began to fill is a car loaded, one he emptied a car
   unloaded. The pickups have no stock (RTS's are endless), so "loaded" is
@@ -1122,8 +1122,8 @@ did with the cargo (`include/openrts/server/industry_stats.hpp`):
 - **Moved:** the loaded cars a player's train ran 200 m or more, each
   loading once (a car loaded again counts again), and the loads'
   **tonne-kilometres** and the loaded cars' kilometres. The run is the
-  train's speed as its openRTS last told it (stale after 3 s: none) over
-  the server's time; it is the train's driver's: its owner whose openRTS
+  train's speed as its UndoRTS last told it (stale after 3 s: none) over
+  the server's time; it is the train's driver's: its owner whose UndoRTS
   runs it, for a train the server runs the helper at its controls (else
   its first owner). A shunter pushing loaded cars gets them too.
 - A car is known by its id in the server's world (`car_registry.hpp`), so
@@ -1139,14 +1139,14 @@ did with the cargo (`include/openrts/server/industry_stats.hpp`):
   written every 30 s while they change and at the stop. A new start on the
   route goes on from the JSON; counting anew keeps the old pair as
   `statistics-<YYYY-MM-DD_HH-MM-SS>`.
-- Only openRTS's players count (RTS's own `0x461C` body says nothing the
+- Only UndoRTS's players count (RTS's own `0x461C` body says nothing the
   server reads). The players do not see it in the game yet.
 
 ## Voice records (2026-12-06)
 
 With "Record the voice" in the start form (`--record-voice`; `record_voice` in
 `server_window.ini`) the server keeps every talk it relays
-(`include/openrts/server/voice_recorder.hpp`) in
+(`include/undorts/server/voice_recorder.hpp`) in
 `<the server's folder>/voice_records/<the start, YYYY-MM-DD_HH-MM-SS>/`,
 the folder made at the first talk:
 
@@ -1154,8 +1154,8 @@ the folder made at the first talk:
   computer's clock at its start: the frames as they came, not encoded
   again (about 3 KB a second, some 11 MB an hour of talking); VLC, a
   browser, Audacity play it. Its tags: `ARTIST` the speaker, `DATE` its
-  start, `OPENRTS_GAME_TIME` the game's time then, `OPENRTS_DISPATCHER`,
-  `OPENRTS_ALOUD` (aloud, not on the radio).
+  start, `UNDORTS_GAME_TIME` the game's time then, `UNDORTS_DISPATCHER`,
+  `UNDORTS_ALOUD` (aloud, not on the radio).
   A frame lost on the way (UDP) is written as a lost one, Opus conceals it
   on playing, so the talk keeps its length; one that comes late is dropped;
 - `talks.csv` (UTF-8, `;` between the fields, as Excel takes it): a line
@@ -1166,7 +1166,7 @@ the folder made at the first talk:
   second after its last one; one going from the radio to aloud is two.
 
 The players are told: the server's hello says it
-(`openrts_feature_voice_recorded`), and their chat window says "The server
+(`undorts_feature_voice_recorded`), and their chat window says "The server
 records the voice."; each player and dispatcher coming gets the server's
 line "This server records the voice of the game." in the chat. Without the
 voice ("Voice between players and dispatchers" off) nothing is recorded.
@@ -1175,7 +1175,7 @@ voice ("Voice between players and dispatchers" off) nothing is recorded.
 
 For taking a game apart afterwards (a coupling that went wrong, a player
 thrown out): every package in and out, as it went, with its time and
-connection (`include/openrts/server/packet_dump.hpp`). On from the start
+connection (`include/undorts/server/packet_dump.hpp`). On from the start
 with `--packet-dump [file]`; at any time with the window's "Packet dump"
 (its size beside it while it writes) or the console's `packets on [<name>]`
 / `packets off` (`packets`: whether it writes, how much). A dump goes into
@@ -1197,7 +1197,7 @@ each connection opened (its address) and closed (why), the stop.
 
 Not kept, their id and length alone (the length field says how long the
 body was): the logins coming in (a dispatcher's password), the voice and
-the chat (openRTS's chat, RTS's messages `0x4611`: the journal keeps no
+the chat (UndoRTS's chat, RTS's messages `0x4611`: the journal keeps no
 chat text either). The rest stays: nicks, addresses, trains, their names
 and notes. It is for the server's owner and those he hands it to, not to
 be published. It grows with the players and their trains (each driving
@@ -1206,24 +1206,24 @@ itself at 4 GiB, and the journal says so.
 
 ## Helpers
 
-- **openRTS players** say `0x45F4` after their login; the server answers.
+- **UndoRTS players** say `0x45F4` after their login; the server answers.
   Such a player may get the world without a train (an `rts1.exe` without one
   still waits in the menu, `0x4703`): only when he asks (the menu's "Войти
   без поезда", `--mp-no-train`); otherwise he waits for the dispatcher's
   train as in RTS (since 2026-11-21).
 - **Asking** (`0x45F5`): a player asks to help on a train. The server asks
-  its owner (an openRTS player in play) and tells the helper "waiting"; the
+  its owner (an UndoRTS player in play) and tells the helper "waiting"; the
   owner takes him or refuses. Not possible: no such train, nobody drives
-  it, he drives it himself, or one side is not openRTS.
+  it, he drives it himself, or one side is not UndoRTS.
 - **The dispatcher** makes a player a helper with `helper <nick> <train>`,
   as RTS's dispatcher assigns helpers, without asking; `helper <nick> off`
-  ends it. `users` shows who helps where, and who is an openRTS player.
+  ends it. `users` shows who helps where, and who is an UndoRTS player.
 - **The streams:** the owner's `0x45F6` (his cab) goes to his helpers on
   that train, a helper's `0x45F7` (his hand) to the train's owner. Nothing
   else takes them.
 - **It ends** when the helper or the engineer leaves, the train is given to
   another, taken back or removed, or either side says so; both are told.
-- **Owners** (2026-11-30, `docs/train-owners.md`): a newer openRTS is a
+- **Owners** (2026-11-30, `docs/train-owners.md`): a newer UndoRTS is a
   train's owner, not a helper: `owner <train> <nick> [off]`; the
   dispatcher's console: "Сделать совладельцем" by the player chosen,
   Track control's train menu "Добавить совладельца (игрока)"
@@ -1243,7 +1243,7 @@ itself at 4 GiB, and the journal says so.
 | `server/src/server_window.cpp` | the window: the start form and the console on the map (built when ImGui, GLFW and WebGPU are; `wgpu_native.dll` is loaded only when the window opens) |
 | `trackmap/src/track_map.cpp` | the route's map, shared with the viewer's Track control: track, junctions, signals, places, stations, trains, lines and marks of its owner, picking, tooltips |
 | `ui/src/text.cpp`, `ui/src/fonts.cpp` | the Russian texts (`tr`) and the fonts, shared with the viewer |
-| `server/src/main.cpp` | `openrts-server` |
+| `server/src/main.cpp` | `undorts-server` |
 
 ## Checked
 
@@ -1273,9 +1273,9 @@ itself at 4 GiB, and the journal says so.
     not by the dispatcher, a dispatcher's "aloud" by radio; the voice
     recorded: the players told, the Ogg Opus pages and their CRCs, a lost
     frame kept as lost, talks.csv;
-  - over TCP: openRTS's own client (`net::RtsConnection`) logs in, gets
+  - over TCP: UndoRTS's own client (`net::RtsConnection`) logs in, gets
     the train the dispatcher gives it, and the world;
-  - with an installation (`openrts.content.server_kuban`): on the 2025
+  - with an installation (`undorts.content.server_kuban`): on the 2025
     build's Kuban (TDB 1653 nodes) its counts 1653 / 4074 / 3 / 3 and
     1951 heads as the live server's; on another (the 2026-11 build redrew
     its track: 1647 / 4241 / 3 / 3, 1953 heads) the counts as its TDB writes
@@ -1307,7 +1307,7 @@ itself at 4 GiB, and the journal says so.
     route and signals gone).
   - At the load no head dark and most of Kuban's manual `-also` heads at
     STOP_AND_PROCEED (red); the console's `heads` against
-    `openrts-net-dump --heads` of the live capture's first snapshot: all
+    `undorts-net-dump --heads` of the live capture's first snapshot: all
     1951 heads the same in aspect, draw state and mode on the 2025 build's
     Kuban after 40 s; every SignalUnit of both builds on its unit, the
     modes as the files give them.
@@ -1332,7 +1332,7 @@ itself at 4 GiB, and the journal says so.
   - `tests/signal_test.cpp` (`test_dispatched`): units on a synthetic
     track, `enabled` = the mode, automatic block reading the unit ahead,
     an aspect the type lacks, a train closing the open signal it reaches.
-- By hand, 2026-11-09: two openRTS clients on `openrts-server` with Kuban.
+- By hand, 2026-11-09: two UndoRTS clients on `undorts-server` with Kuban.
   Each got an ED9M at a path's start, the world (555 junctions, 1951 heads), the
   other's train in its place, its lights, sounds and look.
 - Not yet checked: `rts1.exe` on it. The login, the counts, the `0x4601`

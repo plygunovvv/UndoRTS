@@ -1,4 +1,4 @@
-#include <openrts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_binary.hpp>
 
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <optional>
 #include <string>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 constexpr std::uint32_t token_image = 13;
@@ -1163,4 +1163,4 @@ RailRadius rail_radius(const ShapeWheel& wheel, const float given, const float m
     return {given, false};
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

@@ -1,4 +1,4 @@
-// A snapshot in openRTS terms on a synthetic track (docs/net.md): distances
+// A snapshot in UndoRTS terms on a synthetic track (docs/net.md): distances
 // along the track, junctions set the server's way, a train's front from the
 // rear end RTS gives, and a remote train drawn one interval behind.
 #include <algorithm>
@@ -9,16 +9,16 @@
 #include <memory>
 #include <string>
 
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/track_sections.hpp>
-#include <openrts/net/world.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/track_sections.hpp>
+#include <undorts/net/world.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using simulation::TrackLocation;
 
 int failures = 0;
@@ -203,7 +203,7 @@ void motion() {
     const auto after = jump.at(*net, 1.6 + jump.delay());
     check(before && before->node == 1 && after && after->node == 3, "a jump waits, then puts the train there");
 
-    // Timed positions (openrts_train_motion, 10 a second): drawn the delay
+    // Timed positions (undorts_train_motion, 10 a second): drawn the delay
     // given behind, at the train's speed all along, every frame further on.
     net::RemoteMotion timed;
     timed.add(*net, 0.0, {1, 5.0, true}, 10.0f); // an RTS one first: started anew
@@ -414,7 +414,7 @@ void motion_probe() {
 }
 
 int main() {
-    if (std::getenv("OPENRTS_MOTION_PROBE")) { motion_probe(); return 0; }
+    if (std::getenv("UNDORTS_MOTION_PROBE")) { motion_probe(); return 0; }
     distances();
     front();
     motion();

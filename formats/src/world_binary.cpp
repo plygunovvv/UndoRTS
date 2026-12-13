@@ -17,7 +17,7 @@
 
 #include <zlib.h>
 
-namespace openrts::formats::detail {
+namespace undorts::formats::detail {
 namespace {
 
 enum class Field { u32, hex, f1, f2, f3, f4, u32x2, text, track_sections, signal_units, sign_shape, skip };
@@ -318,4 +318,4 @@ std::optional<std::string> world_text_from_binary(const std::string_view bytes, 
     return out;
 }
 
-} // namespace openrts::formats::detail
+} // namespace undorts::formats::detail

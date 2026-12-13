@@ -1,8 +1,8 @@
-#include <openrts/renderer/weather_particles.hpp>
+#include <undorts/renderer/weather_particles.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@
 #include "shader_code.hpp"
 #include "snow_air.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 namespace {
 
@@ -940,5 +940,5 @@ bool WeatherParticleRenderer::render_mask(const WGPURenderPassEncoder pass) {
     return true;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

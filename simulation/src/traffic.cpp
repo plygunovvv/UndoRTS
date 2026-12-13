@@ -1,4 +1,4 @@
-#include <openrts/simulation/traffic.hpp>
+#include <undorts/simulation/traffic.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 #include <set>
 #include <utility>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 const std::vector<TrafficCurveLimit>& rts_traffic_limits() {
     static const std::vector<TrafficCurveLimit> table{
@@ -410,4 +410,4 @@ TrafficSettings default_traffic_settings(const Train& train, const float route_l
     return settings;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

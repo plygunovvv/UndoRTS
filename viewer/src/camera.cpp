@@ -7,7 +7,7 @@
 
 #include "key_layout.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr float rotate_radians_per_pixel = 0.008f;
@@ -131,4 +131,4 @@ void ViewerCamera::move(const FlyMovement& movement, const float seconds) {
     if (movement.down) position.y -= step;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

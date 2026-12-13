@@ -8,12 +8,12 @@
 #include <iostream>
 #include <string>
 
-#include <openrts/assets/msts_shape_import.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/renderer/model_assets.hpp>
-#include <openrts/formats/track_sections.hpp>
+#include <undorts/assets/msts_shape_import.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/renderer/model_assets.hpp>
+#include <undorts/formats/track_sections.hpp>
 
 #include "../renderer/src/dynamic_track_shape.hpp"
 
@@ -56,7 +56,7 @@ Tr_Worldfile (
 } // namespace
 
 int main(int argc, char** argv) {
-    using namespace openrts;
+    using namespace undorts;
     if (argc > 3 && std::string(argv[1]) == "--load") {
         // --load <installation> <shape...>: each loaded as the route streamer
         // loads it (a dynamic track: <world file>.<UiD>.dyntrack), timed.

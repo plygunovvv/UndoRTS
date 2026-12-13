@@ -91,7 +91,7 @@ fn vs_satellite(input: VertexIn) -> VertexOut {
         vertex.y * scale * angles.z + vertex.z * angles.w,
         (-vertex.x * scale * angles.y + vertex.z * angles.x) * angles.z);
     out.clip = draw.mvp * vec4<f32>(position, 1.0);
-    // openRTS's own sky drawn: the satellite on the far plane (reversed Z),
+    // UndoRTS's own sky drawn: the satellite on the far plane (reversed Z),
     // where only the sky is (its pipeline tests the depth for equality).
     if ((draw.draw_flags & 2) != 0) {
         out.clip.z = 0.0;

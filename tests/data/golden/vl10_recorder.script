@@ -1,7 +1,7 @@
 # The speed recorder (3СЛ-2М) and the ALSN vigilance of a cab without the
 # КЛУБ (the cabs with SL_SPEED1, docs/brakes-dll-replacement.md "The rest",
 # 4) on the ВЛ10 (two sections, SL_SETUP 7): Brakes.dll's set against
-# openRTS's step by step (--klub shadow). The clock wound (66), the needle, the
+# UndoRTS's step by step (--klub shadow). The clock wound (66), the needle, the
 # odometer all the way; the aspects' sounds (57 a worse one: the ВЛ10 has
 # no ЭПТ pressure, so no request; 106 a better one). The ЭПК key off on the
 # move: 12 s with the brakes off and it vents; on again, it lets go. On the
@@ -14,7 +14,7 @@
 # forward), the ЭПК key 42, the РБ 51, the РБС 61, КБС 62 (SL_H), the ВК 63,
 # АЛС 65, the clock's key 66.
 #
-#   openrts-train-check <RTS root> --dll mdd_vl10-127 mdd_VL10-127A mdd_VL10-127B --start on
+#   undorts-train-check <RTS root> --dll mdd_vl10-127 mdd_VL10-127A mdd_VL10-127B --start on
 #       --seconds 680 --script tests/data/golden/vl10_recorder.script --klub shadow
 0    voltage 3000 0
 0    line_limit 90

@@ -1,16 +1,16 @@
-#include <openrts/simulation/electrification.hpp>
+#include <undorts/simulation/electrification.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 // Without an .electrotype and WorksOnLineVoltages RTS reads a value it never
-// set (0x503CE4); openRTS gives such an engine the commonest Russian DC line.
+// set (0x503CE4); UndoRTS gives such an engine the commonest Russian DC line.
 constexpr LineSupply fallback_supply{3000.0f, 0.0f};
 
 [[nodiscard]] bool electric(const CarState& car) {
@@ -498,4 +498,4 @@ bool Electrification::works_on(const std::span<const formats::LineVoltageRange> 
     });
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

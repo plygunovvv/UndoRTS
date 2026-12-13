@@ -19,7 +19,7 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    using namespace openrts::viewer;
+    using namespace undorts::viewer;
     check(frame_limit(0, false, false) == 0, "in front, no limit: none");
     check(frame_limit(144, false, false) == 144, "in front: the setting");
     check(frame_limit(0, false, true) == 30, "in the background, no limit: 30");

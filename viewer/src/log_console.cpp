@@ -11,16 +11,16 @@
 #include <mutex>
 #include <streambuf>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #include <imgui_internal.h>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 #endif
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr std::size_t kept_most = 5000;
@@ -222,7 +222,7 @@ LogLevel classify_log_line(const std::string_view text) {
     return LogLevel::info;
 }
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 namespace {
 
 // The bytes of the UTF-8 character starting with `lead`.
@@ -314,7 +314,7 @@ void draw_log_console(LogConsole& console) {
         ImGui::SameLine();
         ImGui::TextDisabled("%s", tr("(warnings and errors always)"));
     }
-    ImGui::TextDisabled(tr("%llu lines, of them %llu warnings and %llu errors since the start (also in openrts.log)"),
+    ImGui::TextDisabled(tr("%llu lines, of them %llu warnings and %llu errors since the start (also in undorts.log)"),
                         static_cast<unsigned long long>(counts.lines), static_cast<unsigned long long>(counts.warnings),
                         static_cast<unsigned long long>(counts.errors));
     ImGui::TextDisabled("%s", tr("Drag over the text to choose it, a double click chooses a line, Ctrl+A all; Ctrl+C copies."));
@@ -463,4 +463,4 @@ void draw_log_console(LogConsole& console) {
 void draw_log_console(LogConsole&) {}
 #endif
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

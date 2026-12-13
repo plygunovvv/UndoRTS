@@ -1,4 +1,4 @@
-# The ЭП2Д (PB_SETUP 15: САУТ and the УКБМ) on openRTS's КЛУБ, held at 72 km/h,
+# The ЭП2Д (PB_SETUP 15: САУТ and the УКБМ) on UndoRTS's КЛУБ, held at 72 km/h,
 # САУТ in its mode, a red ahead, then a limit of 60: the КЛУБ's permitted speed
 # (var + 140, the МПСУ dial's) stays as Brakes.dll's; САУТ's speed goes to the
 # screen alone. It fell to 59 at each redraw (every 0.33 s) and the dial

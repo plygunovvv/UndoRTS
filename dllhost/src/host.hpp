@@ -15,11 +15,11 @@
 #include <unordered_map>
 #include <vector>
 
-#include <openrts/dllhost/protocol.hpp>
+#include <undorts/dllhost/protocol.hpp>
 
 #include "ts_abi.hpp"
 
-namespace openrts::dllhost {
+namespace undorts::dllhost {
 
 struct Module {
     std::wstring path;
@@ -59,7 +59,7 @@ int guard_keyboard(HMODULE module);
 void set_game_keyboard(bool has) noexcept;
 void set_pad_keys(const std::vector<std::uint8_t>& keys) noexcept;
 // Their imports of SHELL32's ShellExecuteA / W do nothing here: what they
-// asked to open, as "openrts-open: <what>" lines for the game's log.
+// asked to open, as "undorts-open: <what>" lines for the game's log.
 std::wstring take_shell_asked();
 // Compares the DLLVersion answers with the host's layouts; "" when they match.
 std::wstring layout_mismatch(const Module& module);
@@ -209,7 +209,7 @@ public:
     void* aux_object(const abi::AuxLibrary* aux, int code, int index, int sub);
     void* aux_object_by_name(const abi::AuxLibrary* aux, int code, const wchar_t* name, int sub);
     // The by-name lookups' cache (above): answers given from it and found
-    // by a scan; how often it was emptied; with OPENRTS_DLLHOST_NAME_CHECK,
+    // by a scan; how often it was emptied; with UNDORTS_DLLHOST_NAME_CHECK,
     // the answers scanned again and how many of them differed.
     struct NameCacheStats {
         std::uint64_t hits = 0;
@@ -340,7 +340,7 @@ private:
     // The route database's signals (RTSSignalData), by unit id.
     std::unordered_map<std::int32_t, std::unique_ptr<abi::RTSSignalData>> units_;
     abi::RTSSignalData* unit(std::int32_t id) const;
-    // OPENRTS_DLLHOST_TRACE: each kind of these calls is logged once.
+    // UNDORTS_DLLHOST_TRACE: each kind of these calls is logged once.
     mutable std::vector<std::wstring> traced_;
     void trace_once(const std::wstring& key, const std::wstring& line) const;
 
@@ -354,7 +354,7 @@ private:
     // the mirrors', in vectors only setup, reconsist, build_car, link_cars
     // and bind change, and each of them empties the cache first
     // (names_changed); the names are the host's (strings_), the DLLs read
-    // them. OPENRTS_DLLHOST_NAME_CHECK scans every answer given from the
+    // them. UNDORTS_DLLHOST_NAME_CHECK scans every answer given from the
     // cache again and logs a summary every 200 steps.
     struct NameKey {
         const void* owner = nullptr;
@@ -384,4 +384,4 @@ private:
 
 const wchar_t* keep(std::deque<std::wstring>& strings, std::u16string_view text);
 
-} // namespace openrts::dllhost
+} // namespace undorts::dllhost

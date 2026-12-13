@@ -1,4 +1,4 @@
-#include <openrts/renderer/rts_sky.hpp>
+#include <undorts/renderer/rts_sky.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -6,7 +6,7 @@
 
 #include <glm/common.hpp>
 
-namespace openrts::renderer::rts {
+namespace undorts::renderer::rts {
 namespace {
 
 constexpr double pi = 3.141592653589793;
@@ -141,7 +141,7 @@ SatelliteState evaluate_satellite(const formats::SkySatellite& satellite,
     state.ambient_colour = blend_colours(satellite.ambient_colours, weights);
     state.direct_colour = blend_colours(satellite.direct_colours, weights);
 
-    // openRTS's colours. RTS's weights above leave 0..1 for most of the day
+    // UndoRTS's colours. RTS's weights above leave 0..1 for most of the day
     // when the margin is short (a sun rising near the south: rise_position
     // 166, Pavlovsk's 13 min): past 3 margins from noon its high colour is
     // weighted by the time since the rise over the margin (Pavlovsk at 9:00
@@ -149,7 +149,7 @@ SatelliteState evaluate_satellite(const formats::SkySatellite& satellite,
     // round: the direct colour blue in the morning, pink at 10:30, cyan
     // after 15:00 (testers 2026-12-09). RTS hides most of it: its ambient
     // saturates white by the same weights, and its shaders light by the
-    // larger of the two; openRTS's physically based light takes the direct
+    // larger of the two; UndoRTS's physically based light takes the direct
     // colour as the sun's. Here each weight stays in 0..1: the rise colour
     // gives way to the high one over the margin after the rise, the high
     // one to the set one over the margin before the set.
@@ -270,4 +270,4 @@ SkyState SkySimulation::update(const double time_of_day,
     return state;
 }
 
-} // namespace openrts::renderer::rts
+} // namespace undorts::renderer::rts

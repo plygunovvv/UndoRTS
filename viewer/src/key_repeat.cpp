@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 std::vector<KeyEvent> KeyRepeat::step(const std::vector<KeyEvent>& events, const double now, const double delay) {
     std::vector<KeyEvent> out;
@@ -22,4 +22,4 @@ std::vector<KeyEvent> KeyRepeat::step(const std::vector<KeyEvent>& events, const
     return out;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

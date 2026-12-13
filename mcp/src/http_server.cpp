@@ -1,4 +1,4 @@
-#include <openrts/mcp/http_server.hpp>
+#include <undorts/mcp/http_server.hpp>
 
 #include <atomic>
 #include <cstring>
@@ -21,7 +21,7 @@
 #include <unistd.h>
 #endif
 
-namespace openrts::mcp {
+namespace undorts::mcp {
 
 namespace {
 
@@ -187,7 +187,7 @@ struct HttpServer::Impl {
                 }
                 send_all(s, format_response(response));
             } else {
-                send_all(s, format_response({.status = 400, .content_type = "text/plain", .body = "a request openRTS could not read\n"}));
+                send_all(s, format_response({.status = 400, .content_type = "text/plain", .body = "a request UndoRTS could not read\n"}));
             }
 #ifdef _WIN32
             shutdown(s, SD_SEND);
@@ -302,4 +302,4 @@ bool http_exchange(const std::uint16_t port, const HttpRequest& request, HttpRes
     return true;
 }
 
-} // namespace openrts::mcp
+} // namespace undorts::mcp

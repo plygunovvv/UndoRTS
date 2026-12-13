@@ -2,7 +2,7 @@
 
 Status: static analysis of `rts1.exe` (Hex-Rays), a survey of the
 `sigscr.dat`/`sigcfg.dat` files of 7 installed routes and RTS's compiler
-output (`sigscr.dat.asm` of TestRoute_RTS). The details openRTS follows are
+output (`sigscr.dat.asm` of TestRoute_RTS). The details UndoRTS follows are
 in "Compiler, VM and evaluation in detail" at the end.
 
 | Address | Role |
@@ -163,16 +163,16 @@ The installed routes have 168–308 scripts each, about 2100 in total.
   signal with no train approaching runs its script with no chain, so
   `next_sig_*` returns STOP there.
 - **Observed in RTS (2026-11-01, Kuban_RTS, ЗИП, M10 = UiD 12924, INFO type
-  `T_Head_WB-new`), compared with openRTS by the user:**
+  `T_Head_WB-new`), compared with UndoRTS by the user:**
   - its script (the first of two for the type; RTS: "Multiple signal
     scripts for %s, only first one is used") shows white when `next_sig_*`
     gives STOP or the block is occupied, blue otherwise;
   - approaching with the player's train: blue; passing it: white (behind
     the front, free-running); backing off a little: **blue again, and it
     stays blue** moving forward or back;
-  - openRTS showed white after backing off: it built only the chain ahead of
+  - UndoRTS showed white after backing off: it built only the chain ahead of
     the end the train last moved towards. Fixed by the rule below; the user
-    checked M10 again in openRTS and it now behaves as in RTS.
+    checked M10 again in UndoRTS and it now behaves as in RTS.
 - **Both ends for the player's train (CONFIRMED, `0x508520`):**
   - the front pass (from the front traveller `train+0xA8`) runs when
     `speed (+92) > 0`, or the train type is 1 or 4, or flag `+4` bit 0x80
@@ -181,7 +181,7 @@ The installed routes have 168–308 scripts each, about 2100 in total.
     the type is 1 or 4, or that bit is set;
   - so the player's train (type 1; 4 PROBABLE a remote player) has the
     signals ahead of both ends evaluated every frame, also standing;
-  - UNKNOWN: what bit 0x80 of `+4` is. openRTS keeps other trains on the
+  - UNKNOWN: what bit 0x80 of `+4` is. UndoRTS keeps other trains on the
     end they last moved towards.
 - **Aspect obeyed by the train**: the least restrictive aspect over the
   object's NORMAL heads. Train flags `obey_distance`, `obey_shunting` and
@@ -512,7 +512,7 @@ checked against RTS's own `sigscr.dat.asm` of TestRoute_RTS.
 - **Backwards:** a mirrored pass runs from the rear (`train+0xE8`). Which
   passes run: see "Both ends for the player's train" above.
 - **Occupancy for `block_state`:** per node, a list of train records with an
-  offset (`node+52`, entries with an offset at +40). openRTS uses the whole
+  offset (`node+52`, entries with an offset at +40). UndoRTS uses the whole
   train's extent per node instead (`docs/signals.md`). That covers every
   car, including cars on a junction or beyond it.
 
@@ -531,7 +531,7 @@ The head update `0x479AFC` switches these lights on and off from the draw
 state (flashing included). The lights are drawn by the light system, not as
 part of the shape. RTS space has Z flipped against the MSTS shape space:
 TestRoute_RTS's mast signals have their lenses towards −Z in the shape, while
-`Position` puts the lights at +Z (0.65 m). openRTS therefore places a light at
+`Position` puts the lights at +Z (0.65 m). UndoRTS therefore places a light at
 (tx − x, y + ty, tz − z) in shape space: Position is turned 180° about the
 vertical against the shape. The X sign is checked on Kuban's
 T_Small_YGW_Rx-new (red lens column at shape x +0.28 for Position x −0.28),
@@ -554,14 +554,14 @@ set. Near it is the lens's size, far it keeps a constant angular size -
 CONFIRMED. The fov is RTS's camera field of view, config.ini `FOV` (65 in
 this installation).
 
-openRTS's view zoom (Ctrl and the wheel, outside the cab; not RTS): the far
+UndoRTS's view zoom (Ctrl and the wheel, outside the cab; not RTS): the far
 term is divided by the zoom for signal lights (`SignalView::collect_lights`),
 so a far light keeps the size it has unzoomed on the screen; zoomed in, it
 was as many times bigger, a red light at a kilometre filling the view. Near,
 the lens's Radius (a real size) is seen zoomed like the signal. The trains'
 lights keep the rule as it is (2026-11-08).
 
-openRTS's lens-sized signal lights (a Graphics setting, «Огни светофоров
+UndoRTS's lens-sized signal lights (a Graphics setting, «Огни светофоров
 размером с линзу, вдали — точкой (не как в RTS)», on by default,
 2026-11-09): no far term at all. The quad is the lens's Radius however far,
 shrinking with the signal, down to a dot of 2 pixels (half size, the view's
@@ -587,7 +587,7 @@ lamp faces, and the ED9M's searchlight cone built of six glow quads
 (train-dll.md, exterior lights). Changing the FOV in RTS grows and shrinks
 them around their centres: lamp faces overflow or shrink inside their
 housings, the cone moves away from or into its lamp. Content is made at
-the FOV its author used (the ED9M cone sits at its lamp at 65). openRTS
+the FOV its author used (the ED9M cone sits at its lamp at 65). UndoRTS
 sizes every light (signals and trains) with the factor at 65 degrees,
 fixed, whatever the field of view (`GlowSpriteRenderer`). The lens geometry itself is part of the shape; nothing else lights it.
 
@@ -598,7 +598,7 @@ light loop of `0x408574` sets none before it; the frame's standing one is
 part). So a light is laid over the scene by its alpha (`lamp.frag`:
 texture x LightColor), after every object, the blended glass included.
 The loop sits between object passes 2 and 3 (shape-rendering.md, Passes):
-after the glass, before the cab. openRTS draws train and signal lights
+after the glass, before the cab. UndoRTS draws train and signal lights
 there, laid over by their alpha in the RTS path (`GlowBlend::over`) and
 added in the experimental path (`GlowBlend::added`, emissive in the HDR
 frame).
@@ -618,13 +618,13 @@ flag 2 and gets an animation (semaphore arms) - CONFIRMED.
 RTS enables `GL_CULL_FACE` once (`create_game_window`, `0x40564D`) with the
 default back-face culling and only disables it briefly elsewhere; the light
 loop does not. The one-sided light quad is therefore invisible from behind
-the lens plane — CONFIRMED. openRTS skips a light whose lens faces away from
+the lens plane — CONFIRMED. UndoRTS skips a light whose lens faces away from
 the camera, which also hides the far-grown quad around a head seen from
 behind.
 
 **Which way a lens faces.** The quad's winding is fixed, so in RTS every
 light faces -Z in shape space (Position turned 180 degrees, see above),
-wherever its Position lies. openRTS took the side of the light's z until
+wherever its Position lies. UndoRTS took the side of the light's z until
 2026-11-15 (a heuristic, not RTS): a light a little behind its head's
 origin was drawn facing back, lit from behind and hidden from the front.
 Lviv's mast heads (Position z -0.03, testers 2026-11-15) did so; in the new
@@ -632,11 +632,11 @@ build the DZHD's `t_head_yg_rx` (560 lights), Kuban's
 `t_head_wr_speciale` (4) and the digital route pointer `t_head_route_3g`
 of Novokuznetsk, Chernyshevsk and Stepy Priazovya (42 each) too. Every
 one of them has its glass 40–51 mm in front of it towards -Z
-(`openrts-signal-check <root> --lenses <route>` counts and lists them).
+(`undorts-signal-check <root> --lenses <route>` counts and lists them).
 Now -Z always, for the lens search below as well; the lights with z below
 0 (the -new heads of Novokuznetsk among them) are as they were.
 
-### A light behind its lens's glass (openRTS)
+### A light behind its lens's glass (UndoRTS)
 
 RTS draws the quad at the light's Position, depth tested against the
 signal: the depth test stays on from `0x409A0D`, and the light loop only
@@ -648,11 +648,11 @@ grown.
 
 On Novokuznetsk this is so for every `-new` head: 219 lights, 43–49 mm
 behind the glass. Other heads there have 425 lights 3–10 mm behind a surface
-(`openrts-signal-check <root> --lenses <route>`). By its code RTS shows these
+(`undorts-signal-check <root> --lenses <route>`). By its code RTS shows these
 lenses unlit as well. UNKNOWN whether it does in practice; not compared at
 runtime.
 
-openRTS casts a ray from the light along the way its lens faces (shape
+UndoRTS casts a ray from the light along the way its lens faces (shape
 space, the nearest distance level) and finds the frontmost surface it meets
 within 15 cm. The quad goes 1 cm in front of that surface, or 1 cm in front
 of Position if nothing is met (`SignalView::lens_front`, once per shape,

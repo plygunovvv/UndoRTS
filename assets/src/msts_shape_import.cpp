@@ -1,8 +1,8 @@
-#include <openrts/assets/msts_shape_import.hpp>
+#include <undorts/assets/msts_shape_import.hpp>
 
 #include <algorithm>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 Model import_msts_shape(const formats::ShapeModel& shape) {
     Model model;
@@ -67,4 +67,4 @@ Model import_msts_shape(const formats::ShapeModel& shape) {
     return model;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

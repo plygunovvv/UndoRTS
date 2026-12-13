@@ -1,9 +1,9 @@
-#include <openrts/simulation/adhesion.hpp>
+#include <undorts/simulation/adhesion.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -165,4 +165,4 @@ float step_bogie_brake(ShoeState& state, const BogieBrake& bogie, const float dt
     return force;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

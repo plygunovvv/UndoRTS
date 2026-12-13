@@ -1,12 +1,12 @@
-// openrts-shape: MSTS / RTS shapes for artists (PBR stage 4, docs/pbr-materials.md).
+// undorts-shape: MSTS / RTS shapes for artists (PBR stage 4, docs/pbr-materials.md).
 //
-//   openrts-shape export <file.s> [--out <folder>]
+//   undorts-shape export <file.s> [--out <folder>]
 //
 // The shape's nearest distance level as glTF 2.0 (<name>.gltf, <name>.bin and
 // its textures as PNG) to paint in Substance Painter or Blender: a node per
 // matrix with its name and hierarchy, a mesh per node, a material per
 // primitive state (named by its label in the shape) with the texture as its
-// base colour, and in each material's extras.openrts what openRTS's material
+// base colour, and in each material's extras.undorts what UndoRTS's material
 // files select it by (the shape, the primitive state's index, label, image,
 // node, shader and light material, and the steadiest `match`). The textures
 // are found as the game finds them (beside the shape, its TEXTURES, the
@@ -31,22 +31,22 @@
 #include <string>
 #include <vector>
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/material.hpp>
-#include <openrts/formats/png_file.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/shape_override.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/material.hpp>
+#include <undorts/formats/png_file.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/shape_override.hpp>
 
 namespace {
 
 namespace fs = std::filesystem;
-namespace json5 = openrts::core::json5;
-using namespace openrts;
+namespace json5 = undorts::core::json5;
+using namespace undorts;
 
 [[nodiscard]] std::string utf8(const fs::path& path) {
     const auto text = path.u8string();
@@ -58,9 +58,9 @@ using namespace openrts;
 }
 
 void usage() {
-    std::cout << "openrts-shape export <file.s> [--out <folder>]\n"
+    std::cout << "undorts-shape export <file.s> [--out <folder>]\n"
                  "  The shape's nearest distance level as glTF 2.0 (.gltf, .bin, PNG textures) for Substance Painter\n"
-                 "  and Blender: a material per primitive state, what openRTS's material files select it by in its\n"
+                 "  and Blender: a material per primitive state, what UndoRTS's material files select it by in its\n"
                  "  extras (docs/pbr-materials.md).\n";
 }
 
@@ -141,7 +141,7 @@ int export_shape(const fs::path& file, fs::path out_folder) {
     std::error_code error;
     const auto absolute = fs::absolute(file, error);
     if (!fs::is_regular_file(absolute, error)) {
-        std::cerr << "openrts-shape: no file " << utf8(file) << '\n';
+        std::cerr << "undorts-shape: no file " << utf8(file) << '\n';
         return 1;
     }
     // The installation the shape is in, as the game mounts it; else its
@@ -161,25 +161,25 @@ int export_shape(const fs::path& file, fs::path out_folder) {
     const auto relative = fs::relative(absolute, root, error);
     const auto shape = core::VirtualPath::parse(utf8(relative.generic_u8string() == u8"" ? absolute.filename() : relative));
     if (!shape) {
-        std::cerr << "openrts-shape: " << utf8(absolute) << " is not inside " << utf8(root) << '\n';
+        std::cerr << "undorts-shape: " << utf8(absolute) << " is not inside " << utf8(root) << '\n';
         return 1;
     }
     progress.step("Reading the shape " + shape->str());
     const auto body = formats::load_binary_shape_body(vfs, *shape);
     if (!body.ok()) {
-        std::cerr << "openrts-shape: " << shape->str() << ": " << body.error << '\n';
+        std::cerr << "undorts-shape: " << shape->str() << ": " << body.error << '\n';
         return 1;
     }
     const auto model = formats::parse_binary_shape_model(*body.body);
     if (!model.ok()) {
-        std::cerr << "openrts-shape: " << shape->str() << ": " << model.error << '\n';
+        std::cerr << "undorts-shape: " << shape->str() << ": " << model.error << '\n';
         return 1;
     }
     progress.step("The shape read: " + std::to_string(model.images.size()) + " images");
     if (out_folder.empty()) out_folder = absolute.parent_path() / (absolute.stem().u8string() + u8"_gltf");
     fs::create_directories(out_folder, error);
     if (error) {
-        std::cerr << "openrts-shape: cannot make " << utf8(out_folder) << '\n';
+        std::cerr << "undorts-shape: cannot make " << utf8(out_folder) << '\n';
         return 1;
     }
     const auto name = utf8(absolute.stem());
@@ -237,14 +237,14 @@ int export_shape(const fs::path& file, fs::path out_folder) {
         } else if (blend) {
             out << ",\"alphaMode\":\"BLEND\"";
         }
-        // What openRTS's material files select it by.
+        // What UndoRTS's material files select it by.
         const auto match = formats::stable_selector(signatures, index);
         std::string selector;
         if (match.name) selector += (selector.empty() ? "" : ",") + std::string("\"name\":") + json5::quote(*match.name);
         if (match.image) selector += (selector.empty() ? "" : ",") + std::string("\"image\":") + json5::quote(*match.image);
         if (match.matrix) selector += (selector.empty() ? "" : ",") + std::string("\"matrix\":") + json5::quote(*match.matrix);
         if (match.index) selector += (selector.empty() ? "" : ",") + std::string("\"index\":") + std::to_string(*match.index);
-        out << ",\"extras\":{\"openrts\":{\"shape\":" << json5::quote(shape->str()) << ",\"index\":" << index << ",\"name\":" << json5::quote(signature.name)
+        out << ",\"extras\":{\"undorts\":{\"shape\":" << json5::quote(shape->str()) << ",\"index\":" << index << ",\"name\":" << json5::quote(signature.name)
             << ",\"image\":" << json5::quote(signature.image) << ",\"matrix\":" << json5::quote(signature.matrix) << ",\"shader\":"
             << json5::quote(signature.shader) << ",\"light_material\":" << signature.light_material << ",\"match\":{" << selector << "}}}}";
         gltf.materials.push_back(out.str());
@@ -351,7 +351,7 @@ int export_shape(const fs::path& file, fs::path out_folder) {
     const auto bin_name = name + ".bin";
     std::ofstream(out_folder / from_utf8(bin_name), std::ios::binary) << gltf.buffer;
     std::ostringstream json;
-    json << "{\"asset\":{\"version\":\"2.0\",\"generator\":\"openRTS openrts-shape\"},\"scene\":0,\"scenes\":[{\"name\":" << json5::quote(name)
+    json << "{\"asset\":{\"version\":\"2.0\",\"generator\":\"UndoRTS undorts-shape\"},\"scene\":0,\"scenes\":[{\"name\":" << json5::quote(name)
          << ",\"nodes\":[";
     for (std::size_t k = 0; k < roots.size(); ++k) json << (k ? "," : "") << roots[k];
     json << "]}],\"nodes\":[" << join(gltf.nodes) << "],\"meshes\":[" << join(gltf.meshes) << "],\"materials\":[" << join(gltf.materials)
@@ -385,7 +385,7 @@ int main(int argc, char** argv) {
         if (args[i] == "--out" && i + 1 < args.size()) {
             out = from_utf8(args[++i]);
         } else {
-            std::cerr << "openrts-shape: unknown option " << args[i] << '\n';
+            std::cerr << "undorts-shape: unknown option " << args[i] << '\n';
             return 1;
         }
     }

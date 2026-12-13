@@ -1,4 +1,4 @@
-#include <openrts/platform/discord_presence.hpp>
+#include <undorts/platform/discord_presence.hpp>
 
 #include <condition_variable>
 #include <cstring>
@@ -17,7 +17,7 @@
 #include <unistd.h>
 #endif
 
-namespace openrts::platform {
+namespace undorts::platform {
 namespace {
 
 // The IPC frames' opcodes (discord-rpc's Opcode).
@@ -110,7 +110,7 @@ bool append_text_field(std::string& out, const char* key, const std::string_view
 }
 
 // One connection to the client's pipe. Windows only for now (elsewhere
-// Discord listens on a Unix socket; not done: openRTS is built for Windows).
+// Discord listens on a Unix socket; not done: UndoRTS is built for Windows).
 class Pipe {
 public:
     Pipe() = default;
@@ -508,4 +508,4 @@ bool register_discord_launch(const std::string_view application_id, const std::f
 #endif
 }
 
-} // namespace openrts::platform
+} // namespace undorts::platform

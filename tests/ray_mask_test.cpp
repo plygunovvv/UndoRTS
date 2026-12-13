@@ -11,13 +11,13 @@
 #include <string>
 #include <vector>
 
-#include <openrts/renderer/ray_scene.hpp>
+#include <undorts/renderer/ray_scene.hpp>
 
 #include <glm/geometric.hpp>
 
 namespace {
 
-using openrts::renderer::detail::coverage_mask;
+using undorts::renderer::detail::coverage_mask;
 
 int failures = 0;
 
@@ -120,8 +120,8 @@ int main() {
 
     // The surface a ray meets: normals through the octahedral packing.
     {
-        using openrts::renderer::detail::pack_hit_normal;
-        using openrts::renderer::detail::unpack_hit_normal;
+        using undorts::renderer::detail::pack_hit_normal;
+        using undorts::renderer::detail::unpack_hit_normal;
         double worst = 0.0;
         for (int i = 0; i < 2000; ++i) {
             const double a = i * 2.399963, z = 1.0 - 2.0 * (i + 0.5) / 2000.0, r = std::sqrt(1.0 - z * z);
@@ -134,7 +134,7 @@ int main() {
     }
     // Materials as f16 halves: (albedo r g, albedo b emission r, emission g b, 0).
     {
-        const auto m = openrts::renderer::detail::pack_hit_material({0.5f, 0.25f, 1.0f}, {2.0f, 0.0f, 100.0f});
+        const auto m = undorts::renderer::detail::pack_hit_material({0.5f, 0.25f, 1.0f}, {2.0f, 0.0f, 100.0f});
         check(m[0] == (0x3800u | (0x3400u << 16)), "hit material: albedo r g");
         check(m[1] == (0x3C00u | (0x4000u << 16)), "hit material: albedo b, emission r");
         check(m[2] == (0x0000u | (0x5640u << 16)), "hit material: emission g b");
@@ -150,14 +150,14 @@ int main() {
             rgba[i * 4 + 2] = 0;
             rgba[i * 4 + 3] = opaque ? 255 : 0;
         }
-        const auto all = openrts::renderer::detail::linear_mean(16, 16, rgba.data());
-        const auto kept = openrts::renderer::detail::linear_mean(16, 16, rgba.data(), 76);
+        const auto all = undorts::renderer::detail::linear_mean(16, 16, rgba.data());
+        const auto kept = undorts::renderer::detail::linear_mean(16, 16, rgba.data(), 76);
         check(std::abs(all.r - 0.5f) < 1e-3f && std::abs(all.g - 0.5029f) < 2e-3f, "texture mean: linear, all texels");
         check(std::abs(kept.r - 1.0f) < 1e-4f, "texture mean: the holes left out");
     }
     // The tables' free ranges: taken, given back, joined, taken again.
     {
-        openrts::renderer::detail::RangeList ranges(100);
+        undorts::renderer::detail::RangeList ranges(100);
         const auto a = ranges.take(40), b = ranges.take(40), c = ranges.take(40);
         check(a == 0u && b == 40u && !c, "ranges: first fit, full");
         ranges.give_back(0, 40);

@@ -1,6 +1,6 @@
 #pragma once
 
-// openRTS's own terrain tiles drawn by CDLOD (docs/editor.md 3.2; Strugar,
+// UndoRTS's own terrain tiles drawn by CDLOD (docs/editor.md 3.2; Strugar,
 // "Continuous Distance-Dependent Level of Detail for Rendering
 // Heightmaps", 2009). A quadtree a tile: its leaves 64 cells (128 m) a
 // side, 16 x 16 of them, up to the whole tile (assets::TerrainMinMax). For
@@ -20,7 +20,7 @@
 //
 // The heights are read in the vertex shader (terrain/cdlod_heights.wgsl)
 // from an array of R16Uint textures, a tile a layer, past a tile's edges
-// from its neighbours' layers. Internal to openrts_renderer.
+// from its neighbours' layers. Internal to undorts_renderer.
 
 #include <array>
 #include <cstdint>
@@ -34,21 +34,21 @@
 
 #include <glm/vec3.hpp>
 
-#include <openrts/assets/terrain_tile.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/renderer/rts_season.hpp>
+#include <undorts/assets/terrain_tile.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/renderer/rts_season.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <webgpu/webgpu.h>
 #endif
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 class Frustum;
 enum class DepthPassKind;
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 inline constexpr std::uint32_t cdlod_grid = 64;   // cells a side of the grid mesh
 inline constexpr std::uint32_t cdlod_levels = 5;  // 2, 4, 8, 16, 32 m
@@ -87,7 +87,7 @@ struct CdlodArea {
 // Each leaf's (64 x 64 cells; 16 x 16 leaves, rows north to south)
 // coarsest level that draws its heights as they are (its samples, edges
 // in, on that level's triangles within 1.5 height steps): at least 2
-// (8 m) for an MSTS tile made openRTS's own, cdlod_top where it is flat,
+// (8 m) for an MSTS tile made UndoRTS's own, cdlod_top where it is flat,
 // 0 where it has 2 m detail. A node drawn whole at such a level leaves
 // no crack to finer neighbours: their edge samples lie on its edges.
 // The update works out again the leaves overlapping the cells (row0,
@@ -126,7 +126,7 @@ using CdlodHeights = std::function<float(std::int64_t row, std::int64_t column)>
 [[nodiscard]] glm::vec3 cdlod_vertex(const CdlodHeights& heights, const CdlodArea& area, std::uint32_t gx, std::uint32_t gy,
                                     const glm::dvec3& eye, const CdlodRanges& ranges);
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 // The GPU side: the tiles' heights (an R16Uint array, a layer a tile),
 // their table, their patches' texture coordinates, holes, the layers'
 // weights (an RGBA8 array, two layers a painted tile) and the layers'
@@ -215,4 +215,4 @@ private:
 };
 #endif
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail

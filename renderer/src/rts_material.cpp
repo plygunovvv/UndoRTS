@@ -1,10 +1,10 @@
-#include <openrts/renderer/rts_material.hpp>
+#include <undorts/renderer/rts_material.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <string>
 
-namespace openrts::renderer::rts {
+namespace undorts::renderer::rts {
 namespace {
 
 [[nodiscard]] std::string lowercase(const std::string_view value) {
@@ -141,4 +141,4 @@ bool draws_in_pass(const int pass, const int object_pass_value, const std::uint1
     }
 }
 
-} // namespace openrts::renderer::rts
+} // namespace undorts::renderer::rts

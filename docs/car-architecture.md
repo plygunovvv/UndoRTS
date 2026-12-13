@@ -35,7 +35,7 @@ What came of it, only on 2026-11-06:
 - **One place per car.** Its state lives in one place under one stable id.
 - **Logic apart from data.** The logic comes in replaceable modules: RTS's,
   a plugin's, Lua's (the roadmap's "Replaceable train systems").
-- **No window needed.** The simulation runs without one: the openRTS server
+- **No window needed.** The simulation runs without one: the UndoRTS server
   runs the same code.
 - **Multiplayer.** A car's owner computes it, the others receive its state.
 - **Legacy: as RTS.** The 0.05 s step, the RTS DLL ABI (`ts.h`), what
@@ -111,7 +111,7 @@ Not goals:
 | `viewer` | a car view per car: its model, the cab model, sounds, picking; built from the components, keeps nothing the simulation needs |
 | `net` | the components' replication; under Legacy RTS's packages map onto them |
 
-The openRTS server takes `simulation` and `trainplugin` without `viewer`.
+The UndoRTS server takes `simulation` and `trainplugin` without `viewer`.
 
 ### The step (proposed)
 
@@ -219,10 +219,10 @@ protocol behave as before.
   the host follows cars by key as before.
 - **Pointers:** a car's cab freed (`drop_board_cab`) clears the listener's
   and the rain's pointers to it.
-- **Tests:** `openrts.car_registry` (create, release, no reuse, running
+- **Tests:** `undorts.car_registry` (create, release, no reuse, running
   out, saves with and without keys, the server's uids and reconnecting);
-  `openrts.train` `test_car_ids` (a cut in the middle and back, a flipped
-  car, a train tail first, a turn); `openrts.server` `car_identity` (add,
+  `undorts.train` `test_car_ids` (a cut in the middle and back, a flipped
+  car, a train tail first, a turn); `undorts.server` `car_identity` (add,
   couple, cut, couple back, delete: ids kept, then retired, never reused).
 
 ### Step 2: doors (built 2026-11-23)
@@ -245,8 +245,8 @@ before.
 - **Still the viewer's:** what decides a door's target (the DLL's door
   states, the cab's doors, the Y / U keys, a helper's cabs) waits for the
   modules (step 4); the cab's InteriorDoors stay the cab's (step 3).
-- **Tests:** `openrts.car_registry` `components` (lifetime, doors' pace,
-  groups); `openrts.train` `test_car_ids` (a car's doors with it after a
+- **Tests:** `undorts.car_registry` `components` (lifetime, doors' pace,
+  groups); `undorts.train` `test_car_ids` (a car's doors with it after a
   cut); the viewer's door pick, boarding and passage runs printed the same
   before and after.
 
@@ -260,7 +260,7 @@ As the doors: the lights shine, fade and go over the network as before.
   component; a train made anew starts its lights out, as before.
 - **Still the viewer's:** what decides a light (the DLL's light flags, the
   MSTS conditions, the owner's) waits for the modules (step 4).
-- **Tests:** `openrts.car_registry` `components` (lights sent, shining);
+- **Tests:** `undorts.car_registry` `components` (lights sent, shining);
   the viewer's runs of the ChS7 and the ЭД9М gave the same lights, glows
   and beams before and after.
 
@@ -279,7 +279,7 @@ and go over the network as before.
 - **Still the viewer's:** what decides them (the DLL's, a native plugin's,
   the rules: RaiseSecondPantoWhenSpeedBelow, ExcludePantograph, the AI's)
   waits for the modules (step 4).
-- **Tests:** `openrts.car_registry` `components` (the pace up and down);
+- **Tests:** `undorts.car_registry` `components` (the pace up and down);
   the viewer's ChS7 and ЭД9М runs: the same pantographs and line as before.
 
 ### Step 2 checked against v0.39.1 (2026-11-23)
@@ -321,7 +321,7 @@ The cab and the salon behave as before; their state is the car's.
   views drawing it unbind first (they keep a copy), then its state goes.
 - A train made anew (put back) keeps its cab's state, as the views kept by
   the car's key kept it before.
-- **Tests:** `openrts.content.engineer_vl10k` (two views of a car share it,
+- **Tests:** `undorts.content.engineer_vl10k` (two views of a car share it,
   a view made anew finds it, unbound keeps a copy); the viewer's door pick
   (ChS7, ЭД9М), boarding cabs one after another and back, the passage
   printed the same as step 2's build.
@@ -331,8 +331,8 @@ The cab and the salon behave as before; their state is the car's.
 What drives a car is one interface, `CarModule` (`train.hpp`, the former
 `LocomotiveController`); the train runs as before.
 - **The modules:** `keyboard` (driving without a DLL), `dll` (a legacy
-  DLL's adapter, openRTS's cab brake devices over it), `plugin` (an
-  openRTS 64-bit plugin). RTS's physics and air stay the train's, the
+  DLL's adapter, UndoRTS's cab brake devices over it), `plugin` (an
+  UndoRTS 64-bit plugin). RTS's physics and air stay the train's, the
   default under every module.
 - **The car's signals:** a step a module reads `EngineInputs` (speed,
   pipe, reservoirs, cylinders, the line) and sets `EngineDemands` (force,
@@ -348,13 +348,13 @@ What drives a car is one interface, `CarModule` (`train.hpp`, the former
   a coupling, a train turned).
 - One module a car for now; a car of several (its own brakes beside the
   DLL) comes with the first such system.
-- **Tests:** `openrts.train` "module blocks" (the block written, restored;
+- **Tests:** `undorts.train` "module blocks" (the block written, restored;
   an old save; another version and another module left out), the rest of
   the suite unchanged.
 
 ### Step 5: the step leaves the viewer (begun 2026-11-29)
 
-The aim (the user's answer 6 below): the openRTS server runs the trains,
+The aim (the user's answer 6 below): the UndoRTS server runs the trains,
 DLLs included, the client sends its hand and draws. Today `TrainView`
 (some 13 000 lines) steps the trains and draws them in one class. In
 parts, each built and checked on its own, the trains behaving as before:
@@ -368,7 +368,7 @@ parts, each built and checked on its own, the trains behaving as before:
    `step_traffic` (it returns the couplings the traffic asks for) and
    `step_physics` (it returns the events, by train, in order). The viewer
    answers what they return (sounds, messages, couplings, cuts).
-   Test: `openrts.path` runs a traffic train by hand and through the
+   Test: `undorts.path` runs a traffic train by hand and through the
    step: the same top speed and end.
 2. **The DLLs' world** (built 2026-11-30, `trainplugin/dll_world.hpp`):
    `DllWorldFeed` works out what a train's DLLs get of the route (the
@@ -410,7 +410,7 @@ parts, each built and checked on its own, the trains behaving as before:
    the dispatcher's paths. The owner keeps its trains (the viewer its
    units, the server its own) and answers through `WorldHooks` what
    changes them: a coupling merges its runs, a broken coupler splits one,
-   an event plays a sound. Test: `openrts.train` "step_world" (two trains
+   an event plays a sound. Test: `undorts.train` "step_world" (two trains
    meet, couple, the one left steps on); live: two players' trains
    coupled and cut (ВЛ80С).
 6. **The server runs a train:** the engineer sends his hand (as a
@@ -421,47 +421,47 @@ parts, each built and checked on its own, the trains behaving as before:
      console; a train no player has) attaches its DLLs
      (`trainplugin::LegacyDriver`, the 32-bit host beside the server, the
      air as RTS's for a train just taken; its DLLs' Init by its start
-     state, cold, on or running, as a player's openRTS starts it: started
+     state, cold, on or running, as a player's UndoRTS starts it: started
      running, its brakes came off and one put down on a grade rolled
      away, 2026-12-04), and the server steps it 20
      times a second in `tick`: the line at its pantographs (the
-     dispatcher's line, else one as a client's openRTS loads it), the
+     dispatcher's line, else one as a client's UndoRTS loads it), the
      DLLs' world (`DllWorldFeed` from the server's signals and limits),
      their step, then `step_world`. Its places go to everyone as an
-     owner's openRTS sends them (`0x45EE` 10 times a second, `train_pos`
+     owner's UndoRTS sends them (`0x45EE` 10 times a second, `train_pos`
      every 1.5 s). `hand <train> <switch> <state>` works its cab.
-     `OPENRTS_SERVER_RUN_TRACE` logs its speed, forces, air, line and
+     `UNDORTS_SERVER_RUN_TRACE` logs its speed, forces, air, line and
      handles each second. Checked: ЭД9М-0062 on TestRoute_RTS, its DLLs
      Init running (pantographs up, main switch on, 26 kV), the controller
      to М and I: 109 kN, it moves; its vigilance (nobody at the РБ) then
      vents the pipe, as with a driver asleep.
    - **6b (built 2026-11-30):** its engineer is the server's helper. The
-     dispatcher gives the train (`assign`) to an openRTS player: the
+     dispatcher gives the train (`assign`) to an UndoRTS player: the
      server tells him he helps on it (`helper` "helping", user 0, the
-     nick «сервер»); his openRTS, still waiting for a train of its own,
+     nick «сервер»); his UndoRTS, still waiting for a train of its own,
      asks for the world on that note and sits in its first engine's cab
      (`TrainView::help`). He says which cab he is in (`helper_input`
      watch), and the server sends that cab as its DLLs show it
      (`helper_cab`, zlib over the host's `CarOutput`, as an engineer's
-     openRTS packs it: `send_own_cabs`) with its cab's and libraries'
+     UndoRTS packs it: `send_own_cabs`) with its cab's and libraries'
      triggers; his hand (`helper_input` operate, drag) works its DLLs on
      the server. Other players may join its controls (`helper` ask). The
      setting "the server runs the players' trains" (`ServerOptions::
      server_runs_trains`: `--server-runs-trains`, the console's
      `serverruns on|off`, the start form's checkbox, off by default)
-     runs every train given to an openRTS player so; the server window's
-     train menu has "Runs it: the server | its player's openRTS".
-     Checked: an ЭД9М the server runs given to EngA: his openRTS came in,
+     runs every train given to an UndoRTS player so; the server window's
+     train menu has "Runs it: the server | its player's UndoRTS".
+     Checked: an ЭД9М the server runs given to EngA: his UndoRTS came in,
      sat in car 1, got its cab (790 switches, 1000 displays, 6 screens,
      2 KB packed) and his hand put the controller at 6 on the server.
    - **6c (built 2026-11-30):** what the others see and hear of it, as
-     an owner's openRTS sends it (`send_own_looks`): every exterior
+     an owner's UndoRTS sends it (`send_own_looks`): every exterior
      trigger of its DLLs (`sound_trigger`), the sounds' values every
      0.2 s when they changed (`sound_values`), each car's lights (its
      DLL's flags, else its conditions as a PLAYER train's; the night by
      the server's clock, 6:00 to 20:00 the day) and pipe ends
-     (`openrts_car_view`, on a change and whole every 5 s), its cars'
-     air and forces to its helpers every 0.5 s (`openrts_helper_cars`,
+     (`undorts_car_view`, on a change and whole every 5 s), its cars'
+     air and forces to its helpers every 0.5 s (`undorts_helper_cars`,
      F5). Two trains it runs that meet and couple (`step_world`) are
      coupled as any (`couple_trains`, the simulations joined already):
      the absorbed one's DLLs are given up and the survivor's regroup (its
@@ -470,14 +470,14 @@ parts, each built and checked on its own, the trains behaving as before:
      minute; two ЭД9М the server runs, one pulled into the other at
      10 km/h: coupled, 8 cars.
    - **6d (built 2026-11-30): the rest of its life.**
-     - Its DLLs as a player's openRTS runs them by default: the realistic
-       air, openRTS's valve over the DLL's, its cab brake devices and
+     - Its DLLs as a player's UndoRTS runs them by default: the realistic
+       air, UndoRTS's valve over the DLL's, its cab brake devices and
        КЛУБ, no Brakes.dll (`regroup_dlls`).
      - A train nobody runs (standing, left: no player's, not the
        server's) meets the server's in its step, passive, and is taken in.
        A player's train meets it on his computer, which couples and tells
        the server (`0x460F`). The server then hands its train over to him
-       as a player's openRTS does (`openrts_handover`: its state lines and
+       as a player's UndoRTS does (`undorts_handover`: its state lines and
        every DLL's save, `own_state_text`); its helpers go on at his train's
        controls.
      - A coupling of two trains it runs keeps the absorbed one's DLLs'
@@ -486,13 +486,13 @@ parts, each built and checked on its own, the trains behaving as before:
        the part on here with its own, their states put back; who is at the
        controls of a cab in the part goes with it.
      - Its DLLs' ALSN gets the route database's signal units by TDB item,
-       and openRTS's КЛУБ the electronic map (`make_route_data`, from the
+       and UndoRTS's КЛУБ the electronic map (`make_route_data`, from the
        server's route database).
      - Checked on TestRoute_RTS: two ЭД9М the server runs coupled (4 of 4
        DLL states put back) and cut again (the part's 4 of 4); one taken
        in a standing ЭД9М nobody ran; a ВЛ80С it ran rolled into EngA's
-       standing ВЛ80С: his openRTS coupled, the server handed it over
-       (1228 bytes), his openRTS put its 2 DLL states back.
+       standing ВЛ80С: his UndoRTS coupled, the server handed it over
+       (1228 bytes), his UndoRTS put its 2 DLL states back.
 
 **Who runs a train** (the user, 2026-11-29): a server setting, the
 default for the trains, "the client" (as today) or "the server", and per
@@ -524,15 +524,15 @@ editor's inspector and the Luau handles use. `simulation/src/car_reflect.cpp`:
   the load's mass and its limit read only. A `CarLoad` without how it is
   seen (`arriving`, `lift`).
 - Not yet: the cab's state and the sounds' (the DLL's and the view's).
-- Nothing changed in how the cars run; `openrts.scene` writes and reads
+- Nothing changed in how the cars run; `undorts.scene` writes and reads
   them through JSON5 and the built form.
 
 ## The user's answers (2026-11-24)
 
 1. **Without Legacy:** as far as it can go, without overdoing it. RTS's
-   behaviour stays the default module; openRTS's own (physics, brakes) are
+   behaviour stays the default module; UndoRTS's own (physics, brakes) are
    modules beside it, chosen. Content formats (.eng, .wag, .sd) stay as
-   they are; openRTS departs only where RTS is wrong or at its limit.
+   they are; UndoRTS departs only where RTS is wrong or at its limit.
 2. **Saved situations:** each module has `save` / `restore`, in the module
    interface from step 4 on.
    - The DLL module saves only what its host sees (switches, pressures,
@@ -560,7 +560,7 @@ editor's inspector and the Luau handles use. `simulation/src/car_reflect.cpp`:
    - **Rooms:** nodes of a graph joined by doors: compartment 1..N,
      corridor, vestibule, toilet; for a locomotive cab 1, cab 2, engine
      room, vestibule, service room. One mechanism for every class.
-   - RTS content has no layouts: they are openRTS's own files. A car
+   - RTS content has no layouts: they are UndoRTS's own files. A car
      without one gets its class's default (a passenger car: one saloon and
      vestibules; a locomotive: the cabs of its .sd). No car changes.
      Whatever a property needs is turned on only for cars marked so.
@@ -569,7 +569,7 @@ editor's inspector and the Luau handles use. `simulation/src/car_reflect.cpp`:
 5. **Lua modules:** yes, a sandbox and a step budget. A Lua module has the
    same interface as a C++ one, `save` / `restore` too; over its budget it
    skips the step and the train does not hang.
-6. **The network (2026-11-24):** openRTS with openRTS only, no Legacy
+6. **The network (2026-11-24):** UndoRTS with UndoRTS only, no Legacy
    path: no RTS clients, no RTS protocol, no server Legacy switch. The
    server runs the trains: a client sends its input (controller, keys, cab
    buttons), the server steps the modules and the physics and sends the

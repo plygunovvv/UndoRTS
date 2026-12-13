@@ -173,5 +173,5 @@ What the flags do in the train update is in `brakes.md`:
 - **CONFIRMED** uncoupling (`0x469858`) parts the cables at the cut
   (`0xA0000` off the front part's last car, `0x50000` off the cut's first
   car); coupling (`0x469ED8`) only regroups (`0x4F9FB4`, `0x4F995C`).
-- openRTS has every item (`docs/train-systems.md`); the cargo comes from
+- UndoRTS has every item (`docs/train-systems.md`); the cargo comes from
   the consist's `FreightAnim` entries.

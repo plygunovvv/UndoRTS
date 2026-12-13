@@ -5,11 +5,11 @@
 #include <cstdlib>
 #include <iostream>
 
-#include <openrts/core/virtual_path.hpp>
+#include <undorts/core/virtual_path.hpp>
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr double speed_of_sound = 343.0; // m/s
@@ -20,17 +20,17 @@ constexpr double day = 86400.0;
     return std::fmod(time - start + 2.0 * day, day);
 }
 
-// OPENRTS_LIGHTNING_TRACE set: each clap logged as it starts.
+// UNDORTS_LIGHTNING_TRACE set: each clap logged as it starts.
 [[nodiscard]] bool trace() {
     static const bool on = [] {
 #ifdef _WIN32
         char* value = nullptr;
         std::size_t size = 0;
-        const bool set = _dupenv_s(&value, &size, "OPENRTS_LIGHTNING_TRACE") == 0 && value != nullptr;
+        const bool set = _dupenv_s(&value, &size, "UNDORTS_LIGHTNING_TRACE") == 0 && value != nullptr;
         std::free(value);
         return set;
 #else
-        return std::getenv("OPENRTS_LIGHTNING_TRACE") != nullptr;
+        return std::getenv("UNDORTS_LIGHTNING_TRACE") != nullptr;
 #endif
     }();
     return on;
@@ -69,7 +69,7 @@ void ThunderView::strike(const renderer::LightningStrike& strike, const float di
 void ThunderView::load() {
     loaded_ = true;
     if (!vfs_) return;
-    const auto folder = core::VirtualPath::parse("SOUND/OPENRTS/THUNDER");
+    const auto folder = core::VirtualPath::parse("SOUND/UNDORTS/THUNDER");
     if (!folder) return;
     std::array<std::vector<core::VirtualPath>, 3> files;
     for (const auto& entry : vfs_->list(*folder)) {
@@ -97,7 +97,7 @@ void ThunderView::load() {
         }
     }
     std::cout << trf("thunder: %zu near, %zu middle, %zu far claps", clips_[0].size(), clips_[1].size(), clips_[2].size())
-              << (clips_[0].empty() && clips_[1].empty() && clips_[2].empty() ? tr(" (no SOUND/OPENRTS/THUNDER: the openrts-thunder pack is missing)") : "")
+              << (clips_[0].empty() && clips_[1].empty() && clips_[2].empty() ? tr(" (no SOUND/UNDORTS/THUNDER: the undorts-thunder pack is missing)") : "")
               << std::endl;
 }
 
@@ -160,4 +160,4 @@ void ThunderView::stop(audio::AudioEngine& audio) {
     waiting_.clear();
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

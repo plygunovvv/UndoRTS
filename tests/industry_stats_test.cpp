@@ -1,4 +1,4 @@
-// The industry's statistics (include/openrts/server/industry_stats.hpp):
+// The industry's statistics (include/undorts/server/industry_stats.hpp):
 // loading and unloading by the player who sent the car's loads, the loaded
 // cars' runs by the train's driver, a car first seen loaded, JSON and CSV.
 #include <cmath>
@@ -6,12 +6,12 @@
 #include <string>
 #include <vector>
 
-#include <openrts/server/industry_stats.hpp>
+#include <undorts/server/industry_stats.hpp>
 
 namespace {
 
-using openrts::server::IndustryRecord;
-using openrts::server::IndustryStats;
+using undorts::server::IndustryRecord;
+using undorts::server::IndustryStats;
 
 int failures = 0;
 

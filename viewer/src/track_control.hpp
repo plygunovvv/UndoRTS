@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -8,18 +8,18 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/route_world.hpp>
-#include <openrts/net/placement.hpp>
-#include <openrts/net/play.hpp>
-#include <openrts/net/voice.hpp>
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train_route.hpp>
-#include <openrts/trackmap/track_map.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/net/placement.hpp>
+#include <undorts/net/play.hpp>
+#include <undorts/net/voice.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train_route.hpp>
+#include <undorts/trackmap/track_map.hpp>
 
 #include "train_view.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The Track control window (RTS's in-game "RTS track control", 0x549A60,
 // docs/reverse/dispatcher.md): the route's map (trackmap::TrackMap) with
@@ -381,5 +381,5 @@ private:
     bool editor_tab_ = false;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

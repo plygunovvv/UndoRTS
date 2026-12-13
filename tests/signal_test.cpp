@@ -6,19 +6,19 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/formats/signal_script.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/track_sections.hpp>
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/formats/signal_script.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/track_sections.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using formats::SignalAspect;
 
 int failures = 0;

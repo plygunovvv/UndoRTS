@@ -1,7 +1,7 @@
 #pragma once
 
 // The game and the start menu in the player's Discord profile
-// (platform::DiscordPresence): "Играет в openRTS", what the scene says it is
+// (platform::DiscordPresence): "Играет в UndoRTS", what the scene says it is
 // doing (ViewerScene::presence), the time since the window opened, the
 // version, a button to the releases. On unless switched off in the menu's
 // settings ("discord_presence" in viewer_state.ini); never for a capture or
@@ -13,11 +13,11 @@
 #include <optional>
 #include <string>
 
-#include <openrts/platform/discord_presence.hpp>
+#include <undorts/platform/discord_presence.hpp>
 
 #include "viewer_scene.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The setting: as remembered at the start, changed by the menu's checkbox.
 [[nodiscard]] bool discord_presence_enabled();
@@ -48,4 +48,4 @@ private:
     std::string error_logged_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

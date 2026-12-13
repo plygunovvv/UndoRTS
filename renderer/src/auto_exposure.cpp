@@ -1,8 +1,8 @@
-#include <openrts/renderer/auto_exposure.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/auto_exposure.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -10,7 +10,7 @@
 #include <webgpu/wgpu.h> // wgpuDevicePoll
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] WGPUStringView text(const char* value) {
@@ -247,5 +247,5 @@ AutoExposureState AutoExposure::read_state(const WGPUInstance instance) const {
     return out;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

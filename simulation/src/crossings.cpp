@@ -1,4 +1,4 @@
-#include <openrts/simulation/crossings.hpp>
+#include <undorts/simulation/crossings.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -8,12 +8,12 @@
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 
-#include <openrts/simulation/speed_limits.hpp>
-#include <openrts/simulation/track_geometry.hpp>
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/speed_limits.hpp>
+#include <undorts/simulation/track_geometry.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/simulation/train.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 [[nodiscard]] bool is_crossing_item(const formats::TrackItem& item) {
@@ -355,7 +355,7 @@ void CrossingSystem::update_rts(std::span<const Train* const> trains) {
         }
         crossing.info.occupied = crossing.occupied_now;
         crossing.info.closed = closed;
-        // openRTS's CrossingState has no "closed without warning": every
+        // UndoRTS's CrossingState has no "closed without warning": every
         // closed crossing also reports warned. With the route's usual timings
         // (warning longer than the closing time) RTS has both anyway.
         crossing.info.warned = closed || warned;
@@ -406,4 +406,4 @@ std::size_t CrossingSystem::closed_count() const {
                                                   [](const auto& entry) { return entry.second.info.closed; }));
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

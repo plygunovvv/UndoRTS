@@ -1,4 +1,4 @@
-// Level crossings: openRTS's approach section and RTS's own distance / speed,
+// Level crossings: UndoRTS's approach section and RTS's own distance / speed,
 // side by side on a synthetic track. The crossing has one rail item at 1000 m
 // of a straight 5 km track; the train is placed by its front.
 #include <cmath>
@@ -6,17 +6,17 @@
 #include <memory>
 #include <string>
 
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/track_sections.hpp>
-#include <openrts/simulation/crossings.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/track_sections.hpp>
+#include <undorts/simulation/crossings.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 int failures = 0;
 
@@ -134,7 +134,7 @@ void test_rts(const formats::WagonDefinition& engine, simulation::TrackNetwork& 
     train.add_velocity(10.0f);
     system.update(trains, 1.0);
     check(system.closed(7), "24 s and 240 m: closed by the route's LevelCrParameters");
-    check(system.warned(7), "RTS mode: closed also reports warned, as openRTS's state model does");
+    check(system.warned(7), "RTS mode: closed also reports warned, as UndoRTS's state model does");
 
     check(train.place(network, 1, 500.0, true, &error), "RTS train stopped before the crossing: " + error);
     train.add_velocity(-10.0f);

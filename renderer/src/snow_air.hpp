@@ -9,7 +9,7 @@
 // shelters, moved with the trains' cars and dragged along near them, carried
 // by itself, its pressure taking out what gathers or thins.
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -21,10 +21,10 @@
 #include <glm/vec4.hpp>
 #include <webgpu/webgpu.h>
 
-#include <openrts/renderer/moving_cars.hpp>
-#include <openrts/renderer/snow_wind.hpp>
+#include <undorts/renderer/moving_cars.hpp>
+#include <undorts/renderer/snow_wind.hpp>
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 class SnowAir {
 public:
@@ -79,5 +79,5 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail
 #endif

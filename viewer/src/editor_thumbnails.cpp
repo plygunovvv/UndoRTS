@@ -3,16 +3,16 @@
 #include <algorithm>
 #include <chrono>
 
-#include <openrts/assets/texture.hpp>
-#include <openrts/assets/thumbnail.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/formats/block_compression.hpp>
-#include <openrts/formats/png_file.hpp>
-#include <openrts/renderer/model_assets.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/assets/thumbnail.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/formats/block_compression.hpp>
+#include <undorts/formats/png_file.hpp>
+#include <undorts/renderer/model_assets.hpp>
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -202,4 +202,4 @@ void EditorThumbnails::poll(std::shared_ptr<const core::Vfs> vfs) {
     }
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

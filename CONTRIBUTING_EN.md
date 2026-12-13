@@ -1,4 +1,4 @@
-# Contributing to openRTS
+# Contributing to UndoRTS
 
 [Русская версия](CONTRIBUTING.md)
 
@@ -9,8 +9,8 @@ accepted.
 
 - Questions, ideas and bugs go to [Discord](https://discord.gg/NGTU7mKJXZ).
   For a bug, say what you did, what you expected and what happened, and
-  attach `openrts.log`. It is in `%LOCALAPPDATA%\openRTS`, next to
-  `openrts.1.log` and `openrts.2.log` from the two runs before.
+  attach `undorts.log`. It is in `%LOCALAPPDATA%\UndoRTS`, next to
+  `undorts.1.log` and `undorts.2.log` from the two runs before.
 - Discuss a large change (a new system, a rework of an existing one, a new
   file format) in Discord first. The architecture is changing, and work on
   the structure that is going away may be lost. What is changing is
@@ -19,7 +19,7 @@ accepted.
   - [mods and their API](docs/scripting.md);
   - [map editor](docs/editor.md);
   - [roadmap](docs/roadmap.md).
-- What goes into openRTS is the project author's decision.
+- What goes into UndoRTS is the project author's decision.
 
 ## Pull requests
 
@@ -55,7 +55,7 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 The tests on RTS content run when the RTS installation is given at
-configure time: `-DOPENRTS_TEST_ROOT=<RTS folder>`. Without it they are
+configure time: `-DUNDORTS_TEST_ROOT=<RTS folder>`. Without it they are
 skipped.
 
 Send new behaviour with a test in `tests/`, if possible without RTS
@@ -81,7 +81,7 @@ content, on small data of its own.
 
 - The interface is Russian by default. Every interface and log string goes
   through `tr()` / `trf()`, and its Russian translation is in
-  `ui/src/text*.cpp`. The test `openrts.ui_text` checks the sources. The
+  `ui/src/text*.cpp`. The test `undorts.ui_text` checks the sources. The
   `printf` conversions match in the English and Russian text.
 - A control's meaning goes in its label or state, not only in a tooltip.
 - Text does not run past the edge of a window or column: it wraps or
@@ -109,7 +109,7 @@ the description of the behaviour around it.
 
 ## Licence
 
-openRTS is distributed under the [GNU GPL v3](LICENSE) with the additional
+UndoRTS is distributed under the [GNU GPL v3](LICENSE) with the additional
 permissions in [LICENSE-EXCEPTIONS.md](LICENSE-EXCEPTIONS.md). By sending a
 pull request you agree that your contribution is distributed on the same
 terms, those permissions included.
@@ -118,6 +118,6 @@ terms, those permissions included.
 
 The GPL allows forks. Under GPL v3 (section 5a) a modified version must be
 clearly marked as modified. Name and describe an unofficial fork as a
-project of its own, and do not present its releases as openRTS releases.
-Advertising forks and other projects in openRTS's channels needs the
+project of its own, and do not present its releases as UndoRTS releases.
+Advertising forks and other projects in UndoRTS's channels needs the
 administration's consent.

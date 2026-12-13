@@ -1,17 +1,17 @@
-#include <openrts/renderer/bloom.hpp>
+#include <undorts/renderer/bloom.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <optional>
 #include <vector>
 
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] WGPUStringView wgsl_name(const char* name) {
@@ -308,5 +308,5 @@ WGPUTextureView BloomRenderer::build(const WGPUCommandEncoder encoder, const WGP
     return impl.levels[0].view;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

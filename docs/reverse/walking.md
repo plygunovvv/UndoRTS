@@ -92,7 +92,7 @@ the place stepped to (`0x434C58`, the cab's frame):
   (any way down); then an open door's plane (+44) above that one; then a
   ledge (`+104` count, `+200`, 24 bytes) within 0.3 m (four cabs have
   them: the ЧС2's engine room is walked by its two `InteriorLedges` alone,
-  no plane there; openRTS since 2026-11-26, along the ledge when a step
+  no plane there; UndoRTS since 2026-11-26, along the ledge when a step
   leaves its 0.3 m).
 
 Then (`sub_4322F0`, the cab's branch): held, he goes there at its height.
@@ -126,7 +126,7 @@ the two swapped on a turned car). Each step tests the place stepped to
   (the last such), put onto it;
 - else in an open door's `InteriorPlane` (+44 open, flag 2): there, his
   height as it was;
-- (else on the car's own boxes, kind 9: not in openRTS.)
+- (else on the car's own boxes, kind 9: not in UndoRTS.)
 
 Not held (`sub_4322F0`), by what he stood on last (`dword_61D6B0`):
 - a plane with flag 2 / 4: over to the car at that end (`0x4313FC`);
@@ -188,7 +188,7 @@ stepped to, the one stepped from and his head are taken into each box
 - On no box: he stands on the track's bed near a track (`0x47E26C`, within
   3 m, rising over 2.5 m), else on the ground; never under the ground.
 
-## In openRTS
+## In UndoRTS
 
 `docs/train-systems.md` / `docs/reverse/train-dll.md` (the engineer); the
 rules: `viewer/src/walk_rules.cpp` (`Passage`, `outside_footing`,
@@ -197,7 +197,7 @@ rules: `viewer/src/walk_rules.cpp` (`Passage`, `outside_footing`,
 
 Since 2026-11-11, as above:
 - in a cab on its planes (`Engineer::walk_planes`), with two additions of
-  openRTS's own: from a place off every plane (a `Pos3`) a step takes him
+  UndoRTS's own: from a place off every plane (a `Pos3`) a step takes him
   onto the nearest plane within 0.3 m, and climbing in by an outer door
   with no way of its own puts him on the plane 0.45 m inside it; off a door's plane to `EXT_WAG` it looks 0.1 m on for the
   area's edge (the ChME3's door plane ends 0.036 m short of it, less than
@@ -210,7 +210,7 @@ Since 2026-11-11, as above:
 - on the ground among the world's objects' boxes (`ESD_Complex`,
   `ESD_Bounding_Box`): an object with boxes is walked by them only (its
   surfaces not read), with the setting «collide with objects»;
-- through a passage door into the next car straight on (openRTS's own,
+- through a passage door into the next car straight on (UndoRTS's own,
   `TrainView::pass_to_next_car`): as far beyond that car's door's point
   and as far aside as he was beyond his own (the ED9M: 0.6 m past z 10.4
   at 11.0), on its floor there or up to 1 m further in; else at its door's
@@ -227,7 +227,7 @@ Since 2026-11-14, a cab's door from the ground and back as RTS does it
   0.61, 0.84, 1.4 and 1.5, then in: 2.4 s, after which he stands on the
   cab's floor at 1.53. Its cab's own `DOOR_D` (`MACHINE EXTERIOR`) has no
   `Trajectory`, nor has any of the build's 834 cab doors to `EXTERIOR`.
-  Before, openRTS put him on the plane inside at once.
+  Before, UndoRTS put him on the plane inside at once.
 - **Out** (`0x431270`, CONFIRMED). Ctrl+Enter at such a cab door inside
   runs the same way backwards to the cab door's other side, as for
   `EXT_WAG` doors: `EXTERIOR` puts him on the ground at the steps' foot

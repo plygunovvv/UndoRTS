@@ -1,10 +1,10 @@
-# VFS openRTS: папки, паки и моды — практическое руководство
+# VFS UndoRTS: папки, паки и моды — практическое руководство
 
 Справочник с подробностями — `docs/vfs.md`. Здесь — как этим пользоваться.
 
 ## 1. Главная идея
 
-openRTS видит весь контент как **одно дерево файлов** с путями от корня
+UndoRTS видит весь контент как **одно дерево файлов** с путями от корня
 установки (папки, где лежат `ROUTES`, `TRAINS`, `GLOBAL`):
 
 ```text
@@ -26,7 +26,7 @@ GLOBAL/TEXTURES/...
 - абсолютные пути (`C:\...`) запрещены, выйти выше корня нельзя.
 
 RTS ничего не знает о паках — сам `rts1.exe` по-прежнему читает только
-папки. Паки нужны openRTS.
+папки. Паки нужны UndoRTS.
 
 ## 2. Слои и их порядок
 
@@ -37,7 +37,7 @@ RTS ничего не знает о паках — сам `rts1.exe` по-пре
 | 1 | базовые паки | `PACKS/base/*.zip` | маршруты, составы, GLOBAL в архивах |
 | 2 | папки установки | `ROUTES`, `TRAINS`, `GLOBAL`, `SOUND`, `GUI` | обычная установка, локальные правки |
 | 3 | патчи | `PACKS/patch/*.zip` | исправления к пакам **и** к папкам |
-| 4 | моды | `MODS_OPENRTS/<имя>/` или `MODS_OPENRTS/<имя>.zip` | замены и дополнения, по списку в `openrts.ini` |
+| 4 | моды | `MODS_UNDORTS/<имя>/` или `MODS_UNDORTS/<имя>.zip` | замены и дополнения, по списку в `undorts.ini` |
 
 Что из этого следует:
 - **папка бьёт базовый пак** — поправил файл в папке, и он важнее
@@ -49,16 +49,16 @@ RTS ничего не знает о паках — сам `rts1.exe` по-пре
 Внутри одного слоя паки сортируются по `Priority` из манифеста (больше —
 важнее), при равенстве — по имени файла.
 
-> Важно: openRTS подключает только `PACKS/base/` и `PACKS/patch/`.
+> Важно: UndoRTS подключает только `PACKS/base/` и `PACKS/patch/`.
 > ZIP, лежащий прямо в `PACKS/`, **не монтируется** — кладите его в
 > `PACKS/base/` или `PACKS/patch/`.
 
-`RTS/MODS` — это папка плагинов (DLL) самого RTS, к модам openRTS отношения
+`RTS/MODS` — это папка плагинов (DLL) самого RTS, к модам UndoRTS отношения
 не имеет.
 
-## 3. Файл `openrts.ini`
+## 3. Файл `undorts.ini`
 
-Лежит в корне установки (`D:\Games\MDDRTS\openrts.ini`). Необязателен: без
+Лежит в корне установки (`D:\Games\MDDRTS\undorts.ini`). Необязателен: без
 него действуют значения по умолчанию.
 
 ```ini
@@ -68,36 +68,36 @@ HotReload = 1                                  ; следить за измен�
 ReconcileSeconds = 180                         ; страховочная пересверка папок, секунды
 
 [Mods]
-1 = HD_Kuban_Textures        ; папка MODS_OPENRTS\HD_Kuban_Textures
-2 = VL80k_Sounds.zip         ; архив MODS_OPENRTS\VL80k_Sounds.zip
+1 = HD_Kuban_Textures        ; папка MODS_UNDORTS\HD_Kuban_Textures
+2 = VL80k_Sounds.zip         ; архив MODS_UNDORTS\VL80k_Sounds.zip
 ```
 
 - Мод, которого нет в `[Mods]`, **не подключается**, даже если лежит в
-  `MODS_OPENRTS`.
+  `MODS_UNDORTS`.
 - Чем больше номер, тем важнее мод (2 перекрывает 1).
 - Комментарии — после `;`.
 
-## 4. Утилита `openrts-pack`
+## 4. Утилита `undorts-pack`
 
 Собирается вместе с проектом:
-`openRTS\build\tools\pack\Release\openrts-pack.exe`.
+`UndoRTS\build\tools\pack\Release\undorts-pack.exe`.
 
 ```text
-openrts-pack pack <папка|файл>... -o <out.zip> [--as <виртуальная папка>]
+undorts-pack pack <папка|файл>... -o <out.zip> [--as <виртуальная папка>]
              [--method deflate|zstd] [--level N] [--threads N]
              [--name N] [--kind K] [--priority N] [--version V] [--requires A,B]
-openrts-pack unpack <pack.zip> <корень установки>
-openrts-pack convert <in.zip> -o <out.zip> --method deflate|zstd [--level N]
-openrts-pack list <pack.zip>
-openrts-pack verify <pack.zip>
-openrts-pack conflicts <корень установки>
+undorts-pack unpack <pack.zip> <корень установки>
+undorts-pack convert <in.zip> -o <out.zip> --method deflate|zstd [--level N]
+undorts-pack list <pack.zip>
+undorts-pack verify <pack.zip>
+undorts-pack conflicts <корень установки>
 ```
 
 ### 4.1. Упаковать маршрут
 
 ```bat
 cd /d D:\Games\MDDRTS
-openRTS\build\tools\pack\Release\openrts-pack.exe pack ROUTES\Kuban_RTS ^
+UndoRTS\build\tools\pack\Release\undorts-pack.exe pack ROUTES\Kuban_RTS ^
     -o PACKS\base\Kuban_RTS.zip --method zstd --kind route --version 2026.11
 ```
 
@@ -110,16 +110,16 @@ openRTS\build\tools\pack\Release\openrts-pack.exe pack ROUTES\Kuban_RTS ^
   `.png`, `.jpg`…) кладутся без сжатия — читать их из пака так же быстро,
   как из папки. Текст (`.w`, `.eng`, `.wag`, `.sms`, `.dat`, `.trk`, `.tdb`)
   сжимается.
-- В архив пишется манифест `openrts-pack.ini` из ключей `--name`,
+- В архив пишется манифест `undorts-pack.ini` из ключей `--name`,
   `--kind`, `--version`, `--priority`, `--requires`.
 
-После этого папку `ROUTES\Kuban_RTS` можно убрать (для openRTS; RTS она
+После этого папку `ROUTES\Kuban_RTS` можно убрать (для UndoRTS; RTS она
 по-прежнему нужна) — маршрут будет читаться из пака.
 
 ### 4.2. Упаковать подвижной состав
 
 ```bat
-openrts-pack pack TRAINS\TRAINSET\VL80k TRAINS\CONSISTS_RTS\VL80k_train.con ^
+undorts-pack pack TRAINS\TRAINSET\VL80k TRAINS\CONSISTS_RTS\VL80k_train.con ^
     -o PACKS\base\VL80k.zip --kind trains
 ```
 
@@ -133,8 +133,8 @@ openrts-pack pack TRAINS\TRAINSET\VL80k TRAINS\CONSISTS_RTS\VL80k_train.con ^
 Пути не пересекаются — VFS сложит их сама:
 
 ```bat
-openrts-pack pack ROUTES\Kuban_RTS\TILES   -o PACKS\base\Kuban_RTS.terrain.zip --as ROUTES/Kuban_RTS/TILES
-openrts-pack pack ROUTES\Kuban_RTS\WORLD ROUTES\Kuban_RTS\SHAPES ROUTES\Kuban_RTS\TEXTURES ... -o PACKS\base\Kuban_RTS.zip
+undorts-pack pack ROUTES\Kuban_RTS\TILES   -o PACKS\base\Kuban_RTS.terrain.zip --as ROUTES/Kuban_RTS/TILES
+undorts-pack pack ROUTES\Kuban_RTS\WORLD ROUTES\Kuban_RTS\SHAPES ROUTES\Kuban_RTS\TEXTURES ... -o PACKS\base\Kuban_RTS.zip
 ```
 
 ### 4.4. deflate или zstd
@@ -148,7 +148,7 @@ openrts-pack pack ROUTES\Kuban_RTS\WORLD ROUTES\Kuban_RTS\SHAPES ROUTES\Kuban_RT
 Переделать один в другой без пересборки из папки:
 
 ```bat
-openrts-pack convert PACKS\base\Kuban_RTS.zip -o Kuban_RTS.deflate.zip --method deflate
+undorts-pack convert PACKS\base\Kuban_RTS.zip -o Kuban_RTS.deflate.zip --method deflate
 ```
 
 Каждый файл после конвертации проверяется по CRC.
@@ -156,9 +156,9 @@ openrts-pack convert PACKS\base\Kuban_RTS.zip -o Kuban_RTS.deflate.zip --method 
 ### 4.5. Проверить и посмотреть
 
 ```bat
-openrts-pack list   PACKS\base\Kuban_RTS.zip    :: что внутри
-openrts-pack verify PACKS\base\Kuban_RTS.zip    :: целостность (CRC всех файлов)
-openrts-pack conflicts D:\Games\MDDRTS          :: какие файлы чем перекрыты
+undorts-pack list   PACKS\base\Kuban_RTS.zip    :: что внутри
+undorts-pack verify PACKS\base\Kuban_RTS.zip    :: целостность (CRC всех файлов)
+undorts-pack conflicts D:\Games\MDDRTS          :: какие файлы чем перекрыты
 ```
 
 `conflicts` показывает, для каждого пути, лежащего в нескольких
@@ -167,7 +167,7 @@ openrts-pack conflicts D:\Games\MDDRTS          :: какие файлы чем 
 ### 4.6. Распаковать обратно (для RTS)
 
 ```bat
-openrts-pack unpack PACKS\base\Kuban_RTS.zip D:\Games\MDDRTS
+undorts-pack unpack PACKS\base\Kuban_RTS.zip D:\Games\MDDRTS
 ```
 
 Восстанавливает обычную структуру папок, чтобы маршрут увидел `rts1.exe`.
@@ -186,22 +186,22 @@ openrts-pack unpack PACKS\base\Kuban_RTS.zip D:\Games\MDDRTS
 `PACKS\patch\`:
 
 ```bat
-openrts-pack pack fix\ROUTES\Kuban_RTS\Kuban_RTS.tdb --as ROUTES/Kuban_RTS ^
+undorts-pack pack fix\ROUTES\Kuban_RTS\Kuban_RTS.tdb --as ROUTES/Kuban_RTS ^
     -o PACKS\patch\Kuban_RTS_fix1.zip
 ```
 
 Патч сработает и для пака, и для установки папкой.
 
 ### Мод с заменой текстур
-1. Создать `MODS_OPENRTS\HD_Kuban_Textures\ROUTES\Kuban_RTS\TEXTURES\brick.ace`
+1. Создать `MODS_UNDORTS\HD_Kuban_Textures\ROUTES\Kuban_RTS\TEXTURES\brick.ace`
    (те же пути, что у заменяемых файлов).
-2. Добавить в `openrts.ini`:
+2. Добавить в `undorts.ini`:
    ```ini
    [Mods]
    1 = HD_Kuban_Textures
    ```
 3. Готово. Мод можно оставить папкой (удобно править) или упаковать в
-   `MODS_OPENRTS\HD_Kuban_Textures.zip` и прописать с `.zip`.
+   `MODS_UNDORTS\HD_Kuban_Textures.zip` и прописать с `.zip`.
 
 Мод может и **добавлять** новые файлы (новый вагон, новый состав), не
 только заменять.
@@ -215,16 +215,16 @@ openrts-pack pack fix\ROUTES\Kuban_RTS\Kuban_RTS.tdb --as ROUTES/Kuban_RTS ^
 
 ```bat
 :: маршрут из папки (корень установки находится сам)
-openrts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS
+undorts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS
 
 :: маршрут, который есть только в паке: имя + корень
-openrts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS
+undorts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS
 
 :: временно подмешать папку или архив поверх всего (выше модов)
-openrts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS --mount D:\test\my_textures
+undorts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS --mount D:\test\my_textures
 
 :: без слежения за файлами
-openrts_viewer ... --no-hot-reload
+undorts_viewer ... --no-hot-reload
 ```
 
 При старте вьювер печатает список подключённых источников:
@@ -235,8 +235,8 @@ openrts_viewer ... --no-hot-reload
 ## 7. Горячая перезагрузка и замена файлов на лету
 
 ### Что это
-Пока вьювер запущен, openRTS следит за всеми источниками: папками
-установки, `PACKS\base`, `PACKS\patch`, `MODS_OPENRTS` и тем, что
+Пока вьювер запущен, UndoRTS следит за всеми источниками: папками
+установки, `PACKS\base`, `PACKS\patch`, `MODS_UNDORTS` и тем, что
 подключено через `--mount`. Сохранили модель или текстуру — она меняется на
 экране без перезапуска.
 
@@ -251,7 +251,7 @@ openrts_viewer ... --no-hot-reload
 для них перезапустите вьювер или переставьте поезд.
 
 ### Как это работает (коротко)
-1. Windows сообщает об изменении файла. openRTS ждёт ~0,3 с тишины —
+1. Windows сообщает об изменении файла. UndoRTS ждёт ~0,3 с тишины —
    редакторы и экспортёры пишут файл в несколько приёмов, недописанный файл
    грузить нельзя.
 2. VFS строит новую таблицу файлов и вычисляет, **у каких путей реально
@@ -281,30 +281,30 @@ openrts_viewer ... --no-hot-reload
 
 **2. Замена через мод — не трогая оригинал.** Рекомендуемый способ для
 экспериментов:
-1. Создайте папку мода и пропишите её в `openrts.ini`:
+1. Создайте папку мода и пропишите её в `undorts.ini`:
    ```ini
    [Mods]
    1 = Test_Textures
    ```
    (список модов читается при старте — мод, добавленный в `[Mods]` уже во
    время работы, подхватится после перезапуска; это нужно сделать один раз).
-2. Кладите файлы в `MODS_OPENRTS\Test_Textures\` по тем же путям, что у
+2. Кладите файлы в `MODS_UNDORTS\Test_Textures\` по тем же путям, что у
    оригинала, например
-   `MODS_OPENRTS\Test_Textures\ROUTES\Kuban_RTS\TEXTURES\brick.ace`.
+   `MODS_UNDORTS\Test_Textures\ROUTES\Kuban_RTS\TEXTURES\brick.ace`.
    Файл появился — на экране сразу новая текстура.
 3. **Удалили файл из мода — вернулся оригинал** (из папки или пака под
    ним). Так удобно сравнивать «было/стало».
 
-**3. Временный слой без правки `openrts.ini`.** Запустите вьювер с
+**3. Временный слой без правки `undorts.ini`.** Запустите вьювер с
 `--mount`:
 ```bat
-openrts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS --mount D:\work\retexture
+undorts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS --mount D:\work\retexture
 ```
 Папка `D:\work\retexture` (с путями от корня: `ROUTES\Kuban_RTS\TEXTURES\...`)
 встаёт поверх всего, включая моды, и тоже отслеживается.
 
 **4. Замена архива.** Перезаписали `PACKS\base\Kuban_RTS.zip` или
-`MODS_OPENRTS\X.zip` целиком — архив перечитается, обновятся только
+`MODS_UNDORTS\X.zip` целиком — архив перечитается, обновятся только
 файлы, которые в нём действительно поменялись. Архив открывается, когда его
 размер и время изменения перестали меняться; если он недописан или битый,
 остаётся старая версия, ошибка — в логе.
@@ -315,7 +315,7 @@ openrts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS --mount D:\work
 ### Чего ожидать
 - **Перекрытый файл не перезагружается.** Если `brick.ace` есть в моде,
   правка такого же файла в паке или папке под ним ничего не изменит на
-  экране — побеждает мод. Проверить, кто победил: `openrts-pack conflicts
+  экране — побеждает мод. Проверить, кто победил: `undorts-pack conflicts
   <корень>`.
 - **Битый файл не ломает картинку.** Если новая версия не разбирается
   (сохранили на середине, не тот формат), на экране остаётся предыдущая.
@@ -329,17 +329,17 @@ openrts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS --mount D:\work
 ## 8. Частые вопросы
 
 **Пак лежит, а маршрута нет.** Проверьте, что архив в `PACKS\base\` (не в
-`PACKS\`), и что пути внутри начинаются с `ROUTES/<Имя>/` (`openrts-pack
+`PACKS\`), и что пути внутри начинаются с `ROUTES/<Имя>/` (`undorts-pack
 list`). Архив, где сразу лежит `Kuban_RTS.trk` без `ROUTES/Kuban_RTS/`,
-не подойдёт — пересоберите через `openrts-pack pack` или с `--as`.
+не подойдёт — пересоберите через `undorts-pack pack` или с `--as`.
 
 **Можно ли собирать паки 7-Zip/WinRAR вручную?** Да, это обычный ZIP.
-Главное — пути от корня установки. Но `openrts-pack` сам выбирает, что
+Главное — пути от корня установки. Но `undorts-pack` сам выбирает, что
 сжимать, а что хранить без сжатия, и пишет манифест.
 
-**Какой файл реально используется?** `openrts-pack conflicts
+**Какой файл реально используется?** `undorts-pack conflicts
 <корень>` или строки источников при запуске вьювера.
 
-**DLL локомотивов в паке?** Будут поддерживаться: openRTS скопирует их в
+**DLL локомотивов в паке?** Будут поддерживаться: UndoRTS скопирует их в
 `CACHE\extracted\...` при первом использовании (вместе с DLL-хостом,
 пока не готово).

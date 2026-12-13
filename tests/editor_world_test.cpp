@@ -2,7 +2,7 @@
 // small project built into a route, the World over it; its steps through the
 // undo and back, an edit of several objects at once, copy and paste into
 // another tile, a light (a Light component as the object's lamp), a model's
-// lamps (shared by its placements, saved into its .openrts), a root
+// lamps (shared by its placements, saved into its .undorts), a root
 // that left its tile moving into that tile's scene, the changes the game's
 // streamer gets, the scenes saved.
 
@@ -16,22 +16,22 @@
 
 #include <imgui.h>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/editor/host.hpp>
-#include <openrts/mcp/endpoint.hpp>
-#include <openrts/assets/world_scene.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/editor/world.hpp>
-#include <openrts/formats/shape_override.hpp>
-#include <openrts/project/build.hpp>
-#include <openrts/project/project.hpp>
-#include <openrts/scene/components.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/editor/host.hpp>
+#include <undorts/mcp/endpoint.hpp>
+#include <undorts/assets/world_scene.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/editor/world.hpp>
+#include <undorts/formats/shape_override.hpp>
+#include <undorts/project/build.hpp>
+#include <undorts/project/project.hpp>
+#include <undorts/scene/components.hpp>
+#include <undorts/ui/text.hpp>
 
 #include "objects.hpp"
 
-using namespace openrts;
+using namespace undorts;
 namespace fs = std::filesystem;
 
 namespace {
@@ -84,7 +84,7 @@ std::uint32_t uid_of(editor::World& world, const editor::ObjectKey& key) {
 } // namespace
 
 int main() {
-    const auto work = fs::temp_directory_path() / "openrts-editor-world-test";
+    const auto work = fs::temp_directory_path() / "undorts-editor-world-test";
     std::error_code ec;
     fs::remove_all(work, ec);
     std::string error;
@@ -100,7 +100,7 @@ int main() {
     vfs->mount_directory(out, {.mount_point = *core::VirtualPath::parse("ROUTES/World_test")});
     vfs->build_index();
     std::shared_ptr<assets::RouteContent> content = assets::RouteContent::open(*vfs, *core::VirtualPath::parse("ROUTES/World_test"));
-    check(content && content->kind() == assets::RouteContent::Kind::openrts, "the built route is openRTS's");
+    check(content && content->kind() == assets::RouteContent::Kind::undorts, "the built route is UndoRTS's");
 
     editor::World world;
     check(world.attach(*made, content, error) && world.active(), "the world attaches to the project's route: " + error);
@@ -247,7 +247,7 @@ int main() {
     world.detach();
 
     // A model's lamps (docs/editor.md 3.1): children made by the editor,
-    // shared by the model's placements, written into its .openrts.
+    // shared by the model's placements, written into its .undorts.
     {
         formats::ShapeLight side{.position = {1.0f, 5.0f, 0.0f}, .points_to = {3.0f, 4.0f, 1.0f}, .colour = 0xFF20A0FFu, .name = "Side"};
         side.attenuation = {2.0f, 0.25f, 0.5f};
@@ -329,10 +329,10 @@ int main() {
         check(r && !lit.find(*r) && shown.size() == 2 && lamps_of(*p).size() == 2, "deleted with its lamp: the model's lamps stay");
 
         check(lit.save(error), "saved with the lamps: " + error);
-        std::ifstream file(made->content() / "SHAPES" / "lamp.s.openrts", std::ios::binary);
+        std::ifstream file(made->content() / "SHAPES" / "lamp.s.undorts", std::ios::binary);
         const auto over = formats::parse_shape_override(std::string((std::istreambuf_iterator<char>(file)), {}));
         check(over.lights && over.lights->size() == 2 && (*over.lights)[0].colour == 0xFF00FF00u && (*over.lights)[1].name == "Side",
-              "the model's .openrts in the project's Content has its lamps");
+              "the model's .undorts in the project's Content has its lamps");
         check(lit.unsaved_models().empty(), "nothing left unsaved");
         std::ifstream scene_file(made->scenes() / "tiles" / "0_0.scene.json5", std::ios::binary);
         const std::string scene_text((std::istreambuf_iterator<char>(scene_file)), {});
@@ -344,7 +344,7 @@ int main() {
     // undone as one step.
     {
         ImGui::CreateContext();
-        mcp::Endpoint endpoint({.name = "openrts-editor", .title = "test", .version = "0", .instructions = "test"}, "t", 1);
+        mcp::Endpoint endpoint({.name = "undorts-editor", .title = "test", .version = "0", .instructions = "test"}, "t", 1);
         editor::ObjectsEditor objects;
         objects.add_tools(endpoint);
         editor::FrameState frame;

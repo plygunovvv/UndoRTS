@@ -2,16 +2,16 @@
 
 // MSTS / RTS transfers: a texture laid on the ground (world `Transfer`
 // objects). RTS builds each as a shape of its own (rts1.exe 0x4B4E60) and
-// draws it in object pass -2. Internal to openrts_renderer.
+// draws it in object pass -2. Internal to undorts_renderer.
 
 #include <cstdint>
 #include <optional>
 #include <string>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/shape_binary.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/shape_binary.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 // The path a transfer is loaded by, as if it were a shape:
 // `<world file stem>.<UiD>.transfer` next to the world file.
@@ -31,4 +31,4 @@ struct TransferShape {
 // mip bias -3; nothing past 2000 m.
 [[nodiscard]] TransferShape build_transfer_shape(const core::Vfs& vfs, const core::VirtualPath& path);
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

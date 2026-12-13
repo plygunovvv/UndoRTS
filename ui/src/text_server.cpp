@@ -8,7 +8,7 @@
 
 #include <iterator>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
@@ -171,7 +171,7 @@ constexpr TextPair texts[] = {
     {"dispatcher %s (%u) logged in from %s", "диспетчер %s (%u) вошёл с %s"},
     {"user %s (%u) logged in from %s", "игрок %s (%u) вошёл с %s"},
     {"user %s flooded: dropped", "игрок %s засыпал сервер пакетами: отключён"},
-    {"user %s plays openRTS", "игрок %s играет в openRTS"},
+    {"user %s plays UndoRTS", "игрок %s играет в UndoRTS"},
     {"user %s got the world: %zu trains", "игрок %s получил мир: поездов %zu"},
     {"this server takes no commands", "этот сервер не принимает команды"},
     {"this server takes no consists", "этот сервер не принимает составы"},
@@ -196,14 +196,14 @@ constexpr TextPair texts[] = {
     {"user %s owns train %u no more (the dispatcher)", "игрок %s больше не владеет поездом %u (решил диспетчер)"},
     {"user %s is an owner of train %u (the dispatcher)", "игрок %s — совладелец поезда %u (решил диспетчер)"},
     {"%s is not one of its owners", "%s не среди владельцев поезда"},
-    {"%s: an owner plays openRTS 0.53.8 or newer (else: helper)", "%s: совладелец должен играть в openRTS 0.53.8 или новее (иначе — помощник)"},
+    {"%s: an owner plays UndoRTS 0.53.8 or newer (else: helper)", "%s: совладелец должен играть в UndoRTS 0.53.8 или новее (иначе — помощник)"},
     {"nobody runs train %u: give it to a player first (assign)", "поезд %u никто не ведёт: сначала выдайте его игроку (assign)"},
     {"%s runs it already", "%s уже ведёт его"},
     {"%s helps nobody", "%s никому не помогает"},
     {"nobody drives train %u", "поезд %u никто не ведёт"},
     {"%s drives it", "%s сам его ведёт"},
-    {"helpers are openRTS's: both play openRTS (rts1.exe's helper link is not relayed yet)",
-     "помощники есть только в openRTS: оба должны играть в openRTS (связь помощника rts1.exe пока не передаётся)"},
+    {"helpers are UndoRTS's: both play UndoRTS (rts1.exe's helper link is not relayed yet)",
+     "помощники есть только в UndoRTS: оба должны играть в UndoRTS (связь помощника rts1.exe пока не передаётся)"},
     // Trains: placing, giving out, coupling, cutting.
     {"train %u is %s's again (a placement)", "поезд %u снова у игрока %s (расстановка)"},
     {"train %u driven from its rear cab", "поезд %u ведут из задней кабины"},
@@ -280,7 +280,7 @@ constexpr TextPair texts[] = {
      "поезда, которые ведёт сервер, сделали шаг через %d мс после прошлого: сервер занят (рисует окно?)"},
     {"train %u: its DLL host stopped", "поезд %u: хост DLL остановился"},
     {"train %u: run by the player's client (%s)", "поезд %u: его ведёт клиент игрока (%s)"},
-    {"a train the server runs is driven from openRTS", "поезд, который ведёт сервер, водят только из openRTS"},
+    {"a train the server runs is driven from UndoRTS", "поезд, который ведёт сервер, водят только из UndoRTS"},
     {"the server runs the trains it gives out: on", "сервер ведёт поезда, которые выдаёт: включено"},
     {"the server runs the trains it gives out: off", "сервер ведёт поезда, которые выдаёт: выключено"},
     {"KLUB electronic map for the trains the server runs: %zu station tracks, %zu station route ways (the table's %zu routes)",
@@ -320,8 +320,8 @@ constexpr TextPair texts[] = {
     {"weather: %s", "погода: %s"},
     {"camera at tile %d, %d (x %.0f, y %.0f, z %.0f)", "камера в тайле %d, %d (x %.0f, y %.0f, z %.0f)"},
     {", %.0f m from train %u", ", %.0f м от поезда %u"},
-    {"UDP positions on (experimental): openRTS players' fast positions by UDP where it gets through",
-     "позиции по UDP включены (экспериментально): быстрые позиции игроков openRTS идут по UDP, где он проходит"},
+    {"UDP positions on (experimental): UndoRTS players' fast positions by UDP where it gets through",
+     "позиции по UDP включены (экспериментально): быстрые позиции игроков UndoRTS идут по UDP, где он проходит"},
     {"UDP positions off: the fast positions by TCP", "позиции по UDP выключены: быстрые позиции идут по TCP"},
     {"chat: %s to %s (personal)", "чат: %s → %s (лично)"},
     {"chat: the server: %s", "чат: сервер: %s"},
@@ -329,7 +329,7 @@ constexpr TextPair texts[] = {
     {"voice: %s talked %.1f s, heard by %u", "голос: %s говорил %.1f с, слышали %u"},
     {"radio zone of dispatcher %s: the whole route", "зона радиосвязи диспетчера %s: весь маршрут"},
     {"radio zone of dispatcher %s: %zu circles", "зона радиосвязи диспетчера %s: кругов — %zu"},
-    {"voice on: openRTS players and dispatchers hear each other", "голос включён: игроки openRTS и диспетчеры слышат друг друга"},
+    {"voice on: UndoRTS players and dispatchers hear each other", "голос включён: игроки UndoRTS и диспетчеры слышат друг друга"},
     {"voice off: the text chat alone", "голос выключен: только текстовый чат"},
     {"voice on", "голос включён"},
     {"voice off", "голос выключен"},
@@ -340,11 +340,11 @@ constexpr TextPair texts[] = {
     {"aloud", "вслух"},
     {"by radio", "по радио"},
     {"This server records the voice of the game.", "Этот сервер записывает голосовую связь игры."},
-    {"fast positions on: openRTS players send their trains' motion 10 times a second",
-     "быстрые позиции включены: игроки openRTS шлют движение своих поездов 10 раз в секунду"},
+    {"fast positions on: UndoRTS players send their trains' motion 10 times a second",
+     "быстрые позиции включены: игроки UndoRTS шлют движение своих поездов 10 раз в секунду"},
     {"fast positions off: positions as RTS's, every 1.5 s", "быстрые позиции выключены: позиции как в RTS, раз в 1,5 с"},
     // The industry's statistics (industry_stats.cpp, console.cpp, server_window.cpp).
-    {"not openRTS's industry statistics", "это не статистика индустрии openRTS"},
+    {"not UndoRTS's industry statistics", "это не статистика индустрии UndoRTS"},
     {"Player", "Игрок"},
     {"Loaded, t", "Погружено, т"},
     {"Cars loaded", "Вагонов погружено"},
@@ -384,7 +384,7 @@ constexpr TextPair texts[] = {
     // The server's journal file (server/src/server_log.cpp, session.cpp,
     // tcp_server.cpp, main.cpp, 2026-12-12).
     {"journal: %s", "журнал: %s"},
-    {"openRTS server %s started: %s", "сервер openRTS %s запущен: %s"},
+    {"UndoRTS server %s started: %s", "сервер UndoRTS %s запущен: %s"},
     {"this computer: %u processors; memory %s", "этот компьютер: процессоров %u; память %s"},
     {"%.0f MB (working set %.0f MB), %lu handles, %d threads; the computer's memory %lu%% of %.0f MB in use",
      "%.0f МБ (рабочий набор %.0f МБ), дескрипторов %lu, потоков %d; память компьютера занята на %lu%% из %.0f МБ"},
@@ -428,4 +428,4 @@ std::span<const TextPair> server_texts() {
     return {texts, std::size(texts)};
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

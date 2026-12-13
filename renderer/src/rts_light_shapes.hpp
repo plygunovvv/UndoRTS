@@ -6,11 +6,11 @@
 
 #include <cstring>
 
-#include <openrts/renderer/model_renderer.hpp>
+#include <undorts/renderer/model_renderer.hpp>
 
-#include <openrts/renderer/depth.hpp>
+#include <undorts/renderer/depth.hpp>
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 // std140 GLLightObj of the RTS shaders (192 bytes); WGSL lays it out identically.
 struct GpuLight {
@@ -54,4 +54,4 @@ inline void pack_light(GpuLight& to, const ModelExtraLight& from) {
     std::memcpy(to.attenuation, &from.attenuation[0], sizeof(to.attenuation));
 }
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail

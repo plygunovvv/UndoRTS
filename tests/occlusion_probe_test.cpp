@@ -9,15 +9,15 @@
 #include <vector>
 
 #include <glm/mat4x4.hpp>
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/occlusion_probe.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/wide_lines.hpp>
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/occlusion_probe.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/wide_lines.hpp>
 #include <webgpu/wgpu.h>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 int failures = 0;
 

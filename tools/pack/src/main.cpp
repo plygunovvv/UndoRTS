@@ -1,15 +1,15 @@
-// openrts-pack: builds, converts and inspects openRTS content packs
+// undorts-pack: builds, converts and inspects UndoRTS content packs
 // (docs/vfs.md).
 //
-//   openrts-pack pack <folder|file>... -o <out.zip> [--as <virtual dir>]
+//   undorts-pack pack <folder|file>... -o <out.zip> [--as <virtual dir>]
 //                [--method deflate|zstd] [--level N] [--threads N]
 //                [--name N] [--kind route|trains|global|mixed] [--priority N]
 //                [--version V] [--requires A,B]
-//   openrts-pack unpack <pack.zip> <installation root>
-//   openrts-pack convert <in.zip> -o <out.zip> --method deflate|zstd [--level N]
-//   openrts-pack list <pack.zip>
-//   openrts-pack verify <pack.zip>
-//   openrts-pack conflicts <installation root>
+//   undorts-pack unpack <pack.zip> <installation root>
+//   undorts-pack convert <in.zip> -o <out.zip> --method deflate|zstd [--level N]
+//   undorts-pack list <pack.zip>
+//   undorts-pack verify <pack.zip>
+//   undorts-pack conflicts <installation root>
 
 #include <algorithm>
 #include <atomic>
@@ -26,30 +26,30 @@
 #include <thread>
 #include <vector>
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/core/zip_archive.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/core/zip_archive.hpp>
 
 namespace {
 
 namespace fs = std::filesystem;
-using openrts::core::VirtualPath;
-using openrts::core::ZipMethod;
+using undorts::core::VirtualPath;
+using undorts::core::ZipMethod;
 
 constexpr int usage_error = 64;
 
 void print_usage() {
     std::cout << "usage:\n"
-                 "  openrts-pack pack <folder|file>... -o <out.zip> [--as <virtual dir>] [--method deflate|zstd]\n"
+                 "  undorts-pack pack <folder|file>... -o <out.zip> [--as <virtual dir>] [--method deflate|zstd]\n"
                  "               [--level N] [--threads N] [--name N] [--kind K] [--priority N] [--version V]\n"
                  "               [--requires A,B]\n"
-                 "  openrts-pack unpack <pack.zip> <installation root>\n"
-                 "  openrts-pack convert <in.zip> -o <out.zip> --method deflate|zstd [--level N]\n"
-                 "  openrts-pack list <pack.zip>\n"
-                 "  openrts-pack verify <pack.zip>\n"
-                 "  openrts-pack conflicts <installation root>\n";
+                 "  undorts-pack unpack <pack.zip> <installation root>\n"
+                 "  undorts-pack convert <in.zip> -o <out.zip> --method deflate|zstd [--level N]\n"
+                 "  undorts-pack list <pack.zip>\n"
+                 "  undorts-pack verify <pack.zip>\n"
+                 "  undorts-pack conflicts <installation root>\n";
 }
 
 [[nodiscard]] fs::path to_path(const std::string_view text) {
@@ -71,7 +71,7 @@ void print_usage() {
 // stored, so reading them from a pack costs the same as from a folder.
 [[nodiscard]] bool already_compressed(const fs::path& file, const std::string_view data) {
     if (data.starts_with("SIMISA@F")) return true; // zlib-compressed shapes, textures, ...
-    const auto ext = openrts::core::fold_case(utf8(file.extension()));
+    const auto ext = undorts::core::fold_case(utf8(file.extension()));
     for (const auto* known : {".wav", ".ogg", ".mp3", ".dds", ".png", ".jpg", ".jpeg", ".zip", ".7z", ".rar", ".pdf"}) {
         if (ext == known) return true;
     }
@@ -114,9 +114,9 @@ struct Options {
     return options;
 }
 
-[[nodiscard]] std::optional<openrts::core::ZipReader> open_zip(const fs::path& path) {
+[[nodiscard]] std::optional<undorts::core::ZipReader> open_zip(const fs::path& path) {
     std::string error;
-    auto zip = openrts::core::ZipReader::open(path, error);
+    auto zip = undorts::core::ZipReader::open(path, error);
     if (!zip) std::cerr << utf8(path) << ": " << error << '\n';
     return zip;
 }
@@ -134,7 +134,7 @@ int pack(const Options& options) {
         print_usage();
         return usage_error;
     }
-    const auto method = openrts::core::parse_zip_method(options.get("--method").value_or("deflate"));
+    const auto method = undorts::core::parse_zip_method(options.get("--method").value_or("deflate"));
     if (!method || *method == ZipMethod::stored) {
         std::cerr << "--method must be deflate or zstd\n";
         return usage_error;
@@ -157,7 +157,7 @@ int pack(const Options& options) {
         if (const auto as = options.get("--as")) {
             prefix = VirtualPath::parse(*as);
             base = fs::is_directory(source) ? source : source.parent_path();
-        } else if (const auto root = openrts::core::find_installation_root(source);
+        } else if (const auto root = undorts::core::find_installation_root(source);
                    root && !source.lexically_relative(*root).empty()) {
             base = *root;
         } else {
@@ -177,7 +177,7 @@ int pack(const Options& options) {
     }
     std::sort(items.begin(), items.end(), [](const auto& a, const auto& b) { return a.name < b.name; });
 
-    openrts::core::ZipWriter writer(to_path(*output));
+    undorts::core::ZipWriter writer(to_path(*output));
     if (!writer.ok()) {
         std::cerr << writer.error() << '\n';
         return 2;
@@ -188,7 +188,7 @@ int pack(const Options& options) {
     if (const auto version = options.get("--version")) manifest += "Version = " + *version + "\n";
     if (const auto priority = options.get("--priority")) manifest += "Priority = " + *priority + "\n";
     if (const auto requires_list = options.get("--requires")) manifest += "Requires = " + *requires_list + "\n";
-    writer.add("openrts-pack.ini", manifest, {.method = ZipMethod::stored});
+    writer.add("undorts-pack.ini", manifest, {.method = ZipMethod::stored});
 
     // Compression runs on worker threads in windows of files; writing stays in
     // name order.
@@ -209,13 +209,13 @@ int pack(const Options& options) {
             return result;
         }
         result.size = data->size();
-        result.crc = openrts::core::crc32_of(*data);
+        result.crc = undorts::core::crc32_of(*data);
         std::error_code error;
-        result.time = openrts::core::dos_time_of(fs::last_write_time(item.file, error));
+        result.time = undorts::core::dos_time_of(fs::last_write_time(item.file, error));
         result.method = ZipMethod::stored;
         result.payload = *data;
         if (!already_compressed(item.file, *data)) {
-            if (auto compressed = openrts::core::compress_bytes(*data, *method, level);
+            if (auto compressed = undorts::core::compress_bytes(*data, *method, level);
                 compressed && compressed->size() < data->size()) {
                 result.payload = std::move(*compressed);
                 result.method = *method;
@@ -277,7 +277,7 @@ int unpack(const Options& options) {
     const auto root = to_path(options.positional[1]);
     std::size_t count = 0;
     for (const auto& entry : zip->entries()) {
-        if (entry.directory() || openrts::core::fold_case(entry.name) == "openrts-pack.ini") continue;
+        if (entry.directory() || undorts::core::fold_case(entry.name) == "undorts-pack.ini") continue;
         // Member names are virtual paths: `..` cannot leave the target root.
         const auto path = VirtualPath::parse(entry.name);
         if (!path || path->empty()) continue;
@@ -317,7 +317,7 @@ int unpack(const Options& options) {
 
 int convert(const Options& options) {
     const auto output = options.get("-o");
-    const auto method = openrts::core::parse_zip_method(options.get("--method").value_or(""));
+    const auto method = undorts::core::parse_zip_method(options.get("--method").value_or(""));
     if (options.positional.size() != 1 || !output || !method || *method == ZipMethod::stored) {
         print_usage();
         return usage_error;
@@ -326,7 +326,7 @@ int convert(const Options& options) {
     const auto zip = open_zip(to_path(options.positional[0]));
     if (!zip) return 2;
 
-    openrts::core::ZipWriter writer(to_path(*output));
+    undorts::core::ZipWriter writer(to_path(*output));
     std::size_t recompressed = 0;
     for (const auto& entry : zip->entries()) {
         if (entry.directory()) continue;
@@ -409,8 +409,8 @@ int conflicts(const Options& options) {
         return usage_error;
     }
     const auto root = to_path(options.positional[0]);
-    openrts::core::Vfs vfs;
-    openrts::core::mount_installation(vfs, root, openrts::core::load_installation_config(root));
+    undorts::core::Vfs vfs;
+    undorts::core::mount_installation(vfs, root, undorts::core::load_installation_config(root));
     for (const auto& source : vfs.sources()) {
         std::cout << to_string(source.layer) << '\t' << source.name << '\t' << source.files << " files"
                   << (source.error.empty() ? "" : "\terror: " + source.error) << '\n';
@@ -428,8 +428,8 @@ int conflicts(const Options& options) {
 } // namespace
 
 int main(int argc, char* argv[]) {
-    openrts::core::Utf8CommandLine command_line(argc, argv);
-    openrts::core::utf8_console();
+    undorts::core::Utf8CommandLine command_line(argc, argv);
+    undorts::core::utf8_console();
     if (argc < 2) {
         print_usage();
         return usage_error;

@@ -1,6 +1,6 @@
 #pragma once
 
-// openRTS (beyond RTS, the "Echo" sound setting): a small reverberation for
+// UndoRTS (beyond RTS, the "Echo" sound setting): a small reverberation for
 // the sounds outside, by how closed in the listener is (a tunnel, a
 // cutting, a platform's roof). A miniaudio node between the outside voices'
 // group and the output: the sound passes through as it is, the
@@ -17,7 +17,7 @@
 
 #include "miniaudio_config.hpp"
 
-namespace openrts::audio {
+namespace undorts::audio {
 
 class EchoNode {
 public:
@@ -71,4 +71,4 @@ private:
     std::uint32_t quiet_frames_ = 0;
 };
 
-} // namespace openrts::audio
+} // namespace undorts::audio

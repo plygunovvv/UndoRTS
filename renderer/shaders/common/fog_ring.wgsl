@@ -1,5 +1,5 @@
 
-// The fog's colour towards `world` (openRTS's sky: the horizon behind it,
+// The fog's colour towards `world` (UndoRTS's sky: the horizon behind it,
 // by its angle from the sun's way); `fallback`, RTS's one colour, while the
 // ring is off.
 fn fog_ring_colour(world: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {

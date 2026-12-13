@@ -1,9 +1,9 @@
-#include <openrts/assets/content_resolver.hpp>
-#include <openrts/assets/model_loader.hpp>
+#include <undorts/assets/content_resolver.hpp>
+#include <undorts/assets/model_loader.hpp>
 
-#include <openrts/core/installation.hpp>
+#include <undorts/core/installation.hpp>
 
-namespace openrts::assets {
+namespace undorts::assets {
 namespace {
 
 [[nodiscard]] std::shared_ptr<const core::Vfs> mount(const ContentRoots& roots) {
@@ -55,7 +55,7 @@ ResolutionResult ContentResolver::resolve(const AssetKind kind,
     case AssetKind::shape:
         if (context.route_name) folders.push_back(folder("ROUTES", *context.route_name, "SHAPES"));
         folders.push_back(folder("GLOBAL", "SHAPES"));
-        // A route's model elsewhere in it (an openRTS project's Models/
+        // A route's model elsewhere in it (an UndoRTS project's Models/
         // glTF: "Models/house.glb"), by its path from the route's root.
         if (context.route_name && requested_path.find_first_of("/\\") != std::string_view::npos)
             folders.push_back(folder("ROUTES", *context.route_name));
@@ -99,4 +99,4 @@ ResolutionResult ContentResolver::resolve_relative_to_directory(const AssetKind 
     return result;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

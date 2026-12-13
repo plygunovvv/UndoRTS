@@ -1,5 +1,5 @@
-// openrts_game: the start menu. It chooses the route, consist, path, time and
-// settings and runs the game (openrts_viewer) as a process of its own.
+// undorts_game: the start menu. It chooses the route, consist, path, time and
+// settings and runs the game (undorts_viewer) as a process of its own.
 
 #include <chrono>
 #include <cstdint>
@@ -10,7 +10,7 @@
 #include <thread>
 #include <vector>
 
-#if defined(OPENRTS_HAS_IMGUI) && defined(OPENRTS_HAS_WGPU)
+#if defined(UNDORTS_HAS_IMGUI) && defined(UNDORTS_HAS_WGPU)
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -21,8 +21,8 @@
 #include <windows.h>
 #endif
 
-#include <openrts/core/core.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 
 #include "launcher.hpp"
 #include "log_console.hpp"
@@ -46,26 +46,26 @@ std::filesystem::path executable_folder(const char* argv0) {
 int main(int argc, char* argv[]) {
 #ifdef _WIN32
     // The console takes the program's UTF-8 as such (chcp 65001), the
-    // game's (openrts_viewer, in this console) too: the Russian lines came
+    // game's (undorts_viewer, in this console) too: the Russian lines came
     // out in the console's code page, 866 (testers, 2026-12-04).
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 #endif
     // The console's lines (F2) from the first one on.
-    openrts::viewer::start_log_capture();
+    undorts::viewer::start_log_capture();
     const auto folder = executable_folder(argv[0]);
-    openrts::game::Launcher menu(folder);
+    undorts::game::Launcher menu(folder);
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     // --check-update [version]: the latest release against this build (or
     // against `version`, as if this were it), printed with what changed
     // since; --install-latest <folder>: that release laid over <folder> the
     // way the menu's window does it (no window either way).
     if (!args.empty() && (args[0] == "--check-update" || args[0] == "--install-latest")) {
-        namespace update = openrts::update;
+        namespace update = undorts::update;
         using namespace std::chrono_literals;
         update::Updater updater;
         const bool as_version = args[0] == "--check-update" && args.size() > 1;
-        updater.check(as_version ? std::string(args[1]) : std::string(openrts::core::version()));
+        updater.check(as_version ? std::string(args[1]) : std::string(undorts::core::version()));
         while (updater.busy()) std::this_thread::sleep_for(100ms);
         auto status = updater.status();
         if (!status.release) {
@@ -75,7 +75,7 @@ int main(int argc, char* argv[]) {
         const auto& release = *status.release;
         std::cout << "latest " << release.tag << " (" << release.archive_name << ", " << release.archive_size << " bytes, sha256 "
                   << (!release.sha256.empty() ? release.sha256 : release.sha256_url.empty() ? std::string("none") : "from the .sha256 file")
-                  << "); this build " << openrts::core::version()
+                  << "); this build " << undorts::core::version()
                   << (status.stage == update::Updater::Stage::available ? ": newer, offered" : ": not newer") << '\n'
                   << "summary: " << release.summary << '\n';
         for (const auto& version : release.changes) {
@@ -89,7 +89,7 @@ int main(int argc, char* argv[]) {
             return 1;
         }
         const std::filesystem::path target(std::u8string(args[1].begin(), args[1].end()));
-        const auto work = std::filesystem::temp_directory_path() / "openrts_update";
+        const auto work = std::filesystem::temp_directory_path() / "undorts_update";
         updater.install(target, work, work / "old_files.txt");
         std::uint64_t shown = 0;
         while (updater.busy()) {
@@ -105,7 +105,7 @@ int main(int argc, char* argv[]) {
             std::cout << "update failed: " << status.error << ": " << status.detail << '\n';
             return 1;
         }
-        std::cout << "installed into " << openrts::core::path_text(target) << "; old files listed in " << openrts::core::path_text((work / "old_files.txt")) << '\n';
+        std::cout << "installed into " << undorts::core::path_text(target) << "; old files listed in " << undorts::core::path_text((work / "old_files.txt")) << '\n';
         return 0;
     }
     // --print-command: what Start and Connect would run, without a window.
@@ -113,9 +113,9 @@ int main(int argc, char* argv[]) {
         std::cout << menu.summary() << '\n' << menu.command() << '\n' << menu.network_command() << '\n';
         return 0;
     }
-    openrts::viewer::WindowOptions options;
+    undorts::viewer::WindowOptions options;
     options.menu = true;
-    options.title = "openRTS " + openrts::core::version_text();
+    options.title = "UndoRTS " + undorts::core::version_text();
     options.sound = false;
     options.msaa = 1;
     // --tab single|network|settings|controls opens that tab; --capture <file> draws
@@ -144,21 +144,21 @@ int main(int argc, char* argv[]) {
             // The graphics API for this run (auto, vulkan, dx12, opengl), as
             // the game's: a video card whose automatic choice crashes the
             // menu itself (2026-12-06, an AMD R7's OpenGL) still opens it.
-            options.backend = openrts::renderer::parse_graphics_backend(args[++i]);
+            options.backend = undorts::renderer::parse_graphics_backend(args[++i]);
         }
     }
-    const int result = openrts::viewer::run_window_viewer(menu, options);
+    const int result = undorts::viewer::run_window_viewer(menu, options);
     // Updated: the new menu in this one's place.
     if (menu.wants_close())
-        openrts::update::start_process(folder / "openrts_game.exe", "--updated " + std::string(openrts::core::version()));
+        undorts::update::start_process(folder / "undorts_game.exe", "--updated " + std::string(undorts::core::version()));
     return result;
 }
 
 #else
-#include <openrts/simulation/simulation.hpp>
+#include <undorts/simulation/simulation.hpp>
 
 int main() {
-    std::cout << "openRTS game skeleton; simulation: " << openrts::simulation::module_name() << '\n';
+    std::cout << "UndoRTS game skeleton; simulation: " << undorts::simulation::module_name() << '\n';
     return 0;
 }
 #endif

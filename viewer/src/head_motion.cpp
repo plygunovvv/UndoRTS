@@ -6,7 +6,7 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr float two_pi = 6.28318531f;
@@ -109,4 +109,4 @@ HeadPose seat_lean(const float lean, const glm::vec3& front, const glm::vec3& fo
     return pose;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

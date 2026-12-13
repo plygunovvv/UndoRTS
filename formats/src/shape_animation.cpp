@@ -1,10 +1,10 @@
-#include <openrts/formats/shape_animation.hpp>
+#include <undorts/formats/shape_animation.hpp>
 
 #include <algorithm>
 #include <limits>
 #include <cmath>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 // Index of the last key at or before `frame`, and the interpolation factor
@@ -129,4 +129,4 @@ float last_key_frame(const std::vector<ShapeAnimation>& animations, const std::s
     return static_cast<float>(last);
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

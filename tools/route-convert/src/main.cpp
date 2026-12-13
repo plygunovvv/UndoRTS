@@ -1,9 +1,9 @@
-// openrts-route-convert: an RTS route made an openRTS project (docs/editor.md, 2.5).
+// undorts-route-convert: an RTS route made an UndoRTS project (docs/editor.md, 2.5).
 //
-//   openrts-route-convert --root <installation> --route <name> --project <folder> [--id <id>] [--with-mods] [--native-terrain] [--build]
+//   undorts-route-convert --root <installation> --route <name> --project <folder> [--id <id>] [--with-mods] [--native-terrain] [--build]
 //
 // The original is only read. --build then builds the project into
-// <installation>/ROUTES_OPENRTS/<id> (shown in the game as ROUTES/<id>).
+// <installation>/ROUTES_UNDORTS/<id> (shown in the game as ROUTES/<id>).
 
 #include <cstdio>
 #include <filesystem>
@@ -23,9 +23,9 @@
 #include <shellapi.h>
 #endif
 
-#include <openrts/project/build.hpp>
-#include <openrts/project/project.hpp>
-#include <openrts/route_convert/route_convert.hpp>
+#include <undorts/project/build.hpp>
+#include <undorts/project/project.hpp>
+#include <undorts/route_convert/route_convert.hpp>
 
 namespace {
 
@@ -71,7 +71,7 @@ void progress_line(const char* what, const std::size_t done, const std::size_t t
 
 int main(int argc, char* argv[]) {
     const auto args = arguments(argc, argv);
-    openrts::route_convert::Options options;
+    undorts::route_convert::Options options;
     bool build = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto& a = args[i];
@@ -84,17 +84,17 @@ int main(int argc, char* argv[]) {
         else if (a == "--with-mods") options.with_mods = true;
         else if (a == "--native-terrain") options.native_terrain = true;
         else {
-            std::cerr << "usage: openrts-route-convert --root <installation> --route <name> --project <folder> [--id <id>] [--with-mods] [--native-terrain] [--build]\n";
+            std::cerr << "usage: undorts-route-convert --root <installation> --route <name> --project <folder> [--id <id>] [--with-mods] [--native-terrain] [--build]\n";
             return 64;
         }
     }
     if (options.root.empty() || options.route.empty() || options.project.empty()) {
-        std::cerr << "usage: openrts-route-convert --root <installation> --route <name> --project <folder> [--id <id>] [--with-mods] [--native-terrain] [--build]\n";
+        std::cerr << "usage: undorts-route-convert --root <installation> --route <name> --project <folder> [--id <id>] [--with-mods] [--native-terrain] [--build]\n";
         return 64;
     }
     std::size_t shown = 0;
     options.progress = [&](std::size_t done, std::size_t total) { progress_line("converted", done, total, shown); };
-    const auto report = openrts::route_convert::convert_route(options);
+    const auto report = undorts::route_convert::convert_route(options);
     std::printf("\n");
     for (const auto& t : report.carried_tiles) std::cerr << "carried as is: " << t << "\n";
     if (!report.ok()) {
@@ -105,27 +105,27 @@ int main(int argc, char* argv[]) {
               << (report.route_made ? ", the .trk made the route's scene" : "") << "\n";
     if (options.native_terrain) {
         for (const auto& t : report.terrain_failed) std::cerr << "terrain tile left MSTS's: " << t << "\n";
-        std::cout << report.terrain_tiles << " terrain tiles made openRTS's own\n";
+        std::cout << report.terrain_tiles << " terrain tiles made UndoRTS's own\n";
     }
     if (!build) return 0;
 
     std::string error;
-    const auto project = openrts::project::load_project(options.project, error);
+    const auto project = undorts::project::load_project(options.project, error);
     if (!project) {
         std::cerr << "error: " << error << "\n";
         return 1;
     }
-    openrts::project::BuildOptions build_options{.installation = options.root};
+    undorts::project::BuildOptions build_options{.installation = options.root};
     shown = 0;
     build_options.progress = [&](std::size_t done, std::size_t total) { progress_line("built", done, total, shown); };
-    const auto built = openrts::project::build_project(*project, build_options);
+    const auto built = undorts::project::build_project(*project, build_options);
     std::printf("\n");
     if (!built.error.empty()) {
         std::cerr << "error: " << built.error << "\n";
         return 1;
     }
     for (const auto& s : built.sources)
-        if (s.state == openrts::project::SourceState::State::failed) std::cerr << "failed: " << s.source << ": " << s.message << "\n";
+        if (s.state == undorts::project::SourceState::State::failed) std::cerr << "failed: " << s.source << ": " << s.message << "\n";
     std::cout << utf8(built.output) << ": " << built.built << " built, " << built.skipped << " unchanged, " << built.failed << " failed\n";
     return built.failed ? 2 : 0;
 }

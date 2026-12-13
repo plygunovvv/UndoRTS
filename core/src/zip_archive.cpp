@@ -1,5 +1,5 @@
-#include <openrts/core/zip_archive.hpp>
-#include <openrts/core/core.hpp>
+#include <undorts/core/zip_archive.hpp>
+#include <undorts/core/core.hpp>
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,7 @@
 #include <zlib.h>
 #include <zstd.h>
 
-namespace openrts::core {
+namespace undorts::core {
 namespace {
 
 constexpr std::uint32_t local_header_signature = 0x04034b50;
@@ -562,4 +562,4 @@ bool ZipWriter::finish() {
     return true;
 }
 
-} // namespace openrts::core
+} // namespace undorts::core

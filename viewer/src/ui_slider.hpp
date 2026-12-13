@@ -5,7 +5,7 @@
 
 #include <imgui.h>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A settings slider with a box beside it to type the value into (the field
 // of view, a distance to the metre): what is typed is taken on Enter or when
@@ -38,4 +38,4 @@ inline bool slider_with_input(const char* label, float* value, const float min, 
     return changed;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

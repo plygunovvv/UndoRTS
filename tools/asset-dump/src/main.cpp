@@ -9,19 +9,19 @@
 #include <unordered_map>
 #include <vector>
 
-#include <openrts/assets/assets.hpp>
-#include <openrts/assets/content_resolver.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/route_world.hpp>
+#include <undorts/assets/assets.hpp>
+#include <undorts/assets/content_resolver.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/route_world.hpp>
 
 namespace {
 
-using openrts::assets::AssetKind;
+using undorts::assets::AssetKind;
 
 [[nodiscard]] std::optional<AssetKind> parse_kind(const std::string_view value) {
     if (value == "shape") return AssetKind::shape;
@@ -32,11 +32,11 @@ using openrts::assets::AssetKind;
 }
 
 void print_usage() {
-    std::cout << "Usage: openrts_asset_dump --root <installation> --kind <shape|texture|library|train> "
+    std::cout << "Usage: undorts_asset_dump --root <installation> --kind <shape|texture|library|train> "
                  "--asset <relative-path> [--route <name>] [--trainset <name>]\n"
-                 "   or: openrts_asset_dump --root <installation> --sd <relative-sd-path> [--route <name>]\n"
-                 "   or: openrts_asset_dump --root <installation> --route <name> --world <relative-world-path>\n"
-                 "   or: openrts_asset_dump --root <installation> --lights <route name | all>\n";
+                 "   or: undorts_asset_dump --root <installation> --sd <relative-sd-path> [--route <name>]\n"
+                 "   or: undorts_asset_dump --root <installation> --route <name> --world <relative-world-path>\n"
+                 "   or: undorts_asset_dump --root <installation> --lights <route name | all>\n";
 }
 
 // --lights: the lamps (ESD_LightSources of the .sd beside each shape) of
@@ -48,8 +48,8 @@ struct ShapeLamps {
     float sphere_reach = 0.0f;
 };
 
-int print_route_lights(const openrts::assets::ContentResolver& resolver, const std::string& route_name) {
-    using openrts::core::VirtualPath;
+int print_route_lights(const undorts::assets::ContentResolver& resolver, const std::string& route_name) {
+    using undorts::core::VirtualPath;
     const auto& vfs = resolver.vfs();
     const auto route = VirtualPath::parse("ROUTES/" + route_name);
     if (!route) return 64;
@@ -58,7 +58,7 @@ int print_route_lights(const openrts::assets::ContentResolver& resolver, const s
         std::cout << route_name << ": no WORLD folder\n";
         return 2;
     }
-    openrts::assets::AssetContext context;
+    undorts::assets::AssetContext context;
     context.route_name = route_name;
     std::unordered_map<std::string, ShapeLamps> shapes;
     std::map<std::string, int> sphere_placed; // shape -> placements with sphere lamps
@@ -66,7 +66,7 @@ int print_route_lights(const openrts::assets::ContentResolver& resolver, const s
     long placements = 0, lit_placements = 0, cone = 0, sphere = 0, box = 0, night = 0, files = 0;
     for (const auto& entry : vfs.list(*world_dir)) {
         if (entry.directory || (entry.path.extension() != ".w" && entry.path.extension() != ".W")) continue;
-        const auto tile = openrts::formats::load_world_tile(vfs, entry.path);
+        const auto tile = undorts::formats::load_world_tile(vfs, entry.path);
         if (!tile.ok()) continue;
         ++files;
         for (const auto& object : tile.objects) {
@@ -77,7 +77,7 @@ int print_route_lights(const openrts::assets::ContentResolver& resolver, const s
                 ShapeLamps lamps;
                 const auto resolved = resolver.resolve(AssetKind::shape, name, context);
                 if (resolved.found()) {
-                    const auto description = openrts::formats::load_shape_description(vfs, resolved.resolved_path->with_extension(".sd"));
+                    const auto description = undorts::formats::load_shape_description(vfs, resolved.resolved_path->with_extension(".sd"));
                     if (description.ok()) {
                         for (const auto& light : description.value->lights) {
                             const bool is_cone = light.flags.find("light_cone") != std::string::npos;
@@ -124,7 +124,7 @@ int print_route_lights(const openrts::assets::ContentResolver& resolver, const s
     return 0;
 }
 
-void print_resolution(const std::string_view label, const openrts::assets::ResolutionResult& result) {
+void print_resolution(const std::string_view label, const undorts::assets::ResolutionResult& result) {
     std::cout << label << " requested: " << result.requested_path << '\n';
     for (const auto& attempt : result.attempts) {
         std::cout << "tried: " << attempt.candidate.str() << (attempt.found ? " [found]" : " [missing]") << '\n';
@@ -132,8 +132,8 @@ void print_resolution(const std::string_view label, const openrts::assets::Resol
     std::cout << label << " resolved: " << (result.found() ? result.resolved_path->str() : "<not found>") << '\n';
 }
 
-void print_ace_probe(const openrts::formats::AceFileProbe& probe) {
-    std::cout << "ace representation: " << openrts::formats::to_string(probe.representation) << '\n'
+void print_ace_probe(const undorts::formats::AceFileProbe& probe) {
+    std::cout << "ace representation: " << undorts::formats::to_string(probe.representation) << '\n'
               << "ace probe: " << probe.diagnostic << '\n';
     if (probe.declared_inflated_size) {
         std::cout << "ace declared inflated size: " << *probe.declared_inflated_size << " bytes\n";
@@ -149,15 +149,15 @@ void print_ace_probe(const openrts::formats::AceFileProbe& probe) {
 } // namespace
 
 int main(int argc, char* argv[]) {
-    openrts::core::Utf8CommandLine command_line(argc, argv);
-    openrts::core::utf8_console();
+    undorts::core::Utf8CommandLine command_line(argc, argv);
+    undorts::core::utf8_console();
     std::optional<std::filesystem::path> root;
     std::optional<std::filesystem::path> asset;
     std::optional<std::filesystem::path> sd;
     std::optional<std::filesystem::path> world;
     std::optional<std::string> lights;
     std::optional<AssetKind> kind;
-    openrts::assets::AssetContext context;
+    undorts::assets::AssetContext context;
 
     for (int index = 1; index < argc; index += 2) {
         if (index + 1 >= argc) {
@@ -167,10 +167,10 @@ int main(int argc, char* argv[]) {
 
         const std::string_view option = argv[index];
         const std::string_view value = argv[index + 1];
-        if (option == "--root") root = openrts::core::utf8_path(value);
-        else if (option == "--asset") asset = openrts::core::utf8_path(value);
-        else if (option == "--sd") sd = openrts::core::utf8_path(value);
-        else if (option == "--world") world = openrts::core::utf8_path(value);
+        if (option == "--root") root = undorts::core::utf8_path(value);
+        else if (option == "--asset") asset = undorts::core::utf8_path(value);
+        else if (option == "--sd") sd = undorts::core::utf8_path(value);
+        else if (option == "--world") world = undorts::core::utf8_path(value);
         else if (option == "--lights") lights = value;
         else if (option == "--kind") kind = parse_kind(value);
         else if (option == "--route") context.route_name = value;
@@ -182,10 +182,10 @@ int main(int argc, char* argv[]) {
     }
 
     if (root && lights) {
-        const openrts::assets::ContentResolver resolver(openrts::assets::ContentRoots{.installation_root = *root});
+        const undorts::assets::ContentResolver resolver(undorts::assets::ContentRoots{.installation_root = *root});
         if (*lights != "all") return print_route_lights(resolver, *lights);
         int result = 0;
-        for (const auto& entry : resolver.vfs().list(*openrts::core::VirtualPath::parse("ROUTES"))) {
+        for (const auto& entry : resolver.vfs().list(*undorts::core::VirtualPath::parse("ROUTES"))) {
             if (entry.directory) result = (std::max)(result, print_route_lights(resolver, std::string(entry.path.filename())));
         }
         return result;
@@ -196,11 +196,11 @@ int main(int argc, char* argv[]) {
         return 64;
     }
 
-    const openrts::assets::ContentResolver resolver(openrts::assets::ContentRoots{.installation_root = *root});
+    const undorts::assets::ContentResolver resolver(undorts::assets::ContentRoots{.installation_root = *root});
     const auto& vfs = resolver.vfs();
     if (world) {
-        const auto route = *openrts::core::VirtualPath::parse("ROUTES/" + *context.route_name);
-        const auto definition = openrts::formats::load_route_definition(vfs, route);
+        const auto route = *undorts::core::VirtualPath::parse("ROUTES/" + *context.route_name);
+        const auto definition = undorts::formats::load_route_definition(vfs, route);
         if (!definition.ok()) {
             std::cout << "route parse error: " << definition.error << '\n';
             return 3;
@@ -215,7 +215,7 @@ int main(int argc, char* argv[]) {
             print_usage();
             return 64;
         }
-        const auto tile = openrts::formats::load_world_tile(vfs, *world_path);
+        const auto tile = undorts::formats::load_world_tile(vfs, *world_path);
         if (!tile.ok()) {
             std::cout << "world parse error: " << tile.error << '\n';
             return 3;
@@ -223,7 +223,7 @@ int main(int argc, char* argv[]) {
         std::cout << "world tile: " << tile.tile_x << ',' << tile.tile_z
                   << " objects: " << tile.objects.size() << '\n';
         for (const auto& object : tile.objects) {
-            std::cout << openrts::formats::to_string(object.kind) << " uid=" << object.uid << " shape=" << object.shape_file.string()
+            std::cout << undorts::formats::to_string(object.kind) << " uid=" << object.uid << " shape=" << object.shape_file.string()
                       << " local=" << object.position.x << ',' << object.position.y << ',' << object.position.z
                       << " rotation=" << object.rotation[0] << ',' << object.rotation[1] << ','
                       << object.rotation[2] << ',' << object.rotation[3] << '\n';
@@ -235,7 +235,7 @@ int main(int argc, char* argv[]) {
         print_resolution("sd", sd_result);
         if (!sd_result.found()) return 2;
 
-        const auto description = openrts::formats::load_shape_description(vfs, *sd_result.resolved_path);
+        const auto description = undorts::formats::load_shape_description(vfs, *sd_result.resolved_path);
         if (!description.ok()) {
             std::cout << "sd parse error: " << description.error << '\n';
             return 3;
@@ -247,20 +247,20 @@ int main(int argc, char* argv[]) {
         if (!shape_result.found()) return 2;
 
         const auto shape_bytes = vfs.read(*shape_result.resolved_path).value_or(std::string{});
-        const auto probe = openrts::formats::probe_shape_file(std::string_view(shape_bytes));
-        std::cout << "shape representation: " << openrts::formats::to_string(probe.representation) << '\n'
+        const auto probe = undorts::formats::probe_shape_file(std::string_view(shape_bytes));
+        std::cout << "shape representation: " << undorts::formats::to_string(probe.representation) << '\n'
                   << "shape probe: " << probe.diagnostic << '\n';
         if (probe.declared_inflated_size) {
             std::cout << "shape declared inflated size: " << *probe.declared_inflated_size << " bytes\n";
         }
-        if (probe.representation == openrts::formats::ShapeRepresentation::compressed_binary) {
-            const auto inflated = openrts::formats::inflate_narrow_compressed_shape(std::string_view(shape_bytes));
+        if (probe.representation == undorts::formats::ShapeRepresentation::compressed_binary) {
+            const auto inflated = undorts::formats::inflate_narrow_compressed_shape(std::string_view(shape_bytes));
             if (!inflated.ok()) {
                 std::cout << "shape inflate error: " << inflated.error << '\n';
                 return 3;
             }
             std::cout << "shape inflated body: " << inflated.body->size() << " bytes\n";
-            const auto images = openrts::formats::extract_image_filenames_from_binary_shape(*inflated.body);
+            const auto images = undorts::formats::extract_image_filenames_from_binary_shape(*inflated.body);
             if (!images.ok()) {
                 std::cout << "texture references: unavailable; " << images.error << '\n';
             } else {
@@ -271,8 +271,8 @@ int main(int argc, char* argv[]) {
                     print_resolution("texture", texture_result);
                     if (texture_result.found()) {
                         const auto texture_bytes = vfs.read(*texture_result.resolved_path).value_or(std::string{});
-                        print_ace_probe(openrts::formats::probe_ace_file(texture_bytes));
-                        const auto decoded = openrts::formats::decode_structured_ace_rgba(texture_bytes);
+                        print_ace_probe(undorts::formats::probe_ace_file(texture_bytes));
+                        const auto decoded = undorts::formats::decode_structured_ace_rgba(texture_bytes);
                         if (decoded.ok()) {
                             std::cout << "ace decoded RGBA8: " << decoded.image->width << 'x'
                                       << decoded.image->height << " (" << decoded.image->pixels.size() << " bytes)\n";
@@ -289,7 +289,7 @@ int main(int argc, char* argv[]) {
     const auto result = resolver.resolve(*kind, asset->generic_string(), context);
 
     std::cout << "requested: " << result.requested_path << '\n'
-              << "kind: " << openrts::assets::to_string(result.kind) << '\n';
+              << "kind: " << undorts::assets::to_string(result.kind) << '\n';
     print_resolution("asset", result);
     if (!result.found()) return 2;
     if (*kind == AssetKind::shape) {
@@ -298,12 +298,12 @@ int main(int argc, char* argv[]) {
         // frames are (a crossing's gates, a turntable, a door).
         // Compressed, binary or text: the binary body the game reads.
         const auto bytes = vfs.read(*result.resolved_path).value_or(std::string{});
-        const auto loaded = openrts::formats::load_binary_shape_body(std::string_view(bytes));
+        const auto loaded = undorts::formats::load_binary_shape_body(std::string_view(bytes));
         if (!loaded.ok()) {
             std::cout << "shape read error: " << loaded.error << '\n';
             return 3;
         }
-        const auto model = openrts::formats::parse_binary_shape_model(*loaded.body);
+        const auto model = undorts::formats::parse_binary_shape_model(*loaded.body);
         // The images (each name once, with how many image entries carry it),
         // the textures and the primitives that use them.
         std::cout << "images: " << model.images.size() << ", textures: " << model.textures.size() << ", primitive states: "

@@ -1,4 +1,4 @@
-#include <openrts/formats/signal_script.hpp>
+#include <undorts/formats/signal_script.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -6,14 +6,14 @@
 #include <set>
 #include <stdexcept>
 
-#include <openrts/formats/signal_config.hpp>
+#include <undorts/formats/signal_config.hpp>
 
 // A port of the RTS signal script compiler (rts1.exe 0x496DB0, 0x497ED8,
 // 0x497E14, 0x497334, 0x45911C and helpers; docs/reverse/signals.md). It
 // keeps RTS's character classes, bounds and quirks so that the text assembly
 // matches what RTS writes to sigscr.dat.asm.
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 // The file as RTS sees it after MultiByteToWideChar: ASCII stays, bytes
@@ -822,4 +822,4 @@ SignalScriptFile load_signal_scripts(const core::Vfs& vfs, const core::VirtualPa
     return all;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

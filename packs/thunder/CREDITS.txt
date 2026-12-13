@@ -1,4 +1,4 @@
-openRTS thunder (the openrts-thunder pack) / гром openRTS (пак openrts-thunder)
+UndoRTS thunder (the undorts-thunder pack) / гром UndoRTS (пак undorts-thunder)
 
 The claps are cut from these recordings (tools/sound/make_thunder.py: a
 stretch of each, mixed to one channel, filtered for its distance, faded in

@@ -2,9 +2,9 @@
 
 #include <glm/vec3.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
-// The driver's head on its neck in the cab (openRTS's head motion; RTS
+// The driver's head on its neck in the cab (UndoRTS's head motion; RTS
 // moves the cab camera by the body's offsets alone, docs/reverse/
 // rolling-stock.md). Per car axis (lateral towards the curve's turning
 // side, vertical, along the train front) a mass on a spring and a damper:
@@ -57,4 +57,4 @@ struct HeadPose {
 // 0.7 m/s^2 with the setting at its default, at most twice that.
 [[nodiscard]] HeadPose seat_lean(float lean, const glm::vec3& front, const glm::vec3& forward, float amount);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

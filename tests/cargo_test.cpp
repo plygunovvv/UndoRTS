@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/cargo.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/shape_description.hpp>
+#include <undorts/formats/cargo.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/shape_description.hpp>
 
 namespace {
 
@@ -28,7 +28,7 @@ bool near(float a, float b) {
 }
 
 void wagon_types() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     const std::string text = R"(SIMISA@@@@@@@@@@JINX0D0t______
 
 CargoTypes (
@@ -127,7 +127,7 @@ WagonTypes (
 }
 
 void cargo_objects() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     const std::string text = R"(SIMISA@@@@@@@@@@JINX0C3t______
 ServiceObjects ( ServiceObject ( ID ( DRAG_NORMAL ) Type ( DRAG ) Shape ( drag.s ) ) )
 CargoObjects (
@@ -158,7 +158,7 @@ CargoObjects (
 }
 
 void pickup_shape() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     const std::string sd = R"(SIMISA@@@@@@@@@@JINX0t1t______
 
 shape ( BGM_CargoType_MAIL.s
@@ -200,7 +200,7 @@ shape ( BGM_CargoType_MAIL.s
 }
 
 void world_pickup() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     const std::string text = R"(SIMISA@@@@@@@@@@JINX0w0t______
 Tr_Worldfile (
 	Pickup (
@@ -228,7 +228,7 @@ Tr_Worldfile (
 }
 
 void kinds() {
-    using namespace openrts::formats;
+    using namespace undorts::formats;
     CargoKinds kinds;
     check(kinds.find("COAL") && kinds.find("coal")->code == 10 && near(kinds.find("coal")->density, 1500.0f), "coal: code 10, 1500");
     check(kinds.find(54) && kinds.find(54)->id == "iron_ore" && near(kinds.find(54)->pile, 0.2f), "iron ore by code");
@@ -247,14 +247,14 @@ void kinds() {
     check(near(kinds.find("coal")->density, 1500.0f), "coal unchanged");
 }
 
-// The kinds openRTS ships (packs/cargo): every one read, the testers' figures.
+// The kinds UndoRTS ships (packs/cargo): every one read, the testers' figures.
 void shipped_kinds() {
-    using namespace openrts::formats;
-    std::ifstream file(OPENRTS_SOURCE_DIR "/packs/cargo/TRAINS/TRAINSET/DEFAULT/openRTSCargo.dat", std::ios::binary);
+    using namespace undorts::formats;
+    std::ifstream file(UNDORTS_SOURCE_DIR "/packs/cargo/TRAINS/TRAINSET/DEFAULT/UndoRTSCargo.dat", std::ios::binary);
     const std::string bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
     CargoKinds kinds;
     std::string error;
-    check(kinds.add_own(bytes, &error) == 13 && error.empty(), "openRTSCargo.dat: thirteen kinds (" + error + ")");
+    check(kinds.add_own(bytes, &error) == 13 && error.empty(), "UndoRTSCargo.dat: thirteen kinds (" + error + ")");
     const auto* oilcake = kinds.find("OILCAKE");
     check(oilcake && oilcake->russian_name == "Жмых" && near(oilcake->density, 600.0f) && oilcake->loading == cargo_pile &&
               oilcake->texture == "oRTSCargo_oilcake",

@@ -1,6 +1,6 @@
 #pragma once
 
-namespace openrts::viewer::exit_code {
+namespace undorts::viewer::exit_code {
 
 inline constexpr int success = 0;
 inline constexpr int content_failed = 2;   // shape, route or ACE file could not be loaded
@@ -14,4 +14,4 @@ inline constexpr int network_failed = 9;   // the server could not be joined (it
 inline constexpr int server_gone = 10;     // the network game's server stopped, or the connection to it broke
 inline constexpr int device_lost = 11;     // the graphics device was lost while running (renderer::device_lost)
 
-} // namespace openrts::viewer::exit_code
+} // namespace undorts::viewer::exit_code

@@ -6,7 +6,7 @@
 
 #include "ui_text.hpp"
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #endif
 
@@ -18,7 +18,7 @@
 #include <shellapi.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 void say(OwnPresetsUi& ui, std::string text, const bool bad = false) {
@@ -48,7 +48,7 @@ void set_name(OwnPresetsUi& ui, const std::string& name) {
 } // namespace
 
 bool draw_own_graphics_presets(OwnPresetsUi& ui, GraphicsSettings& settings, const float width) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!ui.listed) {
         ui.presets = load_own_graphics_presets();
         ui.listed = true;
@@ -131,7 +131,7 @@ bool draw_own_graphics_presets(OwnPresetsUi& ui, GraphicsSettings& settings, con
         const char* clip = ImGui::GetClipboardText();
         auto preset = clip ? read_graphics_preset(clip, settings) : std::nullopt;
         if (!preset) {
-            say(ui, tr("There is no openRTS graphics preset in the clipboard."), true);
+            say(ui, tr("There is no UndoRTS graphics preset in the clipboard."), true);
         } else {
             if (preset->name.empty()) preset->name = tr("A preset from the clipboard");
             if (!ui.listed) ui.presets = load_own_graphics_presets();
@@ -173,4 +173,4 @@ bool draw_own_graphics_presets(OwnPresetsUi& ui, GraphicsSettings& settings, con
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

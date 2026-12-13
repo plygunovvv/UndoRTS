@@ -1,15 +1,15 @@
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/train.hpp>
 
-#include <openrts/simulation/driver_valve.hpp>
+#include <undorts/simulation/driver_valve.hpp>
 
-#include <openrts/simulation/electrification.hpp>
+#include <undorts/simulation/electrification.hpp>
 
 #include "realistic_air.hpp"
 
-#include <openrts/simulation/auto_mode.hpp>
+#include <undorts/simulation/auto_mode.hpp>
 
-#include <openrts/simulation/brake_shoes.hpp>
-#include <openrts/simulation/distributor.hpp>
+#include <undorts/simulation/brake_shoes.hpp>
+#include <undorts/simulation/distributor.hpp>
 
 #include <algorithm>
 #include <random>
@@ -18,8 +18,8 @@
 #include <limits>
 #include <utility>
 
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/track_sections.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/track_sections.hpp>
 
 // Ported from the rts1.exe train update (decompiled; docs/reverse/*):
 // - forces and the active/dissipative split: 0x424488;
@@ -27,7 +27,7 @@
 // - brakes: 0x424488 and 0x5031D8 (docs/reverse/brakes.md).
 // RTS runs this with the frame time; here it runs with a fixed step.
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 constexpr float gravity = 10.0f;        // RTS uses g = 10
@@ -87,7 +87,7 @@ using formats::WagonDefinition;
     return full * car.wear.rigging * settings.brake_force_factor * TrainSettings::brake_force_base;
 }
 
-// openRTS's traction limit, axle by axle (docs/train.md "Wheel slip"; with
+// UndoRTS's traction limit, axle by axle (docs/train.md "Wheel slip"; with
 // the rails other than "as RTS"). RTS takes the .eng's Adheasion as the
 // adhesion (the 2ES6's 0.9, never reached) and its "once slipping" factor
 // (the 2ES6's 1.3: the slip let go the next step, the wheels hardly
@@ -1001,7 +1001,7 @@ void Train::reverse_cars() {
         std::swap(car.bogie_ahead, car.bogie_behind);
         car.body[2] = -car.body[2];
         car.body_rate[2] = -car.body_rate[2];
-        if (settings_.body_motion == BodyMotionModel::openrts) {
+        if (settings_.body_motion == BodyMotionModel::undorts) {
             reverse_body(car.motion);
             car.body[0] = car.motion.pose_shift[0];
             car.body_rate[0] = car.motion.shift_rate[0];
@@ -1593,7 +1593,7 @@ void Train::step() {
             .definition = car.definition,
             .realistic_air = realistic_air,
             // The default controller keeps its force within RTS's limit;
-            // with openRTS's (below) its axles may slip as any engine's.
+            // with UndoRTS's (below) its axles may slip as any engine's.
             .adhesion = settings_.rails == RailCondition::rts ? rails_grip : 0.0f,
             .line_voltage = car.line_voltage,
             .line_frequency = car.line_frequency,
@@ -1786,7 +1786,7 @@ void Train::step() {
         for (auto& car : cars_) {
             const float mu = car.definition ? car.definition->adhesion[1] * grip : 0.0f;
             car.brake_locked = !realistic_air && mu > 0.0f && car.brake_force > mass_of(car) * gravity * mu && std::abs(car.velocity) > 0.01f;
-            // The flats are openRTS's own (RTS has none): worn only where the
+            // The flats are UndoRTS's own (RTS has none): worn only where the
             // brake beats the wheel's real grip on the rail (adhesion.hpp),
             // not RTS's Adheasion threshold. The ЭД9М's head cars give 0.1
             // there (42 kN for 43 t): every service application "stood" them
@@ -1821,7 +1821,7 @@ void Train::step() {
         }
     }
 
-    // 3. Air: realistic pneumatics (openRTS), or RTS's pipe and triple valves.
+    // 3. Air: realistic pneumatics (UndoRTS), or RTS's pipe and triple valves.
     if (realistic_air) {
         detail::AirInputs air{};
         air.demands = &impl.demands;
@@ -2051,7 +2051,7 @@ void Train::step() {
             } else {
                 car.control = car.auxiliary;
             }
-            // openRTS's stability (TrainSettings::distributor_stability):
+            // UndoRTS's stability (TrainSettings::distributor_stability):
             // while released, a pipe falling no faster than the distributor's
             // stability (483 0.3, 292 0.5 atm/min) takes the control chamber
             // (on a single pipe: the reservoir) down with it, so it applies
@@ -2157,16 +2157,16 @@ void Train::step() {
     if (!moving) {
         move_and_update(0.0, 0.0);
         derailment();
-        // openRTS's bodies still swing a moment after a stop, then rest on
+        // UndoRTS's bodies still swing a moment after a stop, then rest on
         // the track (RTS's own model as before: it stays as it was).
-        if (settings_.body_motion == BodyMotionModel::openrts) sway();
+        if (settings_.body_motion == BodyMotionModel::undorts) sway();
         return;
     }
 
     // 6. Coupler solver (0x505414): springs, integration, static friction,
-    // velocity equalisation; `coupler_substeps` passes per step. openRTS's
+    // velocity equalisation; `coupler_substeps` passes per step. UndoRTS's
     // couplers: the draft gears' own solver (draft_gears below).
-    const bool gears = settings_.coupler_model == CouplerModel::openrts && draft_gears_everywhere();
+    const bool gears = settings_.coupler_model == CouplerModel::undorts && draft_gears_everywhere();
     if (gears) {
         draft_gears(velocity, moved, active, dissipative);
     } else {
@@ -2365,7 +2365,7 @@ void Train::derailment() {
 // - longitudinal: -acceleration * m.
 // Stiffness FrameSpringStiffness (RTS adds 45 * a car field, likely the
 // load: UNKNOWN, not taken), damping FrameSpringDamping. RTS feeds the
-// result only to the cab camera of the driven engine; openRTS also shows it
+// result only to the cab camera of the driven engine; UndoRTS also shows it
 // on the car bodies.
 void Train::set_body_motion(const BodyMotionModel model) noexcept {
     if (settings_.body_motion == model) return;
@@ -2466,7 +2466,7 @@ void Train::draft_gears(std::vector<double>& velocity, std::vector<double>& move
 
 void Train::sway() {
     const auto dt = static_cast<float>(train_step);
-    if (settings_.body_motion == BodyMotionModel::openrts) {
+    if (settings_.body_motion == BodyMotionModel::undorts) {
         for (auto& car : cars_) {
             auto& motion = car.motion;
             if (car.derailed) {
@@ -2728,7 +2728,7 @@ void Train::move_and_update(const double front_moved, const double rear_moved) {
         }
         // Rail joints (RTS 0x4F5B34): a junction event when a bogie changes
         // node; a joint event when it passes a rail joint along the node,
-        // laid out as RTS or openRTS does (TrackNetwork::rail_joints). Each
+        // laid out as RTS or UndoRTS does (TrackNetwork::rail_joints). Each
         // also gives an impact for the body springs that fades over
         // WheelRadius * 1.25 * NumWheels.
         const auto& wagon = *car.definition;
@@ -2746,11 +2746,11 @@ void Train::move_and_update(const double front_moved, const double rear_moved) {
             const bool along = traveller->forward() == (car.velocity > 0.0f);
             const auto place = joints.place(traveller->node(), length, offset, along);
             auto& before = impl.last_bogie[i][b];
-            // openRTS's body motion: the track under the bogie in the car's
+            // UndoRTS's body motion: the track under the bogie in the car's
             // axes (the node's right is the car's lateral axis when the
             // bogie faces along the node), and a kick at a joint or a
             // junction, the harder the faster.
-            const bool body_motion = settings_.body_motion == BodyMotionModel::openrts;
+            const bool body_motion = settings_.body_motion == BodyMotionModel::undorts;
             if (body_motion) {
                 const float side = traveller->forward() ? 1.0f : -1.0f;
                 const auto track = bogie_irregularity(traveller->node(), length, offset, 2.4);
@@ -2822,7 +2822,7 @@ void Train::move_and_update(const double front_moved, const double rear_moved) {
                     if (std::floor((turned - at) / around) == std::floor((seen - at) / around)) continue;
                     impl.events.push_back({.kind = TrainEventKind::wheel_flat, .car = static_cast<std::uint32_t>(i), .bogie = own,
                                            .axle = a, .amount = car.flat[own]});
-                    if (settings_.body_motion == BodyMotionModel::openrts) {
+                    if (settings_.body_motion == BodyMotionModel::undorts) {
                         // A blow that grows to some 40 km/h and then hardly
                         // more: the wheel flies over the flat.
                         const float speed = std::abs(car.velocity);
@@ -3194,4 +3194,4 @@ TestRunResult test_run(const std::vector<CarSetup>& cars, const TrainSettings se
     return result;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

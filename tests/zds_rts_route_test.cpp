@@ -1,6 +1,6 @@
 // The ZDS converter's RTS route (tools/zds-convert route_writer): a main
 // track's points fitted with arcs and straights, written as an RTS route and
-// read back with openRTS's own readers, the line walked section by section
+// read back with UndoRTS's own readers, the line walked section by section
 // with the simulation's evaluate_section. A made-up route (no ZDS content in
 // the repository).
 
@@ -16,24 +16,24 @@
 #include <glm/geometric.hpp>
 #include <glm/vec2.hpp>
 
-#include <openrts/formats/bmp_tga.hpp>
-#include <openrts/formats/electrification.hpp>
-#include <openrts/formats/route_database.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/signal_script.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/track_sections.hpp>
-#include <openrts/formats/train_path.hpp>
-#include <openrts/formats/zds_route.hpp>
-#include <openrts/formats/zds_scenery.hpp>
-#include <openrts/simulation/electrification.hpp>
-#include <openrts/simulation/speed_limits.hpp>
-#include <openrts/simulation/track_geometry.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/track_traveller.hpp>
+#include <undorts/formats/bmp_tga.hpp>
+#include <undorts/formats/electrification.hpp>
+#include <undorts/formats/route_database.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/signal_script.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/track_sections.hpp>
+#include <undorts/formats/train_path.hpp>
+#include <undorts/formats/zds_route.hpp>
+#include <undorts/formats/zds_scenery.hpp>
+#include <undorts/simulation/electrification.hpp>
+#include <undorts/simulation/speed_limits.hpp>
+#include <undorts/simulation/track_geometry.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/track_traveller.hpp>
 
 #include "../tools/zds-convert/src/lamps.hpp"
 #include "../tools/zds-convert/src/layout.hpp"
@@ -46,7 +46,7 @@
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 namespace fs = std::filesystem;
 constexpr double pi = std::numbers::pi;
 
@@ -196,7 +196,7 @@ int main() {
         }
     }
     const auto layout = zds::lay_out(route);
-    const auto routes = fs::temp_directory_path() / "openrts_zds_rts_route_test" / "ROUTES";
+    const auto routes = fs::temp_directory_path() / "undorts_zds_rts_route_test" / "ROUTES";
     std::error_code ec;
     fs::remove_all(routes.parent_path(), ec);
     zds::RouteWriteOptions options{.routes_folder = routes, .route_id = "ZDS-Test", .name = "Test (ZDS)"};
@@ -388,21 +388,21 @@ int main() {
         const auto south_back = south ? zds::msts_place(*south) : std::nullopt;
         check(south_back && std::abs(south_back->latitude - 30.0) < 0.02, "the sinusoidal part");
 
-        const auto root = fs::temp_directory_path() / "openrts_zds_rts_route_test" / "rts";
+        const auto root = fs::temp_directory_path() / "undorts_zds_rts_route_test" / "rts";
         fs::create_directories(root / "ROUTES");
         std::string error;
         check(zds::register_mod(root, error) && zds::register_mod(root, error), "the mod registered twice: " + error);
-        const auto ini = read(root / "openrts.ini");
-        check(ini.find("[Mods]") != std::string::npos && ini.find("zds_routes") == ini.rfind("zds_routes"), "openrts.ini lists it once: " + ini);
+        const auto ini = read(root / "undorts.ini");
+        check(ini.find("[Mods]") != std::string::npos && ini.find("zds_routes") == ini.rfind("zds_routes"), "undorts.ini lists it once: " + ini);
         {
-            std::ofstream out(root / "openrts.ini", std::ios::binary);
-            out << "[VFS]\r\nHotReload = 1\r\n[Mods]\r\nopenrts_edits\r\n";
+            std::ofstream out(root / "undorts.ini", std::ios::binary);
+            out << "[VFS]\r\nHotReload = 1\r\n[Mods]\r\nundorts_edits\r\n";
         }
         check(zds::register_mod(root, error), "the mod added to a [Mods] there");
-        const auto edited = read(root / "openrts.ini");
-        check(edited.find("[Mods]\r\nzds_routes\r\nopenrts_edits\r\n") != std::string::npos && edited.find("HotReload = 1") != std::string::npos,
+        const auto edited = read(root / "undorts.ini");
+        check(edited.find("[Mods]\r\nzds_routes\r\nundorts_edits\r\n") != std::string::npos && edited.find("HotReload = 1") != std::string::npos,
               "first in the mods, the rest kept: " + edited);
-        check(zds::mod_routes_folder(root) == root / "MODS_OPENRTS" / "zds_routes" / "ROUTES", "the mod's ROUTES");
+        check(zds::mod_routes_folder(root) == root / "MODS_UNDORTS" / "zds_routes" / "ROUTES", "the mod's ROUTES");
         check(zds::existing_route(root / "ROUTES" / "none") == zds::Existing::none, "no folder");
         fs::create_directories(root / "ROUTES" / "Theirs");
         check(zds::existing_route(root / "ROUTES" / "Theirs") == zds::Existing::other, "someone's route is left alone");
@@ -509,7 +509,7 @@ end of file
         // Which way v counts: a BMP's from its bottom, a TGA's (rows from
         // the bottom) from its top, one stored from the top the other way.
         {
-            const auto images = fs::temp_directory_path() / "openrts_zds_rts_route_test" / "images";
+            const auto images = fs::temp_directory_path() / "undorts_zds_rts_route_test" / "images";
             fs::create_directories(images);
             const auto header = [&](const char* name, const std::size_t at, const std::initializer_list<unsigned char> bytes) {
                 std::string head(26, '\0');
@@ -591,8 +591,8 @@ end of file
         check(decoded_tga.ok() && decoded_tga.image->pixels.size() == 16 && decoded_tga.image->pixels[0] == 0x30 && decoded_tga.image->pixels[3] == 0,
               "the TGA reads, RLE and its alpha: " + decoded_tga.error);
 
-        // The square as a shape, packed and as UTF-16; read back by openRTS.
-        const auto shapes = fs::temp_directory_path() / "openrts_zds_rts_route_test" / "SHAPES";
+        // The square as a shape, packed and as UTF-16; read back by UndoRTS.
+        const auto shapes = fs::temp_directory_path() / "undorts_zds_rts_route_test" / "SHAPES";
         for (const bool packed : {true, false}) {
             zds::ShapeOptions options{.image = "square.ace", .alpha = zds::TextureAlpha::cutout};
             options.packed = packed;
@@ -889,7 +889,7 @@ end of file
     // Made again: the converter's old files it no longer makes removed, the
     // player's kept (his path, his electrification as he left it).
     {
-        const auto base = fs::temp_directory_path() / "openrts_zds_rts_route_test" / "again";
+        const auto base = fs::temp_directory_path() / "undorts_zds_rts_route_test" / "again";
         const auto zds_folder = base / "zds" / "Again";
         fs::create_directories(zds_folder);
         const auto write = [](const fs::path& file, const std::string& text) {

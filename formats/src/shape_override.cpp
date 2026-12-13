@@ -1,14 +1,14 @@
-#include <openrts/formats/shape_override.hpp>
+#include <undorts/formats/shape_override.hpp>
 
 #include <algorithm>
 #include <cstdio>
 
-#include <openrts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_binary.hpp>
 
 #include "shape_lights.hpp"
 #include "text_tree.hpp"
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 using detail::TextNode;
@@ -48,7 +48,7 @@ ShapeOverride parse_shape_override(std::string_view text) {
     if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
     TextNode root;
     if (!detail::read_text_tree(text, root)) return result;
-    const auto* top = root.child("openrtsshapeoverride");
+    const auto* top = root.child("undortsshapeoverride");
     if (!top) return result;
     for (const auto& node : top->children) {
         if (node.name == "lightsources") {
@@ -73,7 +73,7 @@ ShapeOverride parse_shape_override(std::string_view text) {
 }
 
 std::string write_shape_override(const ShapeOverride& data) {
-    std::string out = "OpenRTSShapeOverride ( 1\n";
+    std::string out = "UndoRTSShapeOverride ( 1\n";
     if (data.night_textures) out += *data.night_textures ? "\tNightTextures ( 1 )\n" : "\tNightTextures ( 0 )\n";
     for (const auto& state : data.prim_states) {
         char line[96];
@@ -120,4 +120,4 @@ std::vector<std::int32_t> apply_shape_override(ShapeModel& model, const ShapeOve
     return before;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

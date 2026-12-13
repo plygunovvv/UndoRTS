@@ -1,14 +1,14 @@
 #pragma once
 
 // The forest builder's side of forest_clearance.hpp. Internal to
-// openrts_renderer.
+// undorts_renderer.
 
 #include <cstdint>
 #include <memory>
 
-#include <openrts/renderer/forest_clearance.hpp>
+#include <undorts/renderer/forest_clearance.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 // What a forest built now keeps its trees from: no axes when off.
 struct ForestClearanceUse {
@@ -18,4 +18,4 @@ struct ForestClearanceUse {
 [[nodiscard]] ForestClearanceUse forest_clearance_use();
 void count_forest_trees(std::uint64_t planted, std::uint64_t cleared);
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

@@ -1,12 +1,12 @@
-#include <openrts/simulation/body_motion.hpp>
+#include <undorts/simulation/body_motion.hpp>
 
-#include <openrts/formats/rolling_stock.hpp>
+#include <undorts/formats/rolling_stock.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 constexpr double pi = 3.14159265358979323846;
@@ -392,4 +392,4 @@ void reverse_body(BodyMotion& motion) {
     }
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

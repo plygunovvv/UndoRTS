@@ -1,4 +1,4 @@
-add_library(openrts_formats STATIC
+add_library(undorts_formats STATIC
     src/ace_file.cpp
     src/ace_writer.cpp
     src/block_compression.cpp
@@ -35,6 +35,6 @@ add_library(openrts_formats STATIC
     src/zds_scenery.cpp
     src/bmp_tga.cpp
     src/jpeg_file.cpp)
-openrts_configure_target(openrts_formats)
-target_link_libraries(openrts_formats PUBLIC openrts_core)
-target_link_libraries(openrts_formats PRIVATE ZLIB::ZLIB openrts_stb)
+undorts_configure_target(undorts_formats)
+target_link_libraries(undorts_formats PUBLIC undorts_core)
+target_link_libraries(undorts_formats PRIVATE ZLIB::ZLIB undorts_stb)

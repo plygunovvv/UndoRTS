@@ -1,4 +1,4 @@
-#include <openrts/formats/terrain.hpp>
+#include <undorts/formats/terrain.hpp>
 
 #include <bit>
 #include <cctype>
@@ -8,7 +8,7 @@
 #include <optional>
 #include <string_view>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 // Binary terrain tokens (JINX0t6b).
@@ -412,4 +412,4 @@ TerrainTile load_terrain_tile(const core::Vfs& vfs,
         tile_x, tile_z);
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

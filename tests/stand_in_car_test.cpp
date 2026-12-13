@@ -9,10 +9,10 @@
 #include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/renderer/car_box_shape.hpp>
-#include <openrts/renderer/model_assets.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/renderer/car_box_shape.hpp>
+#include <undorts/renderer/model_assets.hpp>
 
 namespace {
 
@@ -30,7 +30,7 @@ bool near(const double a, const double b, const double tolerance = 1e-3) { retur
 } // namespace
 
 int main() {
-    using namespace openrts;
+    using namespace undorts;
 
     const auto car = formats::stand_in_wagon(3.19f, 5.25f, 16.2f, 92000.0f);
     check(car.ok(), "the stand-in reads: " + car.error);
@@ -75,7 +75,7 @@ int main() {
         check(near(far_x, car.width * 0.5, 1e-4) && near(top, car.height, 1e-4), "as wide and high as the car");
         check(far_z < car.length * 0.5f && far_z > car.length * 0.5f - 0.5f, "a little shorter than the car: a gap between boxes");
     }
-    const auto bad = core::VirtualPath::parse("TRAINS/TRAINSET/openrts-car-box@x.carbox");
+    const auto bad = core::VirtualPath::parse("TRAINS/TRAINSET/undorts-car-box@x.carbox");
     check(bad && !renderer::load_model_asset(vfs, *bad, {}, nullptr, {}).ok(), "a path without sizes is refused");
 
     if (failures == 0) std::cout << "stand-in car: ok\n";

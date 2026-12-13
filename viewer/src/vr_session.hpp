@@ -4,11 +4,11 @@
 // OpenXR. The head's pose is laid over the camera the game makes (the
 // engineer's seat, the mouse), each eye drawn by the scene's renderer into
 // its own targets, its colour a D3D11 texture shared with wgpu's Vulkan
-// device (openRTS's wgpu-native, third_party/wgpu-native) that D3D11 copies
+// device (UndoRTS's wgpu-native, third_party/wgpu-native) that D3D11 copies
 // into the OpenXR swapchain on the GPU. The monitor shows the left eye and
-// the panels. Windows, OPENRTS_HAS_XR only.
+// the panels. Windows, UNDORTS_HAS_XR only.
 
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -17,7 +17,7 @@
 #include <glm/mat4x4.hpp>
 #include <webgpu/webgpu.h>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class VrSession {
 public:
@@ -81,5 +81,5 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

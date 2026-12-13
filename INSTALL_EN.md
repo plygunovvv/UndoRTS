@@ -1,15 +1,15 @@
-# Installing and running openRTS
+# Installing and running UndoRTS
 
 [Русская версия](INSTALL.md)
 
-openRTS is an independent reimplementation of RTrainSim (RTS). It ships no
+UndoRTS is an independent reimplementation of RTrainSim (RTS). It ships no
 content: routes and rolling stock come from your own RTS installation, and
-openRTS changes nothing in it.
+UndoRTS changes nothing in it.
 
 ## Requirements
 
 - **Windows 10 or 11, 64-bit.**
-- **A graphics card with Vulkan or DirectX 12 and a recent driver.** openRTS
+- **A graphics card with Vulkan or DirectX 12 and a recent driver.** UndoRTS
   draws through WebGPU (wgpu-native), which picks Vulkan or DirectX 12 by
   itself.
 - **Microsoft Visual C++ Redistributable x64.** Download
@@ -27,12 +27,12 @@ openRTS changes nothing in it.
      change;
    - **vX.Y.Z** — versions.
 
-   Download `openRTS-windows-x64-….zip`.
+   Download `UndoRTS-windows-x64-….zip`.
 2. **Unpack the whole archive** into any folder, for example
-   `D:\Games\openRTS`: beside RTS, inside its folder or in `Program Files`.
-   The settings and the log are kept in `%LOCALAPPDATA%\openRTS`:
+   `D:\Games\UndoRTS`: beside RTS, inside its folder or in `Program Files`.
+   The settings and the log are kept in `%LOCALAPPDATA%\UndoRTS`:
    - `viewer_state.ini` — the settings;
-   - `openrts.log` — the game's log (`openrts.1.log`, `openrts.2.log`: the two runs before);
+   - `undorts.log` — the game's log (`undorts.1.log`, `undorts.2.log`: the two runs before);
    - `imgui.ini` — where the windows are;
    - `debug_views` — saved views;
    - `user_paths` — Track control's paths.
@@ -46,21 +46,21 @@ What the archive holds:
 
 | File | What for |
 |---|---|
-| `openrts_game.exe` | the start menu: begin here |
-| `openrts_viewer.exe` | the game itself; the menu starts it |
+| `undorts_game.exe` | the start menu: begin here |
+| `undorts_viewer.exe` | the game itself; the menu starts it |
 | `wgpu_native.dll` | graphics (WebGPU) |
-| `openrts-dllhost32.exe` | the 32-bit process for RTS locomotive DLLs; it must sit next to `openrts_viewer.exe` |
-| `openrts-zds-convert.exe` | the ZDSimulator route converter for your own Steam copy of the game: a window to choose the route, the sky and the place on the map; the route then shows in the menu |
+| `undorts-dllhost32.exe` | the 32-bit process for RTS locomotive DLLs; it must sit next to `undorts_viewer.exe` |
+| `undorts-zds-convert.exe` | the ZDSimulator route converter for your own Steam copy of the game: a window to choose the route, the sky and the place on the map; the route then shows in the menu |
 | `tools\` | console checks of the content (see the README) |
 | `README_EN.md`, `INSTALL_EN.md` | the description and this guide |
 
 ## First start
 
-1. **Run `openrts_game.exe`.** The interface starts in Russian; switch it
+1. **Run `undorts_game.exe`.** The interface starts in Russian; switch it
    to English under Settings (Язык / Language).
 2. **RTS folder:** usually found by itself: the menu takes it from the
    Windows registry, where RTS itself looks (its installer and MDD
-   Launcher write the path there), or finds the installation when openRTS
+   Launcher write the path there), or finds the installation when UndoRTS
    is unpacked inside it. Otherwise give the installation's top folder, the
    one holding `ROUTES` and `TRAINS` (not the `RTS` folder with
    `rts1.exe`), and press Read; "From the registry" brings back the one the
@@ -80,22 +80,22 @@ What the archive holds:
      stand where they stood, instead of the consist chosen. One saved
      while the menu is open shows up in the list by itself.
 4. **Settings:** language; keys: RTS, with the numeric keypad (Num0, Num1,
-   Num3), or openRTS, without it, for laptops (`-`, `=`, the key left of
+   Num3), or UndoRTS, without it, for laptops (`-`, `=`, the key left of
    `1`); sound and volume; the settings and log folder; updates.
 
    **Graphics:** every graphics setting of the game's panel, in groups:
    Screen, Renderer, Shadows, Ambient occlusion, Lamps, Sky and water,
    World. Presets on top: Low (for weak cards, GTX 1050 / 1650 class),
-   Medium, High (as openRTS starts) and Ultra. A preset sets the costly
+   Medium, High (as UndoRTS starts) and Ultra. A preset sets the costly
    settings together: the shadows, the ambient occlusion, the lamp and
    cloud shadows; it leaves anti-aliasing and the look (HDR, exposure, the
    sky, the water) alone. Anti-aliasing (MSAA) is chosen under Screen: off,
    2x, 4x (as RTS, the default) or 8x; 2x and 8x where the video card takes
    them, else the game draws with 4x. The same is in the game, in the
-   openRTS panel's Graphics (from the next start). A setting changed by hand makes it Custom. Each
+   UndoRTS panel's Graphics (from the next start). A setting changed by hand makes it Custom. Each
    setting shows its load on the processor (CPU) and the video card (GPU):
    no effect, almost none, medium, above medium, high, very high, from grey
-   to violet. That is an estimate from openRTS's own frames and players'
+   to violet. That is an estimate from UndoRTS's own frames and players'
    reports, not a measure on your machine. In the game the preset is in
    the panel, under Graphics.
 5. **Press Start.** The game opens in a window of its own while the menu
@@ -105,12 +105,12 @@ What the archive holds:
 ## Updating
 
 At its start the menu asks GitHub for the latest release (vX.Y.Z, not the
-nightly build). When it is newer than yours, a "A new version of openRTS"
+nightly build). When it is newer than yours, a "A new version of UndoRTS"
 window shows the first paragraph of what is new in it, with buttons:
 
 - **Update**: the archive is downloaded and checked (size and SHA-256),
   the game's files are replaced, and the menu starts again. The settings
-  and the log live in `%LOCALAPPDATA%\openRTS` and are not touched; files
+  and the log live in `%LOCALAPPDATA%\UndoRTS` and are not touched; files
   in the game's folder that the archive does not have (`portable.txt`, for
   one) stay as well;
 - **Release page**: the release in the browser;
@@ -127,12 +127,12 @@ while the game runs.
 
 Settings → Updates: this version, "Check for a new version at the start",
 and "Check now", which offers the update even for a skipped version.
-Without the window: `openrts_game.exe --check-update` prints the latest
+Without the window: `undorts_game.exe --check-update` prints the latest
 release; `--no-update-check` starts the menu without the check.
 
-### Without the game: openrts-updater.exe
+### Without the game: undorts-updater.exe
 
-`openrts-updater.exe`, next to `openrts_game.exe`, updates openRTS without
+`undorts-updater.exe`, next to `undorts_game.exe`, updates UndoRTS without
 the menu or the game: for a server's computer (one without a graphics card
 too) and for anyone who would rather not open the game to update it. It is
 a plain Windows window:
@@ -140,7 +140,7 @@ a plain Windows window:
 - this version and GitHub's latest at the top;
 - what is new below;
 - **Обновить** (download, check, replace the files, as the menu does),
-  **Страница релиза**, **Закрыть**; once updated, **Запустить openRTS**.
+  **Страница релиза**, **Закрыть**; once updated, **Запустить UndoRTS**.
 
 When a server or the game runs from that folder the window says so: the
 update goes on, but they run the old version until started again. A
@@ -149,13 +149,13 @@ put back after its start (docs/server.md, "Placements").
 
 Without the window, for a script or the task scheduler:
 
-- `openrts-updater.exe --check`: only tells (exit code 0: up to date, 3: a
+- `undorts-updater.exe --check`: only tells (exit code 0: up to date, 3: a
   newer release);
-- `openrts-updater.exe --yes`: installs a newer one without a question;
-- `--folder <dir>`: another openRTS folder (with the window too).
+- `undorts-updater.exe --yes`: installs a newer one without a question;
+- `--folder <dir>`: another UndoRTS folder (with the window too).
 
 The lines go to the console it was started from. A `.bat` waits for it;
-at the command prompt, `start /wait openrts-updater.exe --yes`. Exit
+at the command prompt, `start /wait undorts-updater.exe --yes`. Exit
 codes: 0 done or up to date, 1 failed, 2 wrong arguments.
 
 ## Running without the menu
@@ -163,7 +163,7 @@ codes: 0 done or up to date, 1 failed, 2 wrong arguments.
 The viewer can be started directly with options:
 
 ```powershell
-.\openrts_viewer.exe --window --route Kuban_RTS --root D:\Games\RTS --consist "ED4M-0050 12vag"
+.\undorts_viewer.exe --window --route Kuban_RTS --root D:\Games\RTS --consist "ED4M-0050 12vag"
 ```
 
 The route is a folder name in `ROUTES` (then `--root` is needed) or a full
@@ -173,15 +173,15 @@ graphics, mods) are listed in the [README](README_EN.md#running).
 
 ## An own server
 
-`openrts-server.exe` comes with the game: a server compatible with
-`rts_server.exe`. openRTS (Network game) and `rts1.exe` both join it.
+`undorts-server.exe` comes with the game: a server compatible with
+`rts_server.exe`. UndoRTS (Network game) and `rts1.exe` both join it.
 The simplest is the start menu: "Network game" → "Own server" → "Open the
 server's start window". There pick the route, season, weather, time, the
 port and, when the dispatcher sits at another computer, the dispatcher
 password, then "Start". Or from the command line:
 
 ```powershell
-.\openrts-server.exe --route Kuban_RTS --root D:\Games\RTS --time 10:00
+.\undorts-server.exe --route Kuban_RTS --root D:\Games\RTS --time 10:00
 ```
 
 The dispatcher gives the players their trains in the server's window (a
@@ -193,7 +193,7 @@ in one virtual network (Radmin VPN, ZeroTier). Details:
 
 ## In the game: first steps
 
-- **Windows.** Top left is the openRTS panel (Esc shows and hides it), in
+- **Windows.** Top left is the UndoRTS panel (Esc shows and hides it), in
   tabs: General (language, keys, sound, time and weather), Graphics, Train
   (the switches and consists on top, what the train is doing below),
   World, Performance, Controls. "FPS on screen" next to the frame counter
@@ -228,41 +228,41 @@ in one virtual network (Radmin VPN, ZeroTier). Details:
   - Ctrl+Alt+F7 — Track control (track map, junctions, trains).
 - **Renderer.** `F10` switches between the RTS renderer and the
   experimental one (shadows, ambient occlusion, every lamp, haze). Its settings are in
-  the openRTS panel.
+  the UndoRTS panel.
 
 The full key list is in the [README](README_EN.md#controls).
 
 ## Mods
 
 A folder or zip over the RTS installation can be mounted with
-`--mount <folder or zip>` or listed in `openrts.ini`; see
+`--mount <folder or zip>` or listed in `undorts.ini`; see
 [docs/vfs.md](docs/vfs.md).
 
 ## ReShade
 
-openRTS gives ReShade the scene depth. Effects such as depth of field
+UndoRTS gives ReShade the scene depth. Effects such as depth of field
 (DOF), ambient occlusion (MXAO) and fog need it.
 
-1. In the game's openRTS panel turn on "Depth for ReShade" (or start with
+1. In the game's UndoRTS panel turn on "Depth for ReShade" (or start with
    `--reshade-depth on`). Use Vulkan or DirectX 12; it is not available on
    OpenGL.
-2. Install ReShade on `openrts_viewer.exe`: that is the game,
-   `openrts_game.exe` is only the menu. In the installer choose the same
-   API as the game. Automatic usually means Vulkan; the openRTS panel shows
+2. Install ReShade on `undorts_viewer.exe`: that is the game,
+   `undorts_game.exe` is only the menu. In the installer choose the same
+   API as the game. Automatic usually means Vulkan; the UndoRTS panel shows
    it next to "Graphics API".
 3. In ReShade, under "Edit global preprocessor definitions", set:
 
    | Setting | Value | Why |
    |---|---|---|
    | `RESHADE_DEPTH_INPUT_IS_REVERSED` | `1` | the depth is reversed; the ReShade installer writes 0, change it |
-   | `RESHADE_DEPTH_MULTIPLIER` | `20` | openRTS's near plane is 5 cm |
+   | `RESHADE_DEPTH_MULTIPLIER` | `20` | UndoRTS's near plane is 5 cm |
    | `RESHADE_DEPTH_INPUT_IS_UPSIDE_DOWN` | `0` | |
    | `RESHADE_DEPTH_LINEARIZATION_FAR_PLANE` | `1000` | the distance in metres beyond which the effects treat depth as infinite; more for fog and far DOF |
 
 4. Check with DisplayDepth: near dark, far light, the sky white.
 
 **How it works.**
-- openRTS keeps the depth until the end of the frame.
+- UndoRTS keeps the depth until the end of the frame.
 - With anti-aliasing (MSAA) it adds a single-sample copy, for a ReShade
   that cannot take a multisampled depth by itself.
 - The cost is next to nothing.
@@ -275,19 +275,19 @@ included, so depth effects reach them too.
 | What you see | What to do |
 |---|---|
 | `VCRUNTIME140.dll` / `MSVCP140.dll` not found | Install the Visual C++ Redistributable **x64** |
-| "openrts_viewer.exe is not found next to the menu" | Unpack the whole archive; do not move the exe files one by one |
+| "undorts_viewer.exe is not found next to the menu" | Unpack the whole archive; do not move the exe files one by one |
 | "There is no ROUTES folder here" | Give the folder holding `ROUTES` and `TRAINS`: one level above the `RTS` folder with `rts1.exe` |
-| No window, or a black screen | Update the graphics driver (Vulkan or DirectX 12 is needed). In the start menu's Settings choose Graphics API → DirectX 12. Look for `WebGPU error` lines in `openrts.log` |
-| A DLL locomotive does not respond, the cab window is empty | `openrts-dllhost32.exe` must sit next to `openrts_viewer.exe`. An antivirus may block it — add the folder to its exclusions. The reason is written to `openrts.log` |
-| Low frame rate | Turn experimental renderer off (`F10`), or shadows and occlusion in the openRTS panel; lower anti-aliasing |
-| Settings went wrong | Delete `viewer_state.ini` in `%LOCALAPPDATA%\openRTS` to reset everything |
+| No window, or a black screen | Update the graphics driver (Vulkan or DirectX 12 is needed). In the start menu's Settings choose Graphics API → DirectX 12. Look for `WebGPU error` lines in `undorts.log` |
+| A DLL locomotive does not respond, the cab window is empty | `undorts-dllhost32.exe` must sit next to `undorts_viewer.exe`. An antivirus may block it — add the folder to its exclusions. The reason is written to `undorts.log` |
+| Low frame rate | Turn experimental renderer off (`F10`), or shadows and occlusion in the UndoRTS panel; lower anti-aliasing |
+| Settings went wrong | Delete `viewer_state.ini` in `%LOCALAPPDATA%\UndoRTS` to reset everything |
 
 If that does not help, open an issue: say what you did and attach
-`openrts.log` from `%LOCALAPPDATA%\openRTS`.
+`undorts.log` from `%LOCALAPPDATA%\UndoRTS`.
 
 ## Building from source
 
 You need Visual Studio 2022 with C++, CMake 3.24+, Git and the wgpu-native
 SDK; the steps are in the [README](README_EN.md#building). After the build the start
-menu is `build\game\Release\openrts_game.exe`; it finds the viewer in
+menu is `build\game\Release\undorts_game.exe`; it finds the viewer in
 `build\viewer\Release` by itself.

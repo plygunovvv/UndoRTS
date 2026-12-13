@@ -1,9 +1,9 @@
-// openrts-net-dump: prints an RTS startup snapshot (RTS/multdata, the file
+// undorts-net-dump: prints an RTS startup snapshot (RTS/multdata, the file
 // the client saves at its login) package by package and as a world, and
 // with --route checks it against the route: every junction, signal head,
 // train position and car file (docs/net.md).
 //
-//   openrts-net-dump <snapshot> [--packages] [--root <game folder> --route <name>]
+//   undorts-net-dump <snapshot> [--packages] [--root <game folder> --route <name>]
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -16,21 +16,21 @@
 #include <string>
 #include <vector>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/net/packages.hpp>
-#include <openrts/net/snapshot.hpp>
-#include <openrts/net/wire.hpp>
-#include <openrts/net/world.hpp>
-#include <openrts/simulation/track_network.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/net/packages.hpp>
+#include <undorts/net/snapshot.hpp>
+#include <undorts/net/wire.hpp>
+#include <undorts/net/world.hpp>
+#include <undorts/simulation/track_network.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 const char* kind_name(const std::uint16_t kind) {
     switch (kind) {
@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
     core::Utf8CommandLine command_line(argc, argv);
     core::utf8_console();
     if (argc < 2) {
-        std::fprintf(stderr, "usage: openrts-net-dump <snapshot> [--packages] [--heads] [--root <game folder> --route <name>]\n");
+        std::fprintf(stderr, "usage: undorts-net-dump <snapshot> [--packages] [--heads] [--root <game folder> --route <name>]\n");
         return 2;
     }
     const std::filesystem::path file = core::utf8_path(argv[1]);

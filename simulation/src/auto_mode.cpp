@@ -1,10 +1,10 @@
-#include <openrts/simulation/auto_mode.hpp>
+#include <undorts/simulation/auto_mode.hpp>
 
 #include <algorithm>
 
-#include <openrts/simulation/distributor.hpp>
+#include <undorts/simulation/distributor.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -102,4 +102,4 @@ void step_auto_mode_relay(float& cylinder, float& auxiliary, const float target,
     }
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

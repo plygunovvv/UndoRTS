@@ -1,13 +1,13 @@
 #include "cargo_shape.hpp"
 
-#include <openrts/renderer/cargo_shape.hpp>
+#include <undorts/renderer/cargo_shape.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 namespace {
 
@@ -167,4 +167,4 @@ CargoShape build_cargo_shape(const core::VirtualPath& path) {
     return result;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

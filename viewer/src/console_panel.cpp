@@ -5,15 +5,15 @@
 #include <fstream>
 #include <iterator>
 
-#include <openrts/core/core.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/route_database.hpp>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/route_database.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 std::optional<net::ConsolePlace> consist_place(const core::Vfs& vfs, const std::string& consist, std::string& error) {
     // A .con from anywhere on this computer (the map's "Browse...", a path
@@ -51,9 +51,9 @@ std::optional<net::ConsolePlace> consist_place(const core::Vfs& vfs, const std::
     return place;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -65,16 +65,16 @@ std::optional<net::ConsolePlace> consist_place(const core::Vfs& vfs, const std::
 
 #include <imgui.h>
 
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/net/wire.hpp>
-#include <openrts/simulation/signals.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/net/wire.hpp>
+#include <undorts/simulation/signals.hpp>
 
 #include "net_session.hpp"
 #include "track_control.hpp"
 #include "train_view.hpp"
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 namespace {
 
@@ -483,9 +483,9 @@ void ConsolePanel::draw(NetSession& net, TrainView& trains, TrackControl* map, c
             dispatching(net, trains, map, chosen);
             ImGui::EndTabItem();
         }
-        // OPENRTS_CONSOLE_TAB=placement (automated captures): that tab, the generator open.
+        // UNDORTS_CONSOLE_TAB=placement (automated captures): that tab, the generator open.
         static bool placement_first = [] {
-            const char* tab = std::getenv("OPENRTS_CONSOLE_TAB");
+            const char* tab = std::getenv("UNDORTS_CONSOLE_TAB");
             return tab && std::string(tab) == "placement";
         }();
         if (ImGui::BeginTabItem(tr("Trains and placement"), nullptr, placement_first ? ImGuiTabItemFlags_SetSelected : 0)) {
@@ -600,7 +600,7 @@ void ConsolePanel::draw(NetSession& net, TrainView& trains, TrackControl* map, c
                     if (ImGui::Button(tr("Take back"))) net.send_command("unassign " + id);
                     ImGui::EndDisabled();
                     ImGui::TextWrapped("%s", tr("\"Give\": the train is his alone (whoever had it loses it). \"Owner too\": he drives it as well, "
-                                                "in a cab of his own, beside the one who has it (openRTS 0.53.8 and newer)."));
+                                                "in a cab of his own, beside the one who has it (UndoRTS 0.53.8 and newer)."));
                     if (ImGui::Button(tr("Lift off the track (its state kept)"))) net.send_command("lift " + id);
                     ImGui::SameLine();
                     if (ImGui::Button(tr("Remove for good"))) net.send_command("remove " + id);
@@ -1111,8 +1111,8 @@ void ConsolePanel::dispatching(NetSession& net, TrainView& trains, TrackControl*
         ImGui::TextWrapped("%s", tr("No trains yet: put them on the track on the \"Trains and placement\" tab."));
         return;
     }
-    // OPENRTS_CONSOLE_PICK=<number> (automated captures): that train picked.
-    if (static const char* pick = std::getenv("OPENRTS_CONSOLE_PICK"); pick && !selected_train_)
+    // UNDORTS_CONSOLE_PICK=<number> (automated captures): that train picked.
+    if (static const char* pick = std::getenv("UNDORTS_CONSOLE_PICK"); pick && !selected_train_)
         for (const auto& t : state->trains)
             if (t.number == static_cast<std::uint32_t>(std::atoi(pick))) selected_train_ = t.id;
     const auto user_name = [&](const std::uint32_t id) -> std::string {
@@ -1464,5 +1464,5 @@ void ConsolePanel::signals(NetSession& net, const TrainView& trains) {
     ImGui::TextWrapped("%s", tr("Saved on the server, into its own folder (the installation is not touched)."));
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

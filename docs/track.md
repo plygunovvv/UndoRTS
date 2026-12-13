@@ -1,13 +1,13 @@
 # Track network
 
-Status: steps 1–5 implemented. Roadmap step 1: openRTS knows the track
+Status: steps 1–5 implemented. Roadmap step 1: UndoRTS knows the track
 network the way RTS does, so trains can later move on it and signals can
 look along it. Nothing here moves trains yet.
 
 ## Using it
 
 ```text
-openrts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS [--consist <name>] [--path <name>]
+undorts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS [--consist <name>] [--path <name>]
     T            track overlay on/off (yellow track, magenta junctions, red ends,
                  signals red, speed posts blue, platforms cyan; green = selected branch)
     C            put the train on the track nearest to the camera
@@ -15,8 +15,8 @@ openrts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS [--consist <nam
                  panels, platform / siding names and signal names as in RTS (paths.md)
     V            camera follows the train
     Ctrl+F6 / button  save a debug view -> debug_views/last.view (+ timestamped copy)
-openrts_viewer --window --view last        reopen the saved view
-openrts-track-check D:\Games\MDDRTS [route...]   checks and measurements
+undorts_viewer --window --view last        reopen the saved view
+undorts-track-check D:\Games\MDDRTS [route...]   checks and measurements
 ```
 
 Code:
@@ -34,7 +34,7 @@ Based on the analysis of `rts1.exe` (`0x483694` loader, `0x481AF8` TDB nodes,
 installed routes has `Dyntrack` or route-local track sections, so those came
 last: both are read and drawn since `v0.53.5` (2026-11-30,
 `reverse/track.md`), checked on the routes the ZDS converter writes. The
-openRTS track editor (splines, the magnet) is planned in `editor.md`,
+UndoRTS track editor (splines, the magnet) is planned in `editor.md`,
 stage 4.
 
 ## 1. Reverse notes
@@ -58,7 +58,7 @@ Write `docs/reverse/track.md` with CONFIRMED / PROBABLE / UNKNOWN labels:
 
 ## Geometry and topology
 
-The network has two independent layers, and openRTS keeps them apart as RTS
+The network has two independent layers, and UndoRTS keeps them apart as RTS
 and Open Rails do:
 
 - **Topology (`.tdb`)** — what connects to what.
@@ -111,7 +111,7 @@ Two parsers in `formats`, both with byte and VFS entry points:
     siding, level crossing, crossover, pickup, car spawner and empty items,
     plus `TrItemRefs` on vector nodes.
 - **Coordinates** stay in the MSTS frame used by the renderer. RTS negates X
-  on load; openRTS mirrors in the camera instead.
+  on load; UndoRTS mirrors in the camera instead.
 - **Tests:** synthetic files plus all 7 installed routes:
   - every route parses;
   - node and item counts match the headers;
@@ -120,7 +120,7 @@ Two parsers in `formats`, both with byte and VFS entry points:
 
 ## 3. Simulation: geometry, topology, traveller
 
-In `openrts_simulation` (core + formats only, no renderer), as separate
+In `undorts_simulation` (core + formats only, no renderer), as separate
 types:
 
 - **Geometry:**
@@ -167,7 +167,7 @@ types:
       `0x48106C` walk until they find an item or an end node, with the
       distance limit checked only when an item is found. On a loop without a
       matching signal this is an endless loop (PROBABLE cause of the
-      known MSTS/RTS loop hang). openRTS does not reproduce the hang; tests
+      known MSTS/RTS loop hang). UndoRTS does not reproduce the hang; tests
       cover a ring without signals, a ring with a signal only in the
       opposite direction, and a wye;
   - **junctions (strict):** facing and trailing moves, run-through throw,
@@ -177,7 +177,7 @@ types:
     difference between "end of one" and "start of the next". Reported per
     route as a distribution (median, 95th percentile, maximum, the worst
     joints with node and section). Real routes are hand-built and contain
-    gaps, so the test fails only on gross errors that point to an openRTS
+    gaps, so the test fails only on gross errors that point to an UndoRTS
     bug — e.g. most joints in a route off by metres, or a systematic
     sign/axis error. Good data should give near-zero medians. The
     thresholds are set after the first measurement on the 7 routes;
@@ -266,33 +266,33 @@ The hump's retarders (вагонные замедлители) as RTS has them
 - **Sound** (2026-12-12, `viewer/src/retarder_sounds.cpp`):
   - a retarder's `Sound ( .sms )` (the route's `SOUND`, else the global
     one) as RTS plays it: one sound at the ref's `Position`, its triggers
-    and variables as `reverse/track.md` has them. openRTS's readings:
+    and variables as `reverse/track.md` has them. UndoRTS's readings:
     "a car starts / stops being braked" (5 / 6) is the first car braked
     and the last let go; "the car braked" is the fastest; the setting and
     the set force are the highest of its points'; 4 comes a quarter of a
     second after the last change;
-  - without one (every installed retarder), openRTS's own sound
-    (testers 2026-12-11): `SOUND/OPENRTS/RETARDER/retarder.sms` when the
+  - without one (every installed retarder), UndoRTS's own sound
+    (testers 2026-12-11): `SOUND/UNDORTS/RETARDER/retarder.sms` when the
     content has it, else a script of its own: `retarder_brake.wav` looped
     while a car with at least half the retarder's force on it rolls
     through (none while it stands, full from about 1.5 m/s), and
     `retarder_release.wav` once when the setting is let go to 0
-    (openRTS's trigger 7). openRTS ships no clips: a mod lays them down
-    (`MODS_OPENRTS/<mod>/SOUND/OPENRTS/RETARDER`). Off with the sound
+    (UndoRTS's trigger 7). UndoRTS ships no clips: a mod lays them down
+    (`MODS_UNDORTS/<mod>/SOUND/UNDORTS/RETARDER`). Off with the sound
     settings' "Track retarders" checkbox;
   - heard within 800 m, in the mixer's "surroundings";
-  - `OPENRTS_TEST_RETARDERS=<%>` sets every point at the start and logs
-    their places on the track, `OPENRTS_RETARDER_TRACE` logs the triggers
+  - `UNDORTS_TEST_RETARDERS=<%>` sets every point at the start and logs
+    their places on the track, `UNDORTS_RETARDER_TRACE` logs the triggers
     (automated runs).
 - **Not yet:** the animation frame of the points with `Animation`, the
   loading objects (`Type ( 1 )`).
 - **Installed routes:** Novokuznetsk has 26 retarders with one point each,
-  Stepy_Priazovya 2. The test `openrts.content.retarders` checks that every
+  Stepy_Priazovya 2. The test `undorts.content.retarders` checks that every
   point lies on the track.
 
 ## 6. Later in this area
 
-- **openRTS's own track** (splines with transition curves and cant, laid
+- **UndoRTS's own track** (splines with transition curves and cant, laid
   with a magnet in the editor, compiled into the same network): `editor.md`,
   stage 4.
 - **RTS additions:** `.rdb` roads (car spawners). The

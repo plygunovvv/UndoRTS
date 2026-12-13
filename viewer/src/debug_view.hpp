@@ -5,7 +5,7 @@
 #include <optional>
 #include <string>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A saved viewer position ("debug view"): what is open, where the camera is
 // and the conditions, so the same picture can be reopened with --view.
@@ -42,4 +42,4 @@ bool save_debug_view(const std::filesystem::path& file, const DebugView& view, s
 [[nodiscard]] std::filesystem::path debug_view_directory();
 [[nodiscard]] std::filesystem::path resolve_debug_view(const std::string& argument);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

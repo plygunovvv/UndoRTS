@@ -7,25 +7,25 @@
 // everything is packed to 4, as C++ Builder lays it out (bool 1 byte, enum
 // int, wchar_t 2 bytes); the offsets below are checked against RTS's.
 //
-// The same layouts built for x64 (openrts-dllhost64) are what 64-bit builds
+// The same layouts built for x64 (undorts-dllhost64) are what 64-bit builds
 // of these DLLs use: pointers 8 bytes, still packed to 4, a double on 8
-// (OPENRTS_ABI_DOUBLE). Checked by the offsets a 64-bit build reads where
-// the 32-bit one of the same DLL reads its fields (OPENRTS_ABI64_ASSERT).
+// (UNDORTS_ABI_DOUBLE). Checked by the offsets a 64-bit build reads where
+// the 32-bit one of the same DLL reads its fields (UNDORTS_ABI64_ASSERT).
 
 #include <cstddef>
 #include <cstdint>
 
 #if defined(_M_IX86)
-#define OPENRTS_ABI32_ASSERT(...) static_assert(__VA_ARGS__)
-#define OPENRTS_ABI64_ASSERT(...)
+#define UNDORTS_ABI32_ASSERT(...) static_assert(__VA_ARGS__)
+#define UNDORTS_ABI64_ASSERT(...)
 #elif defined(_M_X64)
-#define OPENRTS_ABI32_ASSERT(...)
-#define OPENRTS_ABI64_ASSERT(...) static_assert(__VA_ARGS__)
+#define UNDORTS_ABI32_ASSERT(...)
+#define UNDORTS_ABI64_ASSERT(...) static_assert(__VA_ARGS__)
 #else
 #error "ts_abi.hpp describes the DLL ABI of x86 and x64 builds only"
 #endif
 
-namespace openrts::dllhost::abi {
+namespace undorts::dllhost::abi {
 
 using u8 = std::uint8_t;
 using u16 = std::uint16_t;
@@ -82,7 +82,7 @@ struct Object {
     float volume[4];
     void* anim; void* model_x;
 };
-OPENRTS_ABI32_ASSERT(sizeof(Object) == 132);
+UNDORTS_ABI32_ASSERT(sizeof(Object) == 132);
 
 struct InterfaceObject { // DLLInterfaceObject: RTS's adapter bookkeeping
     void* adapt_link;
@@ -101,7 +101,7 @@ struct TrackPDP {
     float direction[3];
     bool reversed;
 };
-OPENRTS_ABI32_ASSERT(sizeof(TrackPDP) == 64);
+UNDORTS_ABI32_ASSERT(sizeof(TrackPDP) == 64);
 
 struct Wagon;
 struct TrackTDP {
@@ -109,14 +109,14 @@ struct TrackTDP {
     TrackTDP* next; TrackTDP* prev;
     float time, distance;
 };
-OPENRTS_ABI32_ASSERT(sizeof(TrackTDP) == 32);
+UNDORTS_ABI32_ASSERT(sizeof(TrackTDP) == 32);
 
 struct EngineParam {
     wchar* name;
     float value;
     wchar* str;
 };
-OPENRTS_ABI32_ASSERT(sizeof(EngineParam) == 12);
+UNDORTS_ABI32_ASSERT(sizeof(EngineParam) == 12);
 
 struct Locomotive;
 struct SMSObject;
@@ -137,9 +137,9 @@ struct AuxLibrary : InterfaceObject {
     void* init; void* run;
     void* can_switch; void* switched;
 };
-OPENRTS_ABI32_ASSERT(sizeof(AuxLibrary) == 0x54);
-OPENRTS_ABI32_ASSERT(offsetof(AuxLibrary, lib_flags) == 48);
-OPENRTS_ABI32_ASSERT(offsetof(AuxLibrary, switched) == 80);
+UNDORTS_ABI32_ASSERT(sizeof(AuxLibrary) == 0x54);
+UNDORTS_ABI32_ASSERT(offsetof(AuxLibrary, lib_flags) == 48);
+UNDORTS_ABI32_ASSERT(offsetof(AuxLibrary, switched) == 80);
 
 struct AuxLibStack {
     AuxLibrary* libs;
@@ -156,7 +156,7 @@ struct Activator {
     float anim_speed;
     u32 state, set_state;
 };
-OPENRTS_ABI32_ASSERT(sizeof(Activator) == 52);
+UNDORTS_ABI32_ASSERT(sizeof(Activator) == 52);
 
 struct ActDoor : Activator {
     u32 flags;
@@ -169,13 +169,13 @@ struct ActDoor : Activator {
     void* out_node;
     short sms_trigger[2];
 };
-OPENRTS_ABI32_ASSERT(sizeof(ActDoor) == 120);
+UNDORTS_ABI32_ASSERT(sizeof(ActDoor) == 120);
 
 // An InteriorWindow: State 1 open, 0 shut. As RTS has it (the cab loader
 // 0x51CD88; _RTSGetCabObject 6), 100 bytes, its SMSTriggers at +96 / +98;
 // ts.h's ActWindow is 92, the triggers at +88. DLLs step through
 // Cabin::Windows by RTS's size: the VL10's (vl10.dll) armrests go up only
-// by an open side window, and with 92 openRTS gave it the second window
+// by an open side window, and with 92 UndoRTS gave it the second window
 // 8 bytes off: the driver's armrest never went up (testers 2026-12-03).
 struct ActWindow : Activator {
     float* planes;          // +52
@@ -187,9 +187,9 @@ struct ActWindow : Activator {
     u32 unknown88[2];       // +88 UNKNOWN
     short sms_trigger[2];   // +96
 };
-OPENRTS_ABI32_ASSERT(sizeof(ActWindow) == 100);
-OPENRTS_ABI32_ASSERT(offsetof(ActWindow, can_be_opened) == 60);
-OPENRTS_ABI32_ASSERT(offsetof(ActWindow, sms_trigger) == 96);
+UNDORTS_ABI32_ASSERT(sizeof(ActWindow) == 100);
+UNDORTS_ABI32_ASSERT(offsetof(ActWindow, can_be_opened) == 60);
+UNDORTS_ABI32_ASSERT(offsetof(ActWindow, sms_trigger) == 96);
 
 struct ActSwitch : Activator {
     u32 num_states, initial_state, num_hints, fixed_state;
@@ -202,8 +202,8 @@ struct ActSwitch : Activator {
     u32 key_pressed;
     void* hints;
 };
-OPENRTS_ABI32_ASSERT(sizeof(ActSwitch) == 104);
-OPENRTS_ABI32_ASSERT(offsetof(ActSwitch, flags) == 68);
+UNDORTS_ABI32_ASSERT(sizeof(ActSwitch) == 104);
+UNDORTS_ABI32_ASSERT(offsetof(ActSwitch, flags) == 68);
 
 struct ActDisplay : Activator {
     float values_range[4], granularity, fade[4];
@@ -213,7 +213,7 @@ struct ActDisplay : Activator {
     void* hints;
     float value;
 };
-OPENRTS_ABI32_ASSERT(sizeof(ActDisplay) == 108);
+UNDORTS_ABI32_ASSERT(sizeof(ActDisplay) == 108);
 
 
 struct FreeAnimation {
@@ -226,7 +226,7 @@ struct FreeAnimation {
     float speed, speed_q, max_speed;
     wchar** node_names;
 };
-OPENRTS_ABI32_ASSERT(sizeof(FreeAnimation) == 48);
+UNDORTS_ABI32_ASSERT(sizeof(FreeAnimation) == 48);
 
 struct TexChange {
     u32 tex_id, global_id;
@@ -234,7 +234,7 @@ struct TexChange {
     wchar* old_name; wchar* name;
     u32 change;
 };
-OPENRTS_ABI32_ASSERT(sizeof(TexChange) == 24);
+UNDORTS_ABI32_ASSERT(sizeof(TexChange) == 24);
 
 // A sub-object of a SCREEN display or close-up scene (RTS loader 0x519B8C).
 // Pt by type: ARROW center x y, ValuesRange in 2..5; LABEL 0 its font
@@ -257,8 +257,8 @@ struct CloseUpSubObject {
     CloseUpSubObject* references; CloseUpSubObject* belongs_to_list;
     u32 parent_sub, parent_list_count;
 };
-OPENRTS_ABI32_ASSERT(sizeof(CloseUpSubObject) == 204);
-OPENRTS_ABI32_ASSERT(offsetof(CloseUpSubObject, state) == 160);
+UNDORTS_ABI32_ASSERT(sizeof(CloseUpSubObject) == 204);
+UNDORTS_ABI32_ASSERT(offsetof(CloseUpSubObject, state) == 160);
 
 struct CloseUpScene : Activator {
     u32 current_background, num_back, shader;
@@ -271,8 +271,8 @@ struct CloseUpScene : Activator {
     float camera_pos[3], camera_dir[4], camera_fov;
     u32 colour;
 };
-OPENRTS_ABI32_ASSERT(sizeof(CloseUpScene) == 140);
-OPENRTS_ABI32_ASSERT(offsetof(CloseUpScene, obj) == 76);
+UNDORTS_ABI32_ASSERT(sizeof(CloseUpScene) == 140);
+UNDORTS_ABI32_ASSERT(offsetof(CloseUpScene, obj) == 76);
 
 struct ActScreen {
     float pos[4], norm[3], pivot[3], up[3], width, height;
@@ -281,7 +281,7 @@ struct ActScreen {
     ActScreen* reference_scr;
     CloseUpScene* reference_scn;
 };
-OPENRTS_ABI32_ASSERT(sizeof(ActScreen) == 76);
+UNDORTS_ABI32_ASSERT(sizeof(ActScreen) == 76);
 
 struct RTSSignalData {
     short tile[2];
@@ -295,7 +295,7 @@ struct SignalsInfo {
     float speed_limit;
     RTSSignalData* signal;
 };
-OPENRTS_ABI32_ASSERT(sizeof(SignalsInfo) == 32);
+UNDORTS_ABI32_ASSERT(sizeof(SignalsInfo) == 32);
 
 struct LightObj {
     u32 flags, type; // bit 0 on, 1 fading out, 2 fading in, 3 turn on, 4 reversed
@@ -307,7 +307,7 @@ struct LightObj {
     float spot_exp;
     void* parent; void* light; void* next;
 };
-OPENRTS_ABI32_ASSERT(sizeof(LightObj) == 164);
+UNDORTS_ABI32_ASSERT(sizeof(LightObj) == 164);
 
 struct InternalLight {
     u32 flags;
@@ -319,7 +319,7 @@ struct InternalLight {
     float auto_on_world_lit, attenuation[4], array_stride[4], array_item_length, source_radius;
     u32 array_size;
 };
-OPENRTS_ABI32_ASSERT(sizeof(InternalLight) == 136);
+UNDORTS_ABI32_ASSERT(sizeof(InternalLight) == 136);
 
 struct ExhaustContr {
     float rate, magnitude, dispersion, mass;
@@ -356,23 +356,23 @@ struct Wagon : InterfaceObject {
     void* sound_obj;
     void* wagon_objs;
 };
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, is_locomotive) == 0x0C);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, flags) == 0x1C);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, velocity) == 0x44);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, force) == 0x54);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, zord) == 0x58);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, train_pipe_rate) == 0x68);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, tr_pos) == 0x98);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, wag) == 0x138);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, doors) == 328);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, anims) == 360);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, lights) == 364);
-OPENRTS_ABI32_ASSERT(offsetof(Wagon, sound) == 376);
-OPENRTS_ABI32_ASSERT(sizeof(Wagon) == 0x184);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, is_locomotive) == 0x0C);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, flags) == 0x1C);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, velocity) == 0x44);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, force) == 0x54);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, zord) == 0x58);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, train_pipe_rate) == 0x68);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, tr_pos) == 0x98);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, wag) == 0x138);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, doors) == 328);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, anims) == 360);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, lights) == 364);
+UNDORTS_ABI32_ASSERT(offsetof(Wagon, sound) == 376);
+UNDORTS_ABI32_ASSERT(sizeof(Wagon) == 0x184);
 // What chme2_64.dll reads where chme2.dll reads these (Init, Run).
-OPENRTS_ABI64_ASSERT(offsetof(Wagon, auxiliary_pressure) == 68);
-OPENRTS_ABI64_ASSERT(offsetof(Wagon, brake_cylinder_pressure) == 108);
-OPENRTS_ABI64_ASSERT(offsetof(Wagon, train_pipe_pressure) == 112);
+UNDORTS_ABI64_ASSERT(offsetof(Wagon, auxiliary_pressure) == 68);
+UNDORTS_ABI64_ASSERT(offsetof(Wagon, brake_cylinder_pressure) == 108);
+UNDORTS_ABI64_ASSERT(offsetof(Wagon, train_pipe_pressure) == 112);
 
 struct Engine;
 struct Cabin : InterfaceObject {
@@ -403,12 +403,12 @@ struct Cabin : InterfaceObject {
     void* player_in_chair;
     Object obj;
 };
-OPENRTS_ABI32_ASSERT(offsetof(Cabin, num_switches) == 24);
-OPENRTS_ABI32_ASSERT(offsetof(Cabin, signal_block_check_ahead) == 40);
-OPENRTS_ABI32_ASSERT(offsetof(Cabin, signal_scripted) == 52);
-OPENRTS_ABI32_ASSERT(offsetof(Cabin, switches) == 144);
-OPENRTS_ABI32_ASSERT(offsetof(Cabin, cls) == 196);
-OPENRTS_ABI32_ASSERT(sizeof(Cabin) == 340);
+UNDORTS_ABI32_ASSERT(offsetof(Cabin, num_switches) == 24);
+UNDORTS_ABI32_ASSERT(offsetof(Cabin, signal_block_check_ahead) == 40);
+UNDORTS_ABI32_ASSERT(offsetof(Cabin, signal_scripted) == 52);
+UNDORTS_ABI32_ASSERT(offsetof(Cabin, switches) == 144);
+UNDORTS_ABI32_ASSERT(offsetof(Cabin, cls) == 196);
+UNDORTS_ABI32_ASSERT(sizeof(Cabin) == 340);
 
 struct Locomotive : Wagon {
     u32 loco_flags; // bit 0 master, 1 direction flipped, 2 in player's join, 3 cold, 4 has cabin,
@@ -429,15 +429,15 @@ struct Locomotive : Wagon {
     void* lib_module;
     AuxLibStack* aux_libs;
 };
-OPENRTS_ABI32_ASSERT(offsetof(Locomotive, loco_flags) == 0x184);
-OPENRTS_ABI32_ASSERT(offsetof(Locomotive, main_res_pressure) == 0x194);
-OPENRTS_ABI32_ASSERT(offsetof(Locomotive, cab) == 0x1A4);
-OPENRTS_ABI32_ASSERT(offsetof(Locomotive, slaves) == 0x1B0);
-OPENRTS_ABI32_ASSERT(offsetof(Locomotive, loco_a) == 0x1BC);
-OPENRTS_ABI32_ASSERT(offsetof(Locomotive, can_work_with) == 452);
-OPENRTS_ABI32_ASSERT(offsetof(Locomotive, lib_module) == 0x1D8);
-OPENRTS_ABI32_ASSERT(sizeof(Locomotive) == 0x1E0);
-OPENRTS_ABI64_ASSERT(offsetof(Locomotive, main_res_pressure) == 512);
+UNDORTS_ABI32_ASSERT(offsetof(Locomotive, loco_flags) == 0x184);
+UNDORTS_ABI32_ASSERT(offsetof(Locomotive, main_res_pressure) == 0x194);
+UNDORTS_ABI32_ASSERT(offsetof(Locomotive, cab) == 0x1A4);
+UNDORTS_ABI32_ASSERT(offsetof(Locomotive, slaves) == 0x1B0);
+UNDORTS_ABI32_ASSERT(offsetof(Locomotive, loco_a) == 0x1BC);
+UNDORTS_ABI32_ASSERT(offsetof(Locomotive, can_work_with) == 452);
+UNDORTS_ABI32_ASSERT(offsetof(Locomotive, lib_module) == 0x1D8);
+UNDORTS_ABI32_ASSERT(sizeof(Locomotive) == 0x1E0);
+UNDORTS_ABI64_ASSERT(offsetof(Locomotive, main_res_pressure) == 512);
 
 struct ElectricEngine;
 struct DieselEngine;
@@ -450,10 +450,10 @@ struct ElectricLocomotive : Locomotive {
     float line_voltage, line_freq, line_current;
     void* line;
 };
-OPENRTS_ABI32_ASSERT(offsetof(ElectricLocomotive, run) == 0x1EC);
-OPENRTS_ABI32_ASSERT(offsetof(ElectricLocomotive, can_switch) == 496);
-OPENRTS_ABI32_ASSERT(offsetof(ElectricLocomotive, line_voltage) == 0x1F8);
-OPENRTS_ABI32_ASSERT(sizeof(ElectricLocomotive) == 0x208);
+UNDORTS_ABI32_ASSERT(offsetof(ElectricLocomotive, run) == 0x1EC);
+UNDORTS_ABI32_ASSERT(offsetof(ElectricLocomotive, can_switch) == 496);
+UNDORTS_ABI32_ASSERT(offsetof(ElectricLocomotive, line_voltage) == 0x1F8);
+UNDORTS_ABI32_ASSERT(sizeof(ElectricLocomotive) == 0x208);
 
 struct DieselLocomotive : Locomotive {
     void* eng;
@@ -464,8 +464,8 @@ struct DieselLocomotive : Locomotive {
     u16 num_ex;
     void* ex;
 };
-OPENRTS_ABI32_ASSERT(offsetof(DieselLocomotive, fuel_amount) == 0x1F8);
-OPENRTS_ABI32_ASSERT(sizeof(DieselLocomotive) == 0x204);
+UNDORTS_ABI32_ASSERT(offsetof(DieselLocomotive, fuel_amount) == 0x1F8);
+UNDORTS_ABI32_ASSERT(sizeof(DieselLocomotive) == 0x204);
 
 struct Engine : InterfaceObject {
     Cabin* cab;
@@ -490,38 +490,38 @@ struct Engine : InterfaceObject {
     float current_milepost;
     u16 global_msg[max_msg_queue * 2];
 };
-OPENRTS_ABI32_ASSERT(offsetof(Engine, power) == 28);
-OPENRTS_ABI32_ASSERT(offsetof(Engine, independent_brake_value) == 52);
-OPENRTS_ABI32_ASSERT(offsetof(Engine, ur) == 84);
-OPENRTS_ABI32_ASSERT(offsetof(Engine, battery_charge) == 96);
-OPENRTS_ABI32_ASSERT(offsetof(Engine, brake_systems_engaged) == 104);
-OPENRTS_ABI32_ASSERT(offsetof(Engine, engine_flags) == 116);
-OPENRTS_ABI32_ASSERT(offsetof(Engine, reverse) == 128);
-OPENRTS_ABI32_ASSERT(offsetof(Engine, global_msg) == 144);
-OPENRTS_ABI32_ASSERT(sizeof(Engine) == 208);
-OPENRTS_ABI64_ASSERT(offsetof(Engine, var) == 36);
-OPENRTS_ABI64_ASSERT(offsetof(Engine, power) == 52);
-OPENRTS_ABI64_ASSERT(offsetof(Engine, independent_brake_value) == 88);
-OPENRTS_ABI64_ASSERT(offsetof(Engine, main_res_rate) == 100);
-OPENRTS_ABI64_ASSERT(offsetof(Engine, ur) == 120);
-OPENRTS_ABI64_ASSERT(offsetof(Engine, brake_systems_engaged) == 144);
-OPENRTS_ABI64_ASSERT(offsetof(Engine, reverse) == 168);
-OPENRTS_ABI64_ASSERT(offsetof(Engine, throttle_position) == 176);
-OPENRTS_ABI64_ASSERT(sizeof(Engine) == 248);
+UNDORTS_ABI32_ASSERT(offsetof(Engine, power) == 28);
+UNDORTS_ABI32_ASSERT(offsetof(Engine, independent_brake_value) == 52);
+UNDORTS_ABI32_ASSERT(offsetof(Engine, ur) == 84);
+UNDORTS_ABI32_ASSERT(offsetof(Engine, battery_charge) == 96);
+UNDORTS_ABI32_ASSERT(offsetof(Engine, brake_systems_engaged) == 104);
+UNDORTS_ABI32_ASSERT(offsetof(Engine, engine_flags) == 116);
+UNDORTS_ABI32_ASSERT(offsetof(Engine, reverse) == 128);
+UNDORTS_ABI32_ASSERT(offsetof(Engine, global_msg) == 144);
+UNDORTS_ABI32_ASSERT(sizeof(Engine) == 208);
+UNDORTS_ABI64_ASSERT(offsetof(Engine, var) == 36);
+UNDORTS_ABI64_ASSERT(offsetof(Engine, power) == 52);
+UNDORTS_ABI64_ASSERT(offsetof(Engine, independent_brake_value) == 88);
+UNDORTS_ABI64_ASSERT(offsetof(Engine, main_res_rate) == 100);
+UNDORTS_ABI64_ASSERT(offsetof(Engine, ur) == 120);
+UNDORTS_ABI64_ASSERT(offsetof(Engine, brake_systems_engaged) == 144);
+UNDORTS_ABI64_ASSERT(offsetof(Engine, reverse) == 168);
+UNDORTS_ABI64_ASSERT(offsetof(Engine, throttle_position) == 176);
+UNDORTS_ABI64_ASSERT(sizeof(Engine) == 248);
 
 struct ElectricEngine : Engine {
     u8 panto, main_switch;
     float power_consuming;
 };
-OPENRTS_ABI32_ASSERT(sizeof(ElectricEngine) == 216);
-OPENRTS_ABI64_ASSERT(sizeof(ElectricEngine) == 256);
+UNDORTS_ABI32_ASSERT(sizeof(ElectricEngine) == 216);
+UNDORTS_ABI64_ASSERT(sizeof(ElectricEngine) == 256);
 
 struct DieselEngine : Engine {
     u8 diesel_on;
     float fuel_consuming, rpm;
     void* ex;
 };
-OPENRTS_ABI32_ASSERT(sizeof(DieselEngine) == 224);
+UNDORTS_ABI32_ASSERT(sizeof(DieselEngine) == 224);
 
 struct TrackItem {
     u32 type, id;
@@ -532,14 +532,14 @@ struct TrackItem {
     float r_data_x, r_data_y, r_data_z;
     short r_tile_x, r_tile_z;
 };
-OPENRTS_ABI32_ASSERT(sizeof(TrackItem) == 44);
+UNDORTS_ABI32_ASSERT(sizeof(TrackItem) == 44);
 
 struct TrackItemsItem {
     float distance, z;
     u16 pos;
     TrackItem* obj;
 };
-OPENRTS_ABI32_ASSERT(sizeof(TrackItemsItem) == 16);
+UNDORTS_ABI32_ASSERT(sizeof(TrackItemsItem) == 16);
 
 struct SMSObject {
     void* sms;
@@ -552,8 +552,8 @@ struct SMSObject {
     u32 loco_flags, triggers_processed, step_count;
     void* paired_flags;
 };
-OPENRTS_ABI32_ASSERT(offsetof(SMSObject, queue_pos) == 200);
-OPENRTS_ABI32_ASSERT(sizeof(SMSObject) == 332);
+UNDORTS_ABI32_ASSERT(offsetof(SMSObject, queue_pos) == 200);
+UNDORTS_ABI32_ASSERT(sizeof(SMSObject) == 332);
 
 struct SpeedLimitDescr {
     float limit, next_limit, distance;
@@ -611,4 +611,4 @@ using AuxSpeedLimitFn = void (*)(AuxLibrary* lib, SpeedLimitDescr route, SpeedLi
 using AuxALSNFn = void (*)(AuxLibrary* lib, SignalsInfo* a, u32 na, SignalsInfo* b, u32 nb, SignalsInfo* c, u32 nc,
                            float limit, int x, int y, bool reversed);
 
-} // namespace openrts::dllhost::abi
+} // namespace undorts::dllhost::abi

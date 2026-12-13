@@ -1,12 +1,12 @@
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/core/core.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/core/core.hpp>
 
 #include <fstream>
 #include <iterator>
 
 #include <zlib.h>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 [[nodiscard]] bool starts_with(const std::string_view value, const std::string_view prefix) {
@@ -123,7 +123,7 @@ ShapeInflateResult inflate_narrow_compressed_shape(const std::string_view bytes)
     if (output_size != output.size()) {
         return {.error = "Inflated shape body size does not match the SIMIS envelope."};
     }
-    // A packed text shape (openRTS's ZDS converter writes them): its text
+    // A packed text shape (UndoRTS's ZDS converter writes them): its text
     // read as a text shape's, given back as the binary body it makes.
     if (output.starts_with("JINX0s1t")) return transcode_text_shape("SIMISA@@@@@@@@@@" + output);
     return {.body = std::move(output)};
@@ -163,4 +163,4 @@ ShapeInflateResult load_binary_shape_body(const core::Vfs& vfs, const core::Virt
     return load_binary_shape_body(std::string_view(*bytes));
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

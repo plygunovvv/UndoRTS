@@ -1,6 +1,6 @@
 # Electrification
 
-How openRTS gives electric engines their overhead line, as RTS does
+How UndoRTS gives electric engines their overhead line, as RTS does
 (`rts1.exe` `0x503CE4`, `0x5B53A8`; the reverse notes are in
 `docs/reverse/train-dll.md` §14).
 
@@ -13,11 +13,11 @@ Both UTF-16 text in the route folder, named after the `RouteID`:
 | `<RouteID>.electrotype` | `ElectricSupplyTypes` (voltage, frequency, voltage drop per km, colour), `CatenaryTypes` (wire position, wires, burn factor), `ElectricSubstations` (supply type, position, voltage, power, phases) |
 | `<RouteID>.electrodb` | `ElectroSections` (power sources: substation, phase, `Active`, `FeederPos`, `UseSubstationPos`, `FeederQ`; `CurrentSource`), `SectionElectrification`: per TDB vector node, its `Electricity` pieces (electrosection from an offset on; 0 is dead) and `Catenary` pieces (where a wire is) |
 
-Read by `formats::load_route_electrification` (`openrts/formats/electrification.hpp`).
+Read by `formats::load_route_electrification` (`undorts/formats/electrification.hpp`).
 The `.trk`'s `Electrified ( 1 )` is `RouteDefinition::electrified`.
 `SectionElectrification ( n` opens with the number of its `Section`
 entries (Pavlovsk 1125, Kuban 644, Novokuznetsk 1342; Chernyshevsk and
-Stepy Priazovya declare one more than they hold); openRTS reads the
+Stepy Priazovya declare one more than they hold); UndoRTS reads the
 entries, not the number.
 
 ## The line under an engine
@@ -37,7 +37,7 @@ RTS takes:
 2. **Only an `.electrotype`:** its first supply type everywhere.
 3. **Only `Electrified` in the `.trk`:** each engine the middle of its first
    `WorksOnLineVoltages` range (an engine without any gets 3 kV DC, an
-   openRTS choice).
+   UndoRTS choice).
 4. **Not electrified:** no voltage.
 
 ## The train's line
@@ -90,7 +90,7 @@ As RTS (`0x503CE4`, `0x5B6030`; details in `docs/train-systems.md` and
   electrification layer. RTS's client only reports it (package `0x4649`);
   the voltage does not sag with it, and `PowerDecline` is not used.
 
-## Arcs at the pantographs (openRTS)
+## Arcs at the pantographs (UndoRTS)
 
 Beyond RTS (2026-11-24, testers): a jagged, flickering blue-white thread
 of light from the wire down to the pantograph's head, a new shape every
@@ -111,9 +111,9 @@ it; a snap as it strikes and, while it burns, a hissing buzz (pulsing at
   pantograph's channel, not a pantograph: none there (the ВЛ80С's
   mid-body disconnector; testers 2026-11-30: sparks in the middle of the
   body).
-- The sounds: a mod's SOUND/OPENRTS/PANTOGRAPH/arc_snap.wav and
-  arc_buzz.wav (looped), else ones made by openRTS. Their checkbox in the
-  sound settings (openRTS's own sounds: "Pantograph arcs crackling and
+- The sounds: a mod's SOUND/UNDORTS/PANTOGRAPH/arc_snap.wav and
+  arc_buzz.wav (looped), else ones made by UndoRTS. Their checkbox in the
+  sound settings (UndoRTS's own sounds: "Pantograph arcs crackling and
   buzzing", `sound_pantograph_arcs`, on by default) turns them off; the
   arcs stay seen.
 
@@ -134,8 +134,8 @@ it; a snap as it strikes and, while it burns, a hissing buzz (pulsing at
 | Kievskij hod, the test route | electrified without an `.electrodb` |
 | Uspensk | not electrified |
 
-Tests: `openrts.electrification` (a synthetic line with a dead stretch and a
+Tests: `undorts.electrification` (a synthetic line with a dead stretch and a
 docking section, the fallbacks, the keyboard driver) and
-`openrts.content.electrification` (the installed routes: the kinds of
+`undorts.content.electrification` (the installed routes: the kinds of
 current each `.electrotype` declares are live on it; a stale `.electrodb`'s
 nodes, 1 % at most, are reported).

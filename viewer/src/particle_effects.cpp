@@ -1,19 +1,19 @@
 #include "particle_effects.hpp"
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 
 #include <glm/geometric.hpp>
 
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/formats/ace_file.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/formats/ace_file.hpp>
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 // rts1.exe 0x41A318: the drops live in a box around the eye, 50 m to each
@@ -115,7 +115,7 @@ void PrecipitationView::set_lamps(const std::vector<renderer::SceneLight>& light
 void PrecipitationView::update(const float elapsed, const glm::vec3& eye, const glm::vec3& right, const float amount, const glm::vec4& light) {
     drawn_ = false;
     own_drawn_ = false;
-    // openRTS's look: the particles' frame (the drops' count kept for those
+    // UndoRTS's look: the particles' frame (the drops' count kept for those
     // who ask whether it falls). With the air round the eye, the drifting
     // snow and the snow thrown up from under the trains without a snowfall too.
     const bool falling = precipitation_ && amount > 0.0f;
@@ -434,5 +434,5 @@ std::size_t SmokeView::particles() const noexcept {
     return total;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

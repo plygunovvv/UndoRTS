@@ -1,7 +1,7 @@
 # The ЭП2Д (head, motor, trailer, motor, motor, head) at 35 km/h on its
 # electric brake (the controller at 4Т), then braking by its trailer cars
 # (switch 21): as under RTS, the ЭПТ brakes its head and trailer cars, its
-# motor cars keep the electric brake. On openRTS's brakes the motor cars got
+# motor cars keep the electric brake. On UndoRTS's brakes the motor cars got
 # the ЭПТ too and dropped the electric brake (testers 2026-12-12).
 0    voltage 3000
 1    switch 28 0

@@ -1,11 +1,11 @@
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/terrain_tile.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/terrain_tile.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
 
-#include <openrts/core/profile.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/profile.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -17,9 +17,9 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/formats/terrain.hpp>
+#include <undorts/formats/terrain.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 // Height lookup across a tile and its east, south and south-east neighbours;
@@ -181,7 +181,7 @@ TerrainTileMesh build_terrain_tile_mesh(const core::Vfs& vfs,
         }
     }
 
-    // openRTS water: the same patches with a corner at each terrain sample,
+    // UndoRTS water: the same patches with a corner at each terrain sample,
     // its depth the water's height above the ground there; the triangles
     // follow the terrain's, so the shore (depth 0) lies where the ground
     // meets the water. Patches whose ground stands above the water all over
@@ -309,7 +309,7 @@ TerrainTileMesh build_own_tile_mesh(const assets::TerrainTile& tile) {
     }
 
     // The water: each patch's area with a water cell, its corners at the
-    // water's heights (the layers'), and the openRTS water's surface with a
+    // water's heights (the layers'), and the UndoRTS water's surface with a
     // corner every 4 m, its depth the water above the ground there.
     if (!tile.water) return mesh;
     const auto patch_size = static_cast<float>(patch_cells) * spacing;
@@ -429,11 +429,11 @@ std::optional<core::VirtualPath> resolve_terrain_texture(const core::Vfs& vfs,
     return terrtex->resolve(std::string_view(texture));
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/pbr.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/pbr.hpp>
 #include <array>
 #include <chrono>
 #include <cstring>
@@ -446,20 +446,20 @@ std::optional<core::VirtualPath> resolve_terrain_texture(const core::Vfs& vfs,
 #include <string>
 #include <utility>
 
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/renderer/model_assets.hpp>
-#include <openrts/renderer/webgpu_texture.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/renderer/model_assets.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
 
-#include <openrts/renderer/frustum.hpp>
-#include <openrts/renderer/scene_effects.hpp>
-#include <openrts/renderer/ray_scene.hpp>
+#include <undorts/renderer/frustum.hpp>
+#include <undorts/renderer/scene_effects.hpp>
+#include <undorts/renderer/ray_scene.hpp>
 
 #include "rts_light_shapes.hpp"
 #include "shader_code.hpp"
 #include "terrain_cdlod.hpp"
 #include "terrain_grass.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 // The terrain tiles' vertex and index buffers alive.
@@ -532,7 +532,7 @@ void copy_vec4(float (&target)[4], const glm::vec4& value) {
     target[3] = value.w;
 }
 
-// The openRTS water's wave map: a field of ripples that tiles (waves of
+// The UndoRTS water's wave map: a field of ripples that tiles (waves of
 // whole cycles across the map, wavenumbers 2..20, amplitudes falling as
 // k^-1.6, random phases), as normals (z up, xyz * 0.5 + 0.5). The mipmaps
 // average the normals without making them whole again, so far off the water
@@ -615,7 +615,7 @@ template <typename T>
     return task.valid() && task.wait_for(0ms) == std::future_status::ready;
 }
 
-// A tile read on a worker: openRTS's own (drawn by CDLOD) with what it needs
+// A tile read on a worker: UndoRTS's own (drawn by CDLOD) with what it needs
 // besides its heights (build_own_tile_mesh), else MSTS's mesh.
 struct TileJob {
     TerrainTileMesh mesh;
@@ -643,10 +643,10 @@ struct TerrainRenderer::Impl {
         std::vector<TerrainPatchMesh> patches;
         WGPUBuffer water = nullptr;
         std::uint32_t water_vertices = 0;
-        WGPUBuffer surface_vertices = nullptr; // the openRTS water
+        WGPUBuffer surface_vertices = nullptr; // the UndoRTS water
         WGPUBuffer surface_indices = nullptr;
         std::uint32_t surface_index_count = 0;
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         WGPUBlas blas = nullptr; // the ground's, for the ray scene (ray_scene.hpp)
         // The surface its rays meet (effects/ray_hit): each triangle's normal
         // (the tile's own space), each patch's material (made once its
@@ -662,7 +662,7 @@ struct TerrainRenderer::Impl {
 #endif
     };
 
-    // An openRTS water draw render() prepared for render_water().
+    // An UndoRTS water draw render() prepared for render_water().
     struct SurfaceDraw {
         WGPUBuffer vertices = nullptr;
         WGPUBuffer indices = nullptr;
@@ -717,7 +717,7 @@ struct TerrainRenderer::Impl {
     WGPURenderPipeline water_pipelines[2][2]{}; // [experimental][blended]
     std::vector<WaterLayer> water_layers;
     glm::vec3 eye{};
-    // The openRTS water: its pipelines ([experimental]), the wave map, the
+    // The UndoRTS water: its pipelines ([experimental]), the wave map, the
     // sky probe (a black cube standing in until one is given), the clock,
     // the surface's height above the water level (the environment's topmost
     // layer, where RTS shows the water), this frame's draws.
@@ -771,7 +771,7 @@ struct TerrainRenderer::Impl {
 
     std::map<TileKey, GpuTile> tiles;
     std::map<TileKey, std::future<TileJob>> tile_jobs;
-    // openRTS's own tiles (made at the first one), the tiles the editor
+    // UndoRTS's own tiles (made at the first one), the tiles the editor
     // gave (kept till reload_tile), the eye in the render space.
     std::unique_ptr<detail::CdlodTerrain> cdlod;
     std::set<TileKey> given_tiles;
@@ -794,7 +794,7 @@ struct TerrainRenderer::Impl {
     std::map<TileKey, bool> failed_tiles;
     std::map<std::string, GpuTexture> textures; // by virtual path key
     std::map<std::pair<std::string, std::string>, WGPUBindGroup> materials;
-    // openRTS's grass: the blades near the eye, their buffer, its pipelines
+    // UndoRTS's grass: the blades near the eye, their buffer, its pipelines
     // ([experimental] as the terrain's; the RTS path draws none).
     detail::GrassField grass;
     WGPUBuffer grass_buffer = nullptr;
@@ -823,7 +823,7 @@ struct TerrainRenderer::Impl {
         if (flat_view) wgpuTextureViewRelease(flat_view);
         if (white_view) wgpuTextureViewRelease(white_view);
         if (plain_material) wgpuBufferRelease(plain_material);
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         detail::RayScene::get().remove_adder(this);
 #endif
         for (auto& [_, tile] : tiles) release_tile(tile);
@@ -871,7 +871,7 @@ struct TerrainRenderer::Impl {
         return bytes;
     }
     static void release_tile(GpuTile& tile) {
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         if (tile.blas) wgpuBlasRelease(tile.blas);
         auto& scene = detail::RayScene::get();
         if (tile.ray_normals != detail::RayScene::none) scene.release_normals(tile.ray_normals, tile.ray_normal_count);
@@ -919,7 +919,7 @@ struct TerrainRenderer::Impl {
                      .mips = &decoded.image->mips},
                     std::string(path->filename()));
                 if (texture.texture.ok()) texture.view = wgpuTextureCreateView(texture.texture.texture.get(), nullptr);
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
                 if (ray_queries()) texture.mean = detail::linear_mean(decoded.image->width, decoded.image->height, decoded.image->pixels.data());
 #endif
             }
@@ -935,7 +935,7 @@ struct TerrainRenderer::Impl {
         return std::nullopt;
     }
 
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     // A ground texture's mean in linear light once it is in (`fallback`'s
     // for a texture not found or failed: black for the base, the grey of
     // the micro texture's stand-in), none while it loads.
@@ -1188,7 +1188,7 @@ struct TerrainRenderer::Impl {
         GpuTile tile;
         tile.own = own;
         WGPUBufferUsage rays = WGPUBufferUsage_None;
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         if (ray_queries()) rays = WGPUBufferUsage_BlasInput;
 #endif
         // An own tile's mesh is the rays' alone.
@@ -1198,7 +1198,7 @@ struct TerrainRenderer::Impl {
             tile.indices = create_buffer(device, WGPUBufferUsage_Index | rays, mesh.indices.size() * sizeof(std::uint32_t),
                                          mesh.indices.data());
         }
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         // The ground in the ray scene: the tile's whole mesh, built now.
         if (rays && tile.vertices && tile.indices && mesh.indices.size() >= 3) {
             const WGPUBlasTriangleGeometrySize size{
@@ -1267,7 +1267,7 @@ struct TerrainRenderer::Impl {
         tiles[key] = std::move(tile);
     }
 
-    // The openRTS water's group 0: the wave map, the sky probe (or the
+    // The UndoRTS water's group 0: the wave map, the sky probe (or the
     // blank cube), the sampler; made again when the probe changes.
     [[nodiscard]] WGPUBindGroup water_surface_binding() {
         const auto probe = sky_probe ? sky_probe : blank_cube_view;
@@ -1288,7 +1288,7 @@ struct TerrainRenderer::Impl {
         return surface_binding;
     }
 
-    // The openRTS water is drawn this frame instead of the layers.
+    // The UndoRTS water is drawn this frame instead of the layers.
     [[nodiscard]] bool native_active() const {
         return native_water() && season != rts::Season::winter && surface_pipelines[0] && surface_pipelines[1] && waves_view
                && blank_cube_view;
@@ -1320,7 +1320,7 @@ namespace {
 [[nodiscard]] WGPUBindGroupLayout create_frame_layout(const WGPUDevice device) {
     std::array<WGPUBindGroupLayoutEntry, 2> entries{};
     entries[0].binding = 0;
-    entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment; // the openRTS water reads it in both
+    entries[0].visibility = WGPUShaderStage_Vertex | WGPUShaderStage_Fragment; // the UndoRTS water reads it in both
     entries[0].buffer.type = WGPUBufferBindingType_Uniform;
     entries[0].buffer.hasDynamicOffset = true;
     entries[0].buffer.minBindingSize = sizeof(DrawUniform);
@@ -1546,7 +1546,7 @@ namespace {
     return wgpuDeviceCreateRenderPipeline(device, &descriptor);
 }
 
-// The openRTS water: laid over by alpha, depth tested and written (what is
+// The UndoRTS water: laid over by alpha, depth tested and written (what is
 // translucent and drawn later stays behind it), both faces.
 [[nodiscard]] WGPURenderPipeline create_water_surface_pipeline(const WGPUDevice device, const WGPUPipelineLayout layout,
                                                                const WGPUShaderModule shader, const WGPUTextureFormat target_format,
@@ -1604,7 +1604,7 @@ namespace {
     return wgpuDeviceCreateRenderPipeline(device, &descriptor);
 }
 
-// The openRTS water's group 0: the wave map (2D), the sky probe (cube), a
+// The UndoRTS water's group 0: the wave map (2D), the sky probe (cube), a
 // filtering sampler.
 [[nodiscard]] WGPUBindGroupLayout create_water_surface_layout(const WGPUDevice device) {
     std::array<WGPUBindGroupLayoutEntry, 3> entries{};
@@ -1633,7 +1633,7 @@ TerrainRenderer::TerrainRenderer(const WGPUDevice device,
                                  const int radius)
     : impl_(std::make_unique<Impl>()) {
     impl_->device = device;
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     // The ground's tiles in each build of the ray scene, as they are then.
     if (ray_queries()) {
         detail::RayScene::get().set_adder(impl_.get(), [impl = impl_.get()](detail::RayScene& scene) {
@@ -1718,7 +1718,7 @@ TerrainRenderer::TerrainRenderer(const WGPUDevice device,
     wgpuPipelineLayoutRelease(pipeline_layout);
     wgpuShaderModuleRelease(shader);
 
-    // The openRTS water: its own module and group 0, the terrain's frame
+    // The UndoRTS water: its own module and group 0, the terrain's frame
     // uniforms and the effects.
     {
         const auto water_code =
@@ -1813,7 +1813,7 @@ void TerrainRenderer::set_conditions(const rts::Season season, const rts::Weathe
     if (impl_->cdlod) impl_->cdlod->set_conditions(season, weather);
     // Texture paths depend on the conditions; decoded textures stay cached by path.
     impl_->release_materials();
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     impl_->forget_ray_surfaces();
 #endif
 }
@@ -1938,7 +1938,7 @@ void TerrainRenderer::prepare_depth() {
 
 void TerrainRenderer::render_depth(const WGPURenderPassEncoder pass, const std::uint32_t slot, const glm::mat4& view_projection,
                                    const DepthPassKind kind) {
-    OPENRTS_ZONE("terrain: depth pass");
+    UNDORTS_ZONE("terrain: depth pass");
     if (!ready() || impl_->tiles.empty() || slot >= Impl::depth_slots) return;
     auto& impl = *impl_;
     // Depth passes may run on several threads: nothing shared is changed here
@@ -2027,7 +2027,7 @@ void TerrainRenderer::render(const WGPURenderPassEncoder pass,
                              const glm::mat4& view_projection,
                              const ModelLighting& lighting,
                              WGPUBindGroup effects) {
-    OPENRTS_ZONE("terrain: main pass");
+    UNDORTS_ZONE("terrain: main pass");
     if (!ready() || impl_->tiles.empty()) return;
     auto& impl = *impl_;
     if (!effects) {
@@ -2037,7 +2037,7 @@ void TerrainRenderer::render(const WGPURenderPassEncoder pass,
     if (!effects) return;
 
     // A draw for each tile, then one for each tile with water and each layer
-    // (or, the openRTS water, one for each tile with water above the ground).
+    // (or, the UndoRTS water, one for each tile with water above the ground).
     const bool native = impl.native_active();
     impl.native_this_frame = false;
     impl.surface_draws.clear();
@@ -2241,7 +2241,7 @@ void TerrainRenderer::render(const WGPURenderPassEncoder pass,
     // The own tiles by CDLOD: a draw a node's part under one MSTS patch (its
     // material in group 0), a node a draw without them.
     if (own_tiles && impl.cdlod && impl.cdlod->ready()) {
-        OPENRTS_ZONE("terrain: own tiles");
+        UNDORTS_ZONE("terrain: own tiles");
         struct TileDraws {
             TileKey key;
             std::uint32_t uniform_offset = 0;
@@ -2317,7 +2317,7 @@ void TerrainRenderer::render(const WGPURenderPassEncoder pass,
     }
 
     // The water layers in order over the water patches (RTS: right after the
-    // terrain); the openRTS water is drawn later (render_water).
+    // terrain); the UndoRTS water is drawn later (render_water).
     if (native || impl.water_layers.empty() || water_tiles == 0) return;
     const int path = impl.shading == ShadingPath::experimental ? 1 : 0;
     index = first_water_draw;
@@ -2350,7 +2350,7 @@ void TerrainRenderer::set_water(const formats::EnvWater* water, std::vector<core
     impl.water_layers.clear();
     impl.surface_height = 0.0f;
     if (!water) return;
-    // The openRTS water lies where RTS shows the water: the topmost layer.
+    // The UndoRTS water lies where RTS shows the water: the topmost layer.
     if (!water->layers.empty()) {
         impl.surface_height = -1e30f;
         for (const auto& source : water->layers) impl.surface_height = (std::max)(impl.surface_height, source.height);
@@ -2394,7 +2394,7 @@ void TerrainRenderer::set_water(const formats::EnvWater* water, std::vector<core
 }
 
 void TerrainRenderer::render_water(const WGPURenderPassEncoder pass) {
-    OPENRTS_ZONE("terrain: openRTS water");
+    UNDORTS_ZONE("terrain: UndoRTS water");
     if (!ready()) return;
     auto& impl = *impl_;
     const auto draws = std::move(impl.surface_draws);
@@ -2431,7 +2431,7 @@ std::size_t TerrainRenderer::water_surface_draws() const noexcept {
 void TerrainRenderer::update_water(const float elapsed, const glm::vec3& eye) {
     auto& impl = *impl_;
     impl.eye = eye;
-    // The openRTS water's clock, wrapping where its waves' offsets are whole.
+    // The UndoRTS water's clock, wrapping where its waves' offsets are whole.
     impl.water_clock = std::fmod(impl.water_clock + static_cast<double>(elapsed), 600.0);
     for (auto& layer : impl.water_layers) {
         // 0x4A2144: the scroll wraps past 1, the frames over their count.
@@ -2538,5 +2538,5 @@ std::size_t TerrainRenderer::pending_textures() const noexcept {
     return count;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

@@ -1,6 +1,6 @@
 # Scripting in Luau
 
-openRTS's own modules can be written in [Luau](https://luau.org), Lua 5.1
+UndoRTS's own modules can be written in [Luau](https://luau.org), Lua 5.1
 with types and a few additions (`+=`, `continue`, `if … then … else`
 expressions). The first module is the brake distributor (ВР) of the
 realistic air model; train plugins come later in the same language
@@ -22,7 +22,7 @@ Every script runs in a VM of its own:
 - every call has a time limit (200 ms): a loop that never ends is stopped
   with an error instead of hanging the game;
 - an error names the file and the line (`vr292.luau:12: …`). The game
-  writes it to its console (`openrts.log` when the menu starts it), once
+  writes it to its console (`undorts.log` when the menu starts it), once
   per script and error, and the car goes on with its built-in distributor.
 
 ## A brake distributor (ВР)
@@ -39,7 +39,7 @@ distributor"); a built-in one named over a script (a mod's companion, the
 car menu) replaces it.
 
 The file lies next to the `.wag` / `.eng`. It works with the realistic air
-model (the Train window, "Realistic air (openRTS)"), which a train runs
+model (the Train window, "Realistic air (UndoRTS)"), which a train runs
 while none of its locomotives has an RTS DLL: those DLLs' driver's valves
 are tuned to RTS's own distributor.
 
@@ -59,7 +59,7 @@ sample. The script reads and changes the table:
 | `braking` | read, write | the distributor's position: braking (applying or lap) rather than release. The game only keeps it between steps; the brake force comes from `tc` |
 | `emergency` | read, write | the emergency front has reached the car; set it to start the front here |
 | `ep` | read | the ЭПТ target, atm (< 0: none) |
-| `ep_command` | read | the line's command: `"target"` (follow `ep`, a DLL's), `"apply"`, `"hold"`, `"release"` (the openRTS 395 under the realistic air) |
+| `ep_command` | read | the line's command: `"target"` (follow `ep`, a DLL's), `"apply"`, `"hold"`, `"release"` (the UndoRTS 395 under the realistic air) |
 | `ep_wired` | read | the car has the ЭПТ |
 | `tc_max` | read | ТЦ of a full application (483: by the load) |
 | `ratio` | read | `TripleValveRatio` |
@@ -77,7 +77,7 @@ is ignored. The pipe's flow between cars, the driver's valve and the
 emergency wave stay the model's.
 
 **A sample.** `sdk/luau/vr292.luau` is the built-in ВР 292 written in Luau,
-line for line (the test `openrts.distributor` checks that it gives the
+line for line (the test `undorts.distributor` checks that it gives the
 same ТЦ and ЗР as the C++ one). Start from it.
 
 ## Stock rules (2026-11-16)
@@ -85,7 +85,7 @@ same ТЦ and ЗР as the C++ one). Start from it.
 RTS and MSTS content cannot say some things right: a multiple unit's cars
 are `Type ( Engine )` like a locomotive's, and most files give every engine
 the same compressor governor. A stock rule says it by the series, not file
-by file: a script in `TRAINS/OPENRTS/STOCK/*.luau` (any layer of the VFS: a
+by file: a script in `TRAINS/UNDORTS/STOCK/*.luau` (any layer of the VFS: a
 mod's folder, a pack) sees every car as it loads (`formats::load_wagon`,
 `simulation::StockRules`) and may name:
 
@@ -94,7 +94,7 @@ mod's folder, a pack) sees every car as it loads (`formats::load_wagon`,
 | `distributor` | `"483"`, `"292"`, `"305-000"`, `"305-001"` |
 | `compressor_on`, `compressor_off` | the governor's cut-in and cut-out, atm |
 | `compressor_capacity` | the compressor's delivery under the realistic air, m³ of free air a minute (a КТ-6's 5.3 when none; the multiple units' 0.37) |
-| `draft_gear` | the draft gear under openRTS's couplers (docs/train.md "Couplers"): `"Ш-1-ТМ"`, `"Р-2П"`, `"Р-5П"`, `"passenger"` (the Train window's passenger cars' gear), or `"none"` / nil for the file's coupling; freight cars and locomotives get the Ш-1-ТМ, passenger cars and the multiple units `passenger` |
+| `draft_gear` | the draft gear under UndoRTS's couplers (docs/train.md "Couplers"): `"Ш-1-ТМ"`, `"Р-2П"`, `"Р-5П"`, `"passenger"` (the Train window's passenger cars' gear), or `"none"` / nil for the file's coupling; freight cars and locomotives get the Ш-1-ТМ, passenger cars and the multiple units `passenger` |
 
 The script defines `car(c)`; `c` holds the car as read so far: `folder`,
 `file` (with its `.eng` / `.wag`), `name` (the file's Name), `engine` (an
@@ -109,7 +109,7 @@ file names (or a Luau one) stays, the governor is the rules' over the
 file's, and the car menu's choice (kept in a mod's companion) wins over
 both.
 
-**openRTS's own one.** The pack `openrts-stock` (`PACKS/openrts-stock.zip`
+**UndoRTS's own one.** The pack `undorts-stock` (`PACKS/undorts-stock.zip`
 beside the program, from `packs/stock`) has `multiple_units.luau`: the cars
 whose folder or file names a multiple unit's series (ЭД2Т, ЭД4М, ЭД9, ЭР1,
 ЭР2, ЭР9, ЭТ2 as ED2T, ED4M, ...) get the governor 6.5–8.0 atm and, with
@@ -118,7 +118,7 @@ names give a freight or shunting series (ВЛ10, ВЛ11, ВЛ60К, ВЛ80, ВЛ8
 ВЛ85, ЭС4К, ЭС5К, ЭС6, 2ТЭ10, 2ТЭ116, М62, ТЭМ, ЧМЭ, ...; not the 2ТЭ10УТ)
 get the 483 (testers 2026-11-20), and with it the 418; `draft_gears.luau`
 gives every freight car, locomotive and tender the Ш-1-ТМ draft gear for
-openRTS's couplers (testers 2026-12-10) and every passenger car the
+UndoRTS's couplers (testers 2026-12-10) and every passenger car the
 passenger cars' gear of the Train window's setting (2026-12-12,
 experimental), which `multiple_units.luau` gives the multiple units' cars
 too. A mod replaces
@@ -126,15 +126,15 @@ any of them by the same path, or adds its own script beside them.
 
 ## The stand
 
-`openrts-brake-stand` runs a distributor through a fixed program, as a
+`undorts-brake-stand` runs a distributor through a fixed program, as a
 test stand with its own driver's valve would: the pipe is held to the
 program, and the distributor's answer is measured.
 
 ```
-openrts-brake-stand --script my_vr.luau [--mass 70000] [--ratio 2.5] [--table]
-openrts-brake-stand --kind 292|483|305
-openrts-brake-stand --kind 483 --load empty|medium|loaded [--mountain]
-openrts-brake-stand --kind 292 --plug К|Д|УВ
+undorts-brake-stand --script my_vr.luau [--mass 70000] [--ratio 2.5] [--table]
+undorts-brake-stand --kind 292|483|305
+undorts-brake-stand --kind 483 --load empty|medium|loaded [--mountain]
+undorts-brake-stand --kind 292 --plug К|Д|УВ
 ```
 
 `--load`, `--mountain` and `--plug` set the switches as the car menu does
@@ -170,7 +170,7 @@ is Luau only.
 ### A mod
 
 ```
-MODS_OPENRTS/barrier/
+MODS_UNDORTS/barrier/
   mod.json5        id, name, version, api: 1, dependencies, permissions
   shared/          runs on both sides
   server/          only where the world is run
@@ -207,7 +207,7 @@ its own, as Garry's Mod's listen server.
 
 ### The modules
 
-`require("@openrts/…")`, with types for completion in the code editor.
+`require("@undorts/…")`, with types for completion in the code editor.
 
 | Module | Where | What |
 |---|---|---|
@@ -357,7 +357,7 @@ mods, servers and trains show.
   supersampled SCREEN displays are drawn now
   (`renderer/src/screen_quads.cpp`). The surface: a SCREEN display's plane
   from the `.sd` (an RTS КЛУБ's screen replaced by a document in the same
-  place), or a sub-object of the shape named in its `.openrts`;
+  place), or a sub-object of the shape named in its `.undorts`;
 - **clicks on a surface:** the cursor's ray hits it → its UV → a point of
   the document → RmlUi's mouse events, so a touch screen in a cab works as
   a panel of buttons.
@@ -373,7 +373,7 @@ standard Lua, and our handles go through the reflection).
 
 ```lua
 -- client/main.luau
-local ui = require("@openrts/ui")
+local ui = require("@undorts/ui")
 
 local doc = ui.Open("ui/trip.rml", {
     Model = { Train = "2042", Stations = { "Ильская", "Абинская" }, Done = false },
@@ -388,7 +388,7 @@ doc:GetElementById("title").InnerRml = "Маршрутный лист"
 ```html
 <!-- ui/trip.rml; the model is always named "model" -->
 <rml>
-<head><link type="text/rcss" href="/openrts/theme.rcss"/><title>Маршрутный лист</title></head>
+<head><link type="text/rcss" href="/undorts/theme.rcss"/><title>Маршрутный лист</title></head>
 <body data-model="model">
   <h1 id="title"></h1>
   <p>Поезд {{Train}}</p>
@@ -408,7 +408,7 @@ no client script.
 
 ```lua
 -- server/main.luau
-local ui = require("@openrts/ui")   -- on the server: forms at players only
+local ui = require("@undorts/ui")   -- on the server: forms at players only
 local form = ui.ShowTo(player, "ui/permit.rml", { Train = "2042", Station = "Ильская", Signed = false })
 form.OnEvent:Connect(function(name, values)
     if name == "sign" then form.Model.Signed = true end   -- reaches the player's document
@@ -420,7 +420,7 @@ end)
 mod declares a screen on a cab:
 
 ```lua
-local ui = require("@openrts/ui")
+local ui = require("@undorts/ui")
 local klub = ui.Screen(car, "KLUB", {
     Surface = "SCREEN_KLUB",          -- the .sd's SCREEN display or a sub-object of the shape
     Size = { 800, 600 },              -- the document's pixels
@@ -440,7 +440,7 @@ component `UiScreen` (`Document`, `Surface`, `Size`, `Rate`) on an object:
 a departure board the server's timetable fills.
 
 **For all of them:**
-- the theme `/openrts/theme.rcss`: the game's colours, fonts and buttons,
+- the theme `/undorts/theme.rcss`: the game's colours, fonts and buttons,
   labels rather than tooltips (the game's rule), so mods look one with the
   game; a mod may use its own;
 - fonts with Cyrillic out of the box (a free font in a pack; FreeType,
@@ -514,7 +514,7 @@ the first change that needs a migration; `t.method`, `t.event` and
   copies, read only (in single player too): a write is
   an error with the hint "ask the server through `net`". Objects of its
   own for the view a client makes freely, and changes how objects look
-  (`obj.Visual`); neither joins the world. A train the player's openRTS
+  (`obj.Visual`); neither joins the world. A train the player's UndoRTS
   runs (`runby client`) is the exception: its cars' components are
   written there, and the server passes them on.
 - A mod drives the trains by the commands people use (as MCP does):
@@ -530,7 +530,7 @@ What the server changes reaches the players. Unreal's model, in what fits
 us, with the lessons of our own network (`net.md`, the event of
 2026-11-28):
 
-| Unreal | openRTS |
+| Unreal | UndoRTS |
 |---|---|
 | the server's authority; an actor `bReplicates` | the server's authority; an object goes over the network when a component of it has replicated fields |
 | `UPROPERTY(Replicated)` | `Replicated = true` on a field (Luau `Fields`, C++ `describe`) |
@@ -561,7 +561,7 @@ Ours on top:
   state, the client animates it (`if CLIENT`, `obj.Visual`): a barrier's
   arm moves at the client from `Open`, not by a stream of angles.
 - The same in single player, packed and unpacked inside the program.
-- The trains' own packets (`openrts_train_motion`, `openrts_car_view`,
+- The trains' own packets (`undorts_train_motion`, `undorts_car_view`,
   `net.md`) become its first users when the cars' components get
   replicated fields (the network's stage 2, the cars' state).
 
@@ -593,7 +593,7 @@ Weighed and not chosen:
   (`luaL_sandboxthread`), another mod's modules through
   `require("@other_mod/…")` when it is among the dependencies. One mod's
   error does not touch the others.
-- `openrts.d.luau`, the types file, generated from the registry with
+- `undorts.d.luau`, the types file, generated from the registry with
   every component's fields, for luau-lsp in VS Code; aliases in
   `.luaurc`.
 - The "Scripts" window: the mods, the time and memory of each, the errors
@@ -603,8 +603,8 @@ Weighed and not chosen:
 
 ```lua
 -- server/main.luau
-local world = require("@openrts/world")
-local net = require("@openrts/net")
+local world = require("@undorts/world")
+local net = require("@undorts/net")
 net.Event("barrier.toggle").OnServer:Connect(function(player, id)
     local obj = world.Find(id)
     local barrier = obj and obj:Get("Barrier")
@@ -612,8 +612,8 @@ net.Event("barrier.toggle").OnServer:Connect(function(player, id)
 end)
 
 -- client/main.luau
-local input = require("@openrts/input")
-local net = require("@openrts/net")
+local input = require("@undorts/input")
+local net = require("@undorts/net")
 input.Bind("barrier.toggle", "B", "Шлагбаум: открыть / закрыть", function()
     local obj = input.ObjectUnderCursor()
     if obj and obj:Has("Barrier") then net.Event("barrier.toggle"):FireServer(obj.Id) end
@@ -623,7 +623,7 @@ end)
 ### Stages
 
 1. **The base**, no editor needed: mods and sides, loading from
-   `MODS_OPENRTS` and packs; `require` through the VFS; the reflection's
+   `MODS_UNDORTS` and packs; `require` through the VFS; the reflection's
    core and the handles; `util`, `time`, `log`, timers, events; the
    budgets, the "Scripts" window, the types file.
 2. **Trains, track, players, `net`, `storage`.** Server mods are useful

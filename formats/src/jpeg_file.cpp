@@ -1,6 +1,6 @@
-#include <openrts/formats/png_file.hpp>
+#include <undorts/formats/png_file.hpp>
 
-// JPEG only, from memory, no file I/O: PNG, BMP and TGA keep openRTS's own
+// JPEG only, from memory, no file I/O: PNG, BMP and TGA keep UndoRTS's own
 // readers (png_file.cpp, bmp_tga.cpp).
 #define STBI_ONLY_JPEG
 #define STBI_NO_STDIO
@@ -19,7 +19,7 @@
 #include <cstring>
 #include <limits>
 
-namespace openrts::formats {
+namespace undorts::formats {
 
 PngDecodeResult decode_jpeg(const std::string_view bytes) {
     PngDecodeResult result;
@@ -44,4 +44,4 @@ PngDecodeResult decode_jpeg(const std::string_view bytes) {
     return result;
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

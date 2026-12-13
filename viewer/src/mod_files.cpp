@@ -8,7 +8,7 @@
 
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace fs = std::filesystem;
 namespace {
 
@@ -35,7 +35,7 @@ std::string edits_mod() {
 }
 
 fs::path mod_file(const fs::path& root, const std::string_view mod, const std::string_view virtual_file) {
-    return root / "MODS_OPENRTS" / from_utf8(mod) / from_utf8(virtual_file);
+    return root / "MODS_UNDORTS" / from_utf8(mod) / from_utf8(virtual_file);
 }
 
 std::string utf8_path(const fs::path& path) {
@@ -43,10 +43,10 @@ std::string utf8_path(const fs::path& path) {
     return std::string(text.begin(), text.end());
 }
 
-// Adds `mod` to the installation's openrts.ini [Mods] (after the others,
+// Adds `mod` to the installation's undorts.ini [Mods] (after the others,
 // numbered when they are); false when it was there already.
 bool list_mod(const fs::path& root, const std::string& mod) {
-    const auto file = root / "openrts.ini";
+    const auto file = root / "undorts.ini";
     std::string text;
     {
         std::ifstream in(file, std::ios::binary);
@@ -109,4 +109,4 @@ bool list_mod(const fs::path& root, const std::string& mod) {
     return true;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

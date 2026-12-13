@@ -15,9 +15,9 @@
 
 #include <imgui.h>
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/formats/zds_route.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/formats/zds_route.hpp>
 
 #include "convert.hpp"
 #include "signal_set.hpp"
@@ -44,7 +44,7 @@
 #include <shellapi.h>
 #endif
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 namespace fs = std::filesystem;
@@ -331,7 +331,7 @@ struct State {
         request.origin = *origin();
         request.place = place_text();
         // RTS's own ROUTES: what RTS reads (DXT1, plain RGBA, UTF-16 shapes).
-        request.textures = destination == Destination::routes ? TextureTarget::rts : TextureTarget::openrts;
+        request.textures = destination == Destination::routes ? TextureTarget::rts : TextureTarget::undorts;
         request.winter_textures = winter;
         {
             const std::lock_guard lock(progress->mutex);
@@ -355,7 +355,7 @@ struct State {
         remember("zds_destination", destination == Destination::mod ? "mod" : "routes");
         remember("zds_winter", winter ? "1" : "0");
         std::cout << "zds: converting " << request.source.name << " to " << utf8(routes_folder()) << ", textures for "
-                  << (destination == Destination::routes ? "RTS" : "openRTS") << ", " << request.place << std::endl;
+                  << (destination == Destination::routes ? "RTS" : "UndoRTS") << ", " << request.place << std::endl;
         job = std::async(std::launch::async, [request] { return convert(request); });
     }
 
@@ -407,12 +407,12 @@ struct State {
         if (destination == Destination::mod) {
             std::string error;
             if (!register_mod(root, error)) {
-                result_note = trf("The route is made, but openrts.ini could not be changed (%s): add zds_routes to its [Mods] by hand.", error.c_str());
+                result_note = trf("The route is made, but undorts.ini could not be changed (%s): add zds_routes to its [Mods] by hand.", error.c_str());
             } else {
-                result_note = trf("In the openRTS menu: Single player, the route \"%s\".", name.data());
+                result_note = trf("In the UndoRTS menu: Single player, the route \"%s\".", name.data());
             }
         } else {
-            result_note = trf("In RTS's ROUTES: the route \"%s\" (openRTS and RTS both list it).", name.data());
+            result_note = trf("In RTS's ROUTES: the route \"%s\" (UndoRTS and RTS both list it).", name.data());
         }
     }
 
@@ -496,7 +496,7 @@ void State::draw_settings(const float height) {
         ImGui::TableNextColumn();
         ImGui::TableNextColumn();
         if (is_installation(root)) {
-            hint(tr("Taken from the openRTS menu's settings (or the registry); the converter only reads it, except where the route goes."));
+            hint(tr("Taken from the UndoRTS menu's settings (or the registry); the converter only reads it, except where the route goes."));
         } else {
             warning(tr("There is no ROUTES folder here: give the RTS folder."));
         }
@@ -550,7 +550,7 @@ void State::draw_settings(const float height) {
         ImGui::TableNextColumn();
         if (const auto tile = origin()) {
             const auto at = msts_place(*tile);
-            hint(trf("MSTS tile %d, %d (%.2f N, %.2f E). openRTS puts the sun by it; in a network game everyone converts for the same place.",
+            hint(trf("MSTS tile %d, %d (%.2f N, %.2f E). UndoRTS puts the sun by it; in a network game everyone converts for the same place.",
                      tile->x, tile->z, at ? at->latitude : 0.0, at ? at->longitude : 0.0)
                      .c_str());
         } else {
@@ -559,14 +559,14 @@ void State::draw_settings(const float height) {
 
         // Where to.
         form_row(tr("Put the route into"));
-        if (ImGui::RadioButton(tr("openRTS's mod (MODS_OPENRTS)"), destination == Destination::mod)) destination = Destination::mod;
+        if (ImGui::RadioButton(tr("UndoRTS's mod (MODS_UNDORTS)"), destination == Destination::mod)) destination = Destination::mod;
         radio_line(tr("RTS's ROUTES"), false);
         if (ImGui::RadioButton(tr("RTS's ROUTES"), destination == Destination::routes)) destination = Destination::routes;
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::TableNextColumn();
         hint(destination == Destination::mod
-                 ? tr("A mod of openRTS's own (zds_routes, added to openrts.ini): openRTS lists the route, RTS's own folders stay as they are.")
+                 ? tr("A mod of UndoRTS's own (zds_routes, added to undorts.ini): UndoRTS lists the route, RTS's own folders stay as they are.")
                  : tr("RTS's own ROUTES folder: RTS lists the route too; its textures then DXT1 or plain and its shapes unpacked (larger)."));
         // The game's library, once for every route (ZDS_General).
         form_row(tr("Game content"));
@@ -582,7 +582,7 @@ void State::draw_settings(const float height) {
                 hint(content.winter ? tr("Converted with the winter textures: converted again without them before the next route.")
                                     : tr("Converted without the winter textures: converted again with them before the next route."));
             else
-                hint(trf("Converted: %zu models, ZDS build %s. Routes for openRTS mount it (ROUTES/ZDS_General) instead of each taking its own copy.",
+                hint(trf("Converted: %zu models, ZDS build %s. Routes for UndoRTS mount it (ROUTES/ZDS_General) instead of each taking its own copy.",
                          content.shape_names.size(), content.steam_build.c_str())
                          .c_str());
             ImGui::BeginDisabled(busy());
@@ -706,7 +706,7 @@ class ConverterWindow final : public viewer::ViewerScene {
 public:
     ConverterWindow() : state_(std::make_unique<State>()) { state_->load(); }
 
-    [[nodiscard]] std::string_view title() const override { return "openRTS ZDS"; }
+    [[nodiscard]] std::string_view title() const override { return "UndoRTS ZDS"; }
     [[nodiscard]] std::string attach(const viewer::SceneGpu&, viewer::ViewerCamera&) override { return {}; }
     void detach() override {}
     void update(renderer::ModelRenderer&, viewer::ViewerCamera&, const viewer::SceneClock&, const viewer::SceneInput&) override { state_->poll(); }
@@ -755,7 +755,7 @@ int run_window(const char* capture) {
     viewer::WindowOptions options;
     options.menu = true;
     options.placement_key = "window_zds_converter";
-    options.title = std::string(tr("ZDSimulator route converter")) + " - openRTS " + core::version_text();
+    options.title = std::string(tr("ZDSimulator route converter")) + " - UndoRTS " + core::version_text();
     options.sound = false;
     options.msaa = 1;
     options.discord = false;
@@ -767,4 +767,4 @@ int run_window(const char* capture) {
     return viewer::run_window_viewer(window, options);
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

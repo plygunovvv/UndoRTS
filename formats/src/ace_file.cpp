@@ -1,5 +1,5 @@
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/core/core.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/core/core.hpp>
 
 #include <algorithm>
 #include <fstream>
@@ -9,10 +9,10 @@
 
 #include <zlib.h>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
-// The see-through texels next to seen ones take their colour (openRTS,
+// The see-through texels next to seen ones take their colour (UndoRTS,
 // 2026-11-25): the filtering between them then does not bring in a colour
 // no one sees (a fence's white planks got a red rim, the red under alpha 0).
 void bleed_into_transparent(const std::uint32_t width, const std::uint32_t height, std::vector<std::uint8_t>& pixels) {
@@ -171,7 +171,7 @@ void decode_dxt1_block(const std::string_view block, const bool punch_through, s
 // definitions; each level is a u32 byte count followed by compressed blocks.
 // Only DXT1 occurs in content. RTS uploads the file's levels when the options
 // are 17 or 21 (0x44F554); a square texture's chain goes down to 1x1.
-// openRTS's block formats (codes 0x20-0x24): every level, down to 1 x 1, a
+// UndoRTS's block formats (codes 0x20-0x24): every level, down to 1 x 1, a
 // u32 byte count and its blocks; a chain when the options' bit 0 is set,
 // any size. Decoded for the CPU, the blocks kept for the GPU.
 [[nodiscard]] AceDecodeResult decode_block_ace(const std::string_view payload, const std::size_t header_offset, const AceHeader& header,
@@ -210,7 +210,7 @@ void decode_dxt1_block(const std::string_view block, const bool punch_through, s
                                               const bool has_mask_channel) {
     if (const auto block = ace_block_format(header.format_code)) return decode_block_ace(payload, header_offset, header, *block);
     if (header.format_code != ace_format_dxt1) {
-        return {.error = "Raw ACE format " + std::to_string(header.format_code) + " is not supported (DXT1, openRTS's 0x20-0x24)."};
+        return {.error = "Raw ACE format " + std::to_string(header.format_code) + " is not supported (DXT1, UndoRTS's 0x20-0x24)."};
     }
 
     const auto table_offset = header_offset + 24 + 128 + static_cast<std::size_t>(header.channel_count) * 16;
@@ -550,7 +550,7 @@ std::vector<std::vector<std::uint8_t>> build_rgba_mipmaps(const std::uint32_t wi
                     xs[0] = 0, ys[0] = 2 * y, xs[1] = 0, ys[1] = 2 * y + 1;
                     count = 2;
                 }
-                // The colour weighted by the alpha (openRTS, 2026-11-25): a
+                // The colour weighted by the alpha (UndoRTS, 2026-11-25): a
                 // see-through texel's colour (a fence's red under alpha 0)
                 // is not seen, so it does not tint the smaller levels.
                 unsigned alpha = 0, weight = 0, rgb[3] = {0, 0, 0}, plain[3] = {0, 0, 0};
@@ -592,4 +592,4 @@ AceDecodeResult decode_structured_ace_rgba_path(const std::filesystem::path& fil
     return decode_structured_ace_rgba(std::string_view(bytes));
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

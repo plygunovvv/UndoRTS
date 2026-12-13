@@ -1,4 +1,4 @@
-#include <openrts/simulation/klub.hpp>
+#include <undorts/simulation/klub.hpp>
 
 #include "saut_part.hpp"
 
@@ -9,7 +9,7 @@
 // The numbers and the order of the rules are Brakes.dll's, so a run can be
 // set against its golden runs; float arithmetic follows it where a rounding
 // shows (the whole km/h and metres it compares).
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -80,7 +80,7 @@ void alsn(KlubState& s, const KlubInputs& in) {
                 // No КЖ with a shunting signal ahead: switched on before
                 // one (or come to it in the shunting mode) Б; before a
                 // prohibiting train signal КЖ; a train come in the train
-                // order keeps the КЖ whatever stands between (openRTS, the
+                // order keeps the КЖ whatever stands between (UndoRTS, the
                 // real КЛУБ-У's; testers 2026-12-05).
                 if (klub_real_rules() && s.signal.aspect[0] == 1 && shunting_nearer && !s.train_order && !(s.device & d::after_kzh)) {
                     s.signal.aspect[0] = 2;
@@ -139,7 +139,7 @@ void alsn(KlubState& s, const KlubInputs& in) {
             s.kzh_distance = -1.0f;
         }
     }
-    // openRTS's map: the target where the map has it, the aspect as the
+    // UndoRTS's map: the target where the map has it, the aspect as the
     // codes give it. САУТ keeps the signal actually ahead.
     s.saut_signal_distance = s.signal.distance;
     if (in.ek.given && in.ek.matched && in.ek.has_target) s.signal.distance = in.ek.distance;
@@ -404,7 +404,7 @@ void update(KlubState& s, const KlubSettings& k, const KlubInputs& in, const Sou
     }
     if (!(s.flags & f::train_mode) && klub_real_rules()) {
         // No target either: the limits ahead (the ЭК's switches with a
-        // track entered) neither shown nor beeped (openRTS; testers
+        // track entered) neither shown nor beeped (UndoRTS; testers
         // 2026-12-05: the real КЛУБ gives 60 in the shunting mode).
         s.target_speed = 60.0f;
         s.target_distance = 10000.0f;
@@ -489,7 +489,7 @@ void update(KlubState& s, const KlubSettings& k, const KlubInputs& in, const Sou
         // in the x87's precision). Brakes.dll's ЭП1 run shows it on both
         // cabs' screens, though its code reads as doing it in the first
         // cab drawn only (PROBABLE: all of them).
-        // САУТ's speed shown: openRTS's own, else Brakes.dll's.
+        // САУТ's speed shown: UndoRTS's own, else Brakes.dll's.
         const float saut_permitted = in.saut_in.own ? s.saut_shown : in.saut_permitted;
         if (k.setup & 8) {
             if (s.drawn_permitted > saut_permitted) {
@@ -753,7 +753,7 @@ void key(KlubState& s, const KlubSettings& k, const KlubInputs& in, const KlubPr
             done();
             return;
         }
-        // On Б, and (openRTS, the real КЛУБ-У's; testers 2026-12-05) on З
+        // On Б, and (UndoRTS, the real КЛУБ-У's; testers 2026-12-05) on З
         // or Ж too: no Б needed first. Brakes.dll's took Б alone.
         if ((s.signal.aspect[0] == 2 || (klub_real_rules() && s.signal.aspect[0] >= 3 && s.signal.aspect[0] <= 7)) && standing &&
             !(s.flags & f::double_traction)) {
@@ -1021,13 +1021,13 @@ void step_klub(KlubState& s, const KlubSettings& k, const KlubInputs& in, KlubOu
             s.sign_wrong = 0.0f;
         }
     }
-    // The ALSN's frequency (openRTS's, testers 2026-12-03): the route's in
+    // The ALSN's frequency (UndoRTS's, testers 2026-12-03): the route's in
     // the ЭК mode, else the F key's (the route's at the start).
     const auto route_hz = static_cast<std::uint32_t>(std::lround(in.alsn_frequency));
     if (route_hz && (s.frequency == 0 || klub_ek(s))) s.frequency = route_hz;
     if (in.tskbm) s.device |= d::tskbm_on;
     else s.device &= ~d::tskbm_on;
-    // САУТ's "on": openRTS's САУТ sets it, else Brakes.dll's.
+    // САУТ's "on": UndoRTS's САУТ sets it, else Brakes.dll's.
     if (!in.saut_in.own) {
         if (in.saut) s.device |= d::saut_on;
         else s.device &= ~d::saut_on;
@@ -1055,4 +1055,4 @@ void step_klub(KlubState& s, const KlubSettings& k, const KlubInputs& in, KlubOu
     if (in.saut_in.own && (k.setup & 1)) saut::switched(s, in, out);
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

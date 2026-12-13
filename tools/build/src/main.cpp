@@ -1,10 +1,10 @@
-// openrts-build: builds an openRTS project into a route (docs/editor.md, 2.3).
+// undorts-build: builds an UndoRTS project into a route (docs/editor.md, 2.3).
 //
-//   openrts-build <project folder> [--root <installation>] [--output <folder>]
+//   undorts-build <project folder> [--root <installation>] [--output <folder>]
 //                 [--jobs N] [--pack]
-//   openrts-build --new <project folder> --id <route id> [--name <name>]
+//   undorts-build --new <project folder> --id <route id> [--name <name>]
 //
-// Without --output it builds into <installation>/ROUTES_OPENRTS/<id>, which
+// Without --output it builds into <installation>/ROUTES_UNDORTS/<id>, which
 // the game mounts as ROUTES/<id>; --pack makes <id>.zip of it beside.
 
 #include <cstdio>
@@ -25,9 +25,9 @@
 #include <shellapi.h>
 #endif
 
-#include <openrts/core/installation.hpp>
-#include <openrts/project/build.hpp>
-#include <openrts/project/project.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/project/build.hpp>
+#include <undorts/project/project.hpp>
 
 namespace {
 
@@ -64,8 +64,8 @@ std::vector<std::string> arguments(const int argc, char** argv) {
 
 void usage() {
     std::cout << "usage:\n"
-                 "  openrts-build <project folder> [--root <installation>] [--output <folder>] [--jobs N] [--pack]\n"
-                 "  openrts-build --new <project folder> --id <route id> [--name <name>]\n";
+                 "  undorts-build <project folder> [--root <installation>] [--output <folder>] [--jobs N] [--pack]\n"
+                 "  undorts-build --new <project folder> --id <route id> [--name <name>]\n";
 }
 
 } // namespace
@@ -98,7 +98,7 @@ int main(int argc, char* argv[]) {
     }
     std::string error;
     if (!made.empty()) {
-        const auto p = openrts::project::create_project(made, name, id, error);
+        const auto p = undorts::project::create_project(made, name, id, error);
         if (!p) {
             std::cerr << "error: " << error << "\n";
             return 1;
@@ -110,16 +110,16 @@ int main(int argc, char* argv[]) {
         usage();
         return 64;
     }
-    const auto project = openrts::project::load_project(folder, error);
+    const auto project = undorts::project::load_project(folder, error);
     if (!project) {
         std::cerr << "error: " << error << "\n";
         return 1;
     }
     if (root.empty() && output.empty() && project->output.empty()) {
-        if (const auto found = openrts::core::find_installation_root(fs::current_path())) root = *found;
-        else if (const auto registered = openrts::core::registered_installation()) root = *registered;
+        if (const auto found = undorts::core::find_installation_root(fs::current_path())) root = *found;
+        else if (const auto registered = undorts::core::registered_installation()) root = *registered;
     }
-    openrts::project::BuildOptions options{.installation = root, .output = output, .jobs = jobs};
+    undorts::project::BuildOptions options{.installation = root, .output = output, .jobs = jobs};
     std::size_t shown = 0;
     options.progress = [&](std::size_t done, std::size_t total) {
         if (done == total || done - shown >= 200) {
@@ -128,18 +128,18 @@ int main(int argc, char* argv[]) {
             std::fflush(stdout);
         }
     };
-    const auto report = openrts::project::build_project(*project, options);
+    const auto report = undorts::project::build_project(*project, options);
     std::printf("\n");
     if (!report.error.empty()) {
         std::cerr << "error: " << report.error << "\n";
         return 1;
     }
     for (const auto& s : report.sources)
-        if (s.state == openrts::project::SourceState::State::failed) std::cerr << "failed: " << s.source << ": " << s.message << "\n";
+        if (s.state == undorts::project::SourceState::State::failed) std::cerr << "failed: " << s.source << ": " << s.message << "\n";
     std::cout << utf8(report.output) << ": " << report.built << " built, " << report.skipped << " unchanged, " << report.failed << " failed, "
               << report.deleted.size() << " deleted\n";
     if (pack) {
-        if (!openrts::project::pack_built_route(report.output, error)) {
+        if (!undorts::project::pack_built_route(report.output, error)) {
             std::cerr << "error: " << error << "\n";
             return 1;
         }

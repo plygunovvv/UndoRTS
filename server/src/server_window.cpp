@@ -36,24 +36,24 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_wgpu.h>
 
-#include <openrts/net/placement.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/user_data.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/net/wire.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/renderer_capabilities.hpp>
-#include <openrts/server/console.hpp>
-#include <openrts/server/packet_dump.hpp>
-#include <openrts/server/server_log.hpp>
-#include <openrts/simulation/electrification.hpp>
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/trackmap/track_map.hpp>
-#include <openrts/ui/fonts.hpp>
-#include <openrts/ui/layout.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/net/placement.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/user_data.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/net/wire.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/renderer_capabilities.hpp>
+#include <undorts/server/console.hpp>
+#include <undorts/server/packet_dump.hpp>
+#include <undorts/server/server_log.hpp>
+#include <undorts/simulation/electrification.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/trackmap/track_map.hpp>
+#include <undorts/ui/fonts.hpp>
+#include <undorts/ui/layout.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::server {
+namespace undorts::server {
 namespace {
 
 namespace fs = std::filesystem;
@@ -302,7 +302,7 @@ struct StartForm {
     bool admit = true;
     char password[64]{}; // the dispatcher's, for a console from another computer
     int places = 16;      // ServerOptions::max_players, 0 no limit
-    bool weather_dynamic = false; // openRTS's dynamic weather from the start
+    bool weather_dynamic = false; // UndoRTS's dynamic weather from the start
     bool discord = false; // the players' Discord "Join"
     char address[128]{};  // the address it hands over (empty: the one each connected to)
     bool fast_positions = true; // ServerOptions::fast_positions
@@ -510,9 +510,9 @@ public:
                 clock_tab();
                 ImGui::EndTabItem();
             }
-            // OPENRTS_SERVER_TAB=power (automated captures): this tab, the line on the map.
+            // UNDORTS_SERVER_TAB=power (automated captures): this tab, the line on the map.
             static bool power_first = [] {
-                const char* tab = std::getenv("OPENRTS_SERVER_TAB");
+                const char* tab = std::getenv("UNDORTS_SERVER_TAB");
                 return tab && std::string(tab) == "power";
             }();
             if (power_first) show_power_ = true;
@@ -604,8 +604,8 @@ private:
         ImGui::SameLine();
         bool paused = game.paused();
         if (ImGui::Checkbox(tr("Pause"), &paused)) game.set_paused(paused);
-        // The weather while the game runs (openRTS's players and consoles):
-        // one that stands, or openRTS's dynamic one.
+        // The weather while the game runs (UndoRTS's players and consoles):
+        // one that stands, or UndoRTS's dynamic one.
         {
             auto weather = game.weather();
             ImGui::SameLine();
@@ -1550,14 +1550,14 @@ private:
             }
             // Who runs it (docs/car-architecture.md step 5 part 6): the server
             // (its physics and DLLs here, its player at the controls as the
-            // server's helper) or its player's openRTS.
+            // server's helper) or its player's UndoRTS.
             if (it->kind != kind_traffic) {
                 const bool by_server = game.server_runs(id);
-                if (ImGui::BeginMenu(trf("Runs it: %s", by_server ? tr("the server") : tr("its player's openRTS")).c_str())) {
+                if (ImGui::BeginMenu(trf("Runs it: %s", by_server ? tr("the server") : tr("its player's UndoRTS")).c_str())) {
                     if (ImGui::MenuItem(tr("The server (experimental)"), nullptr, by_server, by_server || it->owner.empty()))
                         report(game.run_by_server(id, true, error), trf("train %u run by the server", id), error);
-                    if (ImGui::MenuItem(tr("Its player's openRTS"), nullptr, !by_server))
-                        report(game.run_by_server(id, false, error), trf("train %u run by its player's openRTS", id), error);
+                    if (ImGui::MenuItem(tr("Its player's UndoRTS"), nullptr, !by_server))
+                        report(game.run_by_server(id, false, error), trf("train %u run by its player's UndoRTS", id), error);
                     ImGui::EndMenu();
                 }
             }
@@ -1882,9 +1882,9 @@ private:
     // station tracks, the engines alone on the depots', each electric engine
     // under its line; then saved as any placement.
     void generator_ui() {
-        // OPENRTS_SERVER_TAB=generator (automated captures): open, scrolled to.
+        // UNDORTS_SERVER_TAB=generator (automated captures): open, scrolled to.
         static bool generator_first = [] {
-            const char* tab = std::getenv("OPENRTS_SERVER_TAB");
+            const char* tab = std::getenv("UNDORTS_SERVER_TAB");
             return tab && std::string(tab) == "generator";
         }();
         if (generator_first) ImGui::SetNextItemOpen(true, ImGuiCond_Always);
@@ -2618,7 +2618,7 @@ private:
         ImGui::EndDisabled();
     }
 
-    // The game's clock and weather for everyone (openRTS's players and
+    // The game's clock and weather for everyone (UndoRTS's players and
     // consoles at once; RTS's: the time, the weather of their login).
     // The line, as RTS's console "Электроснабжение": the substations (on or
     // off, voltage, what the trains draw by phase) and the electrosections
@@ -2805,11 +2805,11 @@ private:
         }
         ImGui::EndDisabled();
         bool dynamic = weather.dynamic != 0;
-        if (ImGui::Checkbox(tr("Dynamic weather (openRTS)"), &dynamic)) {
+        if (ImGui::Checkbox(tr("Dynamic weather (UndoRTS)"), &dynamic)) {
             weather.dynamic = dynamic ? 1 : 0;
             changed = true;
         }
-        ImGui::TextDisabled("%s", tr(dynamic ? "(clouds, rain or snow and thunderstorms change by themselves, alike for every openRTS player)"
+        ImGui::TextDisabled("%s", tr(dynamic ? "(clouds, rain or snow and thunderstorms change by themselves, alike for every UndoRTS player)"
                                              : "(off: the weather chosen stays, as in RTS)"));
         if (dynamic) {
             if (ImGui::Button(tr("Another weather"))) {
@@ -2842,7 +2842,7 @@ private:
             slider(tr("Turns into the next over, game minutes"), weather.change_minutes, 1.0f, 1.0f, 60.0f, "%.0f");
         }
         if (changed) game.set_weather(weather);
-        ImGui::TextWrapped("%s", tr("The weather reaches openRTS players at once; RTS players keep the weather of their login."));
+        ImGui::TextWrapped("%s", tr("The weather reaches UndoRTS players at once; RTS players keep the weather of their login."));
     }
 
     void log_tab() {
@@ -2992,7 +2992,7 @@ bool draw_form(StartForm& form) {
     // Wide enough for its labels, the notes wrapped (testers 2026-12-01:
     // at 560 px half the labels were cut off on the right).
     ImGui::SetNextWindowSize(ImVec2((std::min)(900.0f, (std::max)(560.0f, io.DisplaySize.x - 40.0f)), 0.0f));
-    ImGui::Begin(tr("openRTS server###start"), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
+    ImGui::Begin(tr("UndoRTS server###start"), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
     if (form.loading > 0) {
         ImGui::TextUnformatted(tr("Loading the route..."));
         ImGui::End();
@@ -3018,7 +3018,7 @@ bool draw_form(StartForm& form) {
     const char* weathers[] = {tr("clear"), tr("snow"), tr("rain"), tr("thunderstorm")};
     ImGui::Combo(tr("Weather"), &form.weather, weathers, 4);
     ImGui::SameLine();
-    ImGui::Checkbox(tr("Dynamic (openRTS)"), &form.weather_dynamic);
+    ImGui::Checkbox(tr("Dynamic (UndoRTS)"), &form.weather_dynamic);
     ImGui::InputText(tr("Time (HH:MM)"), form.time, sizeof form.time);
     ImGui::InputInt(tr("Port"), &form.port);
     form.port = std::clamp(form.port, 0, 65535); // 0: any free port
@@ -3032,7 +3032,7 @@ bool draw_form(StartForm& form) {
     ImGui::BeginDisabled(!form.discord);
     ImGui::InputTextWithHint(tr("Address for the players"), tr("as the players connect, e.g. 26.1.2.3:800"), form.address, sizeof form.address);
     ImGui::EndDisabled();
-    ImGui::TextDisabled("%s", form.discord ? tr("openRTS players' Discord profiles get \"Join\": it hands over this address (empty: the one each player connected to).")
+    ImGui::TextDisabled("%s", form.discord ? tr("UndoRTS players' Discord profiles get \"Join\": it hands over this address (empty: the one each player connected to).")
                                            : tr("Without it the players' Discord profiles show no \"Join\"."));
     ImGui::Checkbox(tr("Fast train positions (10 times a second)"), &form.fast_positions);
     ImGui::TextDisabled("%s", form.fast_positions ? tr("The others' trains are seen 0.2 s behind (off: 1.75 s).")
@@ -3051,8 +3051,8 @@ bool draw_form(StartForm& form) {
                                  ? tr("Each talk an .opus file in voice_records in the server's folder, with a table of the talks' times (talks.csv); the players are told it is recorded.")
                                  : tr("The talks are not kept."));
     ImGui::Checkbox(tr("The server runs the players' trains (experimental)"), &form.server_runs_trains);
-    ImGui::TextDisabled("%s", form.server_runs_trains ? tr("A train given to an openRTS player runs here (its physics and DLLs); he is at its controls as the server's helper.")
-                                                    : tr("Each player's openRTS runs his own train (as always)."));
+    ImGui::TextDisabled("%s", form.server_runs_trains ? tr("A train given to an UndoRTS player runs here (its physics and DLLs); he is at its controls as the server's helper.")
+                                                    : tr("Each player's UndoRTS runs his own train (as always)."));
     ImGui::TextUnformatted(tr("The server's folder (the route database it saves)"));
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputText("##data", form.data, sizeof form.data);
@@ -3106,7 +3106,7 @@ int run_server_window(SessionSettings settings, const std::vector<std::string>& 
                        capabilities.driver.c_str()));
     }
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-    GLFWwindow* window = glfwCreateWindow(1500, 900, "openRTS server", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(1500, 900, "UndoRTS server", nullptr, nullptr);
     if (!window) {
         std::cerr << "error: the window could not be made; run with --no-window" << std::endl;
         glfwTerminate();
@@ -3250,7 +3250,7 @@ int run_server_window(SessionSettings settings, const std::vector<std::string>& 
                     console = std::make_unique<Console>(*session);
                     for (const auto& line : lines) console->log(line);
                     for (const auto& line : commands) console->run(line);
-                    glfwSetWindowTitle(window, ("openRTS server: " + chosen.route).c_str());
+                    glfwSetWindowTitle(window, ("UndoRTS server: " + chosen.route).c_str());
                     stepping = true;
                     stepper = std::thread([&session, &game_lock, &stepping, &step_waiting, start = *started] {
                         while (stepping) {
@@ -3300,4 +3300,4 @@ int run_server_window(SessionSettings settings, const std::vector<std::string>& 
 #endif
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

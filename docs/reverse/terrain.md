@@ -38,7 +38,7 @@ odd column) sample. Quad diagonals therefore alternate in a checkerboard and
 always pass through the odd-odd sample: the quad at (row, column) is split
 along (row, column)–(row+1, column+1) when row and column have the same
 parity, otherwise along the other diagonal. Vertex normals come from a
-per-sample table (not yet decoded; openRTS computes them from heights).
+per-sample table (not yet decoded; UndoRTS computes them from heights).
 
 ### Content check (Kuban_RTS)
 
@@ -55,7 +55,7 @@ per-sample table (not yet decoded; openRTS computes them from heights).
 
 `colour = max(diffuse · clamp(−2·N·L), ambient)`;
 `texel = texture(uv) · microtexture(uv · 16) · 2`; fog by the eye's depth
-(GL's eye z; openRTS: clip w, since under its reversed Z clip z is no
+(GL's eye z; UndoRTS: clip w, since under its reversed Z clip z is no
 distance, and from the reversed-Z change until 2026-11-09 the RTS path's
 fog on the terrain, its water and the shapes never came on);
 `texel.a == 0` writes black. Depth `LEQUAL` with writes, no blend.

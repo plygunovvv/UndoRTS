@@ -35,7 +35,7 @@ windows:
     and last number (a hundred animated pieces of four textures read as 301
     rows before); above them the textures and the parts counted.
 
-## Lamps (openRTS)
+## Lamps (UndoRTS)
 
 The chosen car's lights or the chosen object's lamps, changed live
 (paused too), the first step of a car editor (`viewer/src/inspector_lamps.cpp`).
@@ -65,10 +65,10 @@ The chosen car's lights or the chosen object's lamps, changed live
     shape's radii in proportion); on a sphere or a glow, its size.
   The handle under the mouse turns white.
 - **Save to the route** (a route's own shape, from `ROUTES/`): the same
-  file beside the shape in the route's folder, `<shape>.s.openrts`, to go
+  file beside the shape in the route's folder, `<shape>.s.undorts`, to go
   with the route to everyone who has it. A mod's copy is above the route's
   and wins; the status says so.
-- **A label** (openRTS's only, `ORTSName ( "..." )` in the Light or
+- **A label** (UndoRTS's only, `ORTSName ( "..." )` in the Light or
   LightSource block; RTS skips it): shown in the list, to tell the lamps
   apart.
 - **Undo and redo:** the buttons, Ctrl+Z and Ctrl+Y (Ctrl+Shift+Z) while
@@ -94,9 +94,9 @@ The chosen car's lights or the chosen object's lamps, changed live
   it would through the walls. So a station lamp meant to light the cab
   through its windows wants priority 2 or more.
 - **Kept in the mod** (the inspector's mod field): a car's lights in its
-  companion `<file>.eng.openrts` / `.wag.openrts` (a `Lights` block with
+  companion `<file>.eng.undorts` / `.wag.undorts` (a `Lights` block with
   every light by LightID and an empty `RTSLights`, its other entries kept);
-  a shape's lamps in its override `<shape>.openrts` (a `LightSources`
+  a shape's lamps in its override `<shape>.undorts` (a `LightSources`
   block in the .sd's syntax). "As in the files" / "As in the .sd" goes
   back.
 
@@ -111,11 +111,11 @@ inspector a FullBright material has a
 "Lit as ordinary" tick: the change shows at once (the shape is reloaded),
 "Save to the mod" keeps it.
 
-- It is saved as `MODS_OPENRTS/<mod>/<shape path>.openrts`, e.g.
-  `MODS_OPENRTS/openrts_edits/ROUTES/Kuban_RTS/SHAPES/Platform.s.openrts`
-  (the mod's name in the window, remembered; `openrts_edits` at first). The
+- It is saved as `MODS_UNDORTS/<mod>/<shape path>.undorts`, e.g.
+  `MODS_UNDORTS/undorts_edits/ROUTES/Kuban_RTS/SHAPES/Platform.s.undorts`
+  (the mod's name in the window, remembered; `undorts_edits` at first). The
   shape and the content folders are not touched; RTS does not see it.
-- A mod not yet in `openrts.ini` is added to its `[Mods]` (after the
+- A mod not yet in `undorts.ini` is added to its `[Mods]` (after the
   others): the VFS mounts it from the next start; for this run the change
   is held in memory.
 - "Undo the changes" drops what is not saved (the file's override, if any,
@@ -124,7 +124,7 @@ inspector a FullBright material has a
 ### The file
 
 ```text
-OpenRTSShapeOverride ( 1
+UndoRTSShapeOverride ( 1
 	PrimState ( 12 Image ( "platform.ace" ) LightMaterial ( -5 ) )
 )
 ```
@@ -141,9 +141,9 @@ OpenRTSShapeOverride ( 1
   (`formats::apply_shape_override`). The override file is one of the
   model's dependencies: changed in a mounted mod, the model reloads.
 
-## PBR material (openRTS)
+## PBR material (UndoRTS)
 
-Under the materials, "PBR material (openRTS)" (2026-11-17, PBR stage 4):
+Under the materials, "PBR material (UndoRTS)" (2026-11-17, PBR stage 4):
 a part of the shape (its index, texture, name and node), its material as
 drawn with each field's source (RTS, the texture's file, its variant's, the
 shape's, the inspector), what was wrong with the material files, and
@@ -152,7 +152,7 @@ at once; "Save the material to the mod" writes the shape's material file
 (`<shape path>.material.json5`) into the same mod, machine-written, by the
 part's steadiest `match` (its name, else its texture and node, else its
 index and texture). The format and the rest: [pbr-materials.md](pbr-materials.md).
-`--capture-inspect` lists the parts with an openRTS material.
+`--capture-inspect` lists the parts with an UndoRTS material.
 
 ## Code
 

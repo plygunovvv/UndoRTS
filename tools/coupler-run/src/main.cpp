@@ -1,14 +1,14 @@
-// openrts-coupler-run: a freight train on openRTS's couplers (the СА-3 with
+// undorts-coupler-run: a freight train on UndoRTS's couplers (the СА-3 with
 // the Ш-1-ТМ, docs/train.md "Couplers") over a profile of grade breaks, in
 // traction and braking modes: the couplers' peak forces by joint and in time
 // (testers 2026-12-12: how close the train's longitudinal forces come to the
 // real ones, for a coupler break model).
 //
-//   openrts-coupler-run <root> [--wagon folder/name] [--cars 60]
+//   undorts-coupler-run <root> [--wagon folder/name] [--cars 60]
 //       [--consist "E30,L30"] [--empty-wagon folder/name] [--sections 2]
 //       [--profile "4000:0,1500:-6,1500:6,1500:-6,6000:0"] [--condition 1..10]
 //       [--scenario name[,name...]|all] [--out folder] [--forces name[,name...]|all]
-//       [--swing-window 5] [--swing-min 100] [--coupler openrts|rts]
+//       [--swing-window 5] [--swing-min 100] [--coupler undorts|rts]
 //       [--coach folder/name] [--passenger-gear r2p|r5p]
 //       [--loco vl80s|vl10|te10m] [--spin-up s]
 //
@@ -19,7 +19,7 @@
 // 96 t, 300 kN each at the start, 3260 kW; a DC one as a ВЛ10; a diesel as
 // a 2ТЭ10М, --spin-up its engine's time to the full notch): the keyboard
 // driver's traction (MaxForce up to the power hyperbola, by the notch),
-// sand below 15 km/h under traction. The settings as the game's openRTS brakes give them: the
+// sand below 15 km/h under traction. The settings as the game's UndoRTS brakes give them: the
 // realistic air, the auto mode 265А-1, the brake force limit, the
 // distributors' stability. The scenarios: starts, traction, coasting,
 // braking, and wrong handling (wrong_*) for the largest forces. The profile: elements "length m:grade ‰" (+ rising the way the
@@ -49,13 +49,13 @@
 #include <string>
 #include <vector>
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/track_sections.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/track_sections.hpp>
+#include <undorts/simulation/train.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -67,7 +67,7 @@
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using Handle = simulation::DriverHandles::BrakeHandle;
 
 std::vector<std::string> utf8_arguments(int argc, char** argv) {
@@ -287,7 +287,7 @@ struct Run {
     double next_force = 0.0;
     // RTS's couplers (--coupler rts): a joint's force from the cars' motion
     // (Train::joint_forces, Newton), as RTS's own CF is the springs' part
-    // only and stops at their full stretch. openRTS's: the draft gears'
+    // only and stops at their full stretch. UndoRTS's: the draft gears'
     // force, the peak of the step's sub-steps.
     bool newton = false;
     std::vector<float> newton_forces;
@@ -725,10 +725,10 @@ int main(int raw_argc, char** raw_argv) {
 #endif
     const auto args = utf8_arguments(raw_argc, raw_argv);
     if (args.size() < 2) {
-        std::cerr << "usage: openrts-coupler-run <root> [--wagon folder/name] [--cars N] [--profile \"len:grade,...\"]\n"
+        std::cerr << "usage: undorts-coupler-run <root> [--wagon folder/name] [--cars N] [--profile \"len:grade,...\"]\n"
                      "       [--consist \"E30,L30\"] [--empty-wagon folder/name] [--sections 1..4]\n"
                      "       [--condition 1..10] [--scenario name[,name]|all] [--out folder] [--forces name[,name]|all]\n"
-                     "       [--swing-window seconds] [--swing-min kN] [--coupler openrts|rts]\n"
+                     "       [--swing-window seconds] [--swing-min kN] [--coupler undorts|rts]\n"
                      "       [--coach folder/name] [--passenger-gear r2p|r5p] [--loco vl80s|vl10|te10m] [--spin-up seconds]\n";
         return 2;
     }
@@ -748,7 +748,7 @@ int main(int raw_argc, char** raw_argv) {
     // <name>_forces.csv (from 10 s before the event): "all" or names.
     std::string forces_wanted;
     double swing_window = 5.0, swing_min = 100.0;
-    auto coupler = simulation::CouplerModel::openrts;
+    auto coupler = simulation::CouplerModel::undorts;
     std::filesystem::path out;
     int condition = 0;
     const LocomotiveKind* loco = &vl80s;
@@ -782,11 +782,11 @@ int main(int raw_argc, char** raw_argv) {
             profile_text = args[++i];
         } else if (a == "--coupler" && more) {
             const auto v = args[++i];
-            if (v != "rts" && v != "openrts") {
-                std::cerr << "--coupler rts|openrts\n";
+            if (v != "rts" && v != "undorts") {
+                std::cerr << "--coupler rts|undorts\n";
                 return 2;
             }
-            coupler = v == "rts" ? simulation::CouplerModel::rts : simulation::CouplerModel::openrts;
+            coupler = v == "rts" ? simulation::CouplerModel::rts : simulation::CouplerModel::undorts;
         } else if (a == "--swing-min" && more) {
             swing_min = std::clamp(std::atof(args[++i].c_str()), 0.0, 5000.0);
         } else if (a == "--swing-window" && more) {
@@ -849,7 +849,7 @@ int main(int raw_argc, char** raw_argv) {
         std::cerr << "locomotive: " << locomotive.error << '\n';
         return 1;
     }
-    // The stock rules of openRTS's pack openrts-stock (draft_gears.luau,
+    // The stock rules of UndoRTS's pack undorts-stock (draft_gears.luau,
     // freight_locomotives.luau): the Ш-1-ТМ on freight cars and locomotives,
     // a freight locomotive's ВР 483.
     wagon.draft_gear = formats::DraftGear::sh1tm;
@@ -882,8 +882,8 @@ int main(int raw_argc, char** raw_argv) {
     if (!out.empty()) std::filesystem::create_directories(out);
     std::cout << "couplers: "
               << (coupler == simulation::CouplerModel::rts ? "RTS's springs from the files (forces from the cars' motion)"
-                                                            : "openRTS's, the SA-3 with the Sh-1-TM")
-              << (coupler == simulation::CouplerModel::openrts && kinds.find('P') != std::string::npos
+                                                            : "UndoRTS's, the SA-3 with the Sh-1-TM")
+              << (coupler == simulation::CouplerModel::undorts && kinds.find('P') != std::string::npos
                       ? std::string(", coaches ") + (passenger_gear == formats::DraftGear::r5p ? "R-5P" : "R-2P") +
                             " (experimental, estimated curves)"
                       : std::string())
@@ -947,7 +947,7 @@ int main(int raw_argc, char** raw_argv) {
         r.driver = simulation::attach_keyboard_driver(*r.train);
         r.placed_length = r.train->cars().front().offset - r.train->cars().back().offset;
         r.newton = coupler == simulation::CouplerModel::rts;
-        if (!r.driver || (coupler == simulation::CouplerModel::openrts && !r.train->draft_gears_everywhere())) {
+        if (!r.driver || (coupler == simulation::CouplerModel::undorts && !r.train->draft_gears_everywhere())) {
             std::cerr << "no driver or not every joint with its gears\n";
             return 1;
         }

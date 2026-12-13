@@ -1,4 +1,4 @@
-add_library(openrts_assets STATIC
+add_library(undorts_assets STATIC
     src/assets.cpp
     src/container.cpp
     src/content_resolver.cpp
@@ -12,6 +12,6 @@ add_library(openrts_assets STATIC
     src/terrain_tile.cpp
     src/world_scene.cpp
     src/texture.cpp)
-openrts_configure_target(openrts_assets)
-target_link_libraries(openrts_assets PUBLIC openrts_core openrts_formats openrts_scene)
-target_link_libraries(openrts_assets PRIVATE openrts_cgltf)
+undorts_configure_target(undorts_assets)
+target_link_libraries(undorts_assets PUBLIC undorts_core undorts_formats undorts_scene)
+target_link_libraries(undorts_assets PRIVATE undorts_cgltf)

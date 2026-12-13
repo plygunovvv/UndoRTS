@@ -1,5 +1,5 @@
-#include <openrts/renderer/native_sky.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/native_sky.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,7 +16,7 @@
 #include <glm/matrix.hpp>
 #include <glm/trigonometric.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 // The planet and its atmosphere (m, 1/m), as the shader has them.
@@ -125,13 +125,13 @@ glm::vec3 atmosphere_radiance(const float altitude, const glm::vec3& view_direct
     return glm::vec3{static_cast<float>(light[0]), static_cast<float>(light[1]), static_cast<float>(light[2])} * native_sky_sun;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 // How overcast a cover is (0 .. 1 from 0.85 to 0.95: rain, snow, a storm):
@@ -1083,5 +1083,5 @@ glm::vec3 NativeSky::horizon_colour() const noexcept {
     return impl_ ? impl_->horizon : glm::vec3{0.6f};
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

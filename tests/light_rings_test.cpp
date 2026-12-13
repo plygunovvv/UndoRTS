@@ -4,12 +4,12 @@
 #include <iostream>
 #include <string>
 
-#include <openrts/renderer/model_renderer.hpp>
+#include <undorts/renderer/model_renderer.hpp>
 
 namespace {
 
-using openrts::renderer::LightRings;
-using openrts::renderer::ModelExtraLight;
+using undorts::renderer::LightRings;
+using undorts::renderer::ModelExtraLight;
 
 int failures = 0;
 

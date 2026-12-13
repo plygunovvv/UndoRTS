@@ -7,11 +7,11 @@
 #include <utility>
 #include <vector>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/net/placement.hpp>
-#include <openrts/net/play.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/net/placement.hpp>
+#include <undorts/net/play.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A consist of this installation (its name or virtual path) as the console
 // sends it: by its cars, so the server needs only the cars' files.
@@ -25,17 +25,17 @@ void put_chocks(net::ConsolePlace& place, std::uint8_t chocks);
 [[nodiscard]] int new_train_kind(int choice);
 }
 
-#ifdef OPENRTS_HAS_IMGUI
-namespace openrts::simulation {
+#ifdef UNDORTS_HAS_IMGUI
+namespace undorts::simulation {
 class SignalSystem;
 }
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class NetSession;
 class TrackControl;
 class TrainView;
 
-// The dispatcher's console (Пульт ДСП) on an openRTS server (--mp-console,
+// The dispatcher's console (Пульт ДСП) on an UndoRTS server (--mp-console,
 // docs/server.md): the game as the server holds it (players, trains with
 // their owners and routes, the time) and its commands; station routes and
 // signals as the server's window has them. The map is Track control: a
@@ -164,5 +164,5 @@ private:
     std::size_t log_seen_ = 0; // log lines shown: scrolls down when more come
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

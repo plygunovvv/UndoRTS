@@ -1,8 +1,8 @@
 #include "snow_air.hpp"
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/gpu_pass_timer.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
 
 #include <algorithm>
 #include <array>
@@ -17,7 +17,7 @@
 
 #include "shader_code.hpp"
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 namespace {
 
@@ -513,5 +513,5 @@ glm::vec4 SnowAir::volume_lmod() const {
             static_cast<float>(wrap_cell(low.z, wind_cells_z)), 0.0f};
 }
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail
 #endif

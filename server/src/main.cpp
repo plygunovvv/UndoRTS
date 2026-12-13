@@ -1,5 +1,5 @@
-// openrts-server: the openRTS server, Legacy on (docs/server.md). rts1.exe
-// and openRTS clients log in to it as to rts_server.exe; its console is the
+// undorts-server: the UndoRTS server, Legacy on (docs/server.md). rts1.exe
+// and UndoRTS clients log in to it as to rts_server.exe; its console is the
 // dispatcher's (type "help").
 #include <atomic>
 #include <chrono>
@@ -12,18 +12,18 @@
 #include <thread>
 #include <vector>
 
-#include <openrts/core/user_data.hpp>
+#include <undorts/core/user_data.hpp>
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/server/console.hpp>
-#include <openrts/server/game_server.hpp>
-#include <openrts/server/server_log.hpp>
-#include <openrts/server/server_route.hpp>
-#include <openrts/server/session.hpp>
-#include <openrts/server/transport.hpp>
-#include <openrts/ui/text.hpp>
-#ifdef OPENRTS_SERVER_WINDOW
+#include <undorts/core/core.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/server/console.hpp>
+#include <undorts/server/game_server.hpp>
+#include <undorts/server/server_log.hpp>
+#include <undorts/server/server_route.hpp>
+#include <undorts/server/session.hpp>
+#include <undorts/server/transport.hpp>
+#include <undorts/ui/text.hpp>
+#ifdef UNDORTS_SERVER_WINDOW
 #include "server_window.hpp"
 #endif
 
@@ -41,7 +41,7 @@
 namespace {
 
 namespace fs = std::filesystem;
-using namespace openrts;
+using namespace undorts;
 // The console's lines in the interface language (ui/src/text_console.cpp).
 using ui::tr;
 using ui::trf;
@@ -51,24 +51,24 @@ std::atomic<bool> stop_requested = false;
 void on_signal(int) { stop_requested = true; }
 
 constexpr const char* usage =
-    "usage: openrts-server [--route <folder>] [--root <RTS installation>] [--port 800]\n"
+    "usage: undorts-server [--route <folder>] [--root <RTS installation>] [--port 800]\n"
     "                      [--season spring|summer|autumn|winter] [--weather clear|snow|rain|storm] [--time HH:MM]\n"
     "                      [--no-admit] [--data <folder>] [--dispatcher-password <text>]\n"
     "                      [--discord-join] [--public-address <host:port>] [--max-players <n>] [--autosave <minutes>]\n"
     "                      [--no-fast-positions] [--udp-positions] [--server-runs-trains] [--no-voice] [--record-voice] [--run <seconds>] [--command \"<line>\"]... [--no-window]\n"
     "  without --no-window (or --run) the server's window opens: its start form, then its map console;\n"
     "  --no-window runs it at the console (--route needed)\n"
-    "  --data      where the server keeps its files (openRTS's user data folder by default)\n"
+    "  --data      where the server keeps its files (UndoRTS's user data folder by default)\n"
     "  --dispatcher-password  the dispatcher's console from another computer logs in with it\n"
     "              (none: only from this one)\n"
-    "  --discord-join  openRTS players may be joined from their Discord profiles (\"Join\"),\n"
+    "  --discord-join  UndoRTS players may be joined from their Discord profiles (\"Join\"),\n"
     "              at --public-address (else the address each one connected to)\n"
     "  --max-players  places: a new player beyond so many is refused (0, as by default: no limit)\n"
-    "  --no-fast-positions  openRTS players send their trains' positions as RTS, every 1.5 s, not 10 times a second\n"
-    "  --server-runs-trains (experimental) the server runs the trains it gives openRTS players: their physics and DLLs\n"
+    "  --no-fast-positions  UndoRTS players send their trains' positions as RTS, every 1.5 s, not 10 times a second\n"
+    "  --server-runs-trains (experimental) the server runs the trains it gives UndoRTS players: their physics and DLLs\n"
     "                      here, the players at the controls as its helpers\n"
     "  --udp-positions      experimental: those positions by UDP (the same port number) where it gets through\n"
-    "  --no-voice           no voice between openRTS players and dispatchers (the text chat stays)\n"
+    "  --no-voice           no voice between UndoRTS players and dispatchers (the text chat stays)\n"
     "  --record-voice       each talk kept as an .opus file in <data>/voice_records/<the start>, with talks.csv\n"
     "  --packet-dump [file] every package in and out written from the start, into <data>/packet_dumps/<the start>.mpdump\n"
     "                      or that file (tools/mp-capture/mp_dump.py reads it; also the console's packets on|off)\n"
@@ -299,10 +299,10 @@ int main(int argc, char** argv) {
     if (server::open_server_log(data.empty() ? core::find_user_data_directory() : data)) {
         std::cout << trf("journal: %s", core::path_text(server::server_log_path()).c_str()) << std::endl;
     }
-    server::server_log(trf("openRTS server %s started: %s", core::version_text().c_str(), server::shown_command_line(args).c_str()));
+    server::server_log(trf("UndoRTS server %s started: %s", core::version_text().c_str(), server::shown_command_line(args).c_str()));
     server::server_log(trf("this computer: %u processors; memory %s", std::thread::hardware_concurrency(), server::process_status().c_str()));
     if (!crash_kind.empty()) crash_test(crash_kind);
-#ifdef OPENRTS_SERVER_WINDOW
+#ifdef UNDORTS_SERVER_WINDOW
     // The window (as rts_server.exe: its start form, then its map console),
     // unless the console is asked for or a test runs it.
     if (!no_window && run_for < 0.0) return server::run_server_window(settings, commands, capture, capture_at, {root_given, port_given, password_given});
@@ -312,7 +312,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    std::cout << trf("openRTS server %s: loading %s from %s", core::version_text().c_str(), route_name.c_str(), core::path_text(root).c_str())
+    std::cout << trf("UndoRTS server %s: loading %s from %s", core::version_text().c_str(), route_name.c_str(), core::path_text(root).c_str())
               << std::endl;
     std::string error;
     std::vector<std::string> lines;

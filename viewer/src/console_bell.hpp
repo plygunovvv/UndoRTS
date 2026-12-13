@@ -4,16 +4,16 @@
 // console (in the game)", 2026-12-10): half a second of an electric bell
 // (its hammer striking a small gong some 22 times a second), rung at the
 // console as a train takes an approach section of a station (0x45DC). The
-// content's SOUND/OPENRTS/CONSOLE/approach_bell.wav (a mod's) when there,
+// content's SOUND/UNDORTS/CONSOLE/approach_bell.wav (a mod's) when there,
 // else this one.
 
 #include <cstdint>
 #include <memory>
 
-#include <openrts/audio/sound_bank.hpp>
+#include <undorts/audio/sound_bank.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 [[nodiscard]] std::shared_ptr<const audio::AudioClip> make_approach_bell(std::uint32_t seed = 1);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

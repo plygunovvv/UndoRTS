@@ -1,10 +1,10 @@
-#include <openrts/simulation/track_geometry.hpp>
+#include <undorts/simulation/track_geometry.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 TrackPoint section_start(const formats::TrackVectorSection& placement) {
     return {
@@ -65,4 +65,4 @@ double heading_difference(const float a, const float b) {
     return difference;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

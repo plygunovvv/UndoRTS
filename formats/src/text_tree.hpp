@@ -4,7 +4,7 @@
 // Names are lower-cased; `Skip ( ... )` and `Comment ( ... )` blocks are
 // dropped. Counts written in the files are kept as plain values, so readers
 // can ignore them (hand-edited files often have wrong counts).
-// Internal to openrts_formats.
+// Internal to undorts_formats.
 
 #include <memory>
 #include <string>
@@ -13,7 +13,7 @@
 
 #include "text_tokenizer.hpp"
 
-namespace openrts::formats::detail {
+namespace undorts::formats::detail {
 
 struct TextNode {
     std::string name; // lower case
@@ -88,4 +88,4 @@ inline bool read_text_tree(std::string_view text, TextNode& root) {
     return !root.children.empty();
 }
 
-} // namespace openrts::formats::detail
+} // namespace undorts::formats::detail

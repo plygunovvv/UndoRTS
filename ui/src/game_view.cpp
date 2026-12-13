@@ -1,10 +1,10 @@
-#include <openrts/ui/game_view.hpp>
+#include <undorts/ui/game_view.hpp>
 
 #include <imgui_internal.h>
 
 #include <algorithm>
 
-namespace openrts::ui {
+namespace undorts::ui {
 
 namespace {
 
@@ -170,4 +170,4 @@ void dockable_next_window() {
     ImGui::SetNextWindowClass(&window_class);
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

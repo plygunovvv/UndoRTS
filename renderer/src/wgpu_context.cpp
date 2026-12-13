@@ -1,8 +1,8 @@
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 
 #include <webgpu/wgpu.h>
-#include <openrts/renderer/ray_scene.hpp>
-#include <openrts/renderer/renderer_capabilities.hpp>
+#include <undorts/renderer/ray_scene.hpp>
+#include <undorts/renderer/renderer_capabilities.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -22,7 +22,7 @@
 #include <windows.h>
 #endif
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 struct AdapterRequest {
@@ -226,7 +226,7 @@ std::string string_of(const WGPUStringView view) {
 }
 
 // Every limit unset (wgpu-native keeps its own for those), then raised to
-// what openRTS wants where the adapter has as much (else the adapter's).
+// what UndoRTS wants where the adapter has as much (else the adapter's).
 WGPULimits wanted_limits(const WGPUAdapter adapter) {
     WGPULimits limits{};
     std::memset(&limits, 0xFF, sizeof limits); // WGPU_LIMIT_U32_UNDEFINED / U64
@@ -283,13 +283,13 @@ void record_capabilities(const WGPUAdapter adapter, const WGPUDevice device) {
     feature(Capability::subgroups, WGPUNativeFeature_Subgroup);
     feature(Capability::shader_f16, WGPUFeatureName_ShaderF16);
     feature(Capability::shader_int64, WGPUNativeFeature_ShaderInt64);
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     feature(Capability::ray_query, WGPUNativeFeature_RayQuery);
     auto& micromaps = capabilities.states[static_cast<std::size_t>(Capability::opacity_micromaps)];
     micromaps.in_api = true;
     micromaps.offered = micromaps.enabled = wgpuDeviceSupportsOpacityMicromaps(device);
 #else
-    capabilities.states[static_cast<std::size_t>(Capability::ray_query)].note = "wgpu-native without openRTS's ray queries";
+    capabilities.states[static_cast<std::size_t>(Capability::ray_query)].note = "wgpu-native without UndoRTS's ray queries";
 #endif
     // wgpu has them (SHADER_FLOAT32_ATOMIC; EXPERIMENTAL_RAY_HIT_VERTEX_RETURN,
     // Vulkan only), the C API of wgpu-native 27 not.
@@ -423,14 +423,14 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
                                    static_cast<WGPUFeatureName>(WGPUNativeFeature_TextureAdapterSpecificFormatFeatures)}) {
             if (wgpuAdapterHasFeature(context.adapter_, feature)) features.push_back(feature);
         }
-#ifdef OPENRTS_HAS_XR
-        // openRTS's wgpu-native: D3D11 textures shared with Vulkan (VR, docs/vr.md).
+#ifdef UNDORTS_HAS_XR
+        // UndoRTS's wgpu-native: D3D11 textures shared with Vulkan (VR, docs/vr.md).
         if (const auto shared = static_cast<WGPUFeatureName>(WGPUNativeFeature_VulkanExternalMemoryWin32);
             wgpuAdapterHasFeature(context.adapter_, shared))
             features.push_back(shared);
 #endif
-#ifdef OPENRTS_HAS_RAY_QUERY
-        // openRTS's wgpu-native: ray queries (ray-traced shadows) where the GPU has them.
+#ifdef UNDORTS_HAS_RAY_QUERY
+        // UndoRTS's wgpu-native: ray queries (ray-traced shadows) where the GPU has them.
         if (const auto rays = static_cast<WGPUFeatureName>(WGPUNativeFeature_RayQuery);
             wgpuAdapterHasFeature(context.adapter_, rays))
             features.push_back(rays);
@@ -453,7 +453,7 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
             || device_request.status != WGPURequestDeviceStatus_Success || !device_request.device)
             return {.error = "WebGPU device request failed or timed out."};
         context.device_ = device_request.device;
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
         ray_queries() = wgpuDeviceHasFeature(context.device_, static_cast<WGPUFeatureName>(WGPUNativeFeature_RayQuery));
 #endif
         record_capabilities(context.adapter_, context.device_);
@@ -535,4 +535,4 @@ std::string device_lost_reason() {
     return lost_reason;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

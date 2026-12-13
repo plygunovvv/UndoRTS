@@ -1,13 +1,13 @@
-#include <openrts/project/project.hpp>
+#include <undorts/project/project.hpp>
 
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
 
-#include <openrts/assets/world_scene.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/project/build.hpp>
-#include <openrts/scene/scene_file.hpp>
+#include <undorts/assets/world_scene.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/project/build.hpp>
+#include <undorts/scene/scene_file.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -17,7 +17,7 @@
 #include <shlobj.h>
 #endif
 
-namespace openrts::project {
+namespace undorts::project {
 
 namespace fs = std::filesystem;
 namespace json5 = core::json5;
@@ -35,7 +35,7 @@ fs::path from_utf8(const std::string& text) { return fs::path(std::u8string(text
 
 fs::path Project::output_for(const fs::path& installation) const {
     if (!output.empty()) return output.is_absolute() ? output : root / output;
-    return installation / "ROUTES_OPENRTS" / from_utf8(id);
+    return installation / "ROUTES_UNDORTS" / from_utf8(id);
 }
 
 bool valid_route_id(const std::string_view id) {
@@ -74,7 +74,7 @@ std::optional<Project> load_project(const fs::path& folder, std::string& error) 
     p.root = folder;
     for (const auto& [key, value] : v.members) {
         if (key == "format") {
-            if (!value.is_string() || value.string != "openrts-project/1") return bad(value, "format: \"openrts-project/1\" expected");
+            if (!value.is_string() || value.string != "undorts-project/1") return bad(value, "format: \"undorts-project/1\" expected");
         } else if (key == "name") {
             if (!value.is_string()) return bad(value, "name: a string expected");
             p.name = value.string;
@@ -115,8 +115,8 @@ std::optional<Project> load_project(const fs::path& folder, std::string& error) 
 
 std::string project_text(const Project& p) {
     std::ostringstream out;
-    out << "// openRTS project (docs/editor.md, 2.3)\n{\n";
-    out << "  format: \"openrts-project/1\",\n";
+    out << "// UndoRTS project (docs/editor.md, 2.3)\n{\n";
+    out << "  format: \"undorts-project/1\",\n";
     out << "  name: " << json5::quote(p.name) << ",\n";
     out << "  id: " << json5::quote(p.id) << ",\n";
     out << "  start_tile: [" << p.start_tile_x << ", " << p.start_tile_z << "],\n";
@@ -200,11 +200,11 @@ fs::path default_projects_folder() {
     fs::path folder;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &documents)) && documents) folder = fs::path(documents);
     CoTaskMemFree(documents);
-    if (!folder.empty()) return folder / "openRTS" / "Projects";
+    if (!folder.empty()) return folder / "UndoRTS" / "Projects";
 #else
-    if (const char* home = std::getenv("HOME")) return fs::path(home) / "Documents" / "openRTS" / "Projects";
+    if (const char* home = std::getenv("HOME")) return fs::path(home) / "Documents" / "UndoRTS" / "Projects";
 #endif
     return fs::current_path() / "Projects";
 }
 
-} // namespace openrts::project
+} // namespace undorts::project

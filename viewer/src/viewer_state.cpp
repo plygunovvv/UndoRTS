@@ -1,9 +1,9 @@
 #include "viewer_state.hpp"
 #include "ui_text.hpp"
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/user_data.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/user_data.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -25,7 +25,7 @@
 #include <windows.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 namespace fs = std::filesystem;
@@ -160,7 +160,7 @@ void set_sound_extras(const SoundExtras& extras) {
 }
 
 void apply_settings_defaults() {
-    constexpr std::string_view mark = "defaults_openrts_brakes";
+    constexpr std::string_view mark = "defaults_undorts_brakes";
     // The pressing's 100% became the old 130% (2026-12-06,
     // brake_force_base): a pressing kept from before, once, to the new scale
     // (the old 130% the new 100%).
@@ -178,10 +178,10 @@ void apply_settings_defaults() {
         return;
     }
     values[std::string(pressing_mark)] = "1";
-    // The Train window's "realistic (openRTS)" preset and openRTS's devices,
+    // The Train window's "realistic (UndoRTS)" preset and UndoRTS's devices,
     // with the books' numbers (2026-12-05: a new player's start).
     const std::pair<const char*, const char*> settings[] = {
-        {"realistic_air", "1"}, {"dll_air", "2"},     {"gauges_openrts_air", "1"}, {"rails", "1"},
+        {"realistic_air", "1"}, {"dll_air", "2"},     {"gauges_undorts_air", "1"}, {"rails", "1"},
         {"limit_brake_force", "1"}, {"distributor_stability", "1"}, {"brake_condition", "6"}, {"brake_pressing", "100"},
         {"own_brakes", "1"},    {"own_klub", "1"},    {"no_brakes_dll", "1"}, {"brake_numbers", "1"},
     };
@@ -202,4 +202,4 @@ void remember_folder(const std::string_view key, const std::filesystem::path& fo
     remember(key, std::string(text.begin(), text.end()));
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

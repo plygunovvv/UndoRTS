@@ -12,21 +12,21 @@
 #include <unordered_set>
 #include <vector>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/cab_description.hpp>
-#include <openrts/formats/shape_description.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/terrain.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/environment.hpp>
-#include <openrts/formats/car_spawn.hpp>
-#include <openrts/renderer/forest_clearance.hpp>
-#include <openrts/renderer/model_assets.hpp>
-#include <openrts/renderer/route_streamer.hpp>
-#include <openrts/simulation/track_geometry.hpp>
-#include <openrts/simulation/track_network.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/cab_description.hpp>
+#include <undorts/formats/shape_description.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/terrain.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/environment.hpp>
+#include <undorts/formats/car_spawn.hpp>
+#include <undorts/renderer/forest_clearance.hpp>
+#include <undorts/renderer/model_assets.hpp>
+#include <undorts/renderer/route_streamer.hpp>
+#include <undorts/simulation/track_geometry.hpp>
+#include <undorts/simulation/track_network.hpp>
 
 #include <glm/gtc/quaternion.hpp>
 #include "../renderer/src/forest_shape.hpp"
@@ -35,7 +35,7 @@
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using renderer::TextureVariant;
 using renderer::rts::Season;
 using renderer::rts::Weather;
@@ -201,7 +201,7 @@ void test_content(const std::filesystem::path& root) {
 
     // A transfer (rts1.exe 0x4B4E60): Kuban's UiD 325, 80 x 80 m of
     // zemlya5.ace, BlendATexDiff with the mip bias -3, its texture from
-    // TEXTURES (SNOW in winter). openRTS cuts it by the terrain's own
+    // TEXTURES (SNOW in winter). UndoRTS cuts it by the terrain's own
     // triangles (RTS: a 4 m grid of its own, which flickers against the
     // ground): every corner on the ground, the whole 80 x 80 m covered, the
     // faces clockwise from above, one level to 2000 m.
@@ -297,7 +297,7 @@ void test_content(const std::filesystem::path& root) {
             if (object.kind == formats::WorldObjectKind::forest && object.uid == 4054) turned = std::abs(object.rotation[1]) > 0.5f;
         check(turned, "forest 4054 keeps its QDirection (113 degrees)");
     }
-    // openRTS's clearance (renderer/forest_clearance.hpp) on Novokuznetsk's
+    // UndoRTS's clearance (renderer/forest_clearance.hpp) on Novokuznetsk's
     // tile w-002941+015035, whose forests 20 and 34 reach a track: some
     // trees left out, none of the kept ones near it.
     if (const auto file = core::VirtualPath::parse("ROUTES/Novokuznetsk/WORLD/w-002941+015035.w"); vfs.exists(*file)) {

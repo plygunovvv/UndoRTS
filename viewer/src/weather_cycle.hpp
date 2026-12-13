@@ -1,6 +1,6 @@
 #pragma once
 
-// openRTS's dynamic weather (docs/weather.md, "Dynamic weather"; testers'
+// UndoRTS's dynamic weather (docs/weather.md, "Dynamic weather"; testers'
 // proposal 2026-11-17): the clouds' cover, the rain or snow and the
 // thunderstorms change by themselves over the game's time, from a climate
 // (the season's or the player's own), and can be changed by hand in the
@@ -14,9 +14,9 @@
 #include <cstdint>
 #include <optional>
 
-#include <openrts/renderer/rts_season.hpp>
+#include <undorts/renderer/rts_season.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The weather at a moment.
 struct WeatherMix {
@@ -88,4 +88,4 @@ struct WeatherCycle {
 // The one the panel and the scene share.
 [[nodiscard]] WeatherCycle& weather_cycle();
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

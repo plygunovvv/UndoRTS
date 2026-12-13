@@ -9,7 +9,7 @@
 
 #include <iterator>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
@@ -209,7 +209,7 @@ constexpr TextPair texts[] = {
     {"no socket", "не удалось создать сокет"},
     {"port %u is taken", "порт %u занят"},
     {"cannot listen", "не удалось начать приём подключений"},
-    {"openRTS server %s: loading %s from %s", "сервер openRTS %s: загрузка маршрута %s из %s"},
+    {"UndoRTS server %s: loading %s from %s", "сервер UndoRTS %s: загрузка маршрута %s из %s"},
     {"type \"help\" for the dispatcher's commands", "команды диспетчера: введите \"help\""},
     // The track retarders (retarders, retarder).
     {"the route has no track retarders (.objectindex)", "на маршруте нет вагонных замедлителей (.objectindex)"},
@@ -234,8 +234,8 @@ constexpr TextPair texts[] = {
     {", loads of %zu cars kept", ", груз вагонов сохранён: %zu"},
     {"train %u (%s, %s) lifted off the track: kept as %u", "поезд %u (%s, %s) снят с путей: хранится под ключом %u"},
     {"train %u is being lifted: its state is on the way", "поезд %u уже снимается: его состояние в пути"},
-    {"train %u: %s's openRTS asked for its state; lifted once it comes (in a few seconds)",
-     "поезд %u: у openRTS игрока %s запрошено его состояние; поезд снимется, когда оно придёт (через несколько секунд)"},
+    {"train %u: %s's UndoRTS asked for its state; lifted once it comes (in a few seconds)",
+     "поезд %u: у UndoRTS игрока %s запрошено его состояние; поезд снимется, когда оно придёт (через несколько секунд)"},
     {"no trains lifted off the track", "снятых с путей поездов нет"},
     {"trains lifted off the track: %zu", "снятых с путей поездов: %zu"},
     {"  %u: %s, %s; lifted %s by %s; stood at node %u, %.1f m", "  %u: %s, %s; снят %s, снял: %s; стоял на узле %u, %.1f м"},
@@ -257,4 +257,4 @@ std::span<const TextPair> console_texts() {
     return {texts, std::size(texts)};
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

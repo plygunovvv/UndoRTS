@@ -5,7 +5,7 @@
 #include <cmath>
 #include <vector>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr std::uint32_t bell_rate = 44100;
@@ -74,4 +74,4 @@ std::shared_ptr<const audio::AudioClip> make_approach_bell(const std::uint32_t s
     return clip;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

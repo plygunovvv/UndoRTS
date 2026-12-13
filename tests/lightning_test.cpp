@@ -5,7 +5,7 @@
 
 #include <glm/geometric.hpp>
 
-#include <openrts/renderer/lightning.hpp>
+#include <undorts/renderer/lightning.hpp>
 
 namespace {
 
@@ -21,7 +21,7 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    using namespace openrts::renderer;
+    using namespace undorts::renderer;
     const glm::dvec2 eye{40960.0 + 512.0, -20480.0 + 300.0};
 
     // The same strikes for the same place and time (every client alike).

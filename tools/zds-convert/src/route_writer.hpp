@@ -19,11 +19,11 @@
 
 #include <glm/vec3.hpp>
 
-#include <openrts/formats/zds_route.hpp>
+#include <undorts/formats/zds_route.hpp>
 
 #include "layout.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 struct SignalSet; // signal_set.hpp
 
@@ -39,7 +39,7 @@ struct FittedSection {
     double heading{}; // radians, forward (sin, 0, cos)
     double pitch{};   // radians, + downhill
     // The forward run of the section along its start heading (its length
-    // for a straight, R sin|angle| for an arc): openRTS's and RTS's height
+    // for a straight, R sin|angle| for an arc): UndoRTS's and RTS's height
     // goes down by sin(pitch) times it.
     [[nodiscard]] double forward() const;
 };
@@ -129,4 +129,4 @@ struct WrittenRoute {
 
 [[nodiscard]] WrittenRoute write_route(const formats::ZdsRoute& route, const Layout& layout, const RouteWriteOptions& options);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

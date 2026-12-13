@@ -1,7 +1,7 @@
-// openrts-path-check <installation root> <route> <consist> [path...] [--seconds N] [--together] [--following M] [--mount <folder|zip>]
-// openrts-path-check <installation root> <route> x --replan      (plan every path from its ends, compare)
-// openrts-path-check <installation root> <route> x --junction N  (a junction, its tracks and their signals)
-// openrts-path-check <installation root> <route> x --station-routes <station|*>  (the station routes as the КЛУБ's map lays them)
+// undorts-path-check <installation root> <route> <consist> [path...] [--seconds N] [--together] [--following M] [--mount <folder|zip>]
+// undorts-path-check <installation root> <route> x --replan      (plan every path from its ends, compare)
+// undorts-path-check <installation root> <route> x --junction N  (a junction, its tracks and their signals)
+// undorts-path-check <installation root> <route> x --station-routes <station|*>  (the station routes as the КЛУБ's map lays them)
 //
 // Drives a consist with the test driver along route paths (docs/paths.md):
 // the path resolved on the network, its junctions reserved by the
@@ -23,31 +23,31 @@
 #include <tuple>
 #include <vector>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/sound.hpp>
-#include <openrts/simulation/savpe.hpp>
-#include <openrts/simulation/timetable.hpp>
-#include <openrts/simulation/electronic_map.hpp>
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/formats/route_database.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/formats/signal_script.hpp>
-#include <openrts/formats/train_path.hpp>
-#include <openrts/simulation/auto_driver.hpp>
-#include <openrts/simulation/dispatcher.hpp>
-#include <openrts/simulation/milepost.hpp>
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/speed_limits.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/simulation/train_route.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/sound.hpp>
+#include <undorts/simulation/savpe.hpp>
+#include <undorts/simulation/timetable.hpp>
+#include <undorts/simulation/electronic_map.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/formats/route_database.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/formats/signal_script.hpp>
+#include <undorts/formats/train_path.hpp>
+#include <undorts/simulation/auto_driver.hpp>
+#include <undorts/simulation/dispatcher.hpp>
+#include <undorts/simulation/milepost.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/speed_limits.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/simulation/train_route.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 struct Runner {
     std::string path_name;
@@ -91,7 +91,7 @@ int main(int argc, char** argv) {
     core::Utf8CommandLine command_line(argc, argv);
     core::utf8_console();
     if (argc < 4) {
-        std::fprintf(stderr, "usage: openrts-path-check <installation root> <route> <consist> [path...] [--seconds N] [--together] [--following M]\n");
+        std::fprintf(stderr, "usage: undorts-path-check <installation root> <route> <consist> [path...] [--seconds N] [--together] [--following M]\n");
         return 2;
     }
     const std::filesystem::path root = core::utf8_path(argv[1]);
@@ -455,7 +455,7 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    // --savpe: each path's stops as openRTS's САВПЭ sees them (simulation/
+    // --savpe: each path's stops as UndoRTS's САВПЭ sees them (simulation/
     // savpe.hpp): the platforms in order, their kind, km and the voice of
     // their name found in the installed САВПЭ's script.
     if (std::find(argv + 4, argv + argc, std::string("--savpe")) != argv + argc) {

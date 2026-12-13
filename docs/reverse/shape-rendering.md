@@ -42,7 +42,7 @@ width, height, RGBA8 texels) and a mode; the upload (`0x44150C`) creates the
 texture with `GL_LINEAR_MIPMAP_LINEAR` (set for MIN and MAG; MAG rejects it
 and stays linear), `GL_REPEAT`, `GL_GENERATE_MIPMAP` 0, and then:
 
-(openRTS, 2026-11-22: a draw whose UVs stay within 0..1 on an axis does
+(UndoRTS, 2026-11-22: a draw whose UVs stay within 0..1 on an axis does
 not repeat its image there, the sample kept half a texel inside,
 `keep_inside` in the model shader. The Kuban backdrops' tree walls,
 `v_back6.s`, reach V 0.0 at their top, where the image's row is clear and
@@ -65,7 +65,7 @@ every square options-5 file holds its full chain, rows in order. DXT1 files
 hold DXT1 levels down to 4x4; their 2x2 and 1x1 entries are not DXT1 blocks
 (`7carfloat.ace` ends in a single RGB texel).
 
-openRTS (`formats::decode_ace_rgba`): the file's levels under the same rule
+UndoRTS (`formats::decode_ace_rgba`): the file's levels under the same rule
 for square textures (DXT1 down to 4x4, the last two built from it), else
 levels built with the same box filter; the textures of models, terrain and
 sky are uploaded with their chain. Primitives with the filter `linear` or
@@ -91,7 +91,7 @@ only when the vtx_state's matrix index is not 0. TSRE5 draws shapes so too.
 In the installed content 765 shapes have a matrix 0 other than the identity
 (484 in routes, 268 in GLOBAL, 13 in TRAINSET: interiors moved 0.5–0.8 m,
 freight loads); Kievskij hod's `pineline6.s` has MAIN at (0, 13.5, 0) over
-trees from y 0. openRTS: `parse_binary_shape_model` makes matrix 0 the
+trees from y 0. UndoRTS: `parse_binary_shape_model` makes matrix 0 the
 identity with no parent (its name kept), and an animation does not move it
 (before, the tree line hung 13.5 m above the ground).
 
@@ -190,13 +190,13 @@ So a non-blended `z_buf_mode 3` primitive of an ordinary static is never drawn.
   pass loop after pass 2 (after RTS's shadow maps) and before pass 3: lights
   are drawn after the glass and before the cab.
 
-openRTS: `rts::object_pass` / `rts::visits` / `rts::draws_in_pass`, the
+UndoRTS: `rts::object_pass` / `rts::visits` / `rts::draws_in_pass`, the
 instance's `StaticFlags` given by `ModelRenderer::set_world_object`; the RTS
 path draws passes -2..3 in that order. Transfers load as shapes named
 `<world file>.<UiD>.transfer` (`renderer/src/transfer_shape.cpp`). RTS's
 grid crosses the terrain's triangles, so between its vertices it sank under
 the ground or floated over it, and the two flickered: the ground's triangles
-showed through in patches (Novokuznetsk, 2026-11-09). openRTS instead cuts the
+showed through in patches (Novokuznetsk, 2026-11-09). UndoRTS instead cuts the
 rectangle by the terrain's own triangles (8 m samples, the checkerboard
 diagonals, across tile edges), so every piece lies in its triangle's plane.
 It draws the pieces at every distance to 2000 m and a ten-thousandth of the
@@ -209,32 +209,32 @@ translucent pass and before the cab, laid over by their alpha
 gets pass byte 3 in the cab views (`0x438D50`; 2 in view 4), so it is drawn
 after every other object, all of its primitives in the shape's order in one
 pass (pass 3 filters none), `z_buf_mode 3` ones included. Its draw is the
-same `0x4B042C` (`0x40BB90`, flags 0). openRTS: `ObjectPass::last` for the
+same `0x4B042C` (`0x40BB90`, flags 0). UndoRTS: `ObjectPass::last` for the
 cab, in both shading paths (the experimental path does not sort the cab's
-blended primitives either). Since 2026-12-07 openRTS draws the cab's opaque
+blended primitives either). Since 2026-12-07 UndoRTS draws the cab's opaque
 and alpha-tested primitives first, then its blended ones, each in the
 shape's order. In RTS the glass (BlendATexDiff, `z_buf_mode` 1) writes
 depth, and what a shape has after it behind a window (the ЧМЭ3эко-4423's
 walkway and hood: glass at draws 24..26, the walkway at 110..113) shows
 there only by alpha-to-coverage: the glass's alpha of about 0.3 covers few
-of the 4 samples. Without MSAA (openRTS with TAA or DLSS) it was gone, with
+of the 4 samples. Without MSAA (UndoRTS with TAA or DLSS) it was gone, with
 MSAA half seen (testers: "the body translucent from the cab").
 
 **CONFIRMED** node state flag 0x01 (not drawn) leaves out the node's own
 primitives only, its children still show (the same lookup); RTS sets it for
 an unlit lamp's node (`0x514630`) and a cab signal light that is out
 (`0x525DB0`), and for a LAMP display without animation time that is out
-(`0x4B355C`). openRTS: `NodeAdjustment::hidden` for those three; a cab's KEY
+(`0x4B355C`). UndoRTS: `NodeAdjustment::hidden` for those three; a cab's KEY
 switch with its key out still hides its node with its children (how RTS
 hides it is not traced).
 
 **PROBABLE** the textures of light glows (`LightTex`, signal lights) and cab
 screens are mipmapped like every RTS texture (the glow loop of `0x408574`
-leaves the loader's `GL_LINEAR_MIPMAP_LINEAR`); openRTS mipmaps them.
+leaves the loader's `GL_LINEAR_MIPMAP_LINEAR`); UndoRTS mipmaps them.
 
 **CONFIRMED** node state flag 0x40 (unlit) of a lit `SOURCE_VISIBLE` lamp's
 node (`0x514630`) acts on that node's own primitives only (the state is
-looked up by the primitive's matrix, `0x4B042C`). openRTS: `NodeAdjustment::unlit`,
+looked up by the primitive's matrix, `0x4B042C`). UndoRTS: `NodeAdjustment::unlit`,
 drawn with the unlit light material like the night bit.
 
 ## Lighting
@@ -275,7 +275,7 @@ first, then nine), its `Light[0].Type.x` the number of further ones:
   config), so an object only sees the lights of a band nearer the camera:
   lamps much farther than about 100 m light nothing.
 
-openRTS: `renderer::LightRings`, the same rule for models and terrain
+UndoRTS: `renderer::LightRings`, the same rule for models and terrain
 patches, in both shading paths (the experimental path may get its own
 selection later).
 
@@ -293,12 +293,12 @@ selection later).
   attenuation 2 / 0.2 / 0.8. `flashlight.type`, `.colour` (hex ARGB),
   `.radx`, `.rady`, `.radz`, `.attenuation` (`0x4070FB`) override them;
   no installed file has them.
-- openRTS: `RouteScene::collect_lights`, Num2 (RTS keys) or Shift+`
-  (openRTS keys). On the experimental path it is as strong by day as at
+- UndoRTS: `RouteScene::collect_lights`, Num2 (RTS keys) or Shift+`
+  (UndoRTS keys). On the experimental path it is as strong by day as at
   night (since 2026-12-12; flag 128 on its kind, the shaders'
   `effects_lamp_by_day`): with the other lamps (a quarter by day,
   `experimental-effects.md`) it was not seen in a 2ТЭ10Л's engine room at
-  noon (testers). `OPENRTS_TEST_FLASHLIGHT=<s>` turns it on at that
+  noon (testers). `UNDORTS_TEST_FLASHLIGHT=<s>` turns it on at that
   second of an automated run.
 
 ## Lamp fades — CONFIRMED (2026-11-02, `0x4B0284`, `0x51C364`, `0x4AEBEC`)
@@ -316,7 +316,7 @@ goes to the shader (`0x4AEBEC`) as red x level, green x level twice, blue
 unscaled, alpha x level (sic). No installed scenery lamp has a `LightFade`;
 cab lamps mostly `( 0.1 0.0 )`.
 
-openRTS: scenery lamps as above (the RTS path packs the colour as RTS, the
+UndoRTS: scenery lamps as above (the RTS path packs the colour as RTS, the
 experimental path scales it); cab lamps fade both ways with the first value
 (they used to go out with the second, at once).
 
@@ -324,11 +324,11 @@ experimental path scales it); cab lamps fade both ways with the first value
 
 Dynamic track (pass 0): no installed route has any.
 
-## Distance levels (openRTS, 2026-11-01)
+## Distance levels (UndoRTS, 2026-11-01)
 
 Shapes carry several distance levels (`dlevel_selection` per level: the
 TestRoute signal heads 100 / 250 / 500 / 2000 m, the ВЛ10к 300 … 2000 m),
-each a simpler mesh. openRTS loads all levels of the first `lod_control`
+each a simpler mesh. UndoRTS loads all levels of the first `lod_control`
 and draws, per instance, the first level whose selection distance reaches
 the camera's distance to the model centre, else the last one. RTS draws the
 level an object holds at +104 (`0x4B1664`); where RTS chooses it (another
@@ -342,7 +342,7 @@ distance. On the new installation that was 318 of its 2201 text shapes with
 two levels or more, among them Kuban's catenary gantries `g2wide2.S` /
 `g2grass2.S` (600 m: masts, brackets and the wires; 1100 m: the masts
 alone), so the line showed bare masts without wires, and tunnels, a double
-slip and signals of `GLOBAL\SHAPES`. `openrts_asset_dump --kind shape` now
+slip and signals of `GLOBAL\SHAPES`. `undorts_asset_dump --kind shape` now
 reads text shapes too and prints the levels' distances.
 
 ## Output colour format
@@ -359,7 +359,7 @@ The installed RTS config has `Antialiasing = 4x MSAA +Alpha` and
 `0x4BD624` into `0x61D5D0`): the leading number is the sample count; mode
 (`0x61D5D8`) 1 MSAA, 2 when the value has "csaa" (4 coverage samples, 8 with
 "xq"), 3 with "fxaa"; "+alpha" sets `0x61D5D9`, alpha-to-coverage for the
-blend shaders (above). `GL_MULTISAMPLE` is on for modes 1 and 2. openRTS: 4x
+blend shaders (above). `GL_MULTISAMPLE` is on for modes 1 and 2. UndoRTS: 4x
 MSAA by default (`--msaa 1|2|4|8`; 2 and 8 where the device takes them,
 else 4), alpha-to-coverage on every blend-shader
 pipeline (alpha-tested or blended) when multisampled, and 16x anisotropic
@@ -375,7 +375,7 @@ terrain).
   one textured overlay (`0x456E8C`) and the shader effects (`0x4BEDA0`,
   `0x4BF3F8`, `0x4BF878`) and turned back on after each; shapes
   (`draw_elements_1`) are always drawn with back faces culled.
-- openRTS: model pipelines cull back faces with a **clockwise** front. With
+- UndoRTS: model pipelines cull back faces with a **clockwise** front. With
   a counter-clockwise front (the reasoning "one X mirror in each, wgpu's ccw
   is OpenGL's") the visible faces were culled in the viewer, so the faces
   RTS shows come out clockwise on screen here; the cause (RTS reordering
@@ -384,7 +384,7 @@ terrain).
   head's back plate) fought in depth. The viewer panel's "Cull back faces
   (RTS)" turns it off for comparison.
 
-## Night and seasonal textures, scenery lamps (openRTS, 2026-11-02)
+## Night and seasonal textures, scenery lamps (UndoRTS, 2026-11-02)
 
 - `ESD_Alternative_Texture ( value )` of a shape's .sd takes an image from a
   subfolder of the folder it is found in (Kuban_RTS: `TEXTURES\NIGHT`,
@@ -396,10 +396,10 @@ terrain).
   summer (season `byte_61D62C`, weather `byte_61D62D`). One folder, the
   image's file name after it. When night changes, `0x42288C` reloads the
   textures of every shape with its flag (+115 bit 0) from `NIGHT\` + name,
-  or back. An image missing there: openRTS takes the plain one (RTS's
+  or back. An image missing there: UndoRTS takes the plain one (RTS's
   loader `0x439DE8` only records the path; the miss is not traced). Night is the sky's (the first satellite
   outside its rise / set times, sky.md). RTS reloads route textures when it
-  changes (`is_night`); openRTS reloads, on a worker thread, the models
+  changes (`is_night`); UndoRTS reloads, on a worker thread, the models
   whose folders change (`ModelLibrary::set_texture_variant`), and models
   streamed under another variant on arrival.
 - **Track and road sections** (2026-12-12). The world loader `0x41B6D0`
@@ -409,15 +409,15 @@ terrain).
   sets the value to 1 after reading the file, whatever it says. So their
   images come from `SNOW\` in winter: the GLOBAL road sections' .sd say
   `( 0 )`, and Uspensk_RTS keeps their snowy images in `TEXTURES\SNOW`
-  (testers: a summer road in openRTS, a snowy one in RTS). The cache keys a
+  (testers: a summer road in UndoRTS, a snowy one in RTS). The cache keys a
   shape by name and kind, so a shape placed both as a `Static` and a
-  `TrackObj` is two records there. **CONFIRMED** (decompiled). openRTS:
+  `TrackObj` is two records there. **CONFIRMED** (decompiled). UndoRTS:
   `RouteStreamer` marks the shapes it places as `TrackObj`
   (`renderer::mark_track_shape`, the dynamic track's piece too) and the
   loader gives them the value 1; it keeps one model per shape, so a shape
   also placed as a `Static` takes the track look there too (a model loaded
   before a `TrackObj` placed it is loaded again).
-- openRTS's «Ночные текстуры моделей (как в RTS)» (`night_textures`, on;
+- UndoRTS's «Ночные текстуры моделей (как в RTS)» (`night_textures`, on;
   `renderer::night_textures()`, since 2026-11-15): off, the day's textures
   stay at night (the variant's night is left false) and the shapes are lit
   as the rest: the NIGHT ones have the lamps' light painted in, which the
@@ -452,7 +452,7 @@ terrain).
   ambient and direct colours, red, green and blue averaged over the six,
   before the ambient is raised (`0x408C19`); `NIGHT_ONLY` never by day; a
   lamp with none of them does not burn. `0x526EC0` has no
-  `AutoWhenWorldLit`. openRTS: the scenery lamps by this rule
+  `AutoWhenWorldLit`. UndoRTS: the scenery lamps by this rule
   (`SkyState::world_lit`). The older note follows:
 - Light sources (`0x4B0284`, `0x526EC0`): `NIGHT_ONLY` off by day;
   `NIGHT_AUTO` on at night, or when a darkness value (`dword_61D60C`) is at
@@ -460,7 +460,7 @@ terrain).
 - `ESD_LightSources ( n LightSource ( Position PointsTo Radius ( rX rZ )
   Colour Flags Distance Attenuation ( start length kind ) SpotExponent ) )`:
   a scenery lamp (Kuban_RTS: 21 lamp and platform shapes, `NIGHT_AUTO
-  LIGHT_CONE`). openRTS lights the scene with it through the further lights
+  LIGHT_CONE`). UndoRTS lights the scene with it through the further lights
   of the shaders (lights.glsl; models and terrain): light space z towards
   PointsTo, a cone spreading rX / rZ at the PointsTo plane (`Size` =
   rX / reach), a sphere or a box taking them as half sizes - **PROBABLE**.
@@ -468,12 +468,12 @@ terrain).
   by (dx, dy, dz) in the shape's space; RTS's lights.glsl lights each point
   by the row's nearest lamp (the light's array count and step). The
   Novokuznetsk platform `platf_fonar_9.s` has two rows, 4 and 5 lamps
-  50.118 m apart: nine lamps. openRTS read no `LightArray` until 2026-11-08,
+  50.118 m apart: nine lamps. UndoRTS read no `LightArray` until 2026-11-08,
   so a row lit with its first lamp only (two of nine there); now the RTS
   path packs the row as one light as RTS does, the experimental path every
   lamp as a light of its own (its clusters and shadows each lamp's).
   `NIGHT_AUTO` / `NIGHT_ONLY` lamps burn at night only (the RTS file
   reference), within `Distance` and RTS's config `MaxLightDistance` (400) of
   the camera (superseded: see "Light rings"). Which of many lights RTS gives each object is **UNKNOWN**
-  (Shader.NumLights 10, the sun first): openRTS takes the train's beams and
+  (Shader.NumLights 10, the sun first): UndoRTS takes the train's beams and
   the lamps nearest the camera, nine in all, for the whole frame.

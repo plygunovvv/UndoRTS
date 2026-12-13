@@ -11,9 +11,9 @@
 
 #include <glm/vec3.hpp>
 
-#include <openrts/formats/zds_route.hpp>
+#include <undorts/formats/zds_route.hpp>
 
-namespace openrts::zds {
+namespace undorts::zds {
 
 struct LaidBranch {
     int track{};          // 0: off track 1, 1: off track 2
@@ -54,4 +54,4 @@ bool write_scheme(const Layout& layout, const std::filesystem::path& file, const
 // Every line and mark as text (for checks and tests).
 bool write_dump(const Layout& layout, const std::filesystem::path& file);
 
-} // namespace openrts::zds
+} // namespace undorts::zds

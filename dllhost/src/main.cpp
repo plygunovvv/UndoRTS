@@ -1,11 +1,11 @@
-// openrts-dllhost32: runs legacy RTS locomotive DLLs (32-bit) for openRTS.
+// undorts-dllhost32: runs legacy RTS locomotive DLLs (32-bit) for UndoRTS.
 //
-//   openrts-dllhost32 --probe <dll | folder>... [--rts <RTS folder>]
+//   undorts-dllhost32 --probe <dll | folder>... [--rts <RTS folder>]
 //       loads each DLL (folders recursively), prints its DLLVersion answers
 //       against the host's layouts and whether InitRTSLibrary accepts the
 //       host; calls nothing else in the DLL.
-//   openrts-dllhost32 --serve <name> --parent <pid>
-//       serves the game over shared memory (include/openrts/dllhost/protocol.hpp)
+//   undorts-dllhost32 --serve <name> --parent <pid>
+//       serves the game over shared memory (include/undorts/dllhost/protocol.hpp)
 //       until the game says shutdown or its process ends.
 
 #include <fcntl.h>
@@ -19,7 +19,7 @@
 
 #include "host.hpp"
 
-using namespace openrts::dllhost;
+using namespace undorts::dllhost;
 
 namespace {
 
@@ -230,8 +230,8 @@ int serve(const std::wstring& name, DWORD parent_pid) {
 }
 
 void usage() {
-    wprintf(L"openrts-dllhost32 --probe <dll|folder>... [--rts <RTS folder>]\n"
-            L"openrts-dllhost32 --serve <name> --parent <pid>\n");
+    wprintf(L"undorts-dllhost32 --probe <dll|folder>... [--rts <RTS folder>]\n"
+            L"undorts-dllhost32 --serve <name> --parent <pid>\n");
 }
 
 } // namespace

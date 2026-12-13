@@ -1,13 +1,13 @@
 #pragma once
 
-// openRTS's own grass (not RTS's, docs/grass.md): blades of grass grown on
+// UndoRTS's own grass (not RTS's, docs/grass.md): blades of grass grown on
 // the ground near the eye, each a few triangles the vertex shader bends
 // (terrain.wgsl, vs_grass), coloured by the ground texture under its root.
 // Where it grows: a route's .rtst (its ground textures with grass, the
 // seasons without it), else on any ground whose texture is green enough
 // (the shader looks); never on the tracks and roads (their axes, the
 // forests' clearance) nor in winter or snow.
-// Internal to openrts_renderer.
+// Internal to undorts_renderer.
 
 #include <cstdint>
 #include <map>
@@ -18,11 +18,11 @@
 #include <utility>
 #include <vector>
 
-#include <openrts/formats/route_grass.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
+#include <undorts/formats/route_grass.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 struct GrassInstance {
     float position[3]{}; // in its tile, as the tile's vertices
@@ -84,4 +84,4 @@ private:
     float flower_share_ = 1.0f;
 };
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail

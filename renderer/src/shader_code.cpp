@@ -1,6 +1,6 @@
 #include "shader_code.hpp"
 
-#include <openrts/renderer/shader_directory.hpp>
+#include <undorts/renderer/shader_directory.hpp>
 
 #include <cstdlib>
 #include <fstream>
@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <string>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 struct EmbeddedShader {
@@ -43,10 +43,10 @@ const std::optional<std::filesystem::path>& folder_in_use(ShaderFolder& state) {
         // Wide: a folder named in Cyrillic, whatever the code page.
         wchar_t* value = nullptr;
         std::size_t length = 0;
-        if (_wdupenv_s(&value, &length, L"OPENRTS_SHADER_DIR") == 0 && value && *value) state.folder = std::filesystem::path(value);
+        if (_wdupenv_s(&value, &length, L"UNDORTS_SHADER_DIR") == 0 && value && *value) state.folder = std::filesystem::path(value);
         std::free(value);
 #else
-        if (const char* value = std::getenv("OPENRTS_SHADER_DIR"); value && *value) state.folder = std::filesystem::path(value);
+        if (const char* value = std::getenv("UNDORTS_SHADER_DIR"); value && *value) state.folder = std::filesystem::path(value);
 #endif
         if (state.folder) std::cout << "shaders: read from " << state.folder->string() << " where found there" << std::endl;
     }
@@ -96,4 +96,4 @@ const char* shader_code(const std::string_view name) {
 }
 
 } // namespace detail
-} // namespace openrts::renderer
+} // namespace undorts::renderer

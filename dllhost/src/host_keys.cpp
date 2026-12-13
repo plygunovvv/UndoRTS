@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace openrts::dllhost {
+namespace undorts::dllhost {
 namespace {
 
 std::atomic<bool> game_keyboard{true};
@@ -49,7 +49,7 @@ SHORT WINAPI guarded_get_key_state(const int key) {
 
 // SHELL32's ShellExecuteA / W (2026-11-30): a DLL opening a link or a
 // program never does it here. What it asked goes to the game (the log's
-// "openrts-open:" lines), which opens it when the player allows it (a
+// "undorts-open:" lines), which opens it when the player allows it (a
 // server never does).
 std::mutex shell_mutex;
 std::vector<std::wstring> shell_asked;
@@ -85,7 +85,7 @@ bool same_name(const char* a, const char* b) {
 std::wstring take_shell_asked() {
     std::lock_guard lock(shell_mutex);
     std::wstring out;
-    for (const auto& what : shell_asked) out += L"openrts-open: " + what + L"\n";
+    for (const auto& what : shell_asked) out += L"undorts-open: " + what + L"\n";
     shell_asked.clear();
     return out;
 }
@@ -145,4 +145,4 @@ int guard_keyboard(const HMODULE module) {
     return patched;
 }
 
-} // namespace openrts::dllhost
+} // namespace undorts::dllhost

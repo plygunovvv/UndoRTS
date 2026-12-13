@@ -1,4 +1,4 @@
-// openRTS's own terrain tiles (renderer/src/terrain_cdlod.hpp; docs/editor.md
+// UndoRTS's own terrain tiles (renderer/src/terrain_cdlod.hpp; docs/editor.md
 // 3.2): their heights, a tile a layer of an R16Uint array, the nodes the
 // selection drew and the vertices' morph. Shared by the colour pass
 // (terrain/cdlod) and the depth passes (terrain/cdlod_depth); CDLOD_GROUP is

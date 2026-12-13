@@ -1,4 +1,4 @@
-"""openRTS render check: fixed scenes through the viewer, one capture each
+"""UndoRTS render check: fixed scenes through the viewer, one capture each
 per setting, and what the viewer reports of them: the HDR frame's light in
 linear light (the mean, median, percentiles and most, by region), the GPU's
 passes, the bindings, the video memory. The captures are written as PNG to
@@ -46,7 +46,7 @@ SCENES = {
     "night_textures": ["--view", os.path.join(VIEWS, "novokuznetsk_works_night.view"), "--time", "23:00"],
     # 7. Transparent surfaces: the cab's glass and rain at dusk.
     "glass_rain": TRAIN + ["--spawn", "cab", "--time", "19:30", "--weather", "rain"],
-    # 8. The sky towards the horizon (openRTS's sky; later its reflections).
+    # 8. The sky towards the horizon (UndoRTS's sky; later its reflections).
     "sky_horizon": ["--view", os.path.join(VIEWS, "chernyshevsk_horizon.view")],
     # Stage 1: a low sun, where the reflections grow at grazing angles (Fresnel).
     "low_sun_open": ["--view", os.path.join(VIEWS, "kuban_day_open.view"), "--time", "19:00"],

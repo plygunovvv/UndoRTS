@@ -1,15 +1,15 @@
-#include <openrts/net/world.hpp>
+#include <undorts/net/world.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <unordered_map>
 
-#include <openrts/simulation/signals.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/signals.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/simulation/train.hpp>
 
-namespace openrts::net {
+namespace undorts::net {
 
 WorldApplied apply_junctions(simulation::TrackNetwork& network, const Snapshot& snapshot) {
     WorldApplied result;
@@ -105,7 +105,7 @@ std::optional<TrainPos> position_of(const simulation::Train& train) {
     pos.direction = rear->forward() ? 0 : 1;
     pos.speed = cars.front().velocity;
     pos.acceleration = cars.front().acceleration;
-    // openRTS counts car middles from the last car's middle; RTS from the
+    // UndoRTS counts car middles from the last car's middle; RTS from the
     // rear end, half the last car further back.
     const double half_last = 0.5 * cars.back().definition->length;
     for (const auto& car : cars) pos.cars.push_back({car.offset + half_last, car.velocity, car.acceleration});
@@ -156,7 +156,7 @@ bool SignalHeads::apply(simulation::SignalSystem& signals, const SignalHeadState
     // Every aspect the server's head has, 8 (BLOCK_OBSTRUCTED) and 9 (FAILED)
     // too: left out, the head ran its own script here, whose chain may end
     // at a head with enabled 0, and gave 1, a КЖ under a green (testers,
-    // the 2026-11-28 event; docs/signals-rts-vs-openrts.md 5.2).
+    // the 2026-11-28 event; docs/signals-rts-vs-undorts.md 5.2).
     if (aspect >= 0 && aspect <= static_cast<int>(formats::SignalAspect::failed)) {
         value.aspect = static_cast<formats::SignalAspect>(aspect);
     }
@@ -475,4 +475,4 @@ std::string train_name(const SnapshotTrain& train) {
     return "train " + std::to_string(train.id);
 }
 
-} // namespace openrts::net
+} // namespace undorts::net

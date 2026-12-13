@@ -1,8 +1,8 @@
-# openRTS materials (PBR)
+# UndoRTS materials (PBR)
 
-openRTS's experimental renderer lights surfaces physically (GGX, the sky's
+UndoRTS's experimental renderer lights surfaces physically (GGX, the sky's
 own light, docs/experimental-effects.md). What a surface is for that light
-comes from RTS's data alone unless an openRTS material says more: how rough
+comes from RTS's data alone unless an UndoRTS material says more: how rough
 or smooth it is, whether it is metal, its occlusion, its small relief, what
 glows by itself. Materials are JSON5 files in the VFS, so a mod adds them
 without touching the content (PBR stage 4, 2026-11-17).
@@ -16,9 +16,9 @@ without touching the content (PBR stage 4, 2026-11-17).
 
 | File | For | Format |
 |---|---|---|
-| `body.material.json5` beside `body.ace` | every model drawing that texture | `openrts-material/1` |
-| `MATERIALS/body.material.json5`, `MATERIALS/<train>/body.material.json5` | every `body.ace` wherever it lies; below a folder, only in the train folders whose name holds it (`#`: any characters) | `openrts-material/1` |
-| `loco.s.material.json5` beside `loco.s` | some parts of that shape | `openrts-shape-material/1` |
+| `body.material.json5` beside `body.ace` | every model drawing that texture | `undorts-material/1` |
+| `MATERIALS/body.material.json5`, `MATERIALS/<train>/body.material.json5` | every `body.ace` wherever it lies; below a folder, only in the train folders whose name holds it (`#`: any characters) | `undorts-material/1` |
+| `loco.s.material.json5` beside `loco.s` | some parts of that shape | `undorts-shape-material/1` |
 
 A texture's file comes first (one texture is often drawn by dozens of
 models through alias folders: written once). A shape's file is for the
@@ -27,7 +27,7 @@ texture shared with the body). For a night or season texture
 (`TEXTURES/NIGHT/body.ace`) the base texture's file is read, then the
 variant's own (`NIGHT/body.material.json5`) over it.
 
-A mod puts them at the same path: `MODS_OPENRTS/<mod>/TRAINS/TRAINSET/LOCO/body.material.json5`.
+A mod puts them at the same path: `MODS_UNDORTS/<mod>/TRAINS/TRAINSET/LOCO/body.material.json5`.
 
 **The MATERIALS folder** (2026-11-23, testers: snow masks without
 touching the trains). A folder `MATERIALS` in the installation's root (or
@@ -52,7 +52,7 @@ folders, each with its own `zdsLoco_chs7-6A.ace`).
 - Not for a season's own image (`WINTER`, `SNOW`, ... beside the texture):
   it keeps its look, the snow on it (since 2026-11-26). `NIGHT` images take
   them.
-- openRTS's own `openrts-rails` pack (`packs/rails`) dresses the track this
+- UndoRTS's own `undorts-rails` pack (`packs/rails`) dresses the track this
   way: `rels_1` (the rails, the sleepers, their fastenings) and `shpal_2`
   (the ballast) on every route drawing them, the routes' own versions too
   (Novokuznetsk, Stepy Priazovya, Uspensk).
@@ -84,7 +84,7 @@ map with no factor anywhere takes 1; without a map nothing glows.
 ```json5
 // body.material.json5, beside body.ace
 {
-  format: "openrts-material/1",
+  format: "undorts-material/1",
   orm: "body_orm.png",        // R occlusion, G roughness, B metallic
   normal: "body_n.png",
   normal_y: "up",             // "down": a map from the DirectX / Unreal presets
@@ -98,7 +98,7 @@ map with no factor anywhere takes 1; without a map nothing glows.
 
 | Key | Values | What |
 |---|---|---|
-| `format` | `"openrts-material/1"` | required; another major version is not read |
+| `format` | `"undorts-material/1"` | required; another major version is not read |
 | `roughness` | 0..1 | perceptual roughness, 0 a mirror; with a map its factor |
 | `metallic` | 0..1 | 0 a dielectric (paint, glass, wood), 1 bare metal; with a map its factor |
 | `specular` | 0..1 | the share of a dielectric's reflection (KHR_materials_specular) |
@@ -131,16 +131,16 @@ wrong type: a warning in the log, the field left out. A file that does not
 parse: an error in the log; if it was read well before in this run (hot
 reload), that reading stays.
 
-**Compressed maps** (since 2026-11-26). openRTS compresses PNG maps
+**Compressed maps** (since 2026-11-26). UndoRTS compresses PNG maps
 itself when it loads them (BC7, normals BC5, heights BC4; cached on disk
-after the first start). For a smaller mod, convert the maps to openRTS's
+after the first start). For a smaller mod, convert the maps to UndoRTS's
 ACE of blocks and name the `.ace` files in the material:
 
 ```
-openrts-ace to-ace body_baseColor.png --format bc7
-openrts-ace to-ace body_orm.png --format bc7
-openrts-ace to-ace body_n.png --format bc5
-openrts-ace to-ace body_h.png --format bc4
+undorts-ace to-ace body_baseColor.png --format bc7
+undorts-ace to-ace body_orm.png --format bc7
+undorts-ace to-ace body_n.png --format bc5
+undorts-ace to-ace body_h.png --format bc4
 ```
 
 Such a map goes to the GPU as it is, neither decoded nor compressed again.
@@ -153,7 +153,7 @@ follows the files the material names.
 
 ### Packed maps
 
-Inside openRTS a packed map is always ORM; others are repacked when loaded:
+Inside UndoRTS a packed map is always ORM; others are repacked when loaded:
 
 | `layout` | R | G | B | A |
 |---|---|---|---|---|
@@ -185,7 +185,7 @@ the surface (seams, grooves), the base sheet's level when things stand out
 of it (rivets, ribs; a map whose sheet is a dark grey of 28 has 0.11).
 What is brighter than it stands out, what is darker sinks.
 
-- openRTS shifts every map of the part (colour, ORM, normal, emission)
+- UndoRTS shifts every map of the part (colour, ORM, normal, emission)
   where the eye's ray meets the relief (parallax occlusion mapping: 8 steps
   seen square on, up to 32 seen edgewise, the last two steps interpolated).
   The outline stays flat, and the relief casts no shadow of its own.
@@ -213,7 +213,7 @@ It is all a material needs; nothing else (no ORM) has to come with it:
 
 ```json5
 // kuz1a.ace -> kuz1a.material.json5: every model drawing kuz1a.ace
-{ format: "openrts-material/1", snow: "kuz1a_snow.png" }
+{ format: "undorts-material/1", snow: "kuz1a_snow.png" }
 ```
 
 Since the unwrap is each model's own, a map goes with the texture (or a
@@ -228,7 +228,7 @@ thickest snow (the alpha's highest) out. Off with "Rain and snow".
 ```json5
 // loco.s.material.json5, beside loco.s
 {
-  format: "openrts-shape-material/1",
+  format: "undorts-shape-material/1",
   primitives: [
     { match: { name: "Glass_BlendATexDiff" }, roughness: 0.05, metallic: 0 },
     { match: { image: "body.ace", matrix: "BODY" }, orm: "body_orm.png" },
@@ -253,16 +253,16 @@ Matching more than one part applies to none (a warning names them) unless
 `all: true` says so; matching none is a warning too. The steadiest choice:
 the name when no other part has it (74 % of the installation's shapes name
 every part, but only 54 % uniquely), else the image and the node, else the
-index with the image. `openrts-shape export` writes each part's steadiest
+index with the image. `undorts-shape export` writes each part's steadiest
 `match` into the glTF; the inspector picks it the same way.
 
 ## Making a material, step by step
 
-1. **Export the model.** `openrts-shape export TRAINS/TRAINSET/LOCO/loco.s --out loco_gltf`
+1. **Export the model.** `undorts-shape export TRAINS/TRAINSET/LOCO/loco.s --out loco_gltf`
    writes the nearest distance level as glTF 2.0: `loco.gltf`, `loco.bin`
    and the textures as PNG. A node per matrix with its name, a material per
    part with the texture as its base colour; each material's
-   `extras.openrts` has the shape, the part's index, name, image, node,
+   `extras.undorts` has the shape, the part's index, name, image, node,
    shader, light material and its `match`. MSTS's left-handed coordinates
    become glTF's right-handed ones (z negated, the triangles' order
    reversed); texture coordinates stay as they are (both put (0, 0) at the
@@ -273,10 +273,10 @@ index with the image. `openrts-shape export` writes each part's steadiest
 3. **Export the maps** with the "glTF PBR Metal Roughness" preset (ORM,
    normal map green up) and name them after the texture: `body_orm.png`,
    `body_n.png`. Normal maps are tangent-space, MikkTSpace (the default of
-   Blender and Substance): openRTS makes the same tangents.
+   Blender and Substance): UndoRTS makes the same tangents.
 4. **Write the material** from `sdk/materials/template.material.json5`
    beside the texture (a shape's file for exceptions).
-5. **Check it in openRTS.** The experimental renderer with HDR and PBR;
+5. **Check it in UndoRTS.** The experimental renderer with HDR and PBR;
    the graphics panel's "Show the material (a check)" shows the base colour,
    roughness, metallic, the normals after the map, the occlusion (the map's
    and GTAO's) or the emission as the colour (`--material-view base|roughness|metallic|normal|ao|emissive`, and the
@@ -287,12 +287,12 @@ index with the image. `openrts-shape export` writes each part's steadiest
    `hit-albedo|hit-emission|hit-normal`, docs/ray-tracing.md "The surface
    a ray meets"; what a glossy surface reflects by rays: `reflections`,
    docs/ray-tracing.md "Reflections by rays"; for one run). Files are watched: saving a material or a map redraws the
-   model. The inspector (F12, "PBR material (openRTS)") shows a part's
+   model. The inspector (F12, "PBR material (UndoRTS)") shows a part's
    material, where each field came from (RTS, texture, texture variant,
    shape, inspector) and what was wrong with the files.
 6. **Make it a mod**: the files under their content paths in a folder,
-   then `openrts-pack pack <folder> -o MODS_OPENRTS/<mod>.zip` (or the folder
-   itself in `MODS_OPENRTS`), and the mod listed in `openrts.ini`.
+   then `undorts-pack pack <folder> -o MODS_UNDORTS/<mod>.zip` (or the folder
+   itself in `MODS_UNDORTS`), and the mod listed in `undorts.ini`.
 
 `sdk/materials/demo-vl80s-606` is such a mod with numbers only: the
 VL80s-606's body paint (roughness 0.42), roof (0.75), glass (0.05) and
@@ -310,12 +310,12 @@ painted over a texture are a derivative of it.
 
 ## The inspector
 
-F12, a part chosen, "PBR material (openRTS)": a part of the shape (its
+F12, a part chosen, "PBR material (UndoRTS)": a part of the shape (its
 index, texture, name and node), its material as drawn with each field's
 source, the messages about its files, and sliders for roughness, metallic
 and the reflection's share. A change shows at once; "Save the material to
 the mod" writes the shape's file (`<shape>.material.json5`) into the
-inspector's mod (`openrts_edits` by default). It is machine-written: the
+inspector's mod (`undorts_edits` by default). It is machine-written: the
 entries already in the shape's file are kept, comments are not; a file of
 your own elsewhere is never changed (the mod's copy wins over it).
 
@@ -330,7 +330,7 @@ your own elsewhere is never changed (the mod's copy wins over it).
   the light in the cab), together with GTAO by the darker of the two (not
   both: the same corners twice); the sky's reflection takes it as specular
   occlusion. The sun and the lamps are not darkened by it.
-- Normal maps need tangents: openRTS makes them with MikkTSpace (the
+- Normal maps need tangents: UndoRTS makes them with MikkTSpace (the
   reference implementation, as Blender and Substance bake), only for the
   models with a normal map, in a vertex buffer of their own with a second
   pipeline (other models' vertices stay 40 bytes). The texture coordinates
@@ -356,7 +356,7 @@ texture is drawn), under them `MATERIALS/grass.material.json5`.
   the microtexture is not under them).
 - The ground's own is Lambert alone (no reflection). A file that does not
   give `specular` makes it 1: the surface reflects as its roughness says.
-- Drawn by openRTS's lighting (the experimental path); RTS's lighting draws
+- Drawn by UndoRTS's lighting (the experimental path); RTS's lighting draws
   the ground as before. The normal map's frame comes from the screen (the
   terrain has no tangents).
 - Not read for the ground: `base_color`, `emissive`, `height`, `snow`.
@@ -419,12 +419,12 @@ less than 5 % of what is cut away is left as it is.
 - Where they apply, the level is the one the anisotropic filtering reads (the
   shorter way across a pixel's footprint): a key seen at a slant keeps its
   cuts.
-- `OPENRTS_TEST_NO_MIP_CUT` (automated checks) turns it off.
+- `UNDORTS_TEST_NO_MIP_CUT` (automated checks) turns it off.
 
 ## Not yet
 
 - `alpha_mode` for the drawing, `double_sided` (the pipelines are RTS's).
 - Wetness (`wet`): the rain's darkening and gloss.
-- DDS maps (an ACE of openRTS's block formats is read, `docs/reverse/ace.md`).
+- DDS maps (an ACE of UndoRTS's block formats is read, `docs/reverse/ace.md`).
 - Materials of transfers and forests; the ground's height and snow maps.
 - glTF back into a shape (export only).

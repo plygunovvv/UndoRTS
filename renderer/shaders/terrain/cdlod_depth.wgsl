@@ -1,4 +1,4 @@
-// openRTS's own terrain tiles in the depth passes (renderer/src/terrain_cdlod.hpp):
+// UndoRTS's own terrain tiles in the depth passes (renderer/src/terrain_cdlod.hpp):
 // the colour pass's vertices (terrain/cdlod_heights, in group 1), holes
 // cut where a tile has them.
 struct Draw {

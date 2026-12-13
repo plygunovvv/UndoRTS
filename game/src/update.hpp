@@ -1,6 +1,6 @@
 #pragma once
 
-// The start menu's updates: the latest release of openRTS on GitHub (not the
+// The start menu's updates: the latest release of UndoRTS on GitHub (not the
 // nightly pre-release), its archive downloaded, checked (SHA-256) and laid
 // over the program's folder, then the menu started again.
 //
@@ -8,7 +8,7 @@
 // renamed to <name>.old (Windows lets a running exe or a loaded DLL be
 // renamed, not overwritten) and deleted at the next start. Files the archive
 // does not have (portable.txt, a user's own) are left alone; the settings
-// live in %LOCALAPPDATA%\openRTS anyway.
+// live in %LOCALAPPDATA%\UndoRTS anyway.
 
 #include <atomic>
 #include <cstdint>
@@ -20,15 +20,15 @@
 #include <thread>
 #include <vector>
 
-namespace openrts::update {
+namespace undorts::update {
 
 // Where the releases come from.
-inline constexpr std::string_view latest_release_url = "https://api.github.com/repos/SmileDoge/openRTS/releases/latest";
+inline constexpr std::string_view latest_release_url = "https://api.github.com/repos/noudoski-debug/UndoRTS/releases/latest";
 // The release page (no API: GitHub's API allows an address 60 asks an
 // hour, players behind one address ran out, HTTP 403; 2026-11-28).
-inline constexpr std::string_view latest_release_page = "https://github.com/SmileDoge/openRTS/releases/latest";
-// The archive CI makes: openRTS-windows-x64-<tag>.zip.
-inline constexpr std::string_view archive_prefix = "openRTS-windows-x64";
+inline constexpr std::string_view latest_release_page = "https://github.com/noudoski-debug/UndoRTS/releases/latest";
+// The archive CI makes: UndoRTS-windows-x64-<tag>.zip.
+inline constexpr std::string_view archive_prefix = "UndoRTS-windows-x64";
 
 struct Version {
     int major = 0, minor = 0, patch = 0;
@@ -63,10 +63,10 @@ struct VersionChanges {
 
 struct Release {
     std::string tag;           // v0.5.2
-    std::string title;         // openRTS v0.5.2
+    std::string title;         // UndoRTS v0.5.2
     std::string page;          // the release's page
     std::string summary;       // the first paragraph of its "What's new"
-    std::string archive_name;  // openRTS-windows-x64-v0.5.2.zip
+    std::string archive_name;  // UndoRTS-windows-x64-v0.5.2.zip
     std::string archive_url;
     std::uint64_t archive_size = 0;
     std::string sha256;        // lowercase hex: the asset's digest, else empty
@@ -89,7 +89,7 @@ struct Release {
 // first (<name>.new, its CRC checked), and only then are the old ones renamed
 // to <name>.old and the new ones put in; on a failure the old ones go back.
 // The .old files are added to `old_list` (one path a line, UTF-8). An archive
-// without openrts_game.exe, or with a path leaving the folder, is refused.
+// without undorts_game.exe, or with a path leaving the folder, is refused.
 [[nodiscard]] bool install_archive(const std::filesystem::path& archive, const std::filesystem::path& folder,
                                    const std::filesystem::path& old_list, std::string& error);
 // Deletes the files `old_list` names; those still in use stay listed.
@@ -158,4 +158,4 @@ private:
     std::atomic<bool> cancel_{false};
 };
 
-} // namespace openrts::update
+} // namespace undorts::update

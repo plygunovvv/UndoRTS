@@ -7,7 +7,7 @@
 
 #include <chrono>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The setting's range; 0 is "no limit".
 inline constexpr int min_fps_limit = 30;
@@ -47,4 +47,4 @@ private:
     void* timer_ = nullptr; // a Windows waitable timer
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

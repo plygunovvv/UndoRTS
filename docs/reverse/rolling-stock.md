@@ -64,7 +64,7 @@ CONFIRMED.
   2. `TRAINS/CONSISTS_RTS/`;
   3. `TRAINS/CONSISTS/`.
 
-  openRTS does 2 and 3 (no activities yet), and also accepts a virtual path
+  UndoRTS does 2 and 3 (no activities yet), and also accepts a virtual path
   for consists in subfolders.
 - **`TrainCfg`** holds:
   - the name;
@@ -91,7 +91,7 @@ CONFIRMED.
   missing in the main file is appended.
 - **`RTSInclude`** is not processed for `.eng` / `.wag`.
 - **Consequence:** after the merge, the first token of the `Wagon` block is
-  the companion's first value, not the name. openRTS takes the name from the
+  the companion's first value, not the name. UndoRTS takes the name from the
   file stem (PROBABLE that RTS keeps it from the consist).
 
 ## 5. Wagon fields (`0x44247C`)
@@ -148,17 +148,17 @@ CONFIRMED unless marked.
 
 ## 6. Paths (`.pat`)
 
-From the file format (openRTS `formats/src/train_path.cpp`, not reversed
+From the file format (UndoRTS `formats/src/train_path.cpp`, not reversed
 in RTS):
 - **`TrackPDPs`:** points `tile_x tile_z x y z kind flags`. Kind 1 is a
   junction, 2 a plain point.
 - **`TrackPath`:** `TrPathName`, `Name`, `TrPathStart`, `TrPathEnd` and
   `TrPathNodes`. Each node is `flags(hex) next next_siding point_index`, and
   0xFFFFFFFF means none.
-- **Placement:** openRTS puts the player train's rear on the first point,
+- **Placement:** UndoRTS puts the player train's rear on the first point,
   facing the next one (MSTS explore mode). How RTS places it is UNKNOWN.
 
-## 7. Content survey (openRTS `tools/train-check`)
+## 7. Content survey (UndoRTS `tools/train-check`)
 
 On the installed content (2026-10):
 - 2342 consists read, none failed. 2209 have all their stock.
@@ -193,8 +193,8 @@ Crossing a joint triggers the wagon sound event 3, changing node event 2.
 (Of the track of this installation's routes, 34 % (Chernyshevsk) to 56 %
 (Kuban) lies in nodes over 2000 m.)
 
-openRTS's layout (2026-11-10, not RTS; Settings and the panel's General,
-"Rail joints", openRTS by default, RTS as above;
+UndoRTS's layout (2026-11-10, not RTS; Settings and the panel's General,
+"Rail joints", UndoRTS by default, RTS as above;
 `simulation/src/rail_joints.cpp`): a node under 1000 m is jointed track, a
 joint every 25 m from its start; a longer one is welded, strings of about
 800 m (their count the length / 800 m rounded, sharing the length left
@@ -207,22 +207,22 @@ The distance since a joint for the knock counts the way the bogie goes
 (RTS counts it towards greater offsets either way).
 
 Use: only the driven engine's offsets, times player mass · 0.0055, move the
-cab camera (`0x424488`); the car shapes are drawn without them. openRTS
+cab camera (`0x424488`); the car shapes are drawn without them. UndoRTS
 applies them to the car bodies too (viewer slider, 1 = this size); in the cab
 the player is in, the cab shape stays at rest and the camera takes the
 offsets, so the cab sways around the driver as in RTS. The factor is
 CONFIRMED (2026-11-12): `0x4F5B34` moves the camera by the offsets times
 0.0111 · `player_mass` · 0.5, that is mass / 180, and `player_mass` is
 config.ini's `engineer.mass` (`0x405D2C`, 90 when missing: 0.5; both
-installations here have `engineer.Mass = 65`: 0.36). openRTS with RTS's
+installations here have `engineer.Mass = 65`: 0.36). UndoRTS with RTS's
 model takes the same share (`TrainView::cab_sway_share`); before, it moved
 the camera by the whole offsets, nearly three times RTS's sway in the cab.
-With openRTS's model the body carries the eye whole. openRTS draws the
+With UndoRTS's model the body carries the eye whole. UndoRTS draws the
 offsets between the last two
 0.05 s steps, like the cars' places (2026-11-08); before, the cab jerked at
 20 Hz however high the frame rate.
 
-openRTS's head motion (2026-11-10, not RTS; Settings and the panel's
+UndoRTS's head motion (2026-11-10, not RTS; Settings and the panel's
 General, "Head motion in the cab", 0 to 3, 0.25 by default since 2026-11-12
 (1 before: the neck felt too loose), 0 as RTS): the
 driver's head on its neck, per car axis a mass on a spring and a damper
@@ -236,14 +236,14 @@ the stop), aside it leans that way (1.5 rad per metre), knocked up at a
 joint it nods down (2.5 rad per metre); at most 0.12 m and 0.2 rad. The
 nod and the tilt go into the view only, so the mouse's look is unchanged.
 
-openRTS's body motion (2026-11-12, not RTS; Settings and the panel's
-General, "Body motion", openRTS by default, RTS as above;
+UndoRTS's body motion (2026-11-12, not RTS; Settings and the panel's
+General, "Body motion", UndoRTS by default, RTS as above;
 `simulation/src/body_motion.cpp`). RTS's model drawn on every body showed
 what RTS never shows: one sine of the speed, sideways and up and down, and
 cars without their own `FrameSpringStiffness` / `FrameSpringDamping` (the
 ED9M's motor and trailer cars; its head cars have them) all on the same
 default springs, so they swayed in step, near resonance at 55 km/h, while
-the head cars barely moved. openRTS's instead:
+the head cars barely moved. UndoRTS's instead:
 - **The track's errors** along each node, from its index (SplitMix64, the
   same at every run): five sines a channel, longer waves larger; the rails'
   level 2.5 mm rms (waves 6 to 40 m), the line 2.5 mm (8 to 50 m), the cross
@@ -313,10 +313,10 @@ the head cars barely moved. openRTS's instead:
   the rails (with RTS's model too). In the cab the player is in the cab
   stays at rest and the camera is carried as the body carries that point.
   The "Body sway" slider scales it.
-- On a passenger car at 72 km/h on average track (`openrts_body_motion_test`):
+- On a passenger car at 72 km/h on average track (`undorts_body_motion_test`):
   about 2.5 to 3 mm of sway, 0.11 degrees of roll, 2 mm of bounce rms, the
   roof's side 5 to 6 mm rms; two cars' sway correlates about 0. A 2TE116
-  moving off (`openrts-train-check --dll ... --body`, te116.dll): to
+  moving off (`undorts-train-check --dll ... --body`, te116.dll): to
   13 km/h no sway or yaw, 0.5 to 1 mrad of roll (the rails' levels as they
   lie), 2 mm of bounce, the pull lifting the front 2 to 3 mrad.
 
@@ -337,17 +337,17 @@ the head cars barely moved. openRTS's instead:
   and shows them back for an outside camera (`sub_4AC128`). The shunters'
   `DoNotHideExtInCabin ( 1 )` (ТЭМ2, ЧМЭ3) keeps the hood in sight from
   the cab, their `ESD_Interior_Parts` (the ТЭМ2: `cab_1`, `obich`, `ui`,
-  `control`, doors, wipers) are the outside's own cab. openRTS
+  `control`, doors, wipers) are the outside's own cab. UndoRTS
   (2026-11-22): the same, `ExteriorDetails::interior_parts`; before that
   their simple seats and desk stood in the 3D cab. The cab `.sd`'s
   `ExteriorNodes` (node state bit 4, `0x515434`) are hidden the same way;
-  not in openRTS yet.
+  not in UndoRTS yet.
 - **CONFIRMED** only the current cab or salon is drawn (`0x438D50` hands
   its object to the draw list, `sub_4E0954`); the cars coupled to it stay
   their outsides. Through the passage door one sees the next car's end wall
   (the ED9M), or its outside's simple insides (the VL80's section b), not
   its salon or cab.
-- openRTS (2026-11-11, its own, the setting «Через открытую дверь
+- UndoRTS (2026-11-11, its own, the setting «Через открытую дверь
   перехода — салон или кабина соседнего вагона», on): while the engineer is
   in a car, the cars coupled at its passage doors (`WAGON_FRONT` /
   `WAGON_BACK`) have their cab views made and their shapes loaded; their

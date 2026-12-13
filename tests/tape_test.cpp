@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include <openrts/simulation/tape.hpp>
+#include <undorts/simulation/tape.hpp>
 
 namespace {
 
@@ -42,7 +42,7 @@ std::vector<std::string> split(const std::string& line) {
 } // namespace
 
 int main() {
-    using namespace openrts::simulation;
+    using namespace undorts::simulation;
 
     TapeRecord r;
     r.velocity = 12.5f;
@@ -121,7 +121,7 @@ int main() {
     check(tape_file_name(started, "a/b:c") == "2026.11.11_09_05_07_a_b_c_trainlog_rts.txt", "refused characters become _");
 
     // A line each game second, read back.
-    const auto folder = std::filesystem::temp_directory_path() / "openrts_tape_test";
+    const auto folder = std::filesystem::temp_directory_path() / "undorts_tape_test";
     std::error_code error;
     std::filesystem::remove_all(folder, error);
     {
@@ -149,7 +149,7 @@ int main() {
     }
     std::filesystem::remove_all(folder, error);
 
-    // openRTS's КЛУБ after RTS's fields (47 the permitted speed, 48 why):
+    // UndoRTS's КЛУБ after RTS's fields (47 the permitted speed, 48 why):
     // none without the КЛУБ; read back with it; a '#' in the text a space.
     {
         TapeRecord k = r;

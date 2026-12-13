@@ -1,5 +1,5 @@
 // The engineer's keys in the prompts (viewer/src/key_layout): on foot in
-// openRTS's keys Enter shows as E and Ctrl+Enter as Shift+E; seated, and in
+// UndoRTS's keys Enter shows as E and Ctrl+Enter as Shift+E; seated, and in
 // RTS's keys, as written; what Enter alone is offered.
 #include <iostream>
 #include <string>
@@ -20,9 +20,9 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    using namespace openrts::viewer;
+    using namespace undorts::viewer;
     const std::string both = "Enter — открыть дверь, Ctrl+Enter — подняться";
-    set_key_layout(KeyLayout::openrts);
+    set_key_layout(KeyLayout::undorts);
     check(engineer_keys(both, true) == "E — открыть дверь, Shift+E — подняться", "on foot: E and Shift+E");
     check(engineer_keys("Ctrl+Enter: climb up", true) == "Shift+E: climb up", "on foot: Ctrl+Enter alone");
     check(engineer_keys("Enter: stand up", false) == "Enter: stand up", "seated: Enter stays (E is the cab's)");

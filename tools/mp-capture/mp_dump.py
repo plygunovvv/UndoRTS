@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reads a capture written by mp_proxy.py --dump or by openrts-server's packet
+"""Reads a capture written by mp_proxy.py --dump or by undorts-server's packet
 dump (--packet-dump, the console's `packets on`, the window's "Packet dump";
 <data>/packet_dumps/*.mpdump).
 

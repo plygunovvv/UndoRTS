@@ -17,11 +17,11 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/terrain.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/terrain.hpp>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 std::optional<core::VirtualPath> transfer_shape_path(const core::VirtualPath& world_file, const std::uint32_t uid) {
     const auto stem = world_file.with_extension("");
@@ -76,7 +76,7 @@ TransferShape build_transfer_shape(const core::Vfs& vfs, const core::VirtualPath
     // wider than 100 m) on the terrain, heights sampled at its vertices. Its
     // triangles cross the terrain's, so between their vertices they sink
     // under the ground or float over it, and the two flicker (z-fighting;
-    // the ground's triangles show through in patches). openRTS cuts the
+    // the ground's triangles show through in patches). UndoRTS cuts the
     // rectangle by the terrain's own triangles instead (TerrainHeights: the
     // samples, the checkerboard diagonals), so every piece lies in its
     // triangle's plane; the shader draws it a hair nearer for what rounding
@@ -226,4 +226,4 @@ TransferShape build_transfer_shape(const core::Vfs& vfs, const core::VirtualPath
     return result;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

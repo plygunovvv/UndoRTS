@@ -1,7 +1,7 @@
-#include <openrts/renderer/screen_quads.hpp>
+#include <undorts/renderer/screen_quads.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
 
 #include <algorithm>
 #include <array>
@@ -12,7 +12,7 @@
 #include <glm/geometric.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 constexpr WGPUTextureFormat image_format = WGPUTextureFormat_RGBA8UnormSrgb;
@@ -399,7 +399,7 @@ ScreenQuadRenderer::ScreenQuadRenderer(const WGPUDevice device, const WGPUTextur
     // ACE's levels come with the image, Rgba8ImageView::mips).
     sampler.mipmapFilter = WGPUMipmapFilterMode_Linear;
     sampler.lodMaxClamp = 32.0f;
-    // openRTS: anisotropic, as the screens are seen at a slant from the seat
+    // UndoRTS: anisotropic, as the screens are seen at a slant from the seat
     // (RTS samples them as any texture, without it).
     sampler.maxAnisotropy = 16;
     impl.sampler = wgpuDeviceCreateSampler(device, &sampler);
@@ -751,5 +751,5 @@ void ScreenQuadRenderer::render(const WGPURenderPassEncoder pass, const glm::mat
     }
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

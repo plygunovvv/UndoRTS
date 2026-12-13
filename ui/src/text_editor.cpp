@@ -7,7 +7,7 @@
 
 #include <iterator>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
@@ -25,8 +25,8 @@ constexpr TextPair texts[] = {
     // The menu.
     {"Convert an RTS route...", "Конвертировать маршрут RTS..."},
     {"Convert an RTS route", "Конвертировать маршрут RTS"},
-    {"The route becomes an openRTS project: its world tiles scenes, its other files sources.",
-     "Маршрут станет проектом openRTS: тайлы мира — сценами, прочие файлы — исходниками."},
+    {"The route becomes an UndoRTS project: its world tiles scenes, its other files sources.",
+     "Маршрут станет проектом UndoRTS: тайлы мира — сценами, прочие файлы — исходниками."},
     {"The original is only read; then the project is opened and built.", "Оригинал только читается; потом проект открывается и собирается."},
     {"(choose)", "(выберите)"},
     {"no routes in ROUTES", "в ROUTES нет маршрутов"},
@@ -163,7 +163,7 @@ constexpr TextPair texts[] = {
     {"MCP: the editor's server waits on http://127.0.0.1:%u/mcp", "MCP: сервер редактора ждёт на http://127.0.0.1:%u/mcp"},
     // The launcher's button, the viewer's log.
     {"Map editor", "Редактор карт"},
-    {"The map editor: which route? openrts_viewer --editor --route <name>", "Редактор карт: какой маршрут? openrts_viewer --editor --route <имя>"},
+    {"The map editor: which route? undorts_viewer --editor --route <name>", "Редактор карт: какой маршрут? undorts_viewer --editor --route <имя>"},
     {"The chosen lamp's gizmo: the Edit tab's Moving (W) and Turning (E) tools, World or Local beside them. Shift: by 1 cm / 1 degree; Ctrl: turn slower.",
      "Гизмо выбранной лампы — инструменты «Перемещение» (W) и «Поворот» (E) вкладки «Мир», рядом с ними «Мир» или «Локально». Shift: по 1 см / 1°; Ctrl: поворот медленнее."},
     {"editor: a material view turned the new renderer on (F10 turns it back)",
@@ -187,15 +187,15 @@ constexpr TextPair texts[] = {
     {"editor: the play session stopped", "редактор: игра остановлена"},
     {"editor: the game as it was at Play could not be put back: %s", "редактор: не удалось вернуть игру к моменту запуска: %s"},
     // Projects and building them (2.3).
-    {" (openRTS)", " (openRTS)"},
+    {" (UndoRTS)", " (UndoRTS)"},
     {" (mod)", " (мод)"},
     {"The route %s here is another build than the server's (here build %u): update it to play the same world.",
      "Маршрут %s здесь — другая сборка, чем на сервере (здесь сборка %u): обновите его, чтобы играть в одном мире."},
-    {"The route %s here is built from an openRTS project, the server's is not.",
-     "Маршрут %s здесь собран из проекта openRTS, а на сервере — нет."},
-    {"The server's route is built from an openRTS project, the one here is not.",
-     "Маршрут сервера собран из проекта openRTS, а здесь — нет."},
-    {"the route is built from an openRTS project (build %u)", "маршрут собран из проекта openRTS (сборка %u)"},
+    {"The route %s here is built from an UndoRTS project, the server's is not.",
+     "Маршрут %s здесь собран из проекта UndoRTS, а на сервере — нет."},
+    {"The server's route is built from an UndoRTS project, the one here is not.",
+     "Маршрут сервера собран из проекта UndoRTS, а здесь — нет."},
+    {"the route is built from an UndoRTS project (build %u)", "маршрут собран из проекта UndoRTS (сборка %u)"},
     {"the route's manifest: %s", "манифест маршрута: %s"},
     {"New project...", "Новый проект..."},
     {"Open project...", "Открыть проект..."},
@@ -223,7 +223,7 @@ constexpr TextPair texts[] = {
     {"packed: %s.zip", "упаковано: %s.zip"},
     {"packing: %s", "упаковка: %s"},
     {"New project", "Новый проект"},
-    {"A project is a folder of sources; Build makes a route of it in ROUTES_OPENRTS.", "Проект — папка исходников; «Собрать» делает из неё маршрут в ROUTES_OPENRTS."},
+    {"A project is a folder of sources; Build makes a route of it in ROUTES_UNDORTS.", "Проект — папка исходников; «Собрать» делает из неё маршрут в ROUTES_UNDORTS."},
     {"Name", "Имя"},
     {"Route id (a folder name: letters, digits, _ -)", "id маршрута (имя папки: буквы, цифры, _ -)"},
     {"Into the folder", "В папку"},
@@ -248,7 +248,7 @@ constexpr TextPair texts[] = {
     {"%s: %zu changed since the build", "%s: изменено после сборки: %zu"},
     {"%s: built", "%s: собран"},
     {"files dropped with no project open: open or make one first (File)", "файлы брошены без открытого проекта: сначала откройте или создайте его (Файл)"},
-    {"%s: not a kind openRTS imports, copied as it is", "%s: openRTS такое не импортирует, скопировано как есть"},
+    {"%s: not a kind UndoRTS imports, copied as it is", "%s: UndoRTS такое не импортирует, скопировано как есть"},
     {"The name is taken", "Имя занято"},
     {"%s is in the project already.", "%s уже есть в проекте."},
     {"For all the names taken in this drop", "Для всех занятых имён в этом переносе"},
@@ -426,4 +426,4 @@ std::span<const TextPair> editor_texts() {
     return {std::begin(texts), std::end(texts)};
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

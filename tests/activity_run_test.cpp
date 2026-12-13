@@ -12,9 +12,9 @@
 #include <string>
 #include <vector>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/activity.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/activity.hpp>
 
 #include "../viewer/src/activity_view.hpp"
 
@@ -29,7 +29,7 @@ void check(const bool condition, const std::string& what) {
     }
 }
 
-using namespace openrts;
+using namespace undorts;
 using viewer::ActivityTrainId;
 using viewer::ActivityView;
 

@@ -1,14 +1,14 @@
-#include <openrts/server/packet_dump.hpp>
+#include <undorts/server/packet_dump.hpp>
 
 #include <chrono>
 #include <cstring>
 #include <ctime>
 #include <utility>
 
-#include <openrts/core/core.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::server {
+namespace undorts::server {
 
 using ui::tr;
 using ui::trf;
@@ -19,7 +19,7 @@ constexpr std::uint16_t player_login = 0x4600;
 constexpr std::uint16_t console_login = 0x4500;
 
 // What the dump keeps the id and length of alone: the voice, the chat
-// (openRTS's and RTS's messages: the journal keeps no text of them either),
+// (UndoRTS's and RTS's messages: the journal keeps no text of them either),
 // and what comes in as a login (a dispatcher's password).
 bool body_kept(const std::uint16_t id, const bool incoming) {
     if (id == 0x45DE || id == 0x45DF || id == 0x4611) return false;
@@ -70,7 +70,7 @@ bool PacketDump::start(std::filesystem::path file, std::string& error) {
     frames_ = 0;
     stopped_.clear();
     began_ns_ = now_ns();
-    const auto text = "openRTS server " + std::string(core::version_text()) + ", " + local_time("%Y-%m-%d %H:%M:%S");
+    const auto text = "UndoRTS server " + std::string(core::version_text()) + ", " + local_time("%Y-%m-%d %H:%M:%S");
     frame(6, 0, 0, static_cast<std::uint32_t>(text.size() + 6), reinterpret_cast<const std::uint8_t*>(text.data()), text.size());
     return true;
 }
@@ -211,4 +211,4 @@ bool DumpingTransport::send_datagram(const ConnectionId to, const net::Bytes& by
     return sent;
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

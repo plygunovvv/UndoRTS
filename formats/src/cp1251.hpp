@@ -3,7 +3,7 @@
 #include <string>
 #include <string_view>
 
-namespace openrts::formats::detail {
+namespace undorts::formats::detail {
 
 // cp1251 0x80..0xFF to Unicode (the ANSI code page of RTS content and of
 // the older ZDSimulator routes).
@@ -64,4 +64,4 @@ inline constexpr char16_t cp1251_high[128] = {
     return true;
 }
 
-} // namespace openrts::formats::detail
+} // namespace undorts::formats::detail

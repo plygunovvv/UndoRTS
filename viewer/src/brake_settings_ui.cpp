@@ -8,15 +8,15 @@
 #include <sstream>
 #include <vector>
 
-#include <openrts/ui/text.hpp>
+#include <undorts/ui/text.hpp>
 
 #include "viewer_state.hpp"
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 using ui::tr;
 
@@ -24,7 +24,7 @@ namespace {
 
 // The presets, the КЛУБ's object line and map aside (sub-settings of the
 // КЛУБ the player keeps whichever preset).
-constexpr BrakeSettings openrts_brakes{};
+constexpr BrakeSettings undorts_brakes{};
 constexpr BrakeSettings rts_brakes{.realistic = false, .dll_air = 0, .gauges = false, .rails = 0, .limit = false, .stability = false,
                                    .condition = 0, .pressing = 100, .own_brakes = 0, .brake_numbers = 0, .own_klub = 0,
                                    .no_brakes_dll = false};
@@ -49,7 +49,7 @@ constexpr BrakeSettings rts_brakes{.realistic = false, .dll_air = 0, .gauges = f
 
 // The player's own set, remembered as "brakes_custom": twelve figures
 // (2026-11-22); six or eight before (the air's settings only), the devices
-// then as openRTS's.
+// then as UndoRTS's.
 [[nodiscard]] std::string custom_code(const BrakeSettings& s) {
     std::ostringstream out;
     out << (s.realistic ? 1 : 0) << ',' << s.dll_air << ',' << (s.gauges ? 1 : 0) << ',' << s.rails << ',' << (s.limit ? 1 : 0) << ','
@@ -83,7 +83,7 @@ constexpr BrakeSettings rts_brakes{.realistic = false, .dll_air = 0, .gauges = f
     return true;
 }
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 float label_width = 200.0f; // draw_brake_settings's, for its rows
 
 void row(const char* label) {
@@ -135,7 +135,7 @@ bool choice(const char* id, int& value, const std::vector<std::pair<const char*,
 } // namespace
 
 BrakeSettings brake_preset(const BrakePreset preset, const BrakeSettings& now) {
-    BrakeSettings out = preset == BrakePreset::rts ? rts_brakes : openrts_brakes;
+    BrakeSettings out = preset == BrakePreset::rts ? rts_brakes : undorts_brakes;
     if (preset == BrakePreset::own) {
         out = now;
         if (const auto code = remembered("brakes_custom")) custom_from(*code, out);
@@ -153,17 +153,17 @@ BrakeSettings brake_preset(const BrakePreset preset, const BrakeSettings& now) {
 }
 
 BrakePreset brake_preset_of(const BrakeSettings& s) {
-    if (same_preset(s, openrts_brakes)) return BrakePreset::openrts;
+    if (same_preset(s, undorts_brakes)) return BrakePreset::undorts;
     if (same_preset(s, rts_brakes)) return BrakePreset::rts;
     return BrakePreset::own;
 }
 
 BrakeSettings load_brake_settings() {
-    // v0.50.0: once, back to the openRTS preset (the RTS one remembered from
+    // v0.50.0: once, back to the UndoRTS preset (the RTS one remembered from
     // before kept Brakes.dll and its 40 km/h without the launcher); the
     // КЛУБ's sub-settings stay.
     if (remembered_int("brake_defaults", 0) < 1) {
-        BrakeSettings fresh = openrts_brakes;
+        BrakeSettings fresh = undorts_brakes;
         fresh.klub_objects = remembered_int("klub_objects", 0) != 0;
         fresh.klub_map = remembered_int("klub_map", 1) != 0;
         fresh.ek_switches = remembered_int("ek_switches", 0) != 0;
@@ -175,7 +175,7 @@ BrakeSettings load_brake_settings() {
     BrakeSettings s;
     s.realistic = remembered_int("realistic_air", 1) != 0;
     s.dll_air = std::clamp(remembered_int("dll_air", 2), 0, 2);
-    s.gauges = remembered_int("gauges_openrts_air", 1) != 0;
+    s.gauges = remembered_int("gauges_undorts_air", 1) != 0;
     s.rails = std::clamp(remembered_int("rails", 1), 0, 6);
     s.limit = remembered_int("limit_brake_force", 1) != 0;
     s.stability = remembered_int("distributor_stability", 1) != 0;
@@ -223,7 +223,7 @@ void remember_brake_settings(const BrakeSettings& s) {
     const auto flag = [](const bool on) { return on ? "1" : "0"; };
     remember("realistic_air", flag(s.realistic));
     remember("dll_air", std::to_string(s.dll_air));
-    remember("gauges_openrts_air", flag(s.gauges));
+    remember("gauges_undorts_air", flag(s.gauges));
     remember("rails", std::to_string(s.rails));
     remember("limit_brake_force", flag(s.limit));
     remember("distributor_stability", flag(s.stability));
@@ -246,7 +246,7 @@ void remember_brake_settings(const BrakeSettings& s) {
 }
 
 bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, const float labels) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     label_width = labels;
     const BrakeSettings before = s;
     const BrakeSettingsStatus none;
@@ -258,13 +258,13 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
         row(tr("Set##preset_row"));
         int preset = static_cast<int>(brake_preset_of(s));
         const std::vector<std::pair<const char*, int>> presets = {
-            {tr("openRTS (recommended)"), static_cast<int>(BrakePreset::openrts)},
+            {tr("UndoRTS (recommended)"), static_cast<int>(BrakePreset::undorts)},
             {tr("as in RTS"), static_cast<int>(BrakePreset::rts)},
             {tr("my own"), static_cast<int>(BrakePreset::own)},
         };
         if (choice("##brake_preset_choice", preset, presets)) s = brake_preset(static_cast<BrakePreset>(preset), s);
         const auto shown = brake_preset_of(s);
-        note(tr(shown == BrakePreset::openrts ? "openRTS's air, valves and КЛУБ; Brakes.dll is not loaded where it is not needed."
+        note(tr(shown == BrakePreset::undorts ? "UndoRTS's air, valves and КЛУБ; Brakes.dll is not loaded where it is not needed."
                 : shown == BrakePreset::rts   ? "RTS's air model and Brakes.dll, as RTS has them."
                                               : "Set by hand under \"All brake settings\"."));
         if (!now.train.empty()) {
@@ -281,11 +281,11 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
             ImGui::Checkbox(tr("64-bit builds (name_64.dll) where the train has them all"), &s.dll_64);
             note(tr("From the next train."));
             row("САВПЭ");
-            choice("##own_savpe", s.own_savpe, {{"openRTS", 1}, {tr("installed (Usavp.dll)"), 0}});
+            choice("##own_savpe", s.own_savpe, {{"UndoRTS", 1}, {tr("installed (Usavp.dll)"), 0}});
             note(s.own_savpe == 1 ? tr("Announces the stops of the train's path by its place. No screen yet. From the next train.")
                                   : tr("From the next train."));
             row(tr("Couplers"));
-            choice("##own_couplers", s.own_couplers, {{tr("openRTS (СА-3, Ш-1-ТМ)"), 1}, {tr("standard (RTS)"), 0}});
+            choice("##own_couplers", s.own_couplers, {{tr("UndoRTS (СА-3, Ш-1-ТМ)"), 1}, {tr("standard (RTS)"), 0}});
             note(s.own_couplers == 1 ? tr("Freight cars and locomotives: the СА-3 with the Ш-1-ТМ draft gear, the files' couplings not used. "
                                           "Breaking as before.")
                                      : tr("The files' couplings, as in RTS."));
@@ -297,21 +297,21 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
                                            : tr("Passenger cars and multiple units: a rubber draft gear, its curves estimated from the handbooks' "
                                                 "figures (no published diagram). The locomotive's Ш-1-ТМ works in series with it."));
             }
-            row(tr("openRTS's air"));
+            row(tr("UndoRTS's air"));
             ImGui::Checkbox(tr("on##realistic_air"), &s.realistic);
-            if (!s.realistic) note(tr("Off: RTS's air model; the settings that need openRTS's air are hidden."));
+            if (!s.realistic) note(tr("Off: RTS's air model; the settings that need UndoRTS's air are hidden."));
             if (s.realistic) {
                 row(tr("Trains with DLLs"));
-                choice("##dll_air", s.dll_air, {{tr("openRTS's valve"), 2}, {tr("the DLL's valve"), 1}, {tr("RTS's air"), 0}});
+                choice("##dll_air", s.dll_air, {{tr("UndoRTS's valve"), 2}, {tr("the DLL's valve"), 1}, {tr("RTS's air"), 0}});
                 if (s.dll_air != 0) {
                     row(tr("Brake devices"));
-                    choice("##own_brakes", s.own_brakes, {{"openRTS", 1}, {"Brakes.dll", 0}});
+                    choice("##own_brakes", s.own_brakes, {{"UndoRTS", 1}, {"Brakes.dll", 0}});
                     if (s.own_brakes == 1) {
                         row(tr("How the valves and gauges work"));
                         choice("##brake_numbers", s.brake_numbers, {{tr("as Brakes.dll's"), 0}, {tr("as the real ones (from the books)"), 1}});
                     }
                     row("КЛУБ");
-                    choice("##own_klub", s.own_klub, {{"openRTS", 1}, {"Brakes.dll", 0}});
+                    choice("##own_klub", s.own_klub, {{"UndoRTS", 1}, {"Brakes.dll", 0}});
                     if (s.own_brakes == 1 && s.own_klub == 1) {
                         row("Brakes.dll");
                         ImGui::Checkbox(tr("not loaded where it is not needed"), &s.no_brakes_dll);
@@ -330,7 +330,7 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
                     }
                 }
                 row(tr("Cab gauges"));
-                ImGui::Checkbox(tr("show openRTS's air"), &s.gauges);
+                ImGui::Checkbox(tr("show UndoRTS's air"), &s.gauges);
                 // The 395's and 334's stabiliser in the train position.
                 row(tr("Overcharge removal"));
                 ImGui::SliderInt("##overcharge_removal", &s.overcharge_seconds, 50, 200, tr("0.2 kgf/cm² in %d s"));
@@ -384,4 +384,4 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

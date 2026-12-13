@@ -4,7 +4,7 @@
 # The DLL's CanSwitch refuses it while a slave head car's key is in, so a
 # rear cab started with the key in (as before) locked it.
 #
-#   openrts-train-check <RTS root> --dll mdd_ED9M-0062 mdd_ED9M-0062_G mdd_ED9M-0062_M mdd_ED9M-0062_P mdd_ED9M-0062_GR --script tests/data/ed9m.script
+#   undorts-train-check <RTS root> --dll mdd_ED9M-0062 mdd_ED9M-0062_G mdd_ED9M-0062_M mdd_ED9M-0062_P mdd_ED9M-0062_GR --script tests/data/ed9m.script
 0.5  expect key1 == 3          # Init: the player's key in, forward
 1    switch 1 2                # to neutral
 1.5  expect key1 == 2

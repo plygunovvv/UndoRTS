@@ -9,11 +9,11 @@
 
 #include <glm/vec3.hpp>
 
-#include <openrts/formats/route_world.hpp>
+#include <undorts/formats/route_world.hpp>
 
 #include "viewer_scene.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class NetSession;
 class TrainView;
@@ -36,4 +36,4 @@ void draw_helper_windows(NetSession& net);
 // server (less than a day old): put one back or none.
 void draw_state_offer(NetSession& net, const TrainView& trains);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

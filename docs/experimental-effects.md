@@ -3,7 +3,7 @@
 RTS never had these. They belong to the experimental shading path
 (`ShadingPath::experimental`); the RTS-compatible path does not use them and
 draws as RTS does. The code is `renderer::SceneEffects`
-(`include/openrts/renderer/scene_effects.hpp`, `renderer/src/scene_effects.cpp`),
+(`include/undorts/renderer/scene_effects.hpp`, `renderer/src/scene_effects.cpp`),
 read by the model and terrain shaders as bind group 2.
 
 ## The frame
@@ -44,8 +44,8 @@ frame has one encoding throughout and the path can be switched at any frame.
 |---|---|---|
 | Models, experimental shader | the light as computed (no shoulder); RTS's fog (aerial perspective off) mixed in linear light | display-encoded, the shoulder without HDR |
 | Models, RTS shader | RTS's display colour decoded (`pow 2.2`) | as RTS |
-| Terrain (both shaders), the openRTS water | as the models | as before |
-| openRTS's sky, the frame's slot | its light as it is, over the moon by what the clouds let through | gamma 2.2; the water's probe faces always gamma |
+| Terrain (both shaders), the UndoRTS water | as the models | as before |
+| UndoRTS's sky, the frame's slot | its light as it is, over the moon by what the clouds let through | gamma 2.2; the water's probe faces always gamma |
 | RTS's sky dome and satellites | per draw (the draw uniform's `padding`, slot 0): decoded | as RTS; the probe faces gamma |
 | Light sprites (signals, headlights, rain, smoke) | added: `(texel x colour x alpha)^2.2`; laid over: `(texel x colour)^2.2 x alpha`, premultiplied | as before |
 | Track and signal lines, helper lines | the colour decoded (the line uniform; the wide lines on the CPU) | as before |
@@ -134,12 +134,12 @@ stay Lambert on the albedo until the sky lights the scene itself (stage 2, below
 FullBright and the unlit shaders, HalfBright, DarkShade and the vertex
 colour's emission keep their light as before.
 
-A surface's parameters are glTF's, so openRTS's own materials (stage 4) set
+A surface's parameters are glTF's, so UndoRTS's own materials (stage 4) set
 the same fields and export as glTF would have them: roughness, metallic, a
 dielectric's F0 (4 %: IOR 1.5) and KHR_materials_specular's specularFactor
 (the Fresnel term times it, at grazing angles too; what is not reflected is
 Lambert). Until then they come from RTS's data alone, the primitive's light
-material (`include/openrts/renderer/pbr.hpp`, the per-draw `surface` of the
+material (`include/undorts/renderer/pbr.hpp`, the per-draw `surface` of the
 models' draws and the terrain's frame):
 
 | RTS light material | Roughness | Specular | Why |
@@ -205,13 +205,13 @@ few levels: the clouds and the traffic move between runs).
 
 With the physically based light the sky lights the scene itself, image
 based: what a surface takes from the sky and the ground under it is what
-the sky's probe shows (`include/openrts/renderer/sky_light.hpp`,
+the sky's probe shows (`include/undorts/renderer/sky_light.hpp`,
 `renderer::SkyLight`), no longer the environment's ambient colour with its
 corrections. Each frame, after the main pass:
 
 - **The probe** (`SkyRenderer::render_reflection_probe`, 128 x 128 a face,
   one face a frame) is drawn while this light is on, not only for the
-  openRTS water: openRTS's sky (atmosphere, clouds, the moon) or RTS's
+  UndoRTS water: UndoRTS's sky (atmosphere, clouds, the moon) or RTS's
   dome. It keeps the frame's encoding of the water's (gamma 2.2 in the HDR
   format); the light is made from it decoded to linear light, every part
   not a finite number dropped, each texel at most 16 (the sun's disc,
@@ -242,7 +242,7 @@ A surface then takes, in the model and terrain shaders:
   of stage 1: Normal a tenth, Circumference and the ground none), less
   what the occlusion hides of it (Lagarde's specular occlusion).
 
-**RTS's environment at night.** openRTS's sky gives almost nothing at night
+**RTS's environment at night.** UndoRTS's sky gives almost nothing at night
 (the night's glow; the moon is a small disc in the probe), where RTS's
 environments give the night's sky light (Kuban: its moon's ambient), which
 the night sky light factor scales. That light, where the environment's sun
@@ -251,7 +251,7 @@ least the sky gives, Lambert and reflection: taken where it is more than the
 sky's own, never added to it. Nights look as before (the station at night
 and the works' windows: 0 %).
 
-**Units, checked by numbers** (`tests/sky_light_test`, R11). openRTS's sky
+**Units, checked by numbers** (`tests/sky_light_test`, R11). UndoRTS's sky
 is scaled so a white surface in the sun shows about 1 (`native_sky_sun`).
 Its light on a white surface facing up, clear sky, 300 m above the sea:
 
@@ -293,14 +293,14 @@ is a third (it reflects mostly the room; about the windows' share).
 **The switch.** Under «Физически корректный свет»: «Свет неба от самого
 неба (IBL; выкл.: старый свет неба, для проверки)», not kept; `--sky-light
 on|off` for a run. Off, the light is stage 1's. `--native-sky on|off`
-chooses openRTS's sky or RTS's dome for a run.
+chooses UndoRTS's sky or RTS's dome for a run.
 
 **Checked** on 2026-11-16 (`render_check.py`, variants `pbr1` the old sky
 light, `pbr` the sky's own, and `pbr1_dome` / `pbr_dome` under RTS's dome;
 1280 x 720, 4x MSAA): every scene without a WebGPU error. The median of the
 linear luminance, the sky's own against the old:
 
-| scene | openRTS's sky | RTS's dome |
+| scene | UndoRTS's sky | RTS's dome |
 |---|---|---|
 | open stretch by day | 0.103 -> 0.148 (+44 %) | 0.101 -> 0.140 (+40 %) |
 | shiny locomotive by day | 0.108 -> 0.138 (+28 %) | 0.106 -> 0.132 (+25 %) |
@@ -316,7 +316,7 @@ The openness measured: the open stretch, the cab by day and the cab in rain
 at dusk 1, the tunnel 0.1 (without the floor its walls went black). The
 probe costs 0.04 .. 0.11 ms of the GPU, the sky's light 0.16 .. 0.27 ms
 (RTX 4070 Ti SUPER). The shadows turn bluish and lighter, as under a real
-sky; the dome's probe gives about the same light as openRTS's sky.
+sky; the dome's probe gives about the same light as UndoRTS's sky.
 
 What it does not do yet: the openness is the eye's, so a tunnel's far walls
 past 400 m take the full sky; a cab reflects a fixed third of the sky, not
@@ -414,15 +414,15 @@ What it does not do yet: the factor is the frame's, not the eye's spot (a
 bright window in a dark cab is the frame's mean), and the dazzle out of a
 tunnel is the tone curve's, not a glare of its own.
 
-### openRTS materials (2026-11-17, PBR stage 4)
+### UndoRTS materials (2026-11-17, PBR stage 4)
 
 Beyond RTS's light materials a surface's roughness, metallic, occlusion,
-normal map and emission come from openRTS's material files, JSON5 in the
+normal map and emission come from UndoRTS's material files, JSON5 in the
 VFS: `body.material.json5` beside `body.ace` for every model drawing it,
 `loco.s.material.json5` beside a shape for some of its parts, merged field
 by field over RTS's. Without them nothing changes (checked: the eight
 scenes' captures before and after match to the frame's noise). The whole
-of it, the format, the tools (`openrts-shape export` to glTF, the
+of it, the format, the tools (`undorts-shape export` to glTF, the
 inspector's "PBR material", the debug views `--material-view`) and how to
 make one: [pbr-materials.md](pbr-materials.md).
 
@@ -632,7 +632,7 @@ fog colour (`Effects.haze.w`). The sky makes that alpha 0 once the sun is
 alpha was left out, and after sunset the far land turned black behind a
 light haze (Novokuznetsk at Luzhba, 22:38 in summer).
 
-Under the openRTS sky (below) the haze is clearer and has no single
+Under the UndoRTS sky (below) the haze is clearer and has no single
 colour: its distance is the land's end (4096 m, see Fog there), 0.6 of
 the light lost there before the edge; what it scatters in, and the land's
 end turns into, is that sky's horizon behind the point (`Effects.fog_ring`).
@@ -687,7 +687,7 @@ tab and the game's panel (`viewer/src/graphics_presets_ui`):
   in the settings folder: viewer_state.ini's keys, one `key=value` a line,
   `name=` first. A name's characters a file name may not have become `_`.
 - **Copy the code of the current settings** puts a line in the clipboard:
-  `openRTS-graphics:1:` and that text deflated, in base64url (about 650
+  `UndoRTS-graphics:1:` and that text deflated, in base64url (about 650
   characters: a Discord message holds it).
 - **Paste a preset from the clipboard** finds the code anywhere in the text
   (a message copied whole), applies it and saves it among the presets (a
@@ -851,7 +851,7 @@ Then (2026-11-02):
     the frame 2.22 -> 1.84 ms; by day with the sun's shadows 509 -> 221,
     2.68 -> 2.06 ms; the ВЛ80С's cab by day 785 -> 338, 3.42 -> 2.68 ms.
     Frames unchanged (within 5 of 255, the cars on the roads apart).
-    `OPENRTS_SHARED_MODEL_BUFFERS=0` gives every model its own as before
+    `UNDORTS_SHARED_MODEL_BUFFERS=0` gives every model its own as before
     (a check).
 - **What `finish` was** (2026-11-07): the stage is now four, `end` (the
   main pass ended), `post` (the depth copy for ReShade, the HDR tone pass
@@ -1005,7 +1005,7 @@ four times larger offset off the surface). Two maps cost about 0.1 ms.
 - The ring loops of the model and terrain shaders find a lamp's map by that key (`effects_lamp_shadow_of`).
 - ED9M at night in the cab with the clusters off: 2 lamps chosen, 74 % of the frame darker. The result is the same with the clusters on.
 
-**Sphere lamps (2026-11-03, `openrts_asset_dump --lights all`).**
+**Sphere lamps (2026-11-03, `undorts_asset_dump --lights all`).**
 - The installed routes place about 10 600 lamps (`ESD_LightSources` of 115 `.sd` files), all `LIGHT_CONE`, with no sphere or box lamp.
 - Sphere lamps occur only in rolling stock (166 in 33 cab and salon `.sd` files). Those light the inside through the interior loop, which takes no lamp shadows.
 - So the six-map cube a sphere lamp inside the cab sphere would need is left out:
@@ -1068,7 +1068,7 @@ the experimental path (the RTS path has no shadows).
 
 ### Bloom
 
-openRTS's own (2026-11-15, testers: "а bloom можно сделать?"), the HDR
+UndoRTS's own (2026-11-15, testers: "а bloom можно сделать?"), the HDR
 frame on the experimental path (`renderer::BloomRenderer`). What it takes:
 - **The lights:** after the main pass the signals' and the train's glows
   are drawn once more into a single-sample source at the frame's size,
@@ -1099,7 +1099,7 @@ the lights' pass a few microseconds, the chain some 0.03 ms.
 
 ### Light shafts (2026-11-16)
 
-openRTS's own, the HDR frame with a tone curve (testers: "можно ли сделать
+UndoRTS's own, the HDR frame with a tone curve (testers: "можно ли сделать
 лучи бога?"); `renderer/light_shafts`. The shadows of trees, masts, bridges,
 the cab's frame and the clouds stand in the air as beams of sunlight:
 
@@ -1228,12 +1228,12 @@ by default. The experimental path's HDR frame, not in VR.
 Graphics panel, "NVIDIA DLSS" (`--effects ...,dlaa` or `dlss1`..`dlss5`):
 off, DLAA (the frame's own size), Quality (67 % a side), Balanced (58 %),
 Performance (50 %), Ultra Performance (33 %), instead of the temporal AA.
-An RTX video card, wgpu on Vulkan or Direct3D 12, openRTS's wgpu-native
+An RTX video card, wgpu on Vulkan or Direct3D 12, UndoRTS's wgpu-native
 (v27.0.4.0-openrts.4 or later) and the Streamline SDK's DLLs beside the
 game (LICENSE-EXCEPTIONS.md); without them the panel says why and TAA stays.
 
-- Build: `-DOPENRTS_STREAMLINE_ROOT=<the Streamline SDK release unpacked>`
-  on the build with openRTS's wgpu-native; the four DLLs are copied beside
+- Build: `-DUNDORTS_STREAMLINE_ROOT=<the Streamline SDK release unpacked>`
+  on the build with UndoRTS's wgpu-native; the four DLLs are copied beside
   the executables. sl.interposer.dll is checked for NVIDIA's signature,
   loaded at run time; no updates over the network.
 - The scene is drawn at DLSS's internal size (slDLSSGetOptimalSettings;
@@ -1245,10 +1245,10 @@ game (LICENSE-EXCEPTIONS.md); without them the panel says why and TAA stays.
   internal size; the tone curve, the panels and the captures at the
   window's (the bloom and the shafts are read by the screen's fraction).
 - DLSS on the D3D11 device (Streamline, manual hooking, the engine
-  "custom" with openRTS's project id); a hidden 1 x 1 swapchain presents
+  "custom" with UndoRTS's project id); a hidden 1 x 1 swapchain presents
   once a frame for Streamline's bookkeeping.
 - Matrices without the jitter, the jitter apart: the picture's shift in
-  the motion vectors' axes (x right, y down; OPENRTS_DLSS_JITTER_FLIP the
+  the motion vectors' axes (x right, y down; UNDORTS_DLSS_JITTER_FLIP the
   opposite, to check); its phases 8 times the ratio squared (DLSS's guide);
   depth reversed, motion in texture coordinates; DLSS's own auto exposure.
 - Upscaling: every model texture's LOD bias log2(internal / window)
@@ -1296,7 +1296,7 @@ game (LICENSE-EXCEPTIONS.md); without them the panel says why and TAA stays.
   - Any step left across a block edge between nearly flat sides is laid on
     a ramp of four texels.
   - The result goes to the GPU as BC7 (mode 6: two RGBA colours of 7 bits
-    and a shared low bit, 16 levels; an encoder of openRTS's own). That is
+    and a shared low bit, 16 levels; an encoder of UndoRTS's own). That is
     1 byte a texel: twice DXT1, an eighth of RGBA8. The mipmaps are made
     from the smoothed level 0.
   - Encoded once, about 0.5-0.6 s for a 2048 x 2048 texture on several
@@ -1306,7 +1306,7 @@ game (LICENSE-EXCEPTIONS.md); without them the panel says why and TAA stays.
 - **Measured** on the 2ES6's `kuz1a.ace`, dark texels: the hard steps of 3
   levels and more where blocks meet go from 20 441 to 3 882 smoothed and
   5 410 in BC7. The smoothing changes the texture by 45.3 dB PSNR; BC7
-  keeps the smoothed one at 52.2 dB (`openrts.content.bc7`).
+  keeps the smoothed one at 52.2 dB (`undorts.content.bc7`).
 - **The tone curves (2026-11-16).** ACES got an exposure of x 1.3, its mid
   grey now as bright as Khronos's (Hill's fit put it 12 % darker). AgX's
   "punchy" saturation went from x 1.4 to x 1.2: it read oversaturated by
@@ -1338,7 +1338,7 @@ game (LICENSE-EXCEPTIONS.md); without them the panel says why and TAA stays.
   at 17 %: the allocations past Windows's budget had been moved to system
   memory and were read over PCIe 4.0 x8.
 - **Textures' largest side** (2026-11-18, the Graphics tab, `texture_size`,
-  `--texture-size full|1024|512|256`; openRTS's own): a model's texture
+  `--texture-size full|1024|512|256`; UndoRTS's own): a model's texture
   (the world's, the trains', the cabs') goes to the card from its first
   level that fits, the levels above it left out: a quarter of the memory
   for each, no resampling (an ACE has its levels; an image without them is
@@ -1384,7 +1384,7 @@ game (LICENSE-EXCEPTIONS.md); without them the panel says why and TAA stays.
 - **Measured** in the cab at Kuban, the 14 PBR cars behind a ChS2, at noon:
   textures 2391 MB → 735 MB; the process's video memory 4018 → 2482 MB.
   Tests: the leaves' alpha test keeps every texel, their colour 31 dB, a
-  normal map 46 dB (`openrts_bc7_test`).
+  normal map 46 dB (`undorts_bc7_test`).
 - **The video memory in the Performance tab.** «Видеопамять: X МБ из Y МБ,
   что Windows даёт игре» (DXGI's `QueryVideoMemoryInfo` for the adapter
   wgpu took: what is on the card, the budget, what spilled to shared
@@ -1410,14 +1410,14 @@ game (LICENSE-EXCEPTIONS.md); without them the panel says why and TAA stays.
   - out-of-memory errors past the first 8 are counted in the log, not
     printed each; the GPU line at the start says whether it takes BC
     textures (`BC textures: yes/no`).
-  `OPENRTS_TEST_VIDEO_MEMORY_MB=<n>` (automated runs): past n MB of
+  `UNDORTS_TEST_VIDEO_MEMORY_MB=<n>` (automated runs): past n MB of
   textures, each is asked at a size the device refuses, as if the memory
   ran out (at 150 MB the moving ЭД9М at Kuban runs on, its textures
   smaller).
 
-## openRTS sky (atmosphere, volumetric clouds)
+## UndoRTS sky (atmosphere, volumetric clouds)
 
-Not RTS: a Graphics setting, «Небо openRTS: атмосфера, объёмные облака
+Not RTS: a Graphics setting, «Небо UndoRTS: атмосфера, объёмные облака
 (не как в RTS)», on by default (`native_sky`). When on it replaces RTS's
 dome of textured layers and its sun sprite. The other satellites of the
 environment (the moon) are drawn first, on the far plane, and the sky over
@@ -1511,7 +1511,7 @@ shone white on them at sunset). Works on both paths
   faded into the haze (a far cloud still hides it).
 - **Where it is drawn:** after the opaque objects, where the depth is still
   the far plane's (depth test equal), reading the clouds' texture; before
-  the translucent ones and the openRTS water. The sky's probe (the water's
+  the translucent ones and the UndoRTS water. The sky's probe (the water's
   reflection, and with the physically based light the sky's light) draws
   this sky too, its clouds marched there, one face of the six a frame.
 - **Fog:** RTS fogs from 300 m to its dome's edge less 100 m (2000 m on

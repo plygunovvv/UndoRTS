@@ -1,5 +1,5 @@
-// The ВЛ10к's locomotive logic as a native openRTS plugin: an example of the
-// API (include/openrts/plugin/train_plugin.hpp), ported from the RTS DLL's
+// The ВЛ10к's locomotive logic as a native UndoRTS plugin: an example of the
+// API (include/undorts/plugin/train_plugin.hpp), ported from the RTS DLL's
 // source (TRAINS/TRAINSET/tsrLoco_VL10k-1461/cab/vl10k_main.cpp) for one
 // section driven from its cab. What it keeps:
 // - the main circuit: pantographs (SW_TPO / SW_TP), the main breaker (SW_BV
@@ -17,7 +17,7 @@
 // Left out: multiple units, regenerative braking, the КЛУБ and САУТ, the
 // auxiliary machines and the second section (it is not driven).
 
-#include <openrts/plugin/train_plugin.hpp>
+#include <undorts/plugin/train_plugin.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -376,4 +376,4 @@ private:
 
 } // namespace
 
-ORTS_TRAIN_PLUGIN(Vl10kNative, "ВЛ10к (openRTS native sample)")
+ORTS_TRAIN_PLUGIN(Vl10kNative, "ВЛ10к (UndoRTS native sample)")

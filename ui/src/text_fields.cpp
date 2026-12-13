@@ -1,14 +1,14 @@
 // The described types' labels and units in Russian (reflect::Meta: the
 // editor's inspector, later MCP's and the mods' descriptions). Their
 // describe() functions: scene/src/scene.cpp (the scene's components),
-// simulation/src/car_reflect.cpp (the cars'). openrts.scene checks every
+// simulation/src/car_reflect.cpp (the cars'). undorts.scene checks every
 // label and unit of them has its text here or in text.cpp's table.
 
 #include "text_tables.hpp"
 
 #include <iterator>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
@@ -87,4 +87,4 @@ std::span<const TextPair> fields_texts() {
     return {texts, std::size(texts)};
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

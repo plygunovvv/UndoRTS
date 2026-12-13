@@ -1,7 +1,7 @@
-#include <openrts/renderer/occlusion_probe.hpp>
+#include <undorts/renderer/occlusion_probe.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -10,7 +10,7 @@
 #include <webgpu/wgpu.h> // wgpuDevicePoll
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] WGPUStringView text(const char* value) { return {.data = value, .length = WGPU_STRLEN}; }
@@ -217,5 +217,5 @@ bool OcclusionProbe::take(std::uint64_t& tag, std::vector<bool>& visible) {
     return true;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

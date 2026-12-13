@@ -4,7 +4,7 @@
 # once, 0x5026FC; 0x4F995C makes the groups again):
 # section a keeps its reverser, section b comes back as a's slave.
 #
-#   openrts-train-check <RTS root> --dll tsrLoco_VL10k-1461 vl10k-1461a vl10k-1461b --script tests/data/vl10k_couple.script
+#   undorts-train-check <RTS root> --dll tsrLoco_VL10k-1461 vl10k-1461a vl10k-1461b --script tests/data/vl10k_couple.script
 0    expect panto == 3          # Init with a running start raised the pantographs
 1    switch 38 1                # K_STR key to neutral and forward: Switched sets Engine::Reverse
 2    switch 38 2

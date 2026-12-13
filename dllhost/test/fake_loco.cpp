@@ -1,4 +1,4 @@
-// A tiny locomotive DLL with the RTS ABI, for testing openrts-dllhost32
+// A tiny locomotive DLL with the RTS ABI, for testing undorts-dllhost32
 // without RTS content (tests/dllhost_test.cpp). It exercises what real DLLs
 // do: host functions, the cab, sounds, GlobalMsg texts, master writes into a
 // slave, CanSwitch refusals and Switched.
@@ -10,7 +10,7 @@
 
 #include "../src/ts_abi.hpp"
 
-using namespace openrts::dllhost::abi;
+using namespace undorts::dllhost::abi;
 
 namespace {
 

@@ -1,11 +1,11 @@
-#include <openrts/ui/layout.hpp>
+#include <undorts/ui/layout.hpp>
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <cstring>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 // The window's shown right edge, where its content is now (scrolled sideways or not).
@@ -69,4 +69,4 @@ void wrapped_hint(const char* text, const char* text_end) {
     ImGui::PopStyleColor();
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

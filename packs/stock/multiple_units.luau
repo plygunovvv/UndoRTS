@@ -1,4 +1,4 @@
--- openRTS's stock rules: multiple units (the pack openrts-stock,
+-- UndoRTS's stock rules: multiple units (the pack undorts-stock,
 -- docs/scripting.md "Stock rules"). RTS content cannot tell a multiple
 -- unit's car from a locomotive's train: its cars are Type ( Engine ) or
 -- Wagon, with the ЭПТ as a coach has it. Known here by the series in the

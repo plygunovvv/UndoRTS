@@ -5,7 +5,7 @@
 
 #include <iterator>
 
-namespace openrts::ui {
+namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
@@ -60,7 +60,7 @@ constexpr TextPair texts[] = {
     {"net: our train %u taken off the track: kept to be put back", "сеть: наш поезд %u снят с пути: сохранён, чтобы поставить обратно"},
     {"net: train %u deleted", "сеть: поезд %u удалён"},
     {"net: train %u taken off the track", "сеть: поезд %u снят с пути"},
-    {"net: train %u: its lights and sounds as a whole (openrts_car_view)", "сеть: поезд %u: огни и звуки приходят целиком (openrts_car_view)"},
+    {"net: train %u: its lights and sounds as a whole (undorts_car_view)", "сеть: поезд %u: огни и звуки приходят целиком (undorts_car_view)"},
     {"net: train %u car %u: menu item %u from another player", "сеть: поезд %u, вагон %u: пункт меню %u от другого игрока"},
     {"net: another player uncouples our train %u at car %u", "сеть: другой игрок расцепляет наш поезд %u у вагона %u"},
     {"net: train %u we are at the controls of was cut: out of its cab till it is here again",
@@ -77,7 +77,7 @@ constexpr TextPair texts[] = {
     {"net: paused", "сеть: пауза"},
     {"net: running", "сеть: игра идёт"},
     {"net: the server is gone", "сеть: сервер отключился"},
-    {"net: the server is openRTS's: players and helpers", "сеть: сервер openRTS: игроки и помощники"},
+    {"net: the server is UndoRTS's: players and helpers", "сеть: сервер UndoRTS: игроки и помощники"},
     {"net: the server keeps trains' owners (no helpers asked for)", "сеть: сервер знает совладельцев поездов (просить в помощники не нужно)"},
     {"net: the server has the chat and the voice", "сеть: на сервере есть чат и голосовая связь"},
     {"net: the server has the chat (the voice off)", "сеть: на сервере есть чат (голос выключен)"},
@@ -96,7 +96,7 @@ constexpr TextPair texts[] = {
      "голос: %s говорил %.1f с (потеряно кадров: %u), громкость %d%%, сигнал %d%%"},
     {"net: fast positions: our trains' motion 10 times a second", "сеть: быстрые позиции: движение наших поездов 10 раз в секунду"},
     {"net: fast positions off: as RTS, every 1.5 s", "сеть: быстрые позиции выключены: как в RTS, раз в 1,5 с"},
-    {"net: cars' lights and sounds as a whole (openrts_car_view)", "сеть: огни и звуки вагонов приходят целиком (openrts_car_view)"},
+    {"net: cars' lights and sounds as a whole (undorts_car_view)", "сеть: огни и звуки вагонов приходят целиком (undorts_car_view)"},
     {"net: cars' lights light by light (an older server)", "сеть: огни вагонов приходят по одному (сервер старой версии)"},
     {"net: the server's weather is a thunderstorm", "сеть: на сервере гроза"},
     {"net: the server may be joined from Discord", "сеть: к серверу можно присоединиться из Discord"},
@@ -114,7 +114,7 @@ constexpr TextPair texts[] = {
     {"net: help on train %u (%s): asked", "сеть: помощь в поезде %u (%s): запрос отправлен"},
     {"net: help on train %u (%s): helping", "сеть: помощь в поезде %u (%s): помогаем"},
     {"net: help on train %u (%s): an owner at its controls", "сеть: помощь в поезде %u (%s): совладелец за управлением"},
-    {"net: help on train %u (%s): an owner, its openRTS away: it stands", "сеть: помощь в поезде %u (%s): совладелец, его openRTS не в игре: поезд стоит"},
+    {"net: help on train %u (%s): an owner, its UndoRTS away: it stands", "сеть: помощь в поезде %u (%s): совладелец, его UndoRTS не в игре: поезд стоит"},
     {"net: help on train %u (%s): a guest aboard", "сеть: помощь в поезде %u (%s): гость в поезде"},
     {"net: help on train %u (%s): a guest at the controls", "сеть: помощь в поезде %u (%s): гость за управлением"},
     {"net: help on train %u (%s): refused", "сеть: помощь в поезде %u (%s): отказано"},
@@ -124,8 +124,8 @@ constexpr TextPair texts[] = {
     {"the train is not here", "поезда здесь нет"},
     {"no such train of another player here", "здесь нет такого поезда другого игрока"},
     {"%s: not taken as the helper.", "%s: в помощники не взяли."},
-    {"Train %u: nobody in the game drives it with openRTS, no way aboard.", "Поезд %u: его не ведёт никто из игроков openRTS, войти нельзя."},
-    {"Train %u stands: its engineer's openRTS is not in the game.", "Поезд %u стоит: openRTS его машиниста не в игре."},
+    {"Train %u: nobody in the game drives it with UndoRTS, no way aboard.", "Поезд %u: его не ведёт никто из игроков UndoRTS, войти нельзя."},
+    {"Train %u stands: its engineer's UndoRTS is not in the game.", "Поезд %u стоит: UndoRTS его машиниста не в игре."},
     {"Could not get aboard train %u: %s", "Не удалось войти в поезд %u: %s"},
     {"net: cannot help here: %s", "сеть: помогать здесь нельзя: %s"},
     // Cars handed over.
@@ -195,4 +195,4 @@ std::span<const TextPair> log_net_texts() {
     return {texts, std::size(texts)};
 }
 
-} // namespace openrts::ui
+} // namespace undorts::ui

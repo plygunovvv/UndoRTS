@@ -7,14 +7,14 @@
 
 #include <glm/geometric.hpp>
 
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/formats/sound.hpp>
-#include <openrts/simulation/track_traveller.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/formats/sound.hpp>
+#include <undorts/simulation/track_traveller.hpp>
 
 #include "ui_text.hpp"
 #include "viewer_state.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 // Heard within this (m); farther its sound stops.
@@ -157,7 +157,7 @@ const RetarderSounds::Script* RetarderSounds::script_for(const simulation::Retar
         if (!made->script) std::cout << trf("track retarder sound %s: not found", retarder.sound.c_str()) << std::endl;
     } else {
         made->own = true;
-        made->path = *core::VirtualPath::parse("SOUND/OPENRTS/RETARDER/retarder.sms");
+        made->path = *core::VirtualPath::parse("SOUND/UNDORTS/RETARDER/retarder.sms");
         if (assets::exists(*vfs_, made->path)) {
             auto script = std::make_shared<formats::SoundScript>(formats::load_sound_script(*vfs_, made->path));
             if (script->ok()) made->script = std::move(script);
@@ -165,8 +165,8 @@ const RetarderSounds::Script* RetarderSounds::script_for(const simulation::Retar
         }
         if (!made->script) made->script = std::make_shared<formats::SoundScript>(formats::parse_sound_script(default_retarder_script()));
         const bool clips = audio::find_sound_file(*vfs_, made->path, "retarder_brake.wav").has_value();
-        std::cout << (clips ? tr("track retarders: openRTS's sound (SOUND/OPENRTS/RETARDER)")
-                            : tr("track retarders: no SOUND/OPENRTS/RETARDER/retarder_brake.wav in the content (a mod's), silent"))
+        std::cout << (clips ? tr("track retarders: UndoRTS's sound (SOUND/UNDORTS/RETARDER)")
+                            : tr("track retarders: no SOUND/UNDORTS/RETARDER/retarder_brake.wav in the content (a mod's), silent"))
                   << std::endl;
     }
     return scripts_.emplace(key, std::move(made)).first->second.get();
@@ -199,9 +199,9 @@ void RetarderSounds::update(const float elapsed, const simulation::Retarders& re
             state.triggers.setting = now.setting;
         }
         retarder_triggers(state.triggers, now, elapsed, state.pending);
-        // OPENRTS_RETARDER_TRACE (automated runs): each one's triggers.
+        // UNDORTS_RETARDER_TRACE (automated runs): each one's triggers.
         // NOLINTNEXTLINE(concurrency-mt-unsafe): read once
-        static const bool trace = std::getenv("OPENRTS_RETARDER_TRACE") != nullptr;
+        static const bool trace = std::getenv("UNDORTS_RETARDER_TRACE") != nullptr;
         if (trace && !state.pending.empty()) {
             std::cout << "retarder " << retarder.id << ": triggers";
             for (const auto code : state.pending) std::cout << ' ' << code;
@@ -259,4 +259,4 @@ std::size_t RetarderSounds::heard() const noexcept {
     return static_cast<std::size_t>(std::count_if(states_.begin(), states_.end(), [](const auto& item) { return item.second.sound != nullptr; }));
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

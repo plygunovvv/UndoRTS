@@ -1,14 +1,14 @@
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/texture.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/texture.hpp>
 
 #include <cstring>
 #include <type_traits>
 
-#include <openrts/core/zip_archive.hpp>
+#include <undorts/core/zip_archive.hpp>
 
 #include "binary_io.hpp"
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
@@ -684,18 +684,18 @@ std::optional<Model> model_from_container(const Container& c, std::string& error
     return m;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets
 
 // ---- textures ----------------------------------------------------------
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
 constexpr auto sec_image = fourcc("TIMG"); // size, flags, level 0's RGBA8
 constexpr auto sec_mips = fourcc("TMIP");  // RGBA8 levels 1..
 constexpr auto sec_bc1 = fourcc("TBC1");   // a DXT1 ACE's own blocks
-constexpr auto sec_blocks = fourcc("TBLK"); // openRTS's block-compressed levels
+constexpr auto sec_blocks = fourcc("TBLK"); // UndoRTS's block-compressed levels
 constexpr auto sec_texture_origin = fourcc("TORG");
 
 void put_levels(Writer& w, const std::vector<std::vector<std::uint8_t>>& levels) {
@@ -807,4 +807,4 @@ std::optional<Texture> texture_from_container(const Container& c, std::string& e
     return t;
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

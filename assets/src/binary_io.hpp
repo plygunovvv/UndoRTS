@@ -2,7 +2,7 @@
 
 // Plain little-endian values, strings and arrays of them in a byte string:
 // the .orc containers' sections (container.cpp, terrain_tile.cpp). Internal
-// to openrts_assets.
+// to undorts_assets.
 
 #include <cstdint>
 #include <cstring>
@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace openrts::assets::detail {
+namespace undorts::assets::detail {
 
 class Writer {
 public:
@@ -77,4 +77,4 @@ private:
     std::size_t at_ = 0;
 };
 
-} // namespace openrts::assets::detail
+} // namespace undorts::assets::detail

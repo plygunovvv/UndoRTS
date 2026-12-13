@@ -50,20 +50,20 @@ near the south: Pavlovsk's spring, `rise_position` 166, `m` 789 s): at 9:00
 the high colour 11.6 times, the rise colour −10.6 times, the direct colour
 (89, 99, 255), at 10:30 (250, 10, 255), after 15:00 cyan. RTS hides most of
 it: the ambient saturates white by the same weights and its shaders light by
-the larger of the two. openRTS's physically based path lights by the direct
+the larger of the two. UndoRTS's physically based path lights by the direct
 colour, and showed it (testers 2026-12-09): there the colours are mixed by
 weights kept in 0..1 (`SatelliteState::steady_*`): the rise colour giving
 way to the high one over `|m|` after the rise, the high one to the set one
 over `|m|` before the set. RTS's path keeps RTS's; how lit the world is
 (NIGHT_AUTO lamps) is RTS's on both.
 
-openRTS differs in `E` (2026-11-29, testers: Uspensk had no winter day):
+UndoRTS differs in `E` (2026-11-29, testers: Uspensk had no winter day):
 `E = 90° − |latitude|` of the tile row by MSTS's projection (Goode's
 homolosine, `renderer::rts::route_latitude`: Novokuznetsk's start 53.73°,
 the town 53.75°), `±22.5°` by the season as RTS, and at least 10°. RTS's
 crude latitude is some 5.5° too far north everywhere, and a route placed
 high up the map (Uspensk, row 15540) got a winter sun under the horizon
-all day: RTS still lights its day by the colours above, openRTS's light
+all day: RTS still lights its day by the colours above, UndoRTS's light
 and sky are the sun's.
 
 Satellite 0's azimuth, elevation, ambient and direct colours become `Light[0]`

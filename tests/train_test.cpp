@@ -13,20 +13,20 @@
 #include <array>
 #include <vector>
 
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/brake_shoes.hpp>
-#include <openrts/simulation/distributor.hpp>
-#include <openrts/simulation/draft_gear.hpp>
-#include <openrts/simulation/stock_rules.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/simulation/dispatcher.hpp>
-#include <openrts/simulation/speed_limits.hpp>
-#include <openrts/simulation/train_run.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/brake_shoes.hpp>
+#include <undorts/simulation/distributor.hpp>
+#include <undorts/simulation/draft_gear.hpp>
+#include <undorts/simulation/stock_rules.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/simulation/dispatcher.hpp>
+#include <undorts/simulation/speed_limits.hpp>
+#include <undorts/simulation/train_run.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 int failures = 0;
 
@@ -669,13 +669,13 @@ void test_travel_after_stop(const Stock& stock) {
     check(turned, "backing off turns the lead to the rear");
 }
 
-// openRTS's body motion after a stop: the body swings back on its springs
+// UndoRTS's body motion after a stop: the body swings back on its springs
 // and comes to rest smoothly. It was settled (put at rest at once) as soon
 // as its rates were small, which a swing's far end is too: the body and the
 // cab camera on it jumped back (testers 2026-11-18).
 void test_body_settles(const Stock& stock) {
     Run r(stock, {}, 1500.0);
-    r.train.set_body_motion(simulation::BodyMotionModel::openrts);
+    r.train.set_body_motion(simulation::BodyMotionModel::undorts);
     r.driver->reverser = 1;
     r.driver->throttle = r.driver->notches;
     for (int i = 0; i < static_cast<int>(25.0 / simulation::train_step); ++i) r.train.step();
@@ -702,11 +702,11 @@ void test_body_settles(const Stock& stock) {
     check(std::abs(r.train.cars()[1].body_rate[2]) < 1e-3f, "and comes to rest");
 }
 
-// openRTS's rail joints on the 3000 m (welded) test node: a bogie's joint
+// UndoRTS's rail joints on the 3000 m (welded) test node: a bogie's joint
 // events come in a span's bursts, 12.5 m apart, with a string between.
 void test_rail_joints(const Stock& stock) {
     Run r(stock, {}, 1500.0);
-    r.network->set_rail_joint_layout(simulation::RailJointLayout::openrts);
+    r.network->set_rail_joint_layout(simulation::RailJointLayout::undorts);
     r.driver->reverser = 1;
     r.driver->throttle = r.driver->notches;
     std::vector<double> at;
@@ -721,8 +721,8 @@ void test_rail_joints(const Stock& stock) {
         const double gap = at[k] - at[k - 1];
         spaced = spaced && (std::abs(gap - 12.5) < 1.5 || gap > 500.0);
     }
-    std::cerr << "  openRTS joints: " << at.size() << " events of car 4's front bogie over " << r.train.cars()[3].travelled << " m\n";
-    check(spaced, "openRTS joints: a span's joints 12.5 m apart, strings between");
+    std::cerr << "  UndoRTS joints: " << at.size() << " events of car 4's front bogie over " << r.train.cars()[3].travelled << " m\n";
+    check(spaced, "UndoRTS joints: a span's joints 12.5 m apart, strings between");
 }
 
 void test_turn_around(const Stock& stock) {
@@ -876,7 +876,7 @@ void test_adhesion(const Stock& stock) {
         check(slid && distance > 1.0f, "an emergency on ice slides the wheels");
         check(!still, "standing, no wheel slides");
     }
-    // Wheel slip with openRTS's limit (rails other than "as RTS"): full
+    // Wheel slip with UndoRTS's limit (rails other than "as RTS"): full
     // throttle on ice slips the axles, the first of each bogie the most
     // loaded against its grip; the force falls; let go, they grip again.
     {
@@ -1540,10 +1540,10 @@ void test_ept_own_requests() {
     check(c[1].cylinder < 0.1f && c[1].ep_pressure < 0.01f, "own ЭПТ: the line off, the car asking released too:" + cylinders());
 }
 
-// openRTS's stability on the RTS model: an overcharge removed at the
+// UndoRTS's stability on the RTS model: an overcharge removed at the
 // stabiliser's pace creeps the cylinders on without it (as RTS), not with it;
 // a service step still brakes with it.
-// openRTS's couplers: the Ш-1-ТМ draft gear (draft_gear.hpp) and a freight
+// UndoRTS's couplers: the Ш-1-ТМ draft gear (draft_gear.hpp) and a freight
 // train on it (testers 2026-12-10: no spring-back after the locomotive's
 // brake is released).
 void test_draft_gears() {
@@ -1625,7 +1625,7 @@ void test_draft_gears() {
         std::string error;
         check(train.place(*network, 1, 5000.0, true, &error), "draft gear train placed: " + error);
         auto driver = simulation::attach_keyboard_driver(train);
-        if (model == simulation::CouplerModel::openrts) check(train.draft_gears_everywhere(), "every joint has its gears");
+        if (model == simulation::CouplerModel::undorts) check(train.draft_gears_everywhere(), "every joint has its gears");
         const auto steps = [&](const double seconds, const std::function<void()>& each) {
             for (int i = 0; i < static_cast<int>(seconds / simulation::train_step); ++i) {
                 train.step();
@@ -1658,14 +1658,14 @@ void test_draft_gears() {
     };
     double rts_force = 0.0, rts_long = 0.0, own_force = 0.0, own_long = 0.0;
     const double rts = rebound(simulation::CouplerModel::rts, rts_force, rts_long);
-    const double own = rebound(simulation::CouplerModel::openrts, own_force, own_long);
+    const double own = rebound(simulation::CouplerModel::undorts, own_force, own_long);
     std::cerr << "  head's speed-up after the release: RTS " << rts << " m/s (peak " << rts_force / 1000.0 << " kN), Ш-1-ТМ " << own
               << " m/s (peak " << own_force / 1000.0 << " kN); length RTS " << rts_long << " m, Ш-1-ТМ " << own_long << " m" << std::endl;
     check(own < rts, "the gears spring the head back less than RTS's springs");
     // The pairs' play by the train's condition (10-15 mm at 10, 20-25 at 1).
     double new_force = 0.0, new_long = 0.0, worn_force = 0.0, worn_long = 0.0;
-    const double fresh = rebound(simulation::CouplerModel::openrts, new_force, new_long, 10);
-    const double worn = rebound(simulation::CouplerModel::openrts, worn_force, worn_long, 1);
+    const double fresh = rebound(simulation::CouplerModel::undorts, new_force, new_long, 10);
+    const double worn = rebound(simulation::CouplerModel::undorts, worn_force, worn_long, 1);
     std::cerr << "  Ш-1-ТМ by the condition: 10 peak " << new_force / 1000.0 << " kN, length " << new_long << " m, speed-up " << fresh
               << " m/s; 1 peak " << worn_force / 1000.0 << " kN, length " << worn_long << " m, speed-up " << worn << " m/s" << std::endl;
     check(worn_long > new_long + 0.2 && worn < rts, "worn couplers: a longer train, still no spring back");
@@ -1709,7 +1709,7 @@ void test_draft_gears() {
     };
     double rts_braked = 0.0, own_braked = 0.0;
     const double rts_speed = pulled(simulation::CouplerModel::rts, rts_braked);
-    const double own_speed = pulled(simulation::CouplerModel::openrts, own_braked);
+    const double own_speed = pulled(simulation::CouplerModel::undorts, own_braked);
     std::cerr << "  after a 40 s pull: RTS " << rts_speed << " m/s, Ш-1-ТМ " << own_speed << " m/s; lost to the brake in 15 s: RTS "
               << rts_braked << ", Ш-1-ТМ " << own_braked << std::endl;
     check(rts_speed > 1.0 && std::abs(own_speed - rts_speed) < 0.02 * rts_speed, "the gears pass the whole pull (a = F / m)");
@@ -1800,15 +1800,15 @@ void test_draft_gears() {
                 momentum += car.definition->mass * static_cast<double>(car.velocity);
                 mass += car.definition->mass;
             }
-            std::cerr << "  passenger train, " << formats::draft_gear_name(gear) << (model == simulation::CouplerModel::openrts ? " (openRTS)" : " (RTS)")
+            std::cerr << "  passenger train, " << formats::draft_gear_name(gear) << (model == simulation::CouplerModel::undorts ? " (UndoRTS)" : " (RTS)")
                       << ": " << momentum / mass << " m/s after 30 s, peak " << peak / 1000.0 << " kN" << std::endl;
             return momentum / mass;
         };
         bool on_rts = true, on_file = true, on_r2p = false, on_r5p = false;
         const double rts_pull = passenger_train(simulation::CouplerModel::rts, DraftGear::file, on_rts);
-        const double file_pull = passenger_train(simulation::CouplerModel::openrts, DraftGear::file, on_file);
-        const double r2p_pull = passenger_train(simulation::CouplerModel::openrts, DraftGear::r2p, on_r2p);
-        const double r5p_pull = passenger_train(simulation::CouplerModel::openrts, DraftGear::r5p, on_r5p);
+        const double file_pull = passenger_train(simulation::CouplerModel::undorts, DraftGear::file, on_file);
+        const double r2p_pull = passenger_train(simulation::CouplerModel::undorts, DraftGear::r2p, on_r2p);
+        const double r5p_pull = passenger_train(simulation::CouplerModel::undorts, DraftGear::r5p, on_r5p);
         check(!on_file && on_r2p && on_r5p, "the files' couplings keep a passenger train on RTS's solver; Р-2П / Р-5П put it on the gears");
         check(near(file_pull, rts_pull, 1e-6), "the files' couplings: as RTS");
         check(rts_pull > 1.0 && std::abs(r2p_pull - rts_pull) < 0.02 * rts_pull && std::abs(r5p_pull - rts_pull) < 0.02 * rts_pull,
@@ -1848,7 +1848,7 @@ void test_distributor_stability(const Stock& stock) {
     check(stable_step > 0.3f && rts_step > 0.3f, "stability: a service step still brakes (" + std::to_string(stable_step) + ")");
 }
 
-// openRTS realistic air (docs/train.md): stability, service, release, emergency;
+// UndoRTS realistic air (docs/train.md): stability, service, release, emergency;
 // a controller tuned to RTS's triple valve keeps the RTS model.
 void test_realistic_air(const Stock& stock) {
     using Handle = simulation::DriverHandles::BrakeHandle;
@@ -2037,11 +2037,11 @@ void test_realistic_air(const Stock& stock) {
     // sdk/luau/vr292.luau): the train charges, holds, brakes on a service
     // step, releases and stops in emergency with it.
     {
-#ifndef OPENRTS_SOURCE_DIR
-#define OPENRTS_SOURCE_DIR "."
+#ifndef UNDORTS_SOURCE_DIR
+#define UNDORTS_SOURCE_DIR "."
 #endif
         Stock scripted = stock;
-        std::ifstream in(std::string(OPENRTS_SOURCE_DIR) + "/sdk/luau/vr292.luau", std::ios::binary);
+        std::ifstream in(std::string(UNDORTS_SOURCE_DIR) + "/sdk/luau/vr292.luau", std::ios::binary);
         std::stringstream source;
         source << in.rdbuf();
         scripted.wagon.brakes.distributor_script = "vr292.luau";
@@ -2345,7 +2345,7 @@ void test_wheel_slip(const Stock& stock) {
         check(t.cars()[0].wheelslip == 0, "motors with no force of their own: no slip (RTS)");
     }
     {
-        // openRTS's adhesion: a DLL that leaves its motors' forces at 0 (the
+        // UndoRTS's adhesion: a DLL that leaves its motors' forces at 0 (the
         // ЭД4М's) has its force over the axles evenly, and they slip
         // (testers 2026-11-23: every axle at 0 %, never a slip).
         Stock motors = stock;
@@ -2538,7 +2538,7 @@ Train ( TrainCfg ( "c"
         const auto loaded = formats::parse_wagon("Wagon ( g\n Type ( Freight )\n WagonShape ( g.s )\n FreightAnim ( Gruz70t-1.s 0.01 1.0 )\n"
                                                  " Size ( 3.16m 3.8m 13.73m )\n Mass ( 92t )\n)");
         check(loaded.freight_shape == "gruz70t-1.s" || loaded.freight_shape == "Gruz70t-1.s", "a .wag's FreightAnim: its shape");
-        const auto work = std::filesystem::temp_directory_path() / "openrts_wag_freight_test";
+        const auto work = std::filesystem::temp_directory_path() / "undorts_wag_freight_test";
         std::filesystem::remove_all(work);
         std::filesystem::create_directories(work / "TRAINS" / "TRAINSET" / "gondola");
         std::ofstream(work / "TRAINS" / "TRAINSET" / "gondola" / "g.wag", std::ios::binary)
@@ -2583,13 +2583,13 @@ Train ( TrainCfg ( "c"
         const auto kept = formats::set_override_distributor("Wagon (\r\n\tORTSBrakeShoeType ( composite )\r\n)\r\n", formats::BrakeDistributor::inferred);
         check(kept.find("ORTSBrakeShoeType") != std::string::npos, "taken out: another key kept");
         // load_wagon: the companion (a mod's) over the file.
-        const auto work = std::filesystem::temp_directory_path() / "openrts-train-test-companion";
+        const auto work = std::filesystem::temp_directory_path() / "undorts-train-test-companion";
         std::filesystem::remove_all(work);
         std::filesystem::create_directories(work / "TRAINS" / "TRAINSET" / "f");
         std::ofstream(work / "TRAINS" / "TRAINSET" / "f" / "w.wag", std::ios::binary)
             << "SIMISA@@@@@@@@@@JINX0D0t______\r\nWagon ( w\r\n Type ( Carriage )\r\n Size ( 3m 4m 24m )\r\n Mass ( 50t )\r\n"
                " TripleValveRatio ( 2.5 )\r\n ORTSBrakeDistributor ( \"my.luau\" )\r\n)\r\n";
-        std::ofstream(work / "TRAINS" / "TRAINSET" / "f" / "w.wag.openrts", std::ios::binary)
+        std::ofstream(work / "TRAINS" / "TRAINSET" / "f" / "w.wag.undorts", std::ios::binary)
             << formats::set_override_distributor("", formats::BrakeDistributor::vr483);
         core::Vfs vfs;
         vfs.mount_directory(work);
@@ -2605,25 +2605,25 @@ Train ( TrainCfg ( "c"
         // it the 418, a 2ТЭ10УТ (passenger) nothing (freight_locomotives.luau);
         // a companion's distributor and 418 win; a broken script is said and
         // left out.
-        const auto work = std::filesystem::temp_directory_path() / "openrts-train-test-rules";
+        const auto work = std::filesystem::temp_directory_path() / "undorts-train-test-rules";
         std::filesystem::remove_all(work);
         const auto set = work / "TRAINS" / "TRAINSET";
         std::filesystem::create_directories(set / "mdd_ED4M-0001");
         std::filesystem::create_directories(set / "vl80");
         std::filesystem::create_directories(set / "mdd_VL10-0001");
         std::filesystem::create_directories(set / "RTS_2TE10Ut-0001");
-        std::filesystem::create_directories(work / "TRAINS" / "OPENRTS" / "STOCK");
+        std::filesystem::create_directories(work / "TRAINS" / "UNDORTS" / "STOCK");
         auto eng = engine_text.substr(0, engine_text.size() - 1) +
                    "\n    AirBrakesMainMaxAirPressure ( 130 )\n    AirBrakesCompressorRestartPressure ( 105 )\n)";
         const std::string plain = "Wagon ( loco\n";
         eng.replace(eng.find(plain), plain.size(), "Wagon ( loco\n BrakeEquipmentType ( \"Triple_valve, Auxilary_reservoir, EP_brake\" )\n");
         std::ofstream(set / "mdd_ED4M-0001" / "mdd_ED4M-0001_G.eng", std::ios::binary) << eng;
         std::ofstream(set / "mdd_ED4M-0001" / "mdd_ED4M-0001_M.eng", std::ios::binary) << eng;
-        std::ofstream(set / "mdd_ED4M-0001" / "mdd_ED4M-0001_M.eng.openrts", std::ios::binary)
+        std::ofstream(set / "mdd_ED4M-0001" / "mdd_ED4M-0001_M.eng.undorts", std::ios::binary)
             << formats::set_override_distributor("", formats::BrakeDistributor::vr292);
         std::ofstream(set / "vl80" / "vl80.eng", std::ios::binary) << eng;
         std::ofstream(set / "mdd_VL10-0001" / "mdd_VL10-0001A.eng", std::ios::binary) << eng;
-        std::ofstream(set / "mdd_VL10-0001" / "mdd_VL10-0001A.eng.openrts", std::ios::binary)
+        std::ofstream(set / "mdd_VL10-0001" / "mdd_VL10-0001A.eng.undorts", std::ios::binary)
             << formats::set_override_sensor418("", false);
         std::ofstream(set / "RTS_2TE10Ut-0001" / "RTS_2te10ut-0001a.eng", std::ios::binary) << eng;
         // A ВЛ80с's section with an .rtseng: its Wagon block (merged first)
@@ -2634,10 +2634,10 @@ Train ( TrainCfg ( "c"
         std::ofstream(set / "mdd_VL80s-0001" / "vl80s-0001a.rtseng", std::ios::binary)
             << "Wagon (\n Lights ( 1\n  Light (\n   Type ( 1.0 )\n   Conditions ( Headlight ( 2 ) )\n  )\n )\n)\n";
         for (const char* script : {"draft_gears.luau", "multiple_units.luau", "freight_locomotives.luau"}) {
-            std::filesystem::copy_file(std::filesystem::path(OPENRTS_SOURCE_DIR) / "packs" / "stock" / script,
-                                       work / "TRAINS" / "OPENRTS" / "STOCK" / script);
+            std::filesystem::copy_file(std::filesystem::path(UNDORTS_SOURCE_DIR) / "packs" / "stock" / script,
+                                       work / "TRAINS" / "UNDORTS" / "STOCK" / script);
         }
-        std::ofstream(work / "TRAINS" / "OPENRTS" / "STOCK" / "zz_broken.luau", std::ios::binary) << "function car(c) error('сломано') end\n";
+        std::ofstream(work / "TRAINS" / "UNDORTS" / "STOCK" / "zz_broken.luau", std::ios::binary) << "function car(c) error('сломано') end\n";
         core::Vfs vfs;
         vfs.mount_directory(work);
         vfs.build_index();
@@ -2705,7 +2705,7 @@ Train ( TrainCfg ( "c"
                              plain + " Lights ( 1 Light ( Type ( 0 ) States ( 1 State ( Position ( 0 1 0 ) Radius ( 1 ) ) ) ) )\n"
                                      " RTSLights ( 1 RTSLight ( Type ( 0 ) States ( 1 State ( Position ( 0 2 0 ) Radius ( 1 ) ) ) ) )\n");
             std::ofstream(folder / "lamps.eng", std::ios::binary) << lamp_eng;
-            std::ofstream(folder / "lamps.eng.openrts", std::ios::binary) << companion;
+            std::ofstream(folder / "lamps.eng.undorts", std::ios::binary) << companion;
             core::Vfs lamp_vfs;
             lamp_vfs.mount_directory(work);
             lamp_vfs.build_index();

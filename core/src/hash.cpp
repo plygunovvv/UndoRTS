@@ -1,9 +1,9 @@
-#include <openrts/core/hash.hpp>
+#include <undorts/core/hash.hpp>
 
 #define XXH_INLINE_ALL
 #include <xxhash.h>
 
-namespace openrts::core {
+namespace undorts::core {
 
 Hash128 hash128(const std::string_view data, const std::uint64_t seed) noexcept {
     const auto h = XXH3_128bits_withSeed(data.data(), data.size(), seed);
@@ -40,4 +40,4 @@ Hash128 HashBuilder::digest() const {
     return {h.low64, h.high64};
 }
 
-} // namespace openrts::core
+} // namespace undorts::core

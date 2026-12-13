@@ -1,14 +1,14 @@
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include "signal_view.hpp"
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/assets/model_loader.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/assets/model_loader.hpp>
 
 #include "ui_text.hpp"
 
-#include <openrts/core/core.hpp>
-#include <openrts/formats/route_database.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/formats/route_database.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -18,18 +18,18 @@
 #include <glm/trigonometric.hpp>
 #include <glm/vec4.hpp>
 
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/formats/shape_file.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/formats/signal_script.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/formats/shape_file.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/formats/signal_script.hpp>
+#include <undorts/simulation/train.hpp>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 [[nodiscard]] const char* aspect_name(const float state) {
@@ -325,14 +325,14 @@ void SignalView::collect_lights(const std::span<const renderer::StreamedInstance
             }
             // A negative draw state lights nothing (RTS: a FAILED head with no
             // override, 0x499948).
-            // openRTS: the far size is an angle (distance times the scale),
+            // UndoRTS: the far size is an angle (distance times the scale),
             // so a zoomed view (Ctrl and the wheel) made the lights that many
             // times bigger on the screen; it is divided by the zoom, and the
             // lights keep the size they have unzoomed. Near, the lens's own
             // Radius (a real size) is seen zoomed like the signal itself.
             // Only signals: the trains' lights stay as they are.
             far_scale /= (std::max)(zoom, 1.0f);
-            // openRTS (a setting, not as in RTS): the lens's own size however
+            // UndoRTS (a setting, not as in RTS): the lens's own size however
             // far, a dot of 2 pixels at least, as a far signal is seen.
             // A dot made bigger than the lens keeps half of its light spread
             // over it: far off the dot was as bright as the whole lens near
@@ -387,7 +387,7 @@ void SignalView::collect_lights(const std::span<const renderer::StreamedInstance
                 // RTS 0x449818: a quad of half size Radius in the signal's
                 // own XY plane (identity light rotation), so it lies on the
                 // lens: seen from the side it is edge-on, from behind the
-                // housing hides it. openRTS puts it 1 cm in front of the
+                // housing hides it. UndoRTS puts it 1 cm in front of the
                 // lens's glass (lens_front).
                 const float z = offset.z - light->position[2];
                 const glm::vec3 at{offset.x - light->position[0], light->position[1] + offset.y, z};
@@ -398,14 +398,14 @@ void SignalView::collect_lights(const std::span<const renderer::StreamedInstance
                 // RTS keeps GL_CULL_FACE on (enabled in create_game_window,
                 // default back faces): the one-sided quad is not drawn from
                 // behind the lens plane. Its winding is fixed, so every lens
-                // faces -Z in shape space wherever its Position lies. openRTS
+                // faces -Z in shape space wherever its Position lies. UndoRTS
                 // took the side of z until 2026-11-15: a Position a little
                 // behind the head's origin (Lviv's mast heads at -0.03, the
                 // DZHD's t_head_yg_rx, 560 lights) was lit from behind only
-                // (testers 2026-11-15; openrts-signal-check --lenses).
+                // (testers 2026-11-15; undorts-signal-check --lenses).
                 const auto facing = -glm::normalize(glm::vec3{frame[2]});
                 if (glm::dot(eye - world, facing) <= 0.0f) continue;
-                // openRTS with the lens-sized lights: a lens throws its light
+                // UndoRTS with the lens-sized lights: a lens throws its light
                 // along its axis, its spreading glass a little to the sides;
                 // off the axis the light falls off: full within 8 degrees,
                 // about half at 25, a tenth at 45, a glint of 4 % from the
@@ -421,7 +421,7 @@ void SignalView::collect_lights(const std::span<const renderer::StreamedInstance
                 const auto alpha = static_cast<std::uint32_t>(std::lround(static_cast<float>(colour->argb[0]) * glow));
                 const auto packed = static_cast<std::uint32_t>(colour->argb[1]) | (static_cast<std::uint32_t>(colour->argb[2]) << 8)
                     | (static_cast<std::uint32_t>(colour->argb[3]) << 16) | (alpha << 24);
-                // openRTS: the light texture's bright core is about a fifth of
+                // UndoRTS: the light texture's bright core is about a fifth of
                 // the quad, right for a lens (Radius 0.49: a core of some
                 // 20 cm), not for a route indicator's dots (Kuban's
                 // T_Head_YR_Gx_N, 0.048: a core of 2 cm, a pixel or two
@@ -477,7 +477,7 @@ float SignalView::lens_front(const core::VirtualPath& shape, const std::string& 
         }
     }
 
-    // openRTS (RTS draws the quad at Position, depth tested against the
+    // UndoRTS (RTS draws the quad at Position, depth tested against the
     // signal, 0x40C097): a ray from the light towards where its lens faces;
     // the frontmost surface it meets within 15 cm (the lens's glass, its
     // rim) is what the quad goes 1 cm in front of. Some heads give a
@@ -586,7 +586,7 @@ void SignalView::collect_labels(std::vector<WorldLabel>& labels, const glm::vec3
 }
 
 void SignalView::draw_overlay() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!ImGui::CollapsingHeader(tr("Signals"), ImGuiTreeNodeFlags_DefaultOpen)) return;
     if (system_ && loaded_ && loaded_->scripts) {
         ImGui::Text(tr("Signals: %zu objects, %zu heads, %zu scripts"), system_->objects().size(), system_->heads().size(),
@@ -647,5 +647,5 @@ void SignalView::draw_overlay() {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

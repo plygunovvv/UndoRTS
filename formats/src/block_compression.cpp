@@ -1,4 +1,4 @@
-#include <openrts/formats/block_compression.hpp>
+#include <undorts/formats/block_compression.hpp>
 
 #include <algorithm>
 #include <array>
@@ -8,9 +8,9 @@
 #include <cstring>
 #include <thread>
 
-#include <openrts/formats/ace_writer.hpp>
+#include <undorts/formats/ace_writer.hpp>
 
-namespace openrts::formats {
+namespace undorts::formats {
 namespace {
 
 // BC7's index weights (of 64) for 2, 3 and 4 bits.
@@ -808,4 +808,4 @@ std::vector<std::uint8_t> encode_blocks(const BlockFormat format, const std::uin
     return {};
 }
 
-} // namespace openrts::formats
+} // namespace undorts::formats

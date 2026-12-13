@@ -1,4 +1,4 @@
-#include <openrts/trackmap/track_map.hpp>
+#include <undorts/trackmap/track_map.hpp>
 
 #include <algorithm>
 #include <cfloat>
@@ -6,10 +6,10 @@
 #include <cstdio>
 #include <map>
 
-#include <openrts/ui/fonts.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/ui/fonts.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::trackmap {
+namespace undorts::trackmap {
 namespace {
 
 using ui::tr;
@@ -833,4 +833,4 @@ TrackMap::Frame TrackMap::draw(const simulation::SignalSystem* signals, const bo
     return frame;
 }
 
-} // namespace openrts::trackmap
+} // namespace undorts::trackmap

@@ -1,6 +1,6 @@
 # Traffic (AI) trains
 
-openRTS runs AI trains as RTS runs its `TRAFFIC` trains (the analysis:
+UndoRTS runs AI trains as RTS runs its `TRAFFIC` trains (the analysis:
 `docs/reverse/traffic.md`): **the train is one rigid body following its
 path**, and RTS's controller picks its acceleration. There is no per-car
 physics for it: no traction, brakes, brake pipe, couplers, resistance or
@@ -46,7 +46,7 @@ can run traffic the same way (planned, `docs/roadmap.md` step 7).
   electric engines raise their pantographs as RTS's AI trains do.
 
 Traffic needs a positive `TrainMaxSpeed` and `MaxAcc`; a missing `MaxDec`
-is the `MaxAcc` (RTS refuses such a train with message 0x88; openRTS logs
+is the `MaxAcc` (RTS refuses such a train with message 0x88; UndoRTS logs
 why and leaves it out).
 
 ## A scenario's traffic
@@ -105,7 +105,7 @@ end before it.
 ## Track control's AI trains
 
 A train given "As traffic (AI)" in Track control runs the same way, with
-openRTS's values: its engines' lowest `MaxVelocity` (else the route's limit,
+UndoRTS's values: its engines' lowest `MaxVelocity` (else the route's limit,
 else 33 m/s), 0.4 m/s² up and 0.5 down (RTS asks the dispatcher for none).
 It needs an engine. Taken over by the player it gets its physics back.
 

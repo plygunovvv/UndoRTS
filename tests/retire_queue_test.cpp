@@ -1,7 +1,7 @@
 #include <iostream>
 #include <memory>
 
-#include <openrts/renderer/gpu_retire_queue.hpp>
+#include <undorts/renderer/gpu_retire_queue.hpp>
 
 namespace {
 
@@ -26,7 +26,7 @@ struct Resource {
 } // namespace
 
 int main() {
-    using openrts::renderer::GpuRetireQueue;
+    using undorts::renderer::GpuRetireQueue;
     int destroyed = 0;
     GpuRetireQueue queue;
 

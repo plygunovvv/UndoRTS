@@ -1,6 +1,6 @@
 # Профилирование с Tracy
 
-openRTS можно собрать с клиентом [Tracy](https://github.com/wolfpld/tracy)
+UndoRTS можно собрать с клиентом [Tracy](https://github.com/wolfpld/tracy)
 (BSD-3) — профилировщика кадров в духе VProf из Source, Profiler из Unity и
 Unreal Insights: все размеченные зоны всех потоков на одной временной шкале,
 кадр за кадром, со статистикой, графиками и кадрами, которые подтормозили.
@@ -11,7 +11,7 @@ Unreal Insights: все размеченные зоны всех потоков 
 ## Сборка
 
 ```powershell
-cmake -S . -B build-tracy -DOPENRTS_ENABLE_WGPU=ON -DOPENRTS_WGPU_ROOT=C:\sdk\wgpu-native -DOPENRTS_ENABLE_TRACY=ON
+cmake -S . -B build-tracy -DUNDORTS_ENABLE_WGPU=ON -DUNDORTS_WGPU_ROOT=C:\sdk\wgpu-native -DUNDORTS_ENABLE_TRACY=ON
 cmake --build build-tracy --config Release
 ```
 
@@ -67,19 +67,19 @@ Tracy работает так же быстро, как обычная (стан
 ## Как добавить зону
 
 ```cpp
-#include <openrts/core/profile.hpp>
+#include <undorts/core/profile.hpp>
 
 void TrainView::step_trains() {
-    OPENRTS_ZONE("trains: physics step");
+    UNDORTS_ZONE("trains: physics step");
     ...
 }
 ```
 
-`OPENRTS_ZONE("область: что")` размечает до конца области видимости;
-`OPENRTS_ZONE_TEXT(text, size)` добавляет к зоне подробность (какой проход,
-какой поезд); остальное — `OPENRTS_THREAD_NAME`, `OPENRTS_PLOT`,
-`OPENRTS_FRAME` (`include/openrts/core/profile.hpp`). Имена — строковые
-литералы. Они доступны в каждой библиотеке, которая линкует `openrts_core`.
+`UNDORTS_ZONE("область: что")` размечает до конца области видимости;
+`UNDORTS_ZONE_TEXT(text, size)` добавляет к зоне подробность (какой проход,
+какой поезд); остальное — `UNDORTS_THREAD_NAME`, `UNDORTS_PLOT`,
+`UNDORTS_FRAME` (`include/undorts/core/profile.hpp`). Имена — строковые
+литералы. Они доступны в каждой библиотеке, которая линкует `undorts_core`.
 Зона стоит около 20 нс при подключённом профилировщике: на кадр, на проход,
 на поезд — можно; на экземпляр, на треугольник — нет.
 
@@ -155,7 +155,7 @@ Vulkan и DirectX 12 и путь RTS на DirectX 12 — в пределах 2 �
 
 **Ответы поиска по имени запоминаются** (2026-11-08, docs/train-dll.md
 «Как сделано»). Хост хранит объект, найденный по имени; DLL и обмен с
-хостом не менялись. Со сверкой `OPENRTS_DLLHOST_NAME_CHECK` на ЭД9М на
+хостом не менялись. Со сверкой `UNDORTS_DLLHOST_NAME_CHECK` на ЭД9М на
 станции 853 759 запомненных ответов перепроверены перебором, расхождений
 нет; 309 записей, 91 имя спрашивали несколько владельцев (до 8, по
 вагону), у каждого вагона свой объект. Поиск: 0,78 мс в первом шаге после

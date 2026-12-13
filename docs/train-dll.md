@@ -1,6 +1,6 @@
-# Locomotive DLLs: legacy bridge and the openRTS train plugin API
+# Locomotive DLLs: legacy bridge and the UndoRTS train plugin API
 
-Status (2026-11-01): the legacy bridge works — `openrts-dllhost32.exe`, the
+Status (2026-11-01): the legacy bridge works — `undorts-dllhost32.exe`, the
 mirrors, the 11 host functions, the adapters for TS_VERSION 101–103, the
 call sequence of RTS, the game side (`trainplugin/`), the viewer's cab
 window, keys and 3-D cab. All 54 installed DLLs load (53 accepted, one
@@ -19,7 +19,7 @@ are in `docs/reverse/train-dll.md`. Sources:
   локомотивов", AuxLibraries);
 - the exports of `rts1.exe` and of the installed DLLs.
 
-Goal: every installed locomotive DLL works in openRTS unchanged, and new
+Goal: every installed locomotive DLL works in UndoRTS unchanged, and new
 content gets a clean 64-bit interface.
 
 ## What a locomotive DLL is
@@ -91,7 +91,7 @@ the operator interface.
 | RTS | code | the DLL replaces the built-in model; RTS keeps the vehicle physics |
 | Open Rails | data plus scripts | the built-in model with scripts for chosen parts: brake controller, circuit breaker, power supply, train control system |
 
-**In openRTS** the DLL fills the slot of the locomotive's controller. The
+**In UndoRTS** the DLL fills the slot of the locomotive's controller. The
 keyboard driver fills the same slot when there is no DLL. The native
 plugin API (below) turns the Quake 2 style module into a component with
 declared inputs and outputs:
@@ -181,22 +181,22 @@ shadow objects without the fields their layout lacks.
 ## Why a proxy
 
 A 64-bit process cannot load a 32-bit DLL. The alternatives:
-- **openRTS as a 32-bit build:** rejected — memory and modern dependencies.
+- **UndoRTS as a 32-bit build:** rejected — memory and modern dependencies.
 - **x86 emulation inside the game** (an emulator plus Win32 API shims):
   rejected. The DLLs import KERNEL32, USER32, ADVAPI32, SHELL32, WSOCK32 and
   the Borland RTL, so that would mean a Win32 reimplementation.
 
-The plan is an **out-of-process 32-bit host**: `openrts-dllhost32.exe`, built
+The plan is an **out-of-process 32-bit host**: `undorts-dllhost32.exe`, built
 by our own CMake as a Win32 target with MSVC. It is installed next to the
 game, not in RTS/.
 
 ## Legacy bridge design
 
 ```text
-openRTS (x64)                         openrts-dllhost32.exe (x86)
+UndoRTS (x64)                         undorts-dllhost32.exe (x86)
   train simulation                      loads the train's DLLs (main + aux)
   LegacyDllPlugin  ── shared memory ──  mirror objects in ts.h layout
-   (an openRTS train plugin)   + events  Locomotive / Engine / Cabin / ...
+   (an UndoRTS train plugin)   + events  Locomotive / Engine / Cabin / ...
                                          exports the 11 _RTS* host functions
 ```
 
@@ -293,7 +293,7 @@ space; per-DLL commands over IPC are not enough. Consequences:
 
 ### Test harness
 
-`openrts-dllhost32 --probe <dll>` and `--run <eng> <script>` run without the
+`undorts-dllhost32 --probe <dll>` and `--run <eng> <script>` run without the
 game:
 - **probe:** prints `DLLVersion` (TS version, struct sizes, compliance, stack
   size) for every installed DLL;
@@ -304,10 +304,10 @@ game:
 These give regression tests for compatibility. For example: VL10k gives
 `Force > 0` after the throttle steps; its brake rates follow the brake handle.
 
-## openRTS train plugin API (new)
+## UndoRTS train plugin API (new)
 
-A C ABI (`include/openrts/plugin/train_plugin.h`), 64-bit, versioned. It is
-the only way locomotive logic talks to openRTS. The legacy bridge is one
+A C ABI (`include/undorts/plugin/train_plugin.h`), 64-bit, versioned. It is
+the only way locomotive logic talks to UndoRTS. The legacy bridge is one
 plugin implementing it, so the simulation knows one interface.
 
 ### Principles
@@ -347,7 +347,7 @@ typedef struct OrtsTrainOutputs {
     uint32_t pantographs, main_switch;
 } OrtsTrainOutputs;
 
-typedef struct OrtsHost {             /* functions openRTS gives the plugin */
+typedef struct OrtsHost {             /* functions UndoRTS gives the plugin */
     uint32_t size;
     OrtsHandle (*find_control)(void* host, const char* name);
     float      (*control_value)(void* host, OrtsHandle control);
@@ -383,13 +383,13 @@ const OrtsTrainPlugin* orts_train_plugin(uint32_t host_api_version);
 
 ### One cab for both kinds of DLL (the user's requirement, 2026-11-01)
 
-Legacy RTS DLLs must keep working unchanged, and native openRTS DLLs must
+Legacy RTS DLLs must keep working unchanged, and native UndoRTS DLLs must
 manage at least as well. So the cab is not part of either plugin kind:
 
 ```text
                 cab files (.s + RTS cab .sd: Switch, Display, lights, ...)
                                    │
-                              CabModel (openRTS)
+                              CabModel (UndoRTS)
      controls: value, states, limits, frames, click areas, hints, keys
      indicators: displays, gauges, lamps, texture changes, animations
      sounds: cab SMS with SoundSources
@@ -407,7 +407,7 @@ manage at least as well. So the cab is not part of either plugin kind:
   DLL at all.
 - **Addressing:** legacy DLLs see the RTS arrays indexed as the `.sd` IDs
   give them (the bridge copies between the arrays and the model each frame);
-  native plugins resolve `.sd` `Name`s once (`find_control`), and openRTS cab
+  native plugins resolve `.sd` `Name`s once (`find_control`), and UndoRTS cab
   files may add names where RTS ones have only IDs.
 - **What native plugins get beyond the legacy interface:** no fixed struct
   layouts (size-first, append-only structs), several plugins per locomotive
@@ -434,7 +434,7 @@ manage at least as well. So the cab is not part of either plugin kind:
 ## As built
 
 ```text
-openRTS (x64)                                    openrts-dllhost32.exe (x86, static CRT)
+UndoRTS (x64)                                    undorts-dllhost32.exe (x86, static CRT)
   viewer / train-check                             --serve <shared memory> --parent <pid>
   trainplugin::LegacyConsist  -- shared memory --  dllhost::Host
     (.eng/.wag/.sd -> SetupRequest)  8 MB, 2 events   mirrors (ts.h layout, stable addresses)
@@ -442,7 +442,7 @@ openRTS (x64)                                    openrts-dllhost32.exe (x86, sta
     LegacyHost (start, timeouts, crash)               the 11 _RTS* exports (exports.def)
 ```
 
-- **Protocol** (`include/openrts/dllhost/protocol.hpp`): `hello` (versions,
+- **Protocol** (`include/undorts/dllhost/protocol.hpp`): `hello` (versions,
   sizes of the shared structs), `setup` (cars, DLL paths, parameters,
   auxiliary libraries, cabs), `enter` (the player's engine: bind, `Init`,
   `ChangeLoco`, grouping by cables), `step` (the cars' state in; engine
@@ -466,7 +466,7 @@ openRTS (x64)                                    openrts-dllhost32.exe (x86, sta
   step; kept, 0.06 (the first step after emptying 0.8). The objects are in
   the mirrors' vectors, and everything that makes, binds or relinks them
   (`setup`, `reconsist`, `build_car`, `link_cars`, `bind`) empties the
-  kept answers first. `OPENRTS_DLLHOST_NAME_CHECK=1` scans every kept
+  kept answers first. `UNDORTS_DLLHOST_NAME_CHECK=1` scans every kept
   answer again: a difference, and every 200 steps a summary (hits, misses,
   entries, names asked by several owners and whether each got an object of
   its own), go to the DLL log.
@@ -474,7 +474,7 @@ openRTS (x64)                                    openrts-dllhost32.exe (x86, sta
   packs are extracted to the cache); the RTS program folder is the DLL
   directory (for `bass.dll` and `CC3260MT.DLL`). It is looked for by the
   content root: the root, its `RTS`, any folder right under the root with
-  `rts1.exe`; else one of them with `bass.dll`; else openRTS's own folder
+  `rts1.exe`; else one of them with `bass.dll`; else UndoRTS's own folder
   with `bass.dll` beside it (until 2026-12-07 only the root and `RTS`:
   testers' ЧМЭ3, its `chme3.dll` imports `bass.dll`, LoadLibrary error
   126). The log says which folder was taken, or that none was found.
@@ -485,9 +485,9 @@ openRTS (x64)                                    openrts-dllhost32.exe (x86, sta
   is the machine's, so without an administrator's rights the log says so
   and the launcher's Settings have a button that sets it with the rights
   Windows asks for.
-- **64-bit DLLs** (2026-12-10): `openrts-dllhost64.exe` is the same host
+- **64-bit DLLs** (2026-12-10): `undorts-dllhost64.exe` is the same host
   built for x64 (`dllhost/` is built twice: the 32-bit build as before, the
-  64-bit one as the `openrts_dllhost64` external project). `ts_abi.hpp`
+  64-bit one as the `undorts_dllhost64` external project). `ts_abi.hpp`
   describes both layouts: the same structs with `#pragma pack(4)`, pointers
   8 bytes, so a field after a pointer sits further on (Engine's
   `external_power_source` is a pointer: the fields after it 4 bytes
@@ -501,32 +501,32 @@ openRTS (x64)                                    openrts-dllhost32.exe (x86, sta
   (the Brakes section of the launcher's settings and of the Train window, from the next train) is on; else the 32-bit one. A
   car whose DLL has no build for the consist's host runs without its DLL,
   and the log says so; an auxiliary library without a 64-bit build is not
-  loaded (`Brakes.dll` only where all of it is openRTS's, else the car runs
+  loaded (`Brakes.dll` only where all of it is UndoRTS's, else the car runs
   without its DLL). A car coupled on later is fitted to the consist's host
   the same way. Not on the 64-bit host yet: the DLL screens (`ActScreen`,
   its place in the x64 layout is not known).
-- **Tools**: `openrts-dllhost32 --probe <folder>` (versions and layouts of
+- **Tools**: `undorts-dllhost32 --probe <folder>` (versions and layouts of
   every DLL, calls only `DLLVersion` and `InitRTSLibrary`);
-  `openrts-train-check <root> --dll <folder> <eng>... | consist <name>
+  `undorts-train-check <root> --dll <folder> <eng>... | consist <name>
   [--script f] [--seconds s] [--cars]` (runs the DLLs on a test track and
   checks a script; `--trace <file>`: every step, what each car's DLLs
   left — the engine's outputs, the sounds, the libraries' exchange word,
   the cab's switches, displays, windows and lights, the messages — so two
   builds of one DLL, the second put over the first with `--mount`, can be
-  set against each other step by step); `openrts-train-check <root> --cab
+  set against each other step by step); `undorts-train-check <root> --cab
   <folder> <eng>` (how the `.sd` binds to the cab shape).
-- **Tests**: `openrts.dllhost` (the fake DLL `dllhost/test/fake_loco.cpp`,
+- **Tests**: `undorts.dllhost` (the fake DLL `dllhost/test/fake_loco.cpp`,
   no content needed: Init, master / slave, CanSwitch, Switched, sounds,
   messages, the flip, parameters by name: any case, the first match, none,
-  each car its own, kept, after a coupling, with the check on; `openrts.dllhost64`: the same on the 64-bit host),
-  `openrts.plugin_parity` (the same logic as a legacy
-  DLL and as a native plugin), and with `-DOPENRTS_TEST_ROOT=<RTS>`:
-  `openrts.content.dll_probe`, `openrts.content.dll_vl10k`
+  each car its own, kept, after a coupling, with the check on; `undorts.dllhost64`: the same on the 64-bit host),
+  `undorts.plugin_parity` (the same logic as a legacy
+  DLL and as a native plugin), and with `-DUNDORTS_TEST_ROOT=<RTS>`:
+  `undorts.content.dll_probe`, `undorts.content.dll_vl10k`
   (`tests/data/vl10k.script`).
 
 ### Native plugins (as built)
 
-- `include/openrts/plugin/train_plugin.h`: the C ABI (size-first structs,
+- `include/undorts/plugin/train_plugin.h`: the C ABI (size-first structs,
   one context per locomotive, named controls); `train_plugin.hpp`: a C++
   base class and `ORTS_TRAIN_PLUGIN(Class, "name")` for the export.
 - `trainplugin::NativeLocomotive` loads one (`orts_train_plugin`), keeps a
@@ -562,14 +562,14 @@ back, and why — before writing the host. See roadmap step 5, item 0.
 | Step | Content | Depends on |
 |---|---|---|
 | 1 | Reverse notes `docs/reverse/train-dll.md`: the RTS ↔ DLL layer — load and init, per-frame fill / call order / read-back, `time`, event calls and their triggers, masters and slaves, aux libraries and wagons with DLLs, adapters, FPU, and why | IDA, `vl10k_main.cpp` |
-| 2 | `openrts-dllhost32 --probe`: load every installed DLL, `DLLVersion` table | 1 |
+| 2 | `undorts-dllhost32 --probe`: load every installed DLL, `DLLVersion` table | 1 |
 | 3 | Mirror layouts (`pack(4)`, size asserts against step 1) and the 11 host functions | 1 |
 | 4 | Host process, shared memory protocol, `--run` harness, VL10k regression | 3 |
-| 5 | `train_plugin.h` and the legacy bridge plugin on the openRTS side | 4 |
+| 5 | `train_plugin.h` and the legacy bridge plugin on the UndoRTS side | 4 |
 | 6 | CabModel from the cab `.sd` and wiring into the train simulation and the 3-D cab | 5, train |
 | 7 | SDK: the C++ wrapper, the native VL10k sample plugin, the parity test against the legacy VL10k | 5, 6 |
 
-Steps 1–4 need no train simulation in openRTS and prove compatibility on
+Steps 1–4 need no train simulation in UndoRTS and prove compatibility on
 their own. Step 6 comes with the train and cab work.
 
 ## Out of scope here

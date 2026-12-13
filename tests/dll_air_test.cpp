@@ -1,7 +1,7 @@
 // Trains with legacy DLLs under the realistic air (docs/train.md, "Realistic
 // air with DLL locomotives"): the DLL controller on outputs made here, no DLL
 // run. As RTS the train keeps RTS's air; with the DLL's valve the pipe
-// follows its УР and its fast vent is an emergency; with openRTS's valve over
+// follows its УР and its fast vent is an emergency; with UndoRTS's valve over
 // Brakes.dll the cab's 395 handle (BR_395ID1) works the pipe. Brakes.dll's
 // parameters are read from the .eng.
 #include <cmath>
@@ -9,13 +9,13 @@
 #include <memory>
 #include <string>
 
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/trainplugin/legacy_consist.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/trainplugin/legacy_consist.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 
 int failures = 0;
 
@@ -134,7 +134,7 @@ int main() {
     }
     // A DLL's compressor by its sound codes, up to the main reservoir's
     // safety valve (2026-12-05: the ЧС4з's DLL stops its compressor at
-    // 10.0 atm, over the .eng's cut-out + 1, where openRTS held it).
+    // 10.0 atm, over the .eng's cut-out + 1, where UndoRTS held it).
     {
         const auto mr = [](Rig& rig) { return rig.train->cars().front().main_reservoir; };
         const auto start = [](Rig& rig, const float atm) {
@@ -311,7 +311,7 @@ EngExtended ( AuxLibraries ( AuxLibrary (
               "ЧС7: KLUB_PIT1 the first given, 2 .. 4 missing (on)");
         check(with(" KLUB_PCOUNT ( 2 ) KLUB_PIT1 ( 58 ) KLUB_PIT2 ( 59 )") == (std::vector<std::int32_t>{58, 59}), "ЭД9М: both given");
         // The assistant's ALSN lamps, KLUB_B1POM1 .. KLUB_B8POM1 (the ЧС7's
-        // 190 .. 197): until 2026-11-19 none was read, so openRTS's КЛУБ never
+        // 190 .. 197): until 2026-11-19 none was read, so UndoRTS's КЛУБ never
         // lit them and Brakes.dll's last stayed on.
         const auto text = "Wagon ( loco\n Type ( Engine )\n Mass ( 100t )\n" + common + R"()
 Engine ( loco Type ( Electric ) MaxPower ( 3000kW ) MaxForce ( 300kN ) )
@@ -400,7 +400,7 @@ EngExtended ( NumAxles ( 4 ) NumEngines ( 2 EngineAxles ( 2 0 1 ) EngineAxles ( 
         rig.run(10.0);
         check(rig.train->cars().back().cylinder > 2.0f, "dll: its fast vent brakes the whole train in emergency");
         check(rig.train->cars().front().main_reservoir > 6.0f, "dll: the compressor keeps the main reservoir");
-        // Its УР reaches the pipe through the cab's cocks, as openRTS's
+        // Its УР reaches the pipe through the cab's cocks, as UndoRTS's
         // valve: the separating cock shut, the pipe stays vented (testers
         // 2026-11-18: a cab changed, both cocks shut, the pipe charged).
         rig.cab().engine.train_pipe_rate = 0.0f;
@@ -414,7 +414,7 @@ EngExtended ( NumAxles ( 4 ) NumEngines ( 2 EngineAxles ( 2 0 1 ) EngineAxles ( 
         check(rig.train->cars().back().pipe > 4.5f, "dll: open, the pipe charges to its УР (" + std::to_string(rig.train->cars().back().pipe) + ")");
     }
 
-    // openRTS's valve on Brakes.dll's handle (switch 2: states I..VI).
+    // UndoRTS's valve on Brakes.dll's handle (switch 2: states I..VI).
     {
         Rig rig(trainplugin::DllAir::own_valve);
         rig.cab().engine.equalising = 4.2f; // what the DLL keeps for itself: not used
@@ -461,7 +461,7 @@ EngExtended ( NumAxles ( 4 ) NumEngines ( 2 EngineAxles ( 2 0 1 ) EngineAxles ( 
                                                        std::to_string(rig.train->cars().back().pipe) + ")");
         check(rig.most_cylinder() < 0.05f, "own: and every car releases (" + std::to_string(rig.most_cylinder()) + ")");
         // Its own valve venting towards its own УР below the pipe (after an
-        // overcharge by openRTS's valve) is no emergency.
+        // overcharge by UndoRTS's valve) is no emergency.
         rig.cab().engine.equalising = 4.2f;
         rig.cab().engine.train_pipe_rate = -0.8f;
         rig.run(10.0);

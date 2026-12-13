@@ -9,11 +9,11 @@
 #include <utility>
 #include <vector>
 
-#include <openrts/renderer/opacity_micromap.hpp>
+#include <undorts/renderer/opacity_micromap.hpp>
 
 namespace {
 
-using namespace openrts::renderer;
+using namespace undorts::renderer;
 
 int failures = 0;
 

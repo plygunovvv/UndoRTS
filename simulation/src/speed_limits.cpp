@@ -1,19 +1,19 @@
-#include <openrts/simulation/speed_limits.hpp>
+#include <undorts/simulation/speed_limits.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/simulation/train.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 // The sign of a post faces the trains it is for. Its angle is a
 // mathematical angle in the ground plane: the sign faces the heading
 // 3/2 pi - angle, and it is for travel against that facing. Checked on the
-// installed routes (openrts-track-check): warning boards come before the
+// installed routes (undorts-track-check): warning boards come before the
 // limit post of their speed 11 times of 11, posts ending a restriction come
 // after a limit for the same direction 193 times of 209; the other three
 // readings of the angle fail one test or both (docs/paths.md). PROBABLE.
@@ -197,4 +197,4 @@ SpeedLimit SpeedLimits::evaluate(const Train& train, const TrainCategory categor
     return result;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

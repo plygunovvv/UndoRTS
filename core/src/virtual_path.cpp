@@ -1,8 +1,8 @@
-#include <openrts/core/virtual_path.hpp>
+#include <undorts/core/virtual_path.hpp>
 
 #include <vector>
 
-namespace openrts::core {
+namespace undorts::core {
 namespace {
 
 // Decodes one UTF-8 sequence at `at`; returns the code point and advances, or
@@ -187,4 +187,4 @@ std::filesystem::path VirtualPath::to_filesystem() const {
     return std::filesystem::path(std::u8string(text_.begin(), text_.end()));
 }
 
-} // namespace openrts::core
+} // namespace undorts::core

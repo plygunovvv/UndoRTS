@@ -3,14 +3,14 @@
 #include <algorithm>
 #include <iostream>
 
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/formats/sound.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train.hpp>
-#include <openrts/simulation/train_route.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/formats/sound.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train.hpp>
+#include <undorts/simulation/train_route.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 void SavpeVoice::make(const Setup& setup, const simulation::TrackNetwork& network, const core::Vfs& vfs, std::string& log) {
     made_ = true;
@@ -43,7 +43,7 @@ void SavpeVoice::make(const Setup& setup, const simulation::TrackNetwork& networ
     const auto count = stops.size();
     const int number = line >= 0 ? static_cast<int>(lines[static_cast<std::size_t>(line)].route) : -1;
     device_ = simulation::SavpeDevice(std::move(stops), std::move(along), line >= 0 ? &lines[static_cast<std::size_t>(line)] : nullptr);
-    log = ui::trf("openRTS's САВПЭ: %zu stops on the route, %zu with a voice (line %d)", count, voiced, number);
+    log = ui::trf("UndoRTS's САВПЭ: %zu stops on the route, %zu with a voice (line %d)", count, voiced, number);
 }
 
 std::optional<double> SavpeVoice::locate(const simulation::Train& train) {
@@ -113,4 +113,4 @@ void SavpeVoice::stop(audio::AudioEngine& sound) {
     queue_.clear();
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

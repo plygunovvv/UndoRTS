@@ -21,7 +21,7 @@ void check(const bool condition, const std::string& what) {
     }
 }
 
-using openrts::viewer::HeadMotion;
+using undorts::viewer::HeadMotion;
 
 // `seconds` at `fps` with the body still at `body` and the train's own
 // acceleration `carried`.
@@ -33,7 +33,7 @@ void run(HeadMotion& head, const glm::vec3& body, const glm::vec3& carried, cons
 } // namespace
 
 int main() {
-    using namespace openrts::viewer;
+    using namespace undorts::viewer;
     const glm::vec3 ahead{0.0f, 0.0f, 1.0f}; // looking along the train front
 
     {

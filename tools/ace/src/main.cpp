@@ -1,13 +1,13 @@
-// openrts-ace: ACE textures (MSTS / RTS) to PNG and back.
+// undorts-ace: ACE textures (MSTS / RTS) to PNG and back.
 //
-//   openrts-ace <file.ace>                     PNG beside it, opened in the image viewer
+//   undorts-ace <file.ace>                     PNG beside it, opened in the image viewer
 //                                              (what a double click does once registered)
-//   openrts-ace to-png <file.ace | folder> [--out <folder>] [--mips] [--recursive]
-//   openrts-ace to-ace <file.png | folder> [--out <folder>]
-//                      [--format dxt1|rgb|rgb-mask|rgba|auto | dxt3|dxt5|bc4|bc5|bc7 (openRTS only)]
+//   undorts-ace to-png <file.ace | folder> [--out <folder>] [--mips] [--recursive]
+//   undorts-ace to-ace <file.png | folder> [--out <folder>]
+//                      [--format dxt1|rgb|rgb-mask|rgba|auto | dxt3|dxt5|bc4|bc5|bc7 (UndoRTS only)]
 //                                          [--no-mips] [--no-zlib] [--recursive]
-//   openrts-ace <file.png | folder>            to-ace, asking for the format
-//   openrts-ace --register | --unregister      .ace opened with it; "to ACE" on PNGs and folders,
+//   undorts-ace <file.png | folder>            to-ace, asking for the format
+//   undorts-ace --register | --unregister      .ace opened with it; "to ACE" on PNGs and folders,
 //                                              "to PNG" on ACEs and folders (this user only)
 //
 // An .ace replaced by to-ace is kept once as <name>.ace.bak.
@@ -22,9 +22,9 @@
 #include <string_view>
 #include <vector>
 
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/ace_writer.hpp>
-#include <openrts/formats/png_file.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/ace_writer.hpp>
+#include <undorts/formats/png_file.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -41,7 +41,7 @@
 namespace {
 
 namespace fs = std::filesystem;
-using openrts::formats::AceFormat;
+using undorts::formats::AceFormat;
 
 [[nodiscard]] std::string utf8(const fs::path& path) {
     const auto text = path.u8string();
@@ -71,11 +71,11 @@ bool write_file(const fs::path& file, const std::string& bytes) {
     case AceFormat::rgb: return "RGB";
     case AceFormat::rgb_mask: return "RGB + маска";
     case AceFormat::rgba: return "RGBA";
-    case AceFormat::dxt3: return "DXT3 / BC2, только openRTS";
-    case AceFormat::dxt5: return "DXT5 / BC3, только openRTS";
-    case AceFormat::bc4: return "BC4, только openRTS";
-    case AceFormat::bc5: return "BC5, только openRTS";
-    case AceFormat::bc7: return "BC7, только openRTS";
+    case AceFormat::dxt3: return "DXT3 / BC2, только UndoRTS";
+    case AceFormat::dxt5: return "DXT5 / BC3, только UndoRTS";
+    case AceFormat::bc4: return "BC4, только UndoRTS";
+    case AceFormat::bc5: return "BC5, только UndoRTS";
+    case AceFormat::bc7: return "BC7, только UndoRTS";
     }
     return "";
 }
@@ -102,7 +102,7 @@ struct Options {
     bool recursive = false;
     bool format_given = false;
     std::optional<AceFormat> format; // none: auto
-    openrts::formats::AceWriteOptions write;
+    undorts::formats::AceWriteOptions write;
 };
 
 // The files of a folder (or the file itself) with that extension.
@@ -133,14 +133,14 @@ struct Options {
 
 // One ACE as PNG (and its file's mipmap levels with --mips): the PNG's path.
 std::optional<fs::path> ace_to_png(const fs::path& input, const Options& options) {
-    const auto decoded = openrts::formats::decode_structured_ace_rgba_path(input);
+    const auto decoded = undorts::formats::decode_structured_ace_rgba_path(input);
     if (!decoded.ok()) {
         std::cout << utf8(input) << ": " << decoded.error << '\n';
         return std::nullopt;
     }
     auto image = *decoded.image;
     // A BC4's one channel (heights, roughness) as grey, not red.
-    if (!image.blocks.empty() && image.block_format == openrts::formats::BlockFormat::bc4) {
+    if (!image.blocks.empty() && image.block_format == undorts::formats::BlockFormat::bc4) {
         const auto grey = [](std::vector<std::uint8_t>& pixels) {
             for (std::size_t i = 0; i + 3 < pixels.size(); i += 4) pixels[i + 1] = pixels[i + 2] = pixels[i];
         };
@@ -148,13 +148,13 @@ std::optional<fs::path> ace_to_png(const fs::path& input, const Options& options
         for (auto& level : image.mips) grey(level);
     }
     auto target = output_for(input, options, ".png");
-    if (!write_file(target, openrts::formats::encode_png(image.width, image.height, image.pixels))) {
+    if (!write_file(target, undorts::formats::encode_png(image.width, image.height, image.pixels))) {
         // A folder that cannot be written to (the game's own): the temp folder.
         std::error_code error;
-        const auto spare = fs::temp_directory_path(error) / "openRTS ace";
+        const auto spare = fs::temp_directory_path(error) / "UndoRTS ace";
         fs::create_directories(spare, error);
         target = spare / target.filename();
-        if (!write_file(target, openrts::formats::encode_png(image.width, image.height, image.pixels))) {
+        if (!write_file(target, undorts::formats::encode_png(image.width, image.height, image.pixels))) {
             std::cout << utf8(input) << ": не удалось записать PNG\n";
             return std::nullopt;
         }
@@ -167,25 +167,25 @@ std::optional<fs::path> ace_to_png(const fs::path& input, const Options& options
             h = (std::max)(h / 2, 1u);
             auto name = target.stem();
             name += "_mip" + std::to_string(k + 1) + ".png";
-            write_file(target.parent_path() / name, openrts::formats::encode_png(w, h, image.mips[k]));
+            write_file(target.parent_path() / name, undorts::formats::encode_png(w, h, image.mips[k]));
         }
         std::cout << "  мипмапы: " << image.mips.size() << (image.mips_from_file ? " (из файла)" : " (построены)") << '\n';
     }
     return target;
 }
 
-using openrts::formats::openrts_only;
+using undorts::formats::undorts_only;
 
 bool png_to_ace(const fs::path& input, const Options& options) {
-    const auto decoded = openrts::formats::decode_png_path(input);
+    const auto decoded = undorts::formats::decode_png_path(input);
     if (!decoded.ok()) {
         std::cout << utf8(input) << ": " << decoded.error << '\n';
         return false;
     }
     const auto& image = *decoded.image;
     auto write = options.write;
-    write.format = options.format ? *options.format : openrts::formats::suggested_ace_format(image.pixels);
-    const auto encoded = openrts::formats::encode_ace(image.width, image.height, image.pixels, write);
+    write.format = options.format ? *options.format : undorts::formats::suggested_ace_format(image.pixels);
+    const auto encoded = undorts::formats::encode_ace(image.width, image.height, image.pixels, write);
     if (!encoded.ok()) {
         std::cout << utf8(input) << ": " << encoded.error << '\n';
         return false;
@@ -204,12 +204,12 @@ bool png_to_ace(const fs::path& input, const Options& options) {
     }
     std::cout << utf8(input) << " -> " << utf8(target) << " (" << format_name(write.format) << ", " << image.width << " x "
               << image.height << ", " << encoded.bytes.size() / 1024 << " КБ)\n";
-    if (openrts_only(write.format)) std::cout << "  формат только для openRTS: RTS этот файл не откроет\n";
+    if (undorts_only(write.format)) std::cout << "  формат только для UndoRTS: RTS этот файл не откроет\n";
     for (const auto& note : encoded.notes) {
         // The writer's notes (English), as the player reads them.
         if (note.rfind("not a power of two", 0) == 0) std::cout << "  размер не степень двойки: без мипмапов (RTS построит их сам)\n";
         else if (note.rfind("RGB: its transparency", 0) == 0) std::cout << "  RGB: прозрачность отброшена\n";
-        else if (note.rfind("sides not of whole", 0) == 0) std::cout << "  стороны не кратны 4: openRTS прочтёт, но на видеокарту пойдёт без сжатия\n";
+        else if (note.rfind("sides not of whole", 0) == 0) std::cout << "  стороны не кратны 4: UndoRTS прочтёт, но на видеокарту пойдёт без сжатия\n";
         else std::cout << "  " << note << '\n';
     }
     return true;
@@ -222,7 +222,7 @@ bool png_to_ace(const fs::path& input, const Options& options) {
               << "  2 - RGB без сжатия, без прозрачности\n"
               << "  3 - RGB + маска: без потерь цвета, прозрачность 0/1\n"
               << "  4 - RGBA: без сжатия, полная прозрачность (стёкла, дым)\n"
-              << "  Только openRTS (RTS такой файл не откроет):\n"
+              << "  Только UndoRTS (RTS такой файл не откроет):\n"
               << "  5 - BC7: сжатие вчетверо, лучшее качество, полная прозрачность\n"
               << "  6 - DXT5 / BC3: сжатие вчетверо, плавная прозрачность\n"
               << "  7 - DXT3 / BC2: сжатие вчетверо, прозрачность 16 уровнями\n"
@@ -263,7 +263,7 @@ bool set_key(const std::wstring& key, const std::wstring& name, const std::wstri
 }
 
 // The keys this user's registration makes (HKEY_CURRENT_USER\Software\Classes).
-constexpr const wchar_t* prog_id = L"openRTS.ace";
+constexpr const wchar_t* prog_id = L"UndoRTS.ace";
 constexpr const wchar_t* classes = L"Software\\Classes\\";
 
 [[nodiscard]] std::optional<std::wstring> get_key(const std::wstring& key, const std::wstring& name) {
@@ -287,22 +287,22 @@ bool register_types(const fs::path& exe) {
     ok &= set_key(root + L"\\DefaultIcon", L"", exe.wstring() + L",0");
     ok &= set_key(root + L"\\shell\\open", L"", L"Открыть как PNG");
     ok &= set_key(root + L"\\shell\\open\\command", L"", program + L" \"%1\"");
-    ok &= set_key(root + L"\\shell\\openrts.topng", L"", L"Преобразовать в PNG (openRTS)");
-    ok &= set_key(root + L"\\shell\\openrts.topng\\command", L"", program + L" to-png \"%1\"");
+    ok &= set_key(root + L"\\shell\\undorts.topng", L"", L"Преобразовать в PNG (UndoRTS)");
+    ok &= set_key(root + L"\\shell\\undorts.topng\\command", L"", program + L" to-png \"%1\"");
     // Another program this user had for .ace: kept, given back by --unregister.
     const std::wstring ace = std::wstring(classes) + L".ace";
     if (const auto before = get_key(ace, L""); before && *before != prog_id && !before->empty())
-        ok &= set_key(ace, L"openRTS.previous", *before);
+        ok &= set_key(ace, L"UndoRTS.previous", *before);
     ok &= set_key(ace, L"", prog_id);
     ok &= set_key(std::wstring(classes) + L".ace\\OpenWithProgids", prog_id, L"");
-    const std::wstring png = std::wstring(classes) + L"SystemFileAssociations\\.png\\shell\\openrts.toace";
-    ok &= set_key(png, L"", L"Преобразовать в ACE (openRTS)");
+    const std::wstring png = std::wstring(classes) + L"SystemFileAssociations\\.png\\shell\\undorts.toace";
+    ok &= set_key(png, L"", L"Преобразовать в ACE (UndoRTS)");
     ok &= set_key(png + L"\\command", L"", program + L" to-ace \"%1\"");
     const std::wstring folder = std::wstring(classes) + L"Directory\\shell\\";
-    ok &= set_key(folder + L"openrts.toace", L"", L"Все PNG папки в ACE (openRTS)");
-    ok &= set_key(folder + L"openrts.toace\\command", L"", program + L" to-ace \"%1\"");
-    ok &= set_key(folder + L"openrts.topng", L"", L"Все ACE папки в PNG (openRTS)");
-    ok &= set_key(folder + L"openrts.topng\\command", L"", program + L" to-png \"%1\"");
+    ok &= set_key(folder + L"undorts.toace", L"", L"Все PNG папки в ACE (UndoRTS)");
+    ok &= set_key(folder + L"undorts.toace\\command", L"", program + L" to-ace \"%1\"");
+    ok &= set_key(folder + L"undorts.topng", L"", L"Все ACE папки в PNG (UndoRTS)");
+    ok &= set_key(folder + L"undorts.topng\\command", L"", program + L" to-png \"%1\"");
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     return ok;
 }
@@ -310,9 +310,9 @@ bool register_types(const fs::path& exe) {
 void unregister_types() {
     const auto remove = [](const std::wstring& key) { RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str()); };
     remove(std::wstring(classes) + prog_id);
-    remove(std::wstring(classes) + L"SystemFileAssociations\\.png\\shell\\openrts.toace");
-    remove(std::wstring(classes) + L"Directory\\shell\\openrts.toace");
-    remove(std::wstring(classes) + L"Directory\\shell\\openrts.topng");
+    remove(std::wstring(classes) + L"SystemFileAssociations\\.png\\shell\\undorts.toace");
+    remove(std::wstring(classes) + L"Directory\\shell\\undorts.toace");
+    remove(std::wstring(classes) + L"Directory\\shell\\undorts.topng");
     // .ace pointed at us only: then it is let go.
     HKEY handle = nullptr;
     const std::wstring ace = std::wstring(classes) + L".ace";
@@ -324,7 +324,7 @@ void unregister_types() {
             // The program it had before, back; else no default.
             wchar_t previous[512]{};
             DWORD previous_size = sizeof(previous) - sizeof(wchar_t);
-            if (RegQueryValueExW(handle, L"openRTS.previous", nullptr, nullptr, reinterpret_cast<BYTE*>(previous), &previous_size) == ERROR_SUCCESS) {
+            if (RegQueryValueExW(handle, L"UndoRTS.previous", nullptr, nullptr, reinterpret_cast<BYTE*>(previous), &previous_size) == ERROR_SUCCESS) {
                 const std::wstring text(previous);
                 RegSetValueExW(handle, nullptr, 0, REG_SZ, reinterpret_cast<const BYTE*>(text.c_str()),
                                static_cast<DWORD>((text.size() + 1) * sizeof(wchar_t)));
@@ -332,7 +332,7 @@ void unregister_types() {
                 RegDeleteValueW(handle, nullptr);
             }
         }
-        RegDeleteValueW(handle, L"openRTS.previous");
+        RegDeleteValueW(handle, L"UndoRTS.previous");
         HKEY with = nullptr;
         if (RegOpenKeyExW(handle, L"OpenWithProgids", 0, KEY_WRITE, &with) == ERROR_SUCCESS) {
             RegDeleteValueW(with, prog_id);
@@ -363,14 +363,14 @@ void wait_if_own_console() {
 }
 
 void usage() {
-    std::cout << "openrts-ace: текстуры ACE (MSTS / RTS) в PNG и обратно\n\n"
-                 "  openrts-ace <файл.ace>                 PNG рядом и открыть его\n"
-                 "  openrts-ace to-png <файл.ace | папка> [--out <папка>] [--mips] [--recursive]\n"
-                 "  openrts-ace to-ace <файл.png | папка> [--out <папка>] [--format dxt1|rgb|rgb-mask|rgba|auto]\n"
-                 "                                         (только openRTS: --format bc7|dxt5|dxt3|bc5|bc4)\n"
+    std::cout << "undorts-ace: текстуры ACE (MSTS / RTS) в PNG и обратно\n\n"
+                 "  undorts-ace <файл.ace>                 PNG рядом и открыть его\n"
+                 "  undorts-ace to-png <файл.ace | папка> [--out <папка>] [--mips] [--recursive]\n"
+                 "  undorts-ace to-ace <файл.png | папка> [--out <папка>] [--format dxt1|rgb|rgb-mask|rgba|auto]\n"
+                 "                                         (только UndoRTS: --format bc7|dxt5|dxt3|bc5|bc4)\n"
                  "                                         [--no-mips] [--no-zlib] [--recursive]\n"
-                 "  openrts-ace <файл.png | папка>         в ACE, спросив формат\n"
-                 "  openrts-ace --register | --unregister  открывать .ace этой программой, пункты в меню\n"
+                 "  undorts-ace <файл.png | папка>         в ACE, спросив формат\n"
+                 "  undorts-ace --register | --unregister  открывать .ace этой программой, пункты в меню\n"
                  "                                         PNG и папок (только для этого пользователя;\n"
                  "                                         прежняя программа для .ace возвращается при снятии)\n"
                  "  --no-wait                              не ждать Enter в конце\n\n"
@@ -416,15 +416,15 @@ int main(int argc, char* argv[]) {
 #ifdef _WIN32
     if (args[0] == "--register") {
         const bool ok = register_types(exe);
-        std::cout << (ok ? "Готово: .ace открывается openrts-ace, в меню PNG и папок есть пункты openRTS.\n"
-                            "Если Windows всё равно открывает .ace другой программой: \"Открыть с помощью\" -> openrts-ace, \"Всегда\".\n"
+        std::cout << (ok ? "Готово: .ace открывается undorts-ace, в меню PNG и папок есть пункты UndoRTS.\n"
+                            "Если Windows всё равно открывает .ace другой программой: \"Открыть с помощью\" -> undorts-ace, \"Всегда\".\n"
                          : "Не все ключи реестра удалось записать.\n");
         wait_if_own_console();
         return ok ? 0 : 1;
     }
     if (args[0] == "--unregister") {
         unregister_types();
-        std::cout << "Связь .ace с openrts-ace и пункты меню убраны.\n";
+        std::cout << "Связь .ace с undorts-ace и пункты меню убраны.\n";
         wait_if_own_console();
         return 0;
     }
@@ -454,7 +454,7 @@ int main(int argc, char* argv[]) {
         } else if (a == "--format" && i + 1 < args.size()) {
             const auto format = parse_format(args[++i]);
             if (!format) {
-                std::cout << "Неизвестный формат: " << args[i] << " (dxt1, rgb, rgb-mask, rgba, auto; только openRTS: dxt3, dxt5, bc4, bc5, bc7)\n";
+                std::cout << "Неизвестный формат: " << args[i] << " (dxt1, rgb, rgb-mask, rgba, auto; только UndoRTS: dxt3, dxt5, bc4, bc5, bc7)\n";
                 return 1;
             }
             options.format = *format;
@@ -504,7 +504,7 @@ int main(int argc, char* argv[]) {
                 ShellExecuteW(nullptr, L"open", last->c_str(), nullptr, nullptr, SW_SHOWNORMAL);
                 return 0;
             }
-            MessageBoxW(nullptr, widen("Не удалось прочитать " + utf8(paths.front().filename())).c_str(), L"openrts-ace", MB_ICONWARNING);
+            MessageBoxW(nullptr, widen("Не удалось прочитать " + utf8(paths.front().filename())).c_str(), L"undorts-ace", MB_ICONWARNING);
             return 1;
         }
 #else

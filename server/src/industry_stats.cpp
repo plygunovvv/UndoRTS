@@ -1,12 +1,12 @@
-#include <openrts/server/industry_stats.hpp>
+#include <undorts/server/industry_stats.hpp>
 
 #include <algorithm>
 #include <cstdio>
 
-#include <openrts/core/json5.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::server {
+namespace undorts::server {
 
 using ui::tr;
 
@@ -130,7 +130,7 @@ void IndustryStats::clear(std::string since) {
 
 std::string IndustryStats::json() const {
     namespace j = core::json5;
-    std::string out = "{\n  \"format\": \"openrts-industry-stats\",\n  \"version\": 1,\n  \"since\": " + j::quote(since_) + ",\n  \"players\": [";
+    std::string out = "{\n  \"format\": \"undorts-industry-stats\",\n  \"version\": 1,\n  \"since\": " + j::quote(since_) + ",\n  \"players\": [";
     bool first = true;
     for (const auto& [nick, r] : players_) {
         out += first ? "\n" : ",\n";
@@ -159,8 +159,8 @@ bool IndustryStats::read_json(const std::string_view text, std::string& error) {
     }
     const auto& root = *parsed.value;
     const auto* format = root.find("format");
-    if (!format || !format->is_string() || format->string != "openrts-industry-stats") {
-        error = tr("not openRTS's industry statistics");
+    if (!format || !format->is_string() || format->string != "undorts-industry-stats") {
+        error = tr("not UndoRTS's industry statistics");
         return false;
     }
     const auto number = [](const core::json5::Value& object, const std::string_view key) {
@@ -239,4 +239,4 @@ std::string IndustryStats::csv(const std::function<std::string(const std::string
     return out;
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

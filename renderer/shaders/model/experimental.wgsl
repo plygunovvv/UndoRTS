@@ -1,4 +1,4 @@
-// openRTS's own shading. Lighting is computed in linear light (textures and
+// UndoRTS's own shading. Lighting is computed in linear light (textures and
 // the RTS sun colours are display-encoded, gamma 2.2) and encoded back with a
 // soft shoulder instead of a hard clip:
 //  - ambient from the sky: full from above, darker towards the ground;
@@ -22,7 +22,7 @@ fn vs_main(input: VertexIn) -> VertexOut {
     let from_eye = place.model * vec4<f32>(input.position, 1.0);
     out.clip = frame.view_projection_eye * from_eye;
     out.world = vec4<f32>(from_eye.xyz + frame.eye.xyz, from_eye.w);
-    // openRTS: a transfer lies in the terrain's own triangles' planes
+    // UndoRTS: a transfer lies in the terrain's own triangles' planes
     // (transfer_shape.cpp); the two transforms round apart by far less than
     // a ten-thousandth of the distance, so it is drawn that much nearer
     // (reversed Z: a larger depth) and does not flicker against the ground.
@@ -193,7 +193,7 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
             sampled = vec4<f32>(textureSampleGrad(source_texture, source_sampler, uv, uv_dx, uv_dy).xyz, sampled.w);
         }
     }
-    // The material's base colour factor (openRTS's material; 1 without one).
+    // The material's base colour factor (UndoRTS's material; 1 without one).
     let texel = with_snow(vec4<f32>(sampled.xyz, sampled.w * draw.base_color.w), uv, uv_dx, uv_dy);
     let alpha_width = fwidth(texel.w);
     let texels = uv_in * vec2<f32>(textureDimensions(source_texture));
@@ -248,7 +248,7 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
         // (Circumference), and turning them would darken everything above
         // the camera's height.
         var n = normalize(input.normal);
-        // openRTS's material: its normal map (tangents from MikkTSpace, the
+        // UndoRTS's material: its normal map (tangents from MikkTSpace, the
         // bitangent up the image) and its ORM map's occlusion, roughness and
         // metallic, times the numbers.
         var material_surface = draw.surface;
@@ -321,7 +321,7 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
         // environment keeps its say at night: its sky light where its sun is
         // gone (as the old path's at night, the night sky light's factor
         // with it), where that is more than the sky's own (the moon and the
-        // night's glow openRTS's sky lacks), never added to it.
+        // night's glow UndoRTS's sky lacks), never added to it.
         let sky_light = pbr && effects.sky_light.x > 0.5;
         let openness = select(1.0, effects_sky_openness(input.world.xyz), sky_light);
         let night_light = sky_colour * frame.shading.x * (1.0 - sun_strength);
@@ -513,7 +513,7 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
             colour = max(colour, base * to_linear(input.colour.xyz));
         }
     }
-    // openRTS's material: its emission, lit or not.
+    // UndoRTS's material: its emission, lit or not.
     if (any(draw.emissive.xyz > vec3<f32>(0.0))) {
         var glow = draw.emissive.xyz;
         if (draw.emissive.w > 0.5) {

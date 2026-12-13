@@ -1,10 +1,10 @@
 // The native counterpart of dllhost/test/fake_loco.cpp, written against the
-// openRTS plugin API (include/openrts/plugin/train_plugin.hpp). The parity
+// UndoRTS plugin API (include/undorts/plugin/train_plugin.hpp). The parity
 // test (tests/plugin_parity_test.cpp) drives both through one script and
 // requires the same observable behaviour: what a legacy DLL does with raw
 // ts.h objects, a native plugin does with named controls and host calls.
 
-#include <openrts/plugin/train_plugin.hpp>
+#include <undorts/plugin/train_plugin.hpp>
 
 namespace {
 

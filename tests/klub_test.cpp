@@ -1,19 +1,19 @@
-// openRTS's КЛУБ-У (simulation/klub.hpp, the replacement of Brakes.dll's,
+// UndoRTS's КЛУБ-У (simulation/klub.hpp, the replacement of Brakes.dll's,
 // docs/brakes-dll-replacement.md step 3): each rule as
 // docs/reverse/brakes-dll.md §11 has it. The whole of it is set against
-// Brakes.dll's golden runs by `openrts-train-check --klub shadow`
-// (openrts.content.klub_*).
+// Brakes.dll's golden runs by `undorts-train-check --klub shadow`
+// (undorts.content.klub_*).
 #include <cmath>
 #include <iostream>
 #include <string>
 #include <vector>
 
-#include <openrts/simulation/klub.hpp>
-#include <openrts/simulation/klub_screen.hpp>
+#include <undorts/simulation/klub.hpp>
+#include <undorts/simulation/klub_screen.hpp>
 
 namespace {
 
-using namespace openrts::simulation;
+using namespace undorts::simulation;
 namespace f = klub_flag;
 
 int failures = 0;
@@ -44,7 +44,7 @@ struct Rig {
     // The ЭПК key turned this step (to `epk_key_to`); cleared after it.
     bool epk_key_turned = false, epk_key_to = false;
     float alsn_frequency = 0.0f; // the route's ALSN frequency, Hz (0 unknown)
-    KlubInputs::ElectronicMap ek; // openRTS's map's answer (not given: Brakes.dll's way)
+    KlubInputs::ElectronicMap ek; // UndoRTS's map's answer (not given: Brakes.dll's way)
     std::vector<std::uint16_t> sounds;
     // One step; the signals and the next post come closer as it runs.
     void step(const std::vector<KlubPress>& keys = {}, const bool rb = false) {
@@ -128,7 +128,7 @@ void test_curve_with_the_ek() {
     check(near(post.state.permitted, 60.0 + 0.08 * 500.0, 0.1), "the curve to a post: its speed + 0.08 a metre");
 }
 
-// openRTS's map: matched, the target its distance (the entered track's
+// UndoRTS's map: matched, the target its distance (the entered track's
 // signal) with the codes' aspect; nothing for the number, "без ЭК" as with
 // no track entered, the number kept.
 void test_electronic_map() {
@@ -225,7 +225,7 @@ void test_track_waits_for_its_sign() {
 
 // Roman numerals in names as Arabic digits (testers 2026-12-11: 2-II as 2-2).
 void test_arabic_numerals() {
-    using openrts::simulation::klub_arabic_numerals;
+    using undorts::simulation::klub_arabic_numerals;
     check(klub_arabic_numerals(u"2-II", false) == u"2-2", "2-II: 2-2");
     check(klub_arabic_numerals(u"ЧII", false) == u"Ч2", "ЧII: Ч2");
     check(klub_arabic_numerals(u"НМIIIВ", false) == u"НМ3В", "НМIIIВ: НМ3В");
@@ -258,7 +258,7 @@ void test_arabic_numerals() {
 
 // The next object line (KlubScreenInputs::objects_line): a crossing 300 m
 // ahead takes the target signal's place, as Brakes.dll's; with the line off
-// (openRTS's, the testers' 2026-11-21) the target signal stays.
+// (UndoRTS's, the testers' 2026-11-21) the target signal stays.
 void test_objects_line() {
     Rig rig;
     rig.track(1); // odd: the objects shown
@@ -316,7 +316,7 @@ void test_vigilance() {
     check(ok.heard(57), "the whistle off");
 }
 
-// openRTS's САУТ brakes (saut_service_braking()): over its permitted speed a
+// UndoRTS's САУТ brakes (saut_service_braking()): over its permitted speed a
 // service application of 0.5 atm, deeper after 5 s, let go 3 km/h under it.
 void test_saut_service_braking() {
     KlubSettings settings{.setup = 7 | 1, .alsn_delay = 5.0f, .green_speed = 120.0f, .yellow_speed = 60.0f, .ept = true};
@@ -422,7 +422,7 @@ void test_kzh_then_white_is_red() {
     }
 }
 
-// The ALSN's frequency (openRTS's; testers 2026-12-03): the route's at the
+// The ALSN's frequency (UndoRTS's; testers 2026-12-03): the route's at the
 // start and in the ЭК mode, the F key's without the ЭК (25, 50, 75 in turn);
 // another than the route's for 6 s, no codes: Б after З or Ж, К after КЖ.
 void test_frequency() {

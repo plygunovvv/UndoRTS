@@ -1,13 +1,13 @@
-// openrts-xr-probe: the OpenXR prototype (docs/vr.md). A scene drawn by
+// undorts-xr-probe: the OpenXR prototype (docs/vr.md). A scene drawn by
 // wgpu, as the game's renderer draws, shown in a headset through OpenXR:
 // each eye its own view and projection from the runtime, the head tracked,
-// 1:1 scale. The frame: with openRTS's wgpu-native fork (OPENRTS_XR_SHARED),
+// 1:1 scale. The frame: with UndoRTS's wgpu-native fork (UNDORTS_XR_SHARED),
 // wgpu draws into a D3D11 texture shared with its Vulkan device and D3D11
 // copies it into the OpenXR swapchain's image on the GPU; else (or
 // --cpu) wgpu -> the CPU -> that image. The scene: a floor grid 1.6 m under the start, markers at
 // 2 m ahead (red), left (green) and right (blue), a sky.
 //
-//   openrts-xr-probe [--seconds N] [--cpu]   (Esc or the headset's quit ends it)
+//   undorts-xr-probe [--seconds N] [--cpu]   (Esc or the headset's quit ends it)
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -42,7 +42,7 @@ bool check(const XrResult r, const char* what, XrInstance instance = XR_NULL_HAN
     if (XR_SUCCEEDED(r)) return true;
     char text[XR_MAX_RESULT_STRING_SIZE]{};
     if (instance) xrResultToString(instance, r, text);
-    std::fprintf(stderr, "openrts-xr-probe: %s failed: %d %s\n", what, static_cast<int>(r), text);
+    std::fprintf(stderr, "undorts-xr-probe: %s failed: %d %s\n", what, static_cast<int>(r), text);
     return false;
 }
 
@@ -171,7 +171,7 @@ Gpu make_gpu(const bool shared) {
     if (!g.adapter) return g;
     WGPUFeatureName features[1]{};
     std::size_t feature_count = 0;
-#ifdef OPENRTS_XR_SHARED
+#ifdef UNDORTS_XR_SHARED
     if (shared) features[feature_count++] = static_cast<WGPUFeatureName>(WGPUNativeFeature_VulkanExternalMemoryWin32);
 #else
     (void)shared;
@@ -183,7 +183,7 @@ Gpu make_gpu(const bool shared) {
         .mode = WGPUCallbackMode_AllowProcessEvents,
         .callback = [](const WGPURequestDeviceStatus status, const WGPUDevice device, WGPUStringView message, void* data, void*) {
             if (status == WGPURequestDeviceStatus_Success) *static_cast<WGPUDevice*>(data) = device;
-            else std::fprintf(stderr, "openrts-xr-probe: no device: %.*s\n", static_cast<int>(message.length), message.data);
+            else std::fprintf(stderr, "undorts-xr-probe: no device: %.*s\n", static_cast<int>(message.length), message.data);
         },
         .userdata1 = &g.device,
     };
@@ -216,15 +216,15 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--seconds") == 0 && i + 1 < argc) seconds = std::atof(argv[++i]);
         else if (std::strcmp(argv[i], "--cpu") == 0) cpu = true;
     }
-#ifndef OPENRTS_XR_SHARED
+#ifndef UNDORTS_XR_SHARED
     cpu = true; // the official wgpu-native: no shared textures
 #endif
 
     // --- OpenXR: the instance, the headset, its D3D11 needs.
     const char* extensions[] = {XR_KHR_D3D11_ENABLE_EXTENSION_NAME};
     XrInstanceCreateInfo instance_info{XR_TYPE_INSTANCE_CREATE_INFO};
-    std::snprintf(instance_info.applicationInfo.applicationName, XR_MAX_APPLICATION_NAME_SIZE, "openRTS xr probe");
-    std::snprintf(instance_info.applicationInfo.engineName, XR_MAX_ENGINE_NAME_SIZE, "openRTS");
+    std::snprintf(instance_info.applicationInfo.applicationName, XR_MAX_APPLICATION_NAME_SIZE, "UndoRTS xr probe");
+    std::snprintf(instance_info.applicationInfo.engineName, XR_MAX_ENGINE_NAME_SIZE, "UndoRTS");
     instance_info.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 0);
     instance_info.enabledExtensionCount = 1;
     instance_info.enabledExtensionNames = extensions;
@@ -264,7 +264,7 @@ int main(int argc, char** argv) {
     const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
     if (FAILED(D3D11CreateDevice(adapter, adapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, levels, 2, D3D11_SDK_VERSION, &d3d,
                                  nullptr, &d3d_context))) {
-        std::fprintf(stderr, "openrts-xr-probe: D3D11CreateDevice failed\n");
+        std::fprintf(stderr, "undorts-xr-probe: D3D11CreateDevice failed\n");
         return 1;
     }
 
@@ -294,14 +294,14 @@ int main(int argc, char** argv) {
     bool has_wanted = false;
     for (const auto f : formats) has_wanted = has_wanted || f == wanted;
     if (!has_wanted) {
-        std::fprintf(stderr, "openrts-xr-probe: the runtime offers no R8G8B8A8_UNORM_SRGB swapchain\n");
+        std::fprintf(stderr, "undorts-xr-probe: the runtime offers no R8G8B8A8_UNORM_SRGB swapchain\n");
         return 1;
     }
 
     // --- wgpu on Vulkan.
     const auto gpu = make_gpu(!cpu);
     if (!gpu.device) {
-        std::fprintf(stderr, "openrts-xr-probe: no wgpu device on Vulkan\n");
+        std::fprintf(stderr, "undorts-xr-probe: no wgpu device on Vulkan\n");
         return 1;
     }
     const auto device = gpu.device;
@@ -329,7 +329,7 @@ int main(int argc, char** argv) {
     pipeline_descriptor.fragment = &fragment;
     const auto pipeline = wgpuDeviceCreateRenderPipeline(device, &pipeline_descriptor);
     if (!pipeline) {
-        std::fprintf(stderr, "openrts-xr-probe: the pipeline failed\n");
+        std::fprintf(stderr, "undorts-xr-probe: the pipeline failed\n");
         return 1;
     }
 
@@ -361,7 +361,7 @@ int main(int argc, char** argv) {
             .mipLevelCount = 1,
             .sampleCount = 1,
         };
-#ifdef OPENRTS_XR_SHARED
+#ifdef UNDORTS_XR_SHARED
         if (!cpu) {
             // A D3D11 texture shared by an NT handle, wgpu's over it.
             D3D11_TEXTURE2D_DESC shared_desc{};
@@ -382,7 +382,7 @@ int main(int argc, char** argv) {
             }
             if (e.shared_handle) e.texture = wgpuDeviceImportD3D11SharedTexture(device, e.shared_handle, &texture_descriptor);
             if (!e.texture) {
-                std::fprintf(stderr, "openrts-xr-probe: the shared texture could not be made; through the CPU\n");
+                std::fprintf(stderr, "undorts-xr-probe: the shared texture could not be made; through the CPU\n");
                 cpu = true;
             }
         }

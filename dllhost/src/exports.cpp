@@ -4,7 +4,7 @@
 
 #include "host.hpp"
 
-using namespace openrts::dllhost;
+using namespace undorts::dllhost;
 
 namespace {
 

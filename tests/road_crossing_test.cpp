@@ -17,7 +17,7 @@
 
 namespace {
 
-using namespace openrts::viewer;
+using namespace undorts::viewer;
 
 int failures = 0;
 

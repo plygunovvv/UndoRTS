@@ -5,10 +5,10 @@
 #include <cstdio>
 #include <cwchar>
 
-// openRTS's САУТ (docs/brakes-dll-replacement.md, "The rest", 3), set
-// against Brakes.dll's by openrts-train-check --klub shadow: the same
+// UndoRTS's САУТ (docs/brakes-dll-replacement.md, "The rest", 3), set
+// against Brakes.dll's by undorts-train-check --klub shadow: the same
 // readings, to the rounding.
-namespace openrts::simulation::saut {
+namespace undorts::simulation::saut {
 
 namespace {
 
@@ -179,7 +179,7 @@ void step(KlubState& s, const KlubSettings& k, const KlubInputs& in, KlubOutput&
         s.saut_display_timer = 0.0f;
     }
     const auto kmh = kmh_of(in.speed);
-    // openRTS's service braking (saut_service_braking()), from the margin of
+    // UndoRTS's service braking (saut_service_braking()), from the margin of
     // the last redraw: on over the permitted speed, deeper every 5 s it
     // stays over, off 3 km/h under it, standing or unpowered.
     if (!saut_service_braking() || !u.powered || kmh == 0 || !(s.device & d::saut_on)) {
@@ -347,7 +347,7 @@ void step(KlubState& s, const KlubSettings& k, const KlubInputs& in, KlubOutput&
         double gone = 0.0;
         if (!(s.flags & f::train_mode) && klub_real_rules()) {
             // The КЛУБ's shunting mode (МП): 60, whatever the track's limits
-            // and the codes, as the КЛУБ gives (openRTS; testers 2026-12-05:
+            // and the codes, as the КЛУБ gives (UndoRTS; testers 2026-12-05:
             // with a track entered the ЭК's 43 at the switches had been
             // braked to, Brakes.dll's САУТ aims at its limits there too).
             s.saut_target = 60.0f;
@@ -475,4 +475,4 @@ void step(KlubState& s, const KlubSettings& k, const KlubInputs& in, KlubOutput&
     }
 }
 
-} // namespace openrts::simulation::saut
+} // namespace undorts::simulation::saut

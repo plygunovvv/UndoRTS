@@ -1,10 +1,10 @@
-#include <openrts/assets/model.hpp>
+#include <undorts/assets/model.hpp>
 
 #include <cctype>
 
-#include <openrts/formats/shape_animation.hpp>
+#include <undorts/formats/shape_animation.hpp>
 
-namespace openrts::assets {
+namespace undorts::assets {
 
 namespace {
 
@@ -75,4 +75,4 @@ float last_key_frame(const Model& model, const std::size_t animation, const std:
     return formats::last_key_frame(model.animations, animation, node);
 }
 
-} // namespace openrts::assets
+} // namespace undorts::assets

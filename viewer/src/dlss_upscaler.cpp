@@ -1,7 +1,7 @@
 #include "dlss_upscaler.hpp"
 #include "ui_text.hpp"
 
-#if defined(OPENRTS_HAS_DLSS) && defined(_WIN32)
+#if defined(UNDORTS_HAS_DLSS) && defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -23,12 +23,12 @@
 #include <webgpu/wgpu.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
-#if defined(OPENRTS_HAS_DLSS) && defined(_WIN32)
+#if defined(UNDORTS_HAS_DLSS) && defined(_WIN32)
 namespace {
 
-// openRTS's project id for NGX (no application id from NVIDIA: the engine
+// UndoRTS's project id for NGX (no application id from NVIDIA: the engine
 // "custom" with a version and this GUID).
 constexpr const char* project_id = "6b3c9d2e-4f1a-4c8b-9e2d-7a5f0b1c3d84";
 
@@ -284,14 +284,14 @@ DlssUpscaler::DlssUpscaler(const WGPUDevice device, const WGPUAdapter adapter) :
     preferences.pathsToPlugins = plugin_paths;
     preferences.numPathsToPlugins = 1;
     preferences.logMessageCallback = log_message;
-    // No updates over the network; openRTS restores no command list state
+    // No updates over the network; UndoRTS restores no command list state
     // (D3D11's context is its own here).
     preferences.flags = sl::PreferenceFlags::eDisableCLStateTracking | sl::PreferenceFlags::eUseManualHooking
                         | sl::PreferenceFlags::eUseFrameBasedResourceTagging;
     preferences.featuresToLoad = features;
     preferences.numFeaturesToLoad = 1;
     preferences.engine = sl::EngineType::eCustom;
-    preferences.engineVersion = "openRTS";
+    preferences.engineVersion = "UndoRTS";
     preferences.projectId = project_id;
     preferences.renderAPI = sl::RenderAPI::eD3D11;
     if (const auto result = s.sl_init(preferences, sl::kSDKVersion); result != sl::Result::eOk) {
@@ -355,9 +355,9 @@ DlssUpscaler::DlssUpscaler(const WGPUDevice device, const WGPUAdapter adapter) :
         WNDCLASSW window_class{};
         window_class.lpfnWndProc = DefWindowProcW;
         window_class.hInstance = instance;
-        window_class.lpszClassName = L"openRTS DLSS";
+        window_class.lpszClassName = L"UndoRTS DLSS";
         RegisterClassW(&window_class);
-        s.window = CreateWindowExW(WS_EX_TOOLWINDOW, L"openRTS DLSS", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
+        s.window = CreateWindowExW(WS_EX_TOOLWINDOW, L"UndoRTS DLSS", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
         IDXGIDevice* dxgi_device = nullptr;
         IDXGIAdapter* dxgi_adapter = nullptr;
         IDXGIFactory2* factory2 = nullptr;
@@ -531,8 +531,8 @@ WGPUTextureView DlssUpscaler::evaluate(const DlssFrame& frame, const WGPUQueue q
     constants.prevClipToClip = matrix(now * glm::inverse(frame.previous_view_projection));
     // MotionVectors' jitter moved the picture by (-x, +y) pixels; DLSS takes
     // that shift of the picture, in the motion vectors' axes (x right, y
-    // down; its guide, 3.7.3). OPENRTS_DLSS_JITTER_FLIP: the opposite, to check.
-    static const bool flip = GetEnvironmentVariableW(L"OPENRTS_DLSS_JITTER_FLIP", nullptr, 0) > 0;
+    // down; its guide, 3.7.3). UNDORTS_DLSS_JITTER_FLIP: the opposite, to check.
+    static const bool flip = GetEnvironmentVariableW(L"UNDORTS_DLSS_JITTER_FLIP", nullptr, 0) > 0;
     constants.jitterOffset = flip ? sl::float2(frame.jitter.x, -frame.jitter.y) : sl::float2(-frame.jitter.x, frame.jitter.y);
     // MotionVectors' motion is in texture coordinates already (0..1 across).
     constants.mvecScale = sl::float2(1.0f, 1.0f);
@@ -599,7 +599,7 @@ WGPUTextureView DlssUpscaler::evaluate(const DlssFrame& frame, const WGPUQueue q
 #else
 
 struct DlssUpscaler::Impl {
-    std::string error = "this build has no DLSS (openRTS's wgpu-native and Streamline wanted)";
+    std::string error = "this build has no DLSS (UndoRTS's wgpu-native and Streamline wanted)";
 };
 
 DlssUpscaler::DlssUpscaler(WGPUDevice, WGPUAdapter) : impl_(std::make_unique<Impl>()) {}
@@ -637,4 +637,4 @@ bool DlssUpscaler::gpu_sync() const noexcept {
 
 #endif
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

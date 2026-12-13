@@ -53,7 +53,7 @@ Steps 1–6 are implemented. What is in the code:
 - **Checks:**
   - `tests/signal_test` (compiler output, label order, precedence, the
     system on a synthetic track with a train);
-  - `openrts-signal-check`:
+  - `undorts-signal-check`:
     - all 7 routes: 1697 scripts, 0 errors, 19575 heads, all placed;
     - `--run`: changed-only against every-step evaluation, 0 mismatches
       on every route; ≤ 0.33 ms per step with a train.
@@ -123,7 +123,7 @@ Open questions the implementation depends on:
     frame, a timer, on events);
   - what order is used when several trains approach one signal.
 
-  openRTS runs them on the 0.05 s step (deterministic, multiplayer); the
+  UndoRTS runs them on the 0.05 s step (deterministic, multiplayer); the
   reverse decides whether that differs from RTS anywhere observable.
 - **Occupancy for `block_state`:** the train occupancy records
   (`train+0x128/+0x148`, `0x490324`):
@@ -164,7 +164,7 @@ Each answer goes into `docs/reverse/signals.md` with its confidence.
     short-circuit;
   - errors with line numbers. A script for an unknown type is reported; a
     second script for the same type is an error, as in RTS.
-- **Tool `openrts-signal-check`:** compiles every installed `sigscr.dat`,
+- **Tool `undorts-signal-check`:** compiles every installed `sigscr.dat`,
   checks the types against `sigcfg.dat`, and lists errors and unused
   built-ins.
 
@@ -279,7 +279,7 @@ Each answer goes into `docs/reverse/signals.md` with its confidence.
     reported as SPAD (exact condition from step 1).
 - **Loops:** every walk is bounded by distance, so a closed loop without
   signals ends instead of hanging. Legacy keeps the RTS result where one
-  exists (a found signal); where RTS would hang, openRTS stops and logs it.
+  exists (a found signal); where RTS would hang, UndoRTS stops and logs it.
 
 ## 4. Rendering
 
@@ -319,7 +319,7 @@ Each answer goes into `docs/reverse/signals.md` with its confidence.
   - `route_set` both ways;
   - `next_sig_*` along a chain;
   - a loop without signals ends.
-- **Content:** `openrts-signal-check` compiles all 7 routes with no errors
+- **Content:** `undorts-signal-check` compiles all 7 routes with no errors
   (or with the same errors RTS reports). Every head runs once with no train,
   with no VM fault.
 - **Train runs:** the test track with three signals and a train: aspects
@@ -330,7 +330,7 @@ Each answer goes into `docs/reverse/signals.md` with its confidence.
 - **Optional, needs you:** RTS writes its compiled scripts to `<file>.asm`
   with `SignalScriptsGenerateAsm` in its config. Running RTS once with that
   set (I may not change `RTS/` myself) gives a reference to diff the
-  openRTS compiler against.
+  UndoRTS compiler against.
 
 ## Order and size
 

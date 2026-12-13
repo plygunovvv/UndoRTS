@@ -23,7 +23,7 @@ void check(const bool condition, const std::string& what) {
 } // namespace
 
 int main() {
-    using namespace openrts::viewer;
+    using namespace undorts::viewer;
     start_log_capture();
     std::cout << "loading the route" << std::endl;
     std::cout << "material: body.material.json5: warning: the roughness map has its red 0 everywhere\n";
@@ -68,7 +68,7 @@ int main() {
           "perf lines: performance");
     check(classify_log_category("сборка: собрано 0, без изменений 7125") == LogCategory::project, "a build: the project's");
     check(classify_log_category("материал: GLOBAL/SHAPES/a.s: ...") == LogCategory::content
-              && classify_log_category("  основа: openrts-rails.zip") == LogCategory::content, "materials, packs: content");
+              && classify_log_category("  основа: undorts-rails.zip") == LogCategory::content, "materials, packs: content");
     check(classify_log_category("видеокарта: NVIDIA") == LogCategory::graphics, "the card: graphics");
     check(classify_log_category("геймпад: нет") == LogCategory::general, "the rest: general");
     LogConsole console;

@@ -1,12 +1,12 @@
-// openrts-zds-convert: ZDSimulator routes for RTS / openRTS.
+// undorts-zds-convert: ZDSimulator routes for RTS / UndoRTS.
 //
-//   openrts-zds-convert
+//   undorts-zds-convert
 //       The window (gui.hpp): the route, the RTS folder, the sky, the place
 //       and where the route goes, chosen with the mouse.
-//   openrts-zds-convert --list
+//   undorts-zds-convert --list
 //       ZDSimulator as Steam installed it and the routes in it and in its
 //       Workshop items.
-//   openrts-zds-convert <route name | route folder> [--out <folder>] [--language Russian] [--dump <file>]
+//   undorts-zds-convert <route name | route folder> [--out <folder>] [--language Russian] [--dump <file>]
 //       Stage 1: reads the route, lays out its main and side tracks, its
 //       signals and stations, says what it found, and draws the scheme
 //       (<out>/<route>-scheme.svg) to check by eye.
@@ -16,9 +16,9 @@
 //       Stage 2a: also writes the route there as an RTS route: its main
 //       tracks (track database, the route's tsection.dat, dynamic track in
 //       the world files), its route file and a path a main track. The
-//       folder: a mod folder's ROUTES (openRTS mounts it with --mount; the
-//       window's choice, <RTS>/MODS_OPENRTS/zds_routes/ROUTES, is listed in
-//       openrts.ini), or an RTS installation's own. --env-from: an installed
+//       folder: a mod folder's ROUTES (UndoRTS mounts it with --mount; the
+//       window's choice, <RTS>/MODS_UNDORTS/zds_routes/ROUTES, is listed in
+//       undorts.ini), or an RTS installation's own. --env-from: an installed
 //       RTS route whose sky and weather (ENVFILES) the route takes; --place
 //       or --lat/--lon: where on the MSTS map (location.hpp; Kyiv when not
 //       given). --signals-from: the RTS route whose signal set the signals
@@ -45,7 +45,7 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/zds_route.hpp>
+#include <undorts/formats/zds_route.hpp>
 
 #include "convert.hpp"
 #include "signal_set.hpp"
@@ -53,7 +53,7 @@
 #include "layout.hpp"
 #include "location.hpp"
 #include "steam.hpp"
-#ifdef OPENRTS_ZDS_WINDOW
+#ifdef UNDORTS_ZDS_WINDOW
 #include "gui.hpp"
 #endif
 
@@ -65,7 +65,7 @@
 #endif
 
 namespace fs = std::filesystem;
-using namespace openrts;
+using namespace undorts;
 
 namespace {
 
@@ -99,19 +99,19 @@ namespace {
 }
 
 void usage() {
-    std::cerr << "openrts-zds-convert --list\n"
-                 "openrts-zds-convert <route name | route folder> [--out <folder>] [--language Russian] [--dump <file>]\n"
+    std::cerr << "undorts-zds-convert --list\n"
+                 "undorts-zds-convert <route name | route folder> [--out <folder>] [--language Russian] [--dump <file>]\n"
                  "                    [--rts <ROUTES folder> [--route-id <name>] [--env-from <RTS route folder>]\n"
                  "                     [--signals-from <RTS route folder> | --no-signals]\n"
                  "                     [--place kyiv|europe|moscow | --lat <degrees> --lon <degrees>] [--no-shared] [--no-scenery]\n"
                  "                     [--no-winter]]\n"
-                 "openrts-zds-convert --game-content --rts <ROUTES folder> [--no-winter]\n";
+                 "undorts-zds-convert --game-content --rts <ROUTES folder> [--no-winter]\n";
 }
 
 #ifdef _WIN32
 // The window's log (testers 2026-12-02: the converter closed at once, its
 // console gone with nothing to read): what it prints, from the start to the
-// conversion's end, in openrts-zds-convert.log beside the exe (else in
+// conversion's end, in undorts-zds-convert.log beside the exe (else in
 // %TEMP%), and a crash's code and place in it.
 LONG WINAPI log_crash(EXCEPTION_POINTERS* info) {
     HMODULE module = nullptr;
@@ -130,12 +130,12 @@ void start_log() {
     wchar_t exe[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring path = exe;
-    path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"openrts-zds-convert.log";
+    path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"undorts-zds-convert.log";
     FILE* f = nullptr;
     if (_wfreopen_s(&f, path.c_str(), L"w", stdout) != 0) {
         wchar_t temp[MAX_PATH]{};
         GetTempPathW(MAX_PATH, temp);
-        path = std::wstring(temp) + L"openrts-zds-convert.log";
+        path = std::wstring(temp) + L"undorts-zds-convert.log";
         if (_wfreopen_s(&f, path.c_str(), L"w", stdout) != 0) return;
     }
     FILE* e = nullptr;
@@ -146,7 +146,7 @@ void start_log() {
     std::cerr.clear();
     SYSTEMTIME now{};
     GetLocalTime(&now);
-    std::printf("openrts-zds-convert %04u-%02u-%02u %02u:%02u:%02u\n", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
+    std::printf("undorts-zds-convert %04u-%02u-%02u %02u:%02u:%02u\n", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
     SetUnhandledExceptionFilter(log_crash);
     // A C++ exception nobody caught: its text, not only 0xE06D7363.
     std::set_terminate([] {
@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
     SetConsoleOutputCP(CP_UTF8);
 #endif
     const auto args = arguments(argc, argv);
-#ifdef OPENRTS_ZDS_WINDOW
+#ifdef UNDORTS_ZDS_WINDOW
     // No arguments: the window. Started from Explorer (the console is this
     // program's alone), its console goes away.
     if (args.empty() || (args.size() == 2 && args[0] == "--window-capture")) {
@@ -198,7 +198,7 @@ int main(int argc, char** argv) {
               << " DLC installed)\n";
     const auto routes = zds::zds_routes(*install);
     // The game's library alone, into ZDS_General of a ROUTES folder (the
-    // routes made for openRTS then mount it).
+    // routes made for UndoRTS then mount it).
     if (args.front() == "--game-content") {
         fs::path folder;
         bool winter = true;

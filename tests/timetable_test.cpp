@@ -10,20 +10,20 @@
 #include <string>
 #include <vector>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/formats/activity.hpp>
-#include <openrts/formats/track_database.hpp>
-#include <openrts/formats/train_path.hpp>
-#include <openrts/formats/track_sections.hpp>
-#include <openrts/simulation/timetable.hpp>
-#include <openrts/simulation/track_network.hpp>
-#include <openrts/simulation/train_route.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/formats/activity.hpp>
+#include <undorts/formats/track_database.hpp>
+#include <undorts/formats/train_path.hpp>
+#include <undorts/formats/track_sections.hpp>
+#include <undorts/simulation/timetable.hpp>
+#include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/train_route.hpp>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using simulation::BoardingStart;
 using simulation::StopPlace;
 using simulation::TimetableEventKind;

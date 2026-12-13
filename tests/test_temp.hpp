@@ -15,7 +15,7 @@
 #include <unistd.h>
 #endif
 
-namespace openrts::tests {
+namespace undorts::tests {
 
 [[nodiscard]] inline std::filesystem::path test_temp_folder(const std::string_view name) {
 #ifdef _WIN32
@@ -26,4 +26,4 @@ namespace openrts::tests {
     return std::filesystem::temp_directory_path() / (std::string(name) + "-" + std::to_string(id));
 }
 
-} // namespace openrts::tests
+} // namespace undorts::tests

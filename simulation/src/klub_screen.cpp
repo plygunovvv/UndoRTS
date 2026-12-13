@@ -1,4 +1,4 @@
-#include <openrts/simulation/klub_screen.hpp>
+#include <undorts/simulation/klub_screen.hpp>
 
 #include <cmath>
 #include <cstdarg>
@@ -8,7 +8,7 @@
 
 // updateKLUB's drawing for the КЛУБ-У (docs/reverse/brakes-dll.md §11,
 // "Its screen"), in its order; the strings as it formats them.
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -413,7 +413,7 @@ void draw_klub(const KlubState& s, const KlubSettings& k, const KlubScreenInputs
         text(b[17], ascii("%d", static_cast<int>(s.track & 0x7F)) + (block ? u" " : u"") + ((s.track & 0x80) ? u"ПР" : u"НП"));
     } else {
         text(b[16], alsn_kind(s, in));
-        // A number entered the map has nothing for (openRTS's map): that number.
+        // A number entered the map has nothing for (UndoRTS's map): that number.
         text(b[17], (s.track & 0x7F) ? ascii("%d", static_cast<int>(s.track & 0x7F)) : u"0");
     }
     if ((s.device & d::saut_on) && (k.setup & 1) && !(s.flags & f::white_799) && (!(s.flags & f::white_809) || aspect != 2) &&
@@ -592,4 +592,4 @@ void draw_klub(const KlubState& s, const KlubSettings& k, const KlubScreenInputs
     }
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

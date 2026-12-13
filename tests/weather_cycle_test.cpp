@@ -1,4 +1,4 @@
-// openRTS's dynamic weather (viewer/src/weather_cycle.hpp, docs/weather.md
+// UndoRTS's dynamic weather (viewer/src/weather_cycle.hpp, docs/weather.md
 // "Dynamic weather"): the same seed and time give the same weather; it
 // changes without jumps; the season's climate holds (snow in winter, no
 // thunderstorms there); a climate without rain never rains, one all rain
@@ -14,7 +14,7 @@
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using viewer::WeatherMix;
 
 int failures = 0;

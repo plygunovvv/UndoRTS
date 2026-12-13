@@ -1,12 +1,12 @@
-#include <openrts/simulation/cargo.hpp>
-#include <openrts/simulation/train.hpp>
+#include <undorts/simulation/cargo.hpp>
+#include <undorts/simulation/train.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <limits>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -271,8 +271,8 @@ Pickup::Pickup(formats::PickupDescription description, const formats::CargoKinds
         }
     }
     // The stock: CargoTable's mass of its cargo, else none (unlimited).
-    // Its id any case: CargoTable's is lower case, openRTS's own kinds keep
-    // theirs as openRTSCargo.dat writes it (ASH). Until 2026-11-30 such a
+    // Its id any case: CargoTable's is lower case, UndoRTS's own kinds keep
+    // theirs as UndoRTSCargo.dat writes it (ASH). Until 2026-11-30 such a
     // pickup's stock went unread (unlimited).
     const auto same = [](const std::string& a, const std::string& b) {
         return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](const char x, const char y) {
@@ -449,4 +449,4 @@ PickupStep Pickup::step(float dt, std::span<PickupCar> cars) {
     return result;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

@@ -1,15 +1,15 @@
 #pragma once
 
-// Builds the stand-in box of a car not here (openrts/renderer/car_box_shape.hpp).
-// Internal to openrts_renderer.
+// Builds the stand-in box of a car not here (undorts/renderer/car_box_shape.hpp).
+// Internal to undorts_renderer.
 
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/formats/ace_file.hpp>
-#include <openrts/formats/shape_binary.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/formats/ace_file.hpp>
+#include <undorts/formats/shape_binary.hpp>
 
 #include <string>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 struct CarBoxShape {
     formats::ShapeModel model;
@@ -19,4 +19,4 @@ struct CarBoxShape {
 
 [[nodiscard]] CarBoxShape build_car_box_shape(const core::VirtualPath& path);
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

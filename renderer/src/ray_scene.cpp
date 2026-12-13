@@ -1,11 +1,11 @@
-#include "openrts/renderer/ray_scene.hpp"
+#include "undorts/renderer/ray_scene.hpp"
 
 #include "shader_code.hpp"
 
-#include <openrts/ui/text.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/ui/text.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 
-#include <openrts/formats/material.hpp>
+#include <undorts/formats/material.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,10 +16,10 @@
 #include <memory>
 #include <vector>
 
-namespace openrts::renderer::detail {
+namespace undorts::renderer::detail {
 
 const char* ray_shadow_code() {
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
     if (ray_queries()) return shader_code("common/ray_shadow");
 #endif
     return shader_code("common/ray_shadow_off");
@@ -146,7 +146,7 @@ void RangeList::give_back(const std::uint32_t first, const std::uint32_t count) 
     }
 }
 
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
 RayScene& RayScene::get() {
     static RayScene scene;
     return scene;
@@ -322,7 +322,7 @@ std::vector<std::uint8_t> RayScene::mask_pixels(const std::uint32_t layer) {
 
 bool RayScene::opacity_micromaps(const WGPUDevice device) {
     if (opacity_micromaps_ < 0) {
-        const char* off = std::getenv("OPENRTS_OMM");
+        const char* off = std::getenv("UNDORTS_OMM");
         opacity_micromaps_ = device && !(off && off[0] == '0') && wgpuDeviceSupportsOpacityMicromaps(device) ? 1 : 0;
         // In the log (std::cout: the console takes its lines, not printf's).
         std::cout << (opacity_micromaps_ ? ui::tr("ray shadows: opacity micromaps on") : ui::tr("ray shadows: opacity micromaps off"))
@@ -474,4 +474,4 @@ void RayScene::build_blas(const WGPUDevice device, const WGPUBlasBuildEntry& bla
 }
 #endif
 
-} // namespace openrts::renderer::detail
+} // namespace undorts::renderer::detail

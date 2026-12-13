@@ -1,4 +1,4 @@
-// The interface's translation (openrts_text, ui/src/text*.cpp): Russian by
+// The interface's translation (undorts_text, ui/src/text*.cpp): Russian by
 // key, ids kept, English and unknown text passed through, printf formats; the
 // Russian texts keep their keys' conversions, and the server's keys all have
 // their Russian.
@@ -95,7 +95,7 @@ std::vector<std::string> keys_in(const std::filesystem::path& file) {
 } // namespace
 
 int main() {
-    using namespace openrts::viewer;
+    using namespace undorts::viewer;
     set_ui_language(UiLanguage::russian);
     check(std::strcmp(tr("Teleport here"), "Телепортироваться сюда") == 0, "a key gives its Russian text (UTF-8)");
     check(std::strcmp(tr("Track control (Ctrl+Alt+F7)###track_control"), "Трек-контроль (Ctrl+Alt+F7)###track_control") == 0,
@@ -121,7 +121,7 @@ int main() {
 
     // Every Russian text keeps its key's printf conversions in their order:
     // trf formats the Russian with the key's arguments.
-    for (const auto& [english, russian] : openrts::ui::russian_texts()) {
+    for (const auto& [english, russian] : undorts::ui::russian_texts()) {
         if (conversions(english) != conversions(russian))
             check(false, "conversions differ: \"" + std::string(english) + "\" / \"" + std::string(russian) + "\"");
     }
@@ -131,8 +131,8 @@ int main() {
     // its log in the console, Ctrl+F2). A "label##id" key needs its label's;
     // a key with no words but its conversions ("%s ×##inc%zu") needs none.
     std::set<std::string_view> known;
-    for (const auto& [english, russian] : openrts::ui::russian_texts()) known.insert(english);
-    const std::filesystem::path root = OPENRTS_SOURCE_DIR;
+    for (const auto& [english, russian] : undorts::ui::russian_texts()) known.insert(english);
+    const std::filesystem::path root = UNDORTS_SOURCE_DIR;
     std::size_t missing = 0;
     for (const char* folder : {"server/src", "viewer/src", "renderer/src", "audio/src", "trainplugin/src", "editor/src", "mcp/src"}) {
         for (const auto& entry : std::filesystem::directory_iterator(root / folder)) {

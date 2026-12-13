@@ -1,10 +1,10 @@
-#include <openrts/renderer/grass_blockers.hpp>
+#include <undorts/renderer/grass_blockers.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <mutex>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 std::uint64_t GrassBlockers::key(const std::int64_t cx, const std::int64_t cz) noexcept {
     return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(cx)) << 32) | static_cast<std::uint32_t>(cz);
@@ -57,4 +57,4 @@ std::uint64_t grass_blockers_generation() {
     return blockers_generation;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer

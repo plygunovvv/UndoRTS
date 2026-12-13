@@ -1,6 +1,6 @@
 #pragma once
 
-// The sound mixer (openRTS; the user's and testers' 2026-12-11: the
+// The sound mixer (UndoRTS; the user's and testers' 2026-12-11: the
 // dispatcher's voice lost under a running diesel): a volume per category of
 // sounds (audio::SoundCategory) under the master volume, kept between runs
 // ("mixer_<key>" in the viewer's state). The launcher's form, the settings'
@@ -8,9 +8,9 @@
 
 #include <span>
 
-#include <openrts/audio/audio_engine.hpp>
+#include <undorts/audio/audio_engine.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct MixerChannel {
     audio::SoundCategory category{};
@@ -40,4 +40,4 @@ void set_voice_ducking(float factor);
 // its label above its slider, wrapped at the window's edge.
 void draw_sound_mixer(audio::AudioEngine* sound, bool voice_only, float width);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

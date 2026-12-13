@@ -4,7 +4,7 @@
 > расхождении верен он. Пошаговое руководство по модам и пакам на русском —
 > [`docs/vfs-tutorial-ru.md`](../vfs-tutorial-ru.md).
 
-Состояние: сделано (см. «Реализация» в конце). Цель: openRTS читает
+Состояние: сделано (см. «Реализация» в конце). Цель: UndoRTS читает
 контент одинаково, лежит ли он в обычных папках (как RTS/MSTS
 устанавливают его сегодня) или в архивах, а моды могут заменять файлы, не
 трогая оригиналы.
@@ -33,11 +33,11 @@
 
 | Слой | Источник | Где | Назначение |
 |---|---|---|---|
-| 0 | свои паки openRTS | `PACKS/*.zip` рядом с программой | то, что приносит openRTS (гром), ниже |
+| 0 | свои паки UndoRTS | `PACKS/*.zip` рядом с программой | то, что приносит UndoRTS (гром), ниже |
 | 1 | базовые паки | `PACKS/base/*.zip` | маршруты, поезда, GLOBAL, поставляемые архивами |
 | 2 | папки установки | `ROUTES`, `TRAINS`, `GLOBAL`, `SOUND`, ... | классическая установка, местные правки |
 | 3 | паки-заплатки | `PACKS/patch/*.zip` | обновления и исправления базовых паков или папок |
-| 4 | моды | `MODS_OPENRTS/<мод>/` или `MODS_OPENRTS/<мод>.zip`, в порядке загрузки | замены и добавления |
+| 4 | моды | `MODS_UNDORTS/<мод>/` или `MODS_UNDORTS/<мод>.zip`, в порядке загрузки | замены и добавления |
 
 - Моды побеждают всё. Заплатка заменяет файлы и базового пака, и папочной
   установки, поэтому исправления можно поставлять и для маршрутов,
@@ -45,33 +45,33 @@
   поэтому местно исправленный файл перекрывает архивный оригинал.
 - Внутри одного слоя паки упорядочены по `Priority` из своего манифеста,
   потом по имени файла.
-- Порядок загрузки модов — простой список в `openrts.ini` (раздел
+- Порядок загрузки модов — простой список в `undorts.ini` (раздел
   `[Mods]`). Мод не из списка не подключается. Более поздние записи
   побеждают.
 - `RTS/MODS` — собственная папка плагинов RTS (DLL), к этому не относится;
-  моды openRTS живут в `MODS_OPENRTS`, чтобы не путаться.
+  моды UndoRTS живут в `MODS_UNDORTS`, чтобы не путаться.
 
-## Свои паки openRTS (2026-11-16)
+## Свои паки UndoRTS (2026-11-16)
 
-То, что openRTS приносит сам (гром, `openrts-thunder.zip`; правила
-подвижного состава, `openrts-stock.zip`, `docs/ru/scripting.md`; маски снега
-для кузовов ЧС7 и ВЛ10, `openrts-snow.zip`, в `MATERIALS`,
+То, что UndoRTS приносит сам (гром, `undorts-thunder.zip`; правила
+подвижного состава, `undorts-stock.zip`, `docs/ru/scripting.md`; маски снега
+для кузовов ЧС7 и ВЛ10, `undorts-snow.zip`, в `MATERIALS`,
 `docs/ru/pbr-materials.md`, с разрешения их автора; PBR-материалы пути,
-`openrts-rails.zip`, в `MATERIALS`), лежит в `PACKS`
-рядом с программой (`openrts_game.exe`, `openrts_viewer.exe`;
+`undorts-rails.zip`, в `MATERIALS`), лежит в `PACKS`
+рядом с программой (`undorts_game.exe`, `undorts_viewer.exe`;
 `core::own_packs_directory()`), его ZIP подключаются раньше всех слоёв
 установки, как базовые паки (слой 0 выше): паки и папки установки и моды
 побеждают их, так что мод заменяет гром, давая те же пути. Ничего ставить
 не нужно: в архиве релиза эта папка есть, а сборка пакует её туда
-(`openrts_own_packs`, при каждой сборке: исходники из `packs/<имя>`
-пакуются `openrts-pack pack packs/thunder --as SOUND/OPENRTS/THUNDER`; CI
+(`undorts_own_packs`, при каждой сборке: исходники из `packs/<имя>`
+пакуются `undorts-pack pack packs/thunder --as SOUND/UNDORTS/THUNDER`; CI
 кладёт папку в архив релиза). Обновление из меню ставит её как любой файл
 архива, поэтому игрок, обновляющийся с версии без неё, её получает; следующее
 обновление заменяет пак, даже пока работающее меню его подключило (VFS
 открывает пак только на время чтения, и он отодвигается в сторону, как
-программы; `openrts.update`). ZIP
+программы; `undorts.update`). ZIP
 прямо в `PACKS` установки по-прежнему не подключается (только если сам
-openRTS лежит в корне установки: тогда это его собственная папка).
+UndoRTS лежит в корне установки: тогда это его собственная папка).
 
 ## Индекс
 
@@ -140,7 +140,7 @@ PACKS/base/VL80k.zip : TRAINS/TRAINSET/VL80k/VL80k.s
 
   ```text
   Kuban_RTS.zip
-    openrts-pack.ini
+    undorts-pack.ini
     ROUTES/Kuban_RTS/Kuban_RTS.trk
     ROUTES/Kuban_RTS/WORLD/...
     ROUTES/Kuban_RTS/TEXTURES/...
@@ -160,8 +160,8 @@ PACKS/base/VL80k.zip : TRAINS/TRAINSET/VL80k/VL80k.s
     только с плагином zstd (7-Zip ZS), а Проводник Windows — нет, поэтому он
     лучше подходит для установленных паков, чем для скачивания.
   - В одном архиве можно смешивать методы. Zstandard подтягивается так же,
-    как zlib (`OPENRTS_FETCH_ZSTD`).
-- **Манифест** `openrts-pack.ini` (необязательный; без него действуют
+    как zlib (`UNDORTS_FETCH_ZSTD`).
+- **Манифест** `undorts-pack.ini` (необязательный; без него действуют
   умолчания):
 
   ```ini
@@ -202,9 +202,9 @@ GLOBAL). Большой маршрут можно разбить на неско
 
 ### Мод
 
-Папка или ZIP в `MODS_OPENRTS/` с путями, которые он заменяет или
+Папка или ZIP в `MODS_UNDORTS/` с путями, которые он заменяет или
 добавляет, например `ROUTES/Kuban_RTS/TEXTURES/brick.ace` для замены
-текстуры, включается в `openrts.ini`:
+текстуры, включается в `undorts.ini`:
 
 ```ini
 [Mods]
@@ -215,21 +215,21 @@ GLOBAL). Большой маршрут можно разбить на неско
 ### Общий контент, который подключает маршрут (монтирование путей, 2026-11-30)
 
 Маршрут может брать модели и текстуры другой папки `ROUTES`, не копируя
-их: её называет его `.trk` собственным токеном openRTS (RTS его
+их: её называет его `.trk` собственным токеном UndoRTS (RTS его
 пропускает):
 
 ```
 ORTSAddMountRoutePath ( "ZDS_General" )
 ```
 
-При загрузке маршрута openRTS монтирует `ROUTES/ZDS_General` на
+При загрузке маршрута UndoRTS монтирует `ROUTES/ZDS_General` на
 `ROUTES/<маршрут>` (`Vfs::mount_path`, `formats::mount_route_paths`): её
 файлы видны и в папке маршрута (`SHAPES/x.s`, `TEXTURES/NIGHT/y.ace`,
 звуки) и читаются оттуда, где лежат. Собственный файл маршрута по тому же
 пути остаётся его. Маршруты, которые её не называют, её не видят, так что
 маршруты MSTS и RTS модели ZDS не тянут. Конвертер ZDS переводит
 библиотеку игры один раз в `ZDS_General`, и каждый переведённый им для
-openRTS маршрут её подключает.
+UndoRTS маршрут её подключает.
 
 В коде монтирование пути — такое же монтирование, как папки:
 `mount_path(source, target, over = false)` возвращает его номер,
@@ -252,7 +252,7 @@ openRTS маршрут её подключает.
 или игре без перезапуска.
 
 **Наблюдение** (`core`):
-- Папки-источники и папки `PACKS`/`MODS_OPENRTS` наблюдаются средствами ОС
+- Папки-источники и папки `PACKS`/`MODS_UNDORTS` наблюдаются средствами ОС
   (Windows `ReadDirectoryChangesW`, Linux `inotify`); запасной вариант —
   опрос времени изменения.
 - События сглаживаются (около 300 мс): редакторы и экспортёры пишут файл в
@@ -336,7 +336,7 @@ openRTS маршрут её подключает.
   механизмом. Первая версия охватывает модели и текстуры.
 
 **Охват:** по умолчанию включено во вьювере (создание контента),
-необязательно в игре (`HotReload = 1` в `openrts.ini`).
+необязательно в игре (`HotReload = 1` в `undorts.ini`).
 
 ## Файлы, которые должны быть настоящими файлами
 
@@ -350,7 +350,7 @@ openRTS маршрут её подключает.
 пользуются ею вместо `std::filesystem`.
 
 ```cpp
-namespace openrts::core {
+namespace undorts::core {
 
 class VirtualPath;       // нормализован, регистр свёрнут, '..' разрешены; корневые пути отклоняются
 
@@ -387,7 +387,7 @@ public:
 
 ## Инструмент
 
-`openrts-pack`:
+`undorts-pack`:
 
 - `pack <папка|пути> -o X.zip [--method deflate|zstd] [--level N]` — строит
   архив с политикой сжатия и манифестом.
@@ -407,12 +407,12 @@ public:
 | `VirtualPath`, свёртка регистра | `core/src/virtual_path.cpp` |
 | чтение/запись ZIP (без сжатия, deflate, zstd, ZIP64, имена UTF-8 / CP866) | `core/src/zip_archive.cpp` |
 | источники, поколения индекса, наблюдение, пересканирование | `core/src/vfs.cpp`, `core/src/directory_watcher.cpp` |
-| `openrts.ini`, порядок подключения | `core/src/installation.cpp` |
+| `undorts.ini`, порядок подключения | `core/src/installation.cpp` |
 | загрузчики через VFS | `formats` (`load_*(const core::Vfs&, VirtualPath)`) |
 | поиск ресурсов | `assets/src/content_resolver.cpp` |
-| ресурсы моделей, кэш текстур, поколения, очередь списания | `renderer/src/model_assets.cpp`, `model_renderer.cpp`, `include/openrts/renderer/gpu_retire_queue.hpp` |
+| ресурсы моделей, кэш текстур, поколения, очередь списания | `renderer/src/model_assets.cpp`, `model_renderer.cpp`, `include/undorts/renderer/gpu_retire_queue.hpp` |
 | пачки горячей перезагрузки | `renderer/src/model_library.cpp` |
-| инструмент | `tools/pack` (`openrts-pack`) |
+| инструмент | `tools/pack` (`undorts-pack`) |
 
 Проверки: `tests/vfs_test.cpp`, `tests/retire_queue_test.cpp`,
 `tests/core_smoke.cpp`.
@@ -439,15 +439,15 @@ public:
 ## Использование
 
 ```text
-openrts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS
-openrts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS        (маршрут может быть только в паке)
+undorts_viewer --window --route D:\Games\MDDRTS\ROUTES\Kuban_RTS
+undorts_viewer --window --route Kuban_RTS --root D:\Games\MDDRTS        (маршрут может быть только в паке)
     [--mount extra.zip|folder] [--no-hot-reload]
 
-openrts-pack pack D:\Games\MDDRTS\ROUTES\Kuban_RTS -o PACKS\base\Kuban_RTS.zip --method zstd --kind route
-openrts-pack convert Kuban_RTS.zip -o Kuban_RTS.deflate.zip --method deflate
-openrts-pack unpack Kuban_RTS.zip D:\Games\MDDRTS
-openrts-pack list|verify Kuban_RTS.zip
-openrts-pack conflicts D:\Games\MDDRTS
+undorts-pack pack D:\Games\MDDRTS\ROUTES\Kuban_RTS -o PACKS\base\Kuban_RTS.zip --method zstd --kind route
+undorts-pack convert Kuban_RTS.zip -o Kuban_RTS.deflate.zip --method deflate
+undorts-pack unpack Kuban_RTS.zip D:\Games\MDDRTS
+undorts-pack list|verify Kuban_RTS.zip
+undorts-pack conflicts D:\Games\MDDRTS
 ```
 
 Имена членов внутри пака — от корня установки (`pack` выводит их из
@@ -462,8 +462,8 @@ openrts-pack conflicts D:\Games\MDDRTS
    загружается одинаково из папок и из пака.
 3. Перевод `ContentResolver`, загрузчиков мира / рельефа / моделей / текстур
    / ENV и вьювера на VFS.
-4. Инструмент `openrts-pack` (`pack`, `unpack`, `convert`, `list`, `verify`,
-   `conflicts`), подключения из `openrts.ini` и моды.
+4. Инструмент `undorts-pack` (`pack`, `unpack`, `convert`, `list`, `verify`,
+   `conflicts`), подключения из `undorts.ini` и моды.
 5. Наблюдение, пересканирование при потерянных событиях и уведомления об
    изменениях в VFS; ячейки ресурсов с атомарной заменой поколений, очередь
    списания GPU, горячая перезагрузка текстур и моделей в отрисовщике и

@@ -1,7 +1,7 @@
-// openrts-dllhost32 end to end with the fake locomotive DLL
+// undorts-dllhost32 end to end with the fake locomotive DLL
 // (dllhost/test/fake_loco.cpp): setup, entering a cab with a multiple-unit
 // group, steps, CanSwitch / Switched, sounds and DLL messages.
-// Usage: openrts_dllhost_test <openrts-dllhost32.exe> <openrts_fake_loco.dll>
+// Usage: undorts_dllhost_test <undorts-dllhost32.exe> <undorts_fake_loco.dll>
 
 #include <array>
 #include <cmath>
@@ -9,11 +9,11 @@
 #include <cstdio>
 #include <string>
 
-#include <openrts/trainplugin/legacy_consist.hpp>
-#include <openrts/trainplugin/legacy_host.hpp>
+#include <undorts/trainplugin/legacy_consist.hpp>
+#include <undorts/trainplugin/legacy_host.hpp>
 
-using namespace openrts;
-using namespace openrts::dllhost;
+using namespace undorts;
+using namespace undorts::dllhost;
 
 namespace {
 
@@ -92,12 +92,12 @@ void key_bytes_checks() {
 int main(int argc, char** argv) {
     key_bytes_checks();
     if (argc < 3) {
-        std::printf("usage: openrts_dllhost_test <openrts-dllhost32.exe> <fake_loco.dll>\n");
+        std::printf("usage: undorts_dllhost_test <undorts-dllhost32.exe> <fake_loco.dll>\n");
         return 2;
     }
     // Every by-name answer the host gives from its cache is scanned again;
     // a difference is logged ("the scan"), checked at the end.
-    _putenv_s("OPENRTS_DLLHOST_NAME_CHECK", "1");
+    _putenv_s("UNDORTS_DLLHOST_NAME_CHECK", "1");
     std::string error;
     auto host = trainplugin::LegacyHost::start(&error, argv[1]);
     if (!host) {
@@ -215,7 +215,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 20; ++i) host->step(step, reply);
     // The reverser's Switched called ShellExecuteA: nothing opened, the
     // link handed to the game.
-    check(host->take_messages().find("openrts-open: https://example.org/fake-loco") != std::string::npos,
+    check(host->take_messages().find("undorts-open: https://example.org/fake-loco") != std::string::npos,
           "a DLL's ShellExecute opens nothing in the host: the game is told");
     if (reply.cars.size() == 3) {
         check(reply.cars[0].switches[0].state == 3, "switch 0 reached state 3");
@@ -455,7 +455,7 @@ int main(int argc, char** argv) {
     }
 
     // Another player's two-section engine coupled on behind without the
-    // control cable, handed over running (openrts_handover): the coupling
+    // control cable, handed over running (undorts_handover): the coupling
     // alone starts no DLL of it; its saved state, from DLLs that ran, starts
     // them (Init, then the state over it), its master drives its own second
     // section and the player's group stays his (testers 2026-12-04).

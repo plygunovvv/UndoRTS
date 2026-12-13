@@ -1,7 +1,7 @@
-# openRTS grass
+# UndoRTS grass
 
-openRTS grows its own grass near the eye. It is not RTS's grass: RTS reads a
-route's `.rtst` but testers say its drawing there was never finished. openRTS
+UndoRTS grows its own grass near the eye. It is not RTS's grass: RTS reads a
+route's `.rtst` but testers say its drawing there was never finished. UndoRTS
 takes only *where* grass grows from the `.rtst` and draws the blades itself.
 
 Only the experimental shading path draws it; the RTS-compatible path has none.
@@ -35,7 +35,7 @@ around the eye, cached, and drawn instanced per ground patch.
 
 ## Settings
 
-Options → Graphics: «Трава openRTS вблизи» (on/off), «Густота травы»
+Options → Graphics: «Трава UndoRTS вблизи» (on/off), «Густота травы»
 (0.25–2), «Дальность травы» (20–120 m, default 45). Saved as `grass`,
-`grass_density`, `grass_reach`. `OPENRTS_GRASS_TRACE=1` prints the blade
+`grass_density`, `grass_reach`. `UNDORTS_GRASS_TRACE=1` prints the blade
 count.

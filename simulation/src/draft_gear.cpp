@@ -1,9 +1,9 @@
-#include <openrts/simulation/draft_gear.hpp>
+#include <undorts/simulation/draft_gear.hpp>
 
 #include <algorithm>
 #include <array>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 using Point = std::pair<double, double>;
@@ -166,4 +166,4 @@ double draft_gears_in_series(const DraftGearProfile& a, DraftGearState& a_state,
     return 0.5 * (fa + fb);
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

@@ -5,7 +5,7 @@ stage 2: 2.1, the `scene` module (2026-12-05, with the reflection, step 1
 of the common order in `roadmap.md` §9), 2.2–2.5 (2026-12-08); 3.1,
 objects (2026-12-08); 3.2, the terrain tile's format and the height
 sampler (2026-12-09) and its CDLOD renderer (2026-12-11). Each has
-"Built" under it. The order in which openRTS's
+"Built" under it. The order in which UndoRTS's
 map editor is built, on the design in `scene.md` (objects and components,
 scenes in JSON5) and `assets.md` (assets, importing, building). Each stage
 is coded when the user says so. `scene.md`, `assets.md`, `roadmap.md`,
@@ -17,7 +17,7 @@ day.
 1. Edited files are JSON5.
 2. The editor lives in the game, with a hot reload of everything.
 3. MSTS, Open Rails and RTS routes are never edited: for them, only what
-   the F12 inspector does now. An RTS route is converted into an openRTS
+   the F12 inspector does now. An RTS route is converted into an UndoRTS
    one, one way only.
 4. The game is a docked ImGui window of its own. The layout:
    - the hierarchy on the left;
@@ -25,10 +25,10 @@ day.
    - the log and the assets at the bottom;
    - the menu at the top;
    - Edit and Play tabs in the centre.
-5. A representation of openRTS's own. Importers turn `.s`, glTF, ACE,
+5. A representation of UndoRTS's own. Importers turn `.s`, glTF, ACE,
    PNG and the others into it. A project of sources is built into a
    route. Nothing converts a built route back into a project, or an
-   openRTS route into an RTS one.
+   UndoRTS route into an RTS one.
 6. Track: sections from a library (straights, curves, turnouts,
    crossovers) and free drawing (straights, curves, transition curves). A
    magnet joins them and turns a section round to fit. Its settings can be
@@ -43,14 +43,14 @@ day.
    3. track;
    4. the objects on the track.
 9. Signals keep RTS's logic (`sigcfg.dat`, `sigscr.dat`). Signals of
-   openRTS's own come later, as an experiment.
+   UndoRTS's own come later, as an experiment.
 10. MCP (Model Context Protocol): a server in the editor through which an
     AI client edits the map with the same commands a person uses.
 
 ## The plan in short
 
 - **A. The representation.**
-  - Each type of asset has one form in memory: `openrts::assets`, with
+  - Each type of asset has one form in memory: `undorts::assets`, with
     no WebGPU in it.
   - Importers make that form from `.s`, glTF, ACE, PNG, JPG and the
     others.
@@ -59,7 +59,7 @@ day.
     take the same path: imported when loaded, cached in the user data.
 - **B. The project.**
   - A folder of sources and JSON5, with an import cache in `Library/`.
-  - Building writes `ROUTES_OPENRTS/<id>/` in the installation, mounted
+  - Building writes `ROUTES_UNDORTS/<id>/` in the installation, mounted
     as `ROUTES/<id>`; packing makes a ZIP of it.
   - There is no tool for the way back.
 - **C. Scenes.** The `scene` module as `scene.md` describes it, plus a
@@ -69,8 +69,8 @@ day.
   - The game drawn into a target of its own, as a VR eye is.
   - Input by the game window's rectangle.
   - A camera of the editor's own in Edit.
-- **E. The converter.** `openrts-route-convert` makes a project.
-  - `.trk`, `.w`, models and textures become openRTS's own at once.
+- **E. The converter.** `undorts-route-convert` makes a project.
+  - `.trk`, `.w`, models and textures become UndoRTS's own at once.
   - Terrain, the TDB, signals, paths and activities are carried over as
     they are until their stages.
 - **F. `assets::RouteContent`.** The route's description, world tiles and
@@ -90,12 +90,12 @@ day.
 
 ## Stage 1: the editor shell
 
-**Goal:** `openrts_viewer --editor` opens any route with its windows
+**Goal:** `undorts_viewer --editor` opens any route with its windows
 docked and the game in the centre. MSTS, OR and RTS routes can only be
 looked at and given what the F12 inspector does.
 
 **Built (2026-12-05).** As below, with these settled while testing:
-- Start: `openrts_viewer --editor --route <name> [--root …]`, or the
+- Start: `undorts_viewer --editor --route <name> [--root …]`, or the
   launcher's "Map editor" button beside Start. `--mcp-port` and
   `--mcp-token` turn MCP on for one run without changing its settings.
 - Pace: the editor's windows at the screen's refresh rate
@@ -153,7 +153,7 @@ looked at and given what the F12 inspector does.
    - At the bottom: the status line. It shows the build, how many objects
      are chosen, the tile, metres and latitude/longitude under the cursor,
      and the MCP state.
-2. **The `editor/` module** (`openrts_editor`).
+2. **The `editor/` module** (`undorts_editor`).
    - It links scene, assets, renderer, simulation, ui, imgui and trackmap.
    - The viewer takes it through one interface, `editor::Host`, so that
      `window_viewer.cpp` does not grow.
@@ -256,7 +256,7 @@ looked at and given what the F12 inspector does.
       `inspector_lamps.cpp`.
 11. **Windows v1.**
     - "Hierarchy" and "Inspector": the F12 inspector's tree and properties
-      (lights, `.openrts`, PBR, as now).
+      (lights, `.undorts`, PBR, as now).
     - "Log": `log_console.cpp`.
     - "Assets": the VFS with each file's layer.
     - "Train", "World" and "Performance" can be docked.
@@ -287,7 +287,7 @@ Steps 2.1 and 2.2 do not depend on stage 1 and can go alongside it.
 
 ### 2.1 The `scene` module
 
-- `scene/` → the `openrts_scene` library (core, glm): Object,
+- `scene/` → the `undorts_scene` library (core, glm): Object,
   Component, Scene, Registry, Fields, as in `scene.md`.
 - Components:
   - `Transform`;
@@ -319,10 +319,10 @@ Steps 2.1 and 2.2 do not depend on stage 1 and can go alongside it.
 - the binary form goes there and back;
 - the load time of 10^5 objects.
 
-**Built 2026-12-05:** `reflect/` (`openrts_reflect`: the reflection, JSON5
-and back, a JSON5 tree as bytes) and `scene/` (`openrts_scene`: Object,
+**Built 2026-12-05:** `reflect/` (`undorts_reflect`: the reflection, JSON5
+and back, a JSON5 tree as bytes) and `scene/` (`undorts_scene`: Object,
 Component, Scene, Registry, the four components, `Unknown`, the scene's
-file JSON5 and built), test `openrts.scene` (the five tests above, and
+file JSON5 and built), test `undorts.scene` (the five tests above, and
 more: `scene.md`). Instead of a `Fields` with five implementations, one
 description by `describe()` and the tree between it and the files: the
 writer and reader of JSON5 and of bytes are those of the tree, undo
@@ -330,7 +330,7 @@ keeps a component's bytes. The inspector's side comes with stage 1. 10^5
 objects load in 0.45 s from JSON5, 0.28 s built. The tiles' and the
 route's axes and metres are the converter's (2.5).
 
-### 2.2 The container and the model of openRTS's own (`assets`)
+### 2.2 The container and the model of UndoRTS's own (`assets`)
 
 **The `.orc` container**, one for everything built.
 - A 64-byte header:
@@ -354,7 +354,7 @@ route's axes and metres are the converter's (2.5).
 - Hashes: xxHash (FetchContent), `core/hash.hpp`. zstd is there
   already.
 
-**Types in memory** (`include/openrts/assets/`): `Model`, `Texture`,
+**Types in memory** (`include/undorts/assets/`): `Model`, `Texture`,
 `CompiledMaterial`, `RouteManifest`; later `TerrainTile` and
 `TrackAsset`.
 
@@ -413,17 +413,17 @@ from a `.s`:
 
 **Built 2026-12-08 (models):** `assets/container.*` (the `.orc` container,
 xxHash in `core/hash.*`), `assets::Model` (`assets/model.*`), the
-`msts_shape` importer (also for the models openRTS makes: transfers,
+`msts_shape` importer (also for the models UndoRTS makes: transfers,
 forests, cargo, the car box; dyntrack bends a `Model`), the load order in
 `assets/model_loader.*` (`<file>.orc`, the user data's `cache/assets/`,
 the importer). The renderer, the cab, signals, crossings, cargo and the
-cars' rigs take `assets::Model`. The gate: `openrts.content.asset_model`
+cars' rigs take `assets::Model`. The gate: `undorts.content.asset_model`
 compares all 11 206 `.s` of Kuban_RTS and GLOBAL with their former fields
 and round-trips them through `.orc` and the cache; render-check (rts, pbr)
 gives the same images as before (the scenes that change from run to run
 did so before too); the load time is 4 % lower, video memory the same.
 Textures (2026-12-08): `assets::Texture` (`assets/texture.*`, the image as
-the renderer takes it: RGBA8, an ACE's own levels, DXT1 and openRTS's
+the renderer takes it: RGBA8, an ACE's own levels, DXT1 and UndoRTS's
 blocks), the `ace` and `image` (PNG, BMP, TGA) importers, its `.orc`
 form; every texture read (models, material maps, terrain, sky, signals,
 particles) goes through `assets::load_texture_image`, a built
@@ -438,7 +438,7 @@ length and cut step from the model's description.
 ### 2.3 Projects, importing, building
 
 ```
-<Documents>/openRTS/Projects/<Name>/   by default; any folder will do
+<Documents>/UndoRTS/Projects/<Name>/   by default; any folder will do
   project.json5   name, route id, first tile, mounts (ORTSAddMountRoutePath), where to build, converted_from, folders for dropped files by type
   Scenes/         route.scene.json5, tiles/<x>_<z>.scene.json5, (stage 4) track.scene.json5
   Content/        what ROUTES/<id>/ holds: SHAPES, TEXTURES (+seasons/NIGHT), TERRTEX, ENVFILES, SOUND, MATERIALS,
@@ -453,13 +453,13 @@ differ from the default.
 - Models: scale, axes, tangents, LOD distances.
 - Sounds: loops, 3D.
 
-**Building:** Ctrl+B in the editor, `openrts-build <project>`, or
+**Building:** Ctrl+B in the editor, `undorts-build <project>`, or
 `--build` on the converter.
 - Each source goes to its importer by extension, or is carried over as
   it is.
 - The key: xxh3 of the source, the settings, the importer and its
   version, the keys of the dependencies. A `.s` depends on its `.sd`,
-  `.openrts` and `.material.json5`.
+  `.undorts` and `.material.json5`.
 - What has not changed is skipped (by `Library/build.db`).
 - The build runs in parallel and writes atomically: a temporary file,
   then a rename.
@@ -473,9 +473,9 @@ core) → a partial build → a new `Vfs::refresh(paths)` → the reload paths
 there are now (`ModelLibrary::notify_changes`, the material maps).
 
 **Output:**
-- A build writes `<installation>/ROUTES_OPENRTS/<id>/`, which
+- A build writes `<installation>/ROUTES_UNDORTS/<id>/`, which
   `core::mount_installation` mounts as `ROUTES/<id>`.
-- "Pack" makes `<id>.zip` with `openrts-pack`; it is mounted as well.
+- "Pack" makes `<id>.zip` with `undorts-pack`; it is mounted as well.
 - Mods override such a route as they do any other.
 - The id must not be the name of a folder in `ROUTES/`.
 
@@ -503,7 +503,7 @@ imported when loaded. There is no tool from a built route to a project.
   The originals stay where they were.
 - **Together with what they need:** a `.gltf` with its `.bin` and the
   textures its URIs name (their relative paths kept); a `.s` with its
-  `.sd`, `.openrts` and `.material.json5` and, when asked, the textures
+  `.sd`, `.undorts` and `.material.json5` and, when asked, the textures
   it names from the folder's `../TEXTURES`. What is missing is listed in
   the log; the file is imported anyway.
 - **A name taken:** a window with "Replace", "Keep both" (a number added)
@@ -527,8 +527,8 @@ imported when loaded. There is no tool from a built route to a project.
 - the atomic write survives a killed process;
 - the manifest goes there and back.
 
-**Built 2026-12-08:** `project/` (`openrts_project`): `project.json5`
-(`openrts-project/1`, unknown fields are errors), making a project with its
+**Built 2026-12-08:** `project/` (`undorts_project`): `project.json5`
+(`undorts-project/1`, unknown fields are errors), making a project with its
 folders; the build (`project/build.hpp`): `.s` with its `.sd` and
 `.ace`/`.png`/`.bmp`/`.tga` to `<file>.orc`, `<file>.import.json5`
 (scale, lod_distances, mirror_z for glTF (3.1), max_size, mipmaps; kind
@@ -536,9 +536,9 @@ and compression kept for later), everything else carried; keys by xxh3 with the 
 and container's versions; `Library/build.db` skips the unchanged; worker
 threads, atomic writes, the outputs of removed sources deleted, `route.orc`
 (the manifest) last; `pack_built_route` makes `<id>.zip`.
-`core::mount_installation` mounts `ROUTES_OPENRTS/<id>` and `<id>.zip` as
+`core::mount_installation` mounts `ROUTES_UNDORTS/<id>` and `<id>.zip` as
 `ROUTES/<id>`, never over an installed route. `assets::exists` sees a
-file that only has its `.orc`. `openrts-build <project> [--root] [--output]
+file that only has its `.orc`. `undorts-build <project> [--root] [--output]
 [--jobs] [--pack]`, `--new`. The editor: File > New / Open / Recent / Close
 project, Route > Build (Ctrl+B), build everything again, pack; the status
 bar's build state; the Assets window's "Project" tab (each source's state,
@@ -550,14 +550,14 @@ time while the launcher runs is in its list when the game or the editor
 closes (`core::mount_new_built_routes`, 2026-12-09); the editor itself
 starts again on it (2.4). Not yet: `.wav`, `.ogg` and `.sms` are carried
 as they are, the sound engine reading them; the sounds' import settings
-(loops, 3D) wait for a sound component of openRTS's own to take them.
+(loops, 3D) wait for a sound component of UndoRTS's own to take them.
 
 ### 2.4 `RouteContent`: the game and the server on built routes
 
 **The interface** (`assets/route_content.hpp`): one object per route, read
 from any thread.
 - `open(vfs, route)`;
-- `kind()`: `msts`, `openrts` (a `route.orc` is there) or `live` (the
+- `kind()`: `msts`, `undorts` (a `route.orc` is there) or `live` (the
   editor, stage 3);
 - `definition()`: the `.trk` or the manifest;
 - `world_tiles()` and `world_tile(id)`: the `.w`, or the tile's scene
@@ -577,7 +577,7 @@ from any thread.
   - the server.
 - `.dyntrack`, `.transfer` and `.forest` take their data from
   `RouteContent` by tile and UiD instead of reading the `.w` again.
-- The bridge is removed one user at a time, as components of openRTS's
+- The bridge is removed one user at a time, as components of UndoRTS's
   own arrive.
 
 **Reads moved to `RouteContent`:**
@@ -590,12 +590,12 @@ from any thread.
 Terrain, sigcfg/sigscr, `.pat`, `.act`, `.rtsdb` and electrification are
 still read as files.
 
-**The launcher** lists openRTS routes beside RTS ones, marked "openRTS".
+**The launcher** lists UndoRTS routes beside RTS ones, marked "UndoRTS".
 
 **The server:**
 - `ServerRoute::load` and `make_route_data` go through `RouteContent`;
-- the server links `openrts_assets` (CPU only);
-- an openRTS route is for openRTS clients only, checked by the manifest's
+- the server links `undorts_assets` (CPU only);
+- an UndoRTS route is for UndoRTS clients only, checked by the manifest's
   hash.
 
 **Tests:**
@@ -605,7 +605,7 @@ still read as files.
 
 **Built 2026-12-08:** `assets::RouteContent` (`assets/route_content.*`):
 one object per VFS and route (`open`, `for_world_file`), thread safe; the
-route's kind (msts, or openrts when it has `route.orc`), the manifest
+route's kind (msts, or undorts when it has `route.orc`), the manifest
 and the build hash, the description, the world tiles and their files,
 the track database. A world tile is read once and kept (the last 192
 used, read again when its file changed; two threads asking for one wait
@@ -614,8 +614,8 @@ dynamic track, forests, transfers, crossings, speed posts, cargo and
 road traffic take their tiles from it instead of reading the `.w` again
 (dynamic track, forests and transfers read the whole file for each
 object before). Pictures the same (render-check). The launcher shows a
-built route with " (openRTS)". The server reads the manifest of its route
-and sends its build hash in the answer to `openrts_hello` (docs/net.md);
+built route with " (UndoRTS)". The server reads the manifest of its route
+and sends its build hash in the answer to `undorts_hello` (docs/net.md);
 a player whose route is another build, or not a built one, is told so in
 the chat. The editor's MCP: `build_route`, and `editor_state` tells the
 project and its last build. The bridge from scenes, and the signals' and
@@ -623,20 +623,20 @@ the server's whole-route walks through `RouteContent`, came with 2.5; a
 route built while the game runs: 2.3. The TDB is carried as it is until
 stage 4.
 
-### 2.5 The converter: RTS → an openRTS project
+### 2.5 The converter: RTS → an UndoRTS project
 
-**Code:** `tools/route-convert/`, the `openrts_route_convert` library and
-the `openrts-route-convert` program. The editor's "File → Convert" calls
+**Code:** `tools/route-convert/`, the `undorts_route_convert` library and
+the `undorts-route-convert` program. The editor's "File → Convert" calls
 the same library.
 
 **Running it:** `--root --route Kuban_RTS --project <folder> [--id
-Kuban_openrts] [--with-mods] [--build]`.
+Kuban_undorts] [--with-mods] [--build]`.
 - It takes what the VFS sees, mods only with `--with-mods`.
 - The original is not touched.
 - Converting is for one's own copy: the result may be shared only if the
   original's licence allows it.
 
-**openRTS's own at once:**
+**UndoRTS's own at once:**
 - `.trk` → a `Route` component.
 - Each `.w` → its tile's scene. Each object gets a `Transform`, an
   `MstsLink` and components by its kind:
@@ -651,7 +651,7 @@ Kuban_openrts] [--with-mods] [--build]`.
 Objects tied to the TDB are locked until stages 4–5: moving one would part
 the picture from the raw TDB.
 
-**Copied as sources:** SHAPES (with `.sd`, `.openrts`, `.material.json5`),
+**Copied as sources:** SHAPES (with `.sd`, `.undorts`, `.material.json5`),
 TEXTURES with the seasons and night, TERRTEX, ENVFILES, SOUND, MATERIALS.
 
 **Carried over as they are** (into `Content/`):
@@ -665,7 +665,7 @@ TEXTURES with the seasons and night, TERRTEX, ENVFILES, SOUND, MATERIALS.
 - Every `.w` object is accounted for by kind.
 - A built tile seen through the bridge equals the original `WorldTile`
   field by field, positions and rotations bit for bit.
-- `openrts-path-check`, `openrts-signal-check` and `openrts-track-check`
+- `undorts-path-check`, `undorts-signal-check` and `undorts-track-check`
   print the same on the original and on the built route.
 - `render-check` captures match pixel for pixel.
 - The server starts on the built route.
@@ -688,7 +688,7 @@ it was. Moved onto `RouteContent` as well: the viewer's signals, the
 server's route, `signal-check`, `track-check`, `path-check`, `net-dump`.
 `ContentResolver` finds a built `<file>.orc`. JSON5 writes `-0` (a
 rotation's conjugate keeps its bits).
-`tools/route-convert/` (`openrts_route_convert`, `openrts-route-convert
+`tools/route-convert/` (`undorts_route_convert`, `undorts-route-convert
 --root --route --project [--id] [--build]`): each parsed `.w` becomes a
 tile scene, every other file goes into `Content/` as it is (a `.w` that
 does not parse is carried too). Checked on Kuban_RTS (195 tiles, 45,553
@@ -701,7 +701,7 @@ every tile of the installed routes (3865 tiles, 842,609 objects).
 Then, the same day: the `.trk` becomes the `Route` component of
 `Scenes/route.scene.json5` (the build writes the `.trk` of it, the blocks
 the game does not read kept as they were; all 12 installed `.trk` files
-read back the same); `.w` blocks and fields openRTS does not read
+read back the same); `.w` blocks and fields UndoRTS does not read
 (`VDbIdCount`, `ViewDbSphere`, `VDbId`, `StaticDetailLevel`, kinds it does
 not place) are kept as text (`MstsWorldFile`, `MstsObject.other`), the
 parser reading the same objects as before; `--with-mods` converts the route
@@ -783,7 +783,7 @@ converts in the background, then opens and builds the project.
 - MSTS node names (WHEELS, PANTOGRAPH…) are kept, so rolling stock in
   glTF runs by the same logic.
 
-**Also:** a `Light` component of openRTS's own for the renderer's lamps;
+**Also:** a `Light` component of UndoRTS's own for the renderer's lamps;
 thumbnails in "Assets".
 
 **Lamps as objects of their own** (the user, 2026-12-05, as in Unity).
@@ -791,7 +791,7 @@ A model's lamp becomes a child object of it: its own `Transform` and a
 `Light`. Chosen in the Hierarchy or by its mark, it has its own gizmo
 (moving and turning it), the model's own staying the model's: the lamp
 is moved without the object, the object carries its lamps. The converter
-(2.5) makes such children of the shapes' lamps (`.sd`, `.openrts`), the
+(2.5) makes such children of the shapes' lamps (`.sd`, `.undorts`), the
 build writes them back as the shape's lamps where the model is MSTS's.
 Built 2026-12-09 as shared lamps, a prefab's (the user's choice): see
 `ModelLamp` under "Built".
@@ -862,13 +862,13 @@ Built 2026-12-09 as shared lamps, a prefab's (the user's choice): see
     unbuilt `.gltf` or `.glb` straight from the VFS.
   - Checked on the Khronos samples Box, BoxTextured, BoxAnimated and
     DamagedHelmet (kept out of the repository).
-- **`Light`**: a lamp of openRTS's own, a cone along its +Z or a sphere;
+- **`Light`**: a lamp of UndoRTS's own, a cone along its +Z or a sphere;
   colour × intensity, reach, half angle; always lit. An object with a
   `Light` (alone, or a child of a model, a lamp post's) is built into its
   placement's lamps (`WorldObjectPlacement::lights`) and lit as a shape's
   lamps are.
 - **A model's lamps as children** (`scene::ModelLamp`, 2026-12-09): each
-  placed MSTS model's lamps (its `.openrts`'s, else its `.sd`'s, as the
+  placed MSTS model's lamps (its `.undorts`'s, else its `.sd`'s, as the
   game has them) are child objects of it: the lamp's place and aim as a
   `Transform` (at its Position, +Z towards its PointsTo, `aim` the
   distance), its other fields (colour, flags, cone radius, reach,
@@ -878,7 +878,7 @@ Built 2026-12-09 as shared lamps, a prefab's (the user's choice): see
   them at once; one step of the undo. The editor makes them when it
   reads a scene, never writing them into it, so converted projects have
   them without converting again. Ctrl+S writes the changed models' lamps
-  into their `Content/<path>.s.openrts` (what else it holds kept), the
+  into their `Content/<path>.s.undorts` (what else it holds kept), the
   build taking them to the route. A lamp of a model outside the project
   (GLOBAL, another route) is shown, not edited: the window "Model: lamps
   and materials" edits those. A lamp cannot be copied, grouped or given another parent.
@@ -978,7 +978,7 @@ weights, the layer table, the patch layer.
 height, the normal and where a ray hits.
 - For MSTS, the exact rule now kept inside the renderer
   (`renderer/src/terrain_heights.hpp`).
-- For openRTS's own tiles, the same rule of triangles.
+- For UndoRTS's own tiles, the same rule of triangles.
 - It replaces the three samplers there are now: `TerrainHeights`,
   `TrainView::ground_height` and `start_ground_height`.
 
@@ -995,7 +995,7 @@ height, the normal and where a ray hits.
   Moving them to CDLOD is "Later".
 
 **Tests:**
-- an MSTS tile turned into openRTS's own: `HeightField` at 10^5 random
+- an MSTS tile turned into UndoRTS's own: `HeightField` at 10^5 random
   points matches `TerrainHeights::at` within half a height step (5 mm;
   1 mm was asked, more than 1 cm steps can hold);
 - neighbours' shared edges are equal;
@@ -1009,13 +1009,13 @@ not yet):**
   of 64 cells, 5 levels), updated for an edit's rectangle alone; the
   container (`HEAD`, `HGHT`, `MNMX`, `HOLE`, `LAYR`, `WGT0`, `WGT1`,
   `WATR`, `PSHD`, `PTCH`); `import_terrain_tile` reads
-  `<x>_<z>.terrain.json5` (`format: "openrts-terrain/1"`, `floor`,
+  `<x>_<z>.terrain.json5` (`format: "undorts-terrain/1"`, `floor`,
   `step`, `layers` of `{ material, tiling, height_blend }`, `water: {
   heights }` south-west, south-east, north-east, north-west as MSTS keeps
   them, `patches: { per_side, shaders, list }`) with its images, a cell
   over 127 in `.holes.png` a hole, in `.water.png` water;
   `terrain_tile_sources` writes them back the same.
-- `assets/height_field.*`: `HeightField` over MSTS's tiles, openRTS's own
+- `assets/height_field.*`: `HeightField` over MSTS's tiles, UndoRTS's own
   (`Terrain/<x>_<z>.terrain.json5.orc` of a built route first) or any
   loader: the height, the normal, a ray's hit, samples past a tile's edges
   into its neighbours' (a neighbour of another grid by its own
@@ -1025,14 +1025,14 @@ not yet):**
   `start_ground_height` (the nearest sample) are it now.
 - The 2 m checkerboard has MSTS's 8 m diagonals as its edges (along an
   8 m cell's diagonal the 2 m cells take the same diagonal), so an MSTS
-  tile turned into openRTS's own is the same ground but for the step.
+  tile turned into UndoRTS's own is the same ground but for the step.
 - The build: `Terrain/<x>_<z>.terrain.json5` →
   `Terrain/<x>_<z>.terrain.json5.orc`, its images part of its key; a
   changed image builds its tile (the partial build names it). The editor
   watches `Terrain/` beside `Content/`.
 - Tests: `terrain_tile` (the floor and step, the min/max tree and an
   edit's, the container and the sources there and back, the rule against
-  the renderer's old one at 10^5 points, an MSTS tile as openRTS's own to
+  the renderer's old one at 10^5 points, an MSTS tile as UndoRTS's own to
   5 mm, shared edges, normals, rays, holes), `ace_png` (16-bit grey),
   `project_build` (the terrain rule).
 
@@ -1055,7 +1055,7 @@ not yet):**
 - Exact levels: for each leaf the coarsest level whose triangles hold all
   its samples, edges in, within 1.5 height steps (`cdlod_exact_levels`,
   worked out again for an edit's leaves). A node is not split where its
-  level is exact already: an MSTS tile made openRTS's own is drawn at 8 m
+  level is exact already: an MSTS tile made UndoRTS's own is drawn at 8 m
   near the eye (its samples' own spacing), a flat one coarser, 2 m only
   where the ground has 2 m detail. Finer neighbours leave no crack, their
   edge samples lie on its edges. In the test 3.5 times fewer cells.
@@ -1089,8 +1089,8 @@ not yet):**
   edit (3.3).
 - Hot reload: a changed `Terrain/` file reloads its tile; a changed
   `TILES/` file reloads them all.
-- The converter: `openrts-route-convert --native-terrain` makes each MSTS
-  tile openRTS's own (`Terrain/<x>_<z>.terrain.json5` + `.height.png`,
+- The converter: `undorts-route-convert --native-terrain` makes each MSTS
+  tile UndoRTS's own (`Terrain/<x>_<z>.terrain.json5` + `.height.png`,
   `.water.png` where there is water; the patches kept).
   `formats::terrain_tile_of_name` reads MSTS's tile names (the quadtree's
   hex digits). `terrain_tile_from_msts` no longer falls to the nearest
@@ -1100,7 +1100,7 @@ not yet):**
   for its tile `.w`, and the converter wrote the sounds over the tile's
   scene. `formats::parse_world_file_name` takes `.w` only; the converter,
   `RouteContent` and `RouteStreamer` use it.
-- The levels' debug view: `openrts_viewer --terrain-lod`, a colour a level
+- The levels' debug view: `undorts_viewer --terrain-lod`, a colour a level
   (2 m red, 4 m yellow, 8 m green, 16 m cyan, 32 m blue) blending into the
   next by the morph, the cells outlined. The viewer's panel shows "Own
   terrain (CDLOD): tiles, areas, triangles", and the capture report logs
@@ -1170,7 +1170,7 @@ Each overlay has its own opacity and order.
 **OSM's tile rules** (checked against OSM's current page when built):
 - Loading through `platform::http_get` (WinHTTP, taken out of
   `game/src/update.cpp`).
-- The program's own User-Agent, `openRTS-editor/<version>`: no personal
+- The program's own User-Agent, `UndoRTS-editor/<version>`: no personal
   data, no one else's name.
 - HTTPS only.
 - The cache:
@@ -1184,7 +1184,7 @@ Each overlay has its own opacity and order.
 - "© OpenStreetMap contributors" stays visible in a corner of the view.
 - The tile URL can be changed.
 
-### 3.5 The converter: terrain into openRTS's own
+### 3.5 The converter: terrain into UndoRTS's own
 
 - Heights are resampled by MSTS's rule of triangles.
 - Patches → the patch layer.
@@ -1324,7 +1324,7 @@ and are built again on every ▶.
 - GLOBAL `tsection.dat`'s TrackShapes become sections by themselves; the
   connectors come from `TrackShapePath` (its start and heading are read
   but not used now).
-- Russian turnouts (Р65 1/9, 1/11, 1/18, 1/22, crossovers) as openRTS
+- Russian turnouts (Р65 1/9, 1/11, 1/18, 1/22, crossovers) as UndoRTS
   sections. Their geometry and models come from the user; no ZDS content
   goes into the repository.
 
@@ -1404,13 +1404,13 @@ and alignments. The lock on objects tied to the TDB is lifted.
 - The specification's version is checked when it is built.
 
 **Code:**
-- `mcp/` (`openrts_mcp`): HTTP parsing, JSON-RPC, `initialize`,
+- `mcp/` (`undorts_mcp`): HTTP parsing, JSON-RPC, `initialize`,
   `tools/list`, `tools/call` and `resources/*`, on the `net` module's
   sockets, no ImGui.
 - The tools are registered by the editor.
-- A bridge, `openrts-mcp.exe` (stdio ↔ HTTP), for clients that only speak
+- A bridge, `undorts-mcp.exe` (stdio ↔ HTTP), for clients that only speak
   stdio. Claude Code connects directly: `claude mcp add --transport http
-  openrts http://127.0.0.1:N/mcp`.
+  undorts http://127.0.0.1:N/mcp`.
 
 **Turning it on:**
 - off by default;
@@ -1489,10 +1489,10 @@ by stage 3 (when the tools edit):
 - stage 5: an object onto the track, a signal's type, making pickets.
 
 **Resources:** the editor's documents, a tile's scene, the log. Built
-(2026-12-09): `openrts://editor/state`, `openrts://editor/log`,
-`openrts://editor/docs/{editor,scene,assets}` (a release's
+(2026-12-09): `undorts://editor/state`, `undorts://editor/log`,
+`undorts://editor/docs/{editor,scene,assets}` (a release's
 `sdk/editor/*_en.md`, a build's `docs/`), and the template
-`openrts://editor/scene/{tile_x}/{tile_z}` (`resources/templates/list`;
+`undorts://editor/scene/{tile_x}/{tile_z}` (`resources/templates/list`;
 `…/scene/route` the route's scene): a live scene as its file has it, the
 unsaved edits in it.
 
@@ -1517,7 +1517,7 @@ first. The tools' descriptions for the model are in English.
     shadow cascade views;
   - renaming with "where used".
 - **Signals and infrastructure:**
-  - signals of openRTS's own, as an experiment;
+  - signals of UndoRTS's own, as an experiment;
   - catenary generated from the track's data;
   - procedural rails, sleepers and ballast;
   - roads as splines.
@@ -1530,14 +1530,14 @@ first. The tools' descriptions for the model are in English.
   - path, activity and timetable editors;
   - train and cab editors;
   - Luau tools;
-  - the ZDS converter writing openRTS projects.
-- **Network games and saves** on openRTS routes, beyond the hash check.
+  - the ZDS converter writing UndoRTS projects.
+- **Network games and saves** on UndoRTS routes, beyond the hash check.
 
 ## Main files
 
 - `viewer/src/window_viewer.cpp`: the game's target in the frame's block
   of targets, input, the UI pass, the debug output, the overlay.
-- `include/openrts/renderer/model_assets.hpp` and
+- `include/undorts/renderer/model_assets.hpp` and
   `renderer/src/model_renderer.cpp`: `StreamedModelAsset` →
   `assets::Model`.
 - `renderer/src/route_streamer.cpp`: the world from `RouteContent`, the
@@ -1562,11 +1562,11 @@ first. The tools' descriptions for the model are in English.
   - 2.2: no pixel differs;
   - 2.5: the original equals the built route;
   - 3.5: close to the original.
-- Track and signals: `openrts-path-check`, `openrts-signal-check` and
-  `openrts-track-check` on the original and the converted Kuban_RTS.
+- Track and signals: `undorts-path-check`, `undorts-signal-check` and
+  `undorts-track-check` on the original and the converted Kuban_RTS.
 - The server: `server_test` on a small built route, and a live start on
   the converted one.
-- The editor: `openrts_viewer --editor … --no-sound --fps-limit 30
+- The editor: `undorts_viewer --editor … --no-sound --fps-limit 30
   --no-discord`. Edits are checked by a script through MCP: a stroke → a
   capture → a comparison.
 - Interface and log strings through `tr()`/`trf()` with their Russian

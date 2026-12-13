@@ -26,18 +26,18 @@
 #include <shellapi.h>
 #endif
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #endif
 
-#include <openrts/core/core.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/activity.hpp>
-#include <openrts/assets/route_content.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/train_path.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/activity.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/train_path.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 
 #include "controls_help.hpp"
 #include "discord_status.hpp"
@@ -55,13 +55,13 @@
 #include "ui_slider.hpp"
 #include "ui_text.hpp"
 #include "update.hpp"
-#include <openrts/renderer/bc7.hpp>
+#include <undorts/renderer/bc7.hpp>
 
 #include "exit_codes.hpp"
 #include "viewer_state.hpp"
 #include "window_mode.hpp"
 
-namespace openrts::game {
+namespace undorts::game {
 namespace {
 
 #ifdef _WIN32
@@ -85,7 +85,7 @@ void set_mver_elevated() {
 // edge: the long ones ran past it (testers 2026-11-30, the start menu and
 // the settings cut at their edges).
 void disabled_note(const char* text) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextDisabled("%s", text);
     ImGui::PopTextWrapPos();
@@ -196,7 +196,7 @@ void set_text(std::array<char, N>& buffer, const std::string& text) {
 
 constexpr const char* season_keys[] = {"spring", "summer", "autumn", "winter"};
 constexpr const char* season_names[] = {"Spring", "Summer", "Autumn", "Winter"};
-// RTS's three, then openRTS's thunderstorm (rain with lightning).
+// RTS's three, then UndoRTS's thunderstorm (rain with lightning).
 constexpr const char* weather_keys[] = {"clear", "snow", "rain", "storm"};
 constexpr const char* weather_names[] = {"Clear", "Snow", "Rain", "Thunderstorm"};
 constexpr const char* start_names[] = {"Running", "Switched on", "Cold"};
@@ -212,21 +212,21 @@ constexpr int no_train = 3;
 enum class Tab { single, network, settings, graphics, info };
 constexpr const char* tab_keys[] = {"single", "network", "settings", "graphics", "info"};
 constexpr const char* discord_invite = "https://discord.gg/NGTU7mKJXZ";
-constexpr const char* project_page = "https://github.com/SmileDoge/openRTS";
+constexpr const char* project_page = "https://github.com/noudoski-debug/UndoRTS";
 constexpr int tab_count = static_cast<int>(std::size(tab_keys));
 
 // How far the running game got in joining a server: its "status:" lines in
-// openrts.log (viewer/src/main.cpp, report_status).
+// undorts.log (viewer/src/main.cpp, report_status).
 enum class NetStep { none, connecting, waiting, loading, playing, failed };
 
 // Where the player is when the dispatcher assigns his train: in the cab
 // (--spawn cab), or as before (the camera follows the train from above).
 constexpr const char* net_spawn_names[] = {"In the cab", "Above the train"};
-// Who joins: a driver, or the dispatcher's console (an openRTS server).
+// Who joins: a driver, or the dispatcher's console (an UndoRTS server).
 constexpr const char* net_role_names[] = {"Driver", "Dispatcher (console)"};
 constexpr const char* net_role_keys[] = {"driver", "dispatcher"};
 constexpr int net_role_dispatcher = 1;
-// The dispatcher's console in the game (an openRTS server's): hidden from
+// The dispatcher's console in the game (an UndoRTS server's): hidden from
 // 2026-11-09 until the server was done, shown since 2026-11-21. From another
 // computer it logs in with the server's dispatcher password.
 constexpr bool console_role_shown = true;
@@ -236,7 +236,7 @@ constexpr int net_spawn_cab = 0;
 constexpr std::size_t nick_limit = 15;  // RTS takes a nick of 1 to 15 characters (docs/net.md)
 constexpr std::size_t servers_kept = 8; // the servers joined before
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 using viewer::menu::begin_form;
 using viewer::menu::form_row;
 using viewer::menu::hint;
@@ -305,9 +305,9 @@ struct Launcher::State {
     int net_role = 0;  // net_role_names
     bool net_no_train = false; // in without a train (--mp-no-train)
     // The dispatcher's password for a server elsewhere (not kept: passed to
-    // the game in OPENRTS_MP_PASSWORD, off its command line).
+    // the game in UNDORTS_MP_PASSWORD, off its command line).
     std::array<char, 64> password{};
-    // An own server: openrts-server.exe started from here with the RTS
+    // An own server: undorts-server.exe started from here with the RTS
     // folder; its window takes the rest, the port too (docs/server.md).
     // The running game; for a network game, how far it got in joining.
     bool network_game = false;
@@ -316,7 +316,7 @@ struct Launcher::State {
     std::string net_reason;             // the failed status's word
     std::string net_detail;             // the route while waiting; the failure's detail
     std::string net_address, net_nick;  // what the game was started with
-    std::uint64_t log_read = 0;         // bytes of openrts.log read
+    std::uint64_t log_read = 0;         // bytes of undorts.log read
     std::string log_line;               // its unfinished last line
     std::chrono::steady_clock::time_point next_log_check{};
     // The route's situations are read again now and then: one saved in the
@@ -324,7 +324,7 @@ struct Launcher::State {
     std::chrono::steady_clock::time_point next_situation_scan{};
 #ifdef _WIN32
     HANDLE process = nullptr;
-    HANDLE server_process = nullptr; // openrts-server.exe started here
+    HANDLE server_process = nullptr; // undorts-server.exe started here
 #endif
     // Updates (update.hpp): a check at the start ("update_check"), the offer
     // as a modal window; a version skipped there ("update_skip") is not
@@ -378,13 +378,13 @@ struct Launcher::State {
     void open_whats_new_all();
     void draw_whats_new_popup();
 
-    // openrts-ace (tools/ace): beside the game in a release's tools\, in a
+    // undorts-ace (tools/ace): beside the game in a release's tools\, in a
     // build's tools\ace\Release\; empty when neither is there.
     std::string ace_status;
     [[nodiscard]] fs::path ace_tool() const {
         std::error_code error;
-        for (const auto& candidate : {exe_dir / "tools" / "openrts-ace.exe",
-                                      exe_dir.parent_path().parent_path() / "tools" / "ace" / "Release" / "openrts-ace.exe"}) {
+        for (const auto& candidate : {exe_dir / "tools" / "undorts-ace.exe",
+                                      exe_dir.parent_path().parent_path() / "tools" / "ace" / "Release" / "undorts-ace.exe"}) {
             if (fs::exists(candidate, error)) return candidate;
         }
         return {};
@@ -442,7 +442,7 @@ struct Launcher::State {
         fs::path folder;
         if (const auto value = remembered("root"); value && is_installation(from_utf8(*value))) folder = from_utf8(*value);
         if (folder.empty()) {
-            // The openRTS folder sits in the RTS installation; or a build folder below it.
+            // The UndoRTS folder sits in the RTS installation; or a build folder below it.
             std::error_code error;
             std::vector<fs::path> starts{fs::current_path(error), exe_dir};
             for (auto from : starts) {
@@ -471,8 +471,8 @@ struct Launcher::State {
         viewer::set_mouse_lock(remembered_int("mouse_lock", 0) != 0);
         viewer::set_head_motion(remembered_float("head_motion", viewer::default_head_motion));
         viewer::set_background_sound(viewer::parse_background_sound(remembered("background_sound").value_or("").c_str()));
-        viewer::set_rail_joint_layout(viewer::parse_rail_joint_layout(remembered("rail_joints").value_or("openrts").c_str()));
-        viewer::set_body_motion_model(viewer::parse_body_motion_model(remembered("body_motion").value_or("openrts").c_str()));
+        viewer::set_rail_joint_layout(viewer::parse_rail_joint_layout(remembered("rail_joints").value_or("undorts").c_str()));
+        viewer::set_body_motion_model(viewer::parse_body_motion_model(remembered("body_motion").value_or("undorts").c_str()));
         vsync = remembered_int("launcher_vsync", 1) != 0;
         brakes = viewer::load_brake_settings();
         load_graphics();
@@ -560,7 +560,7 @@ struct Launcher::State {
             for (const auto& entry : vfs->list(*folder)) {
                 if (!entry.directory) continue;
                 bool track = false;
-                bool from_mod = false; // its .trk from MODS_OPENRTS (docs/vfs.md, "A route as a mod")
+                bool from_mod = false; // its .trk from MODS_UNDORTS (docs/vfs.md, "A route as a mod")
                 for (const auto& file : vfs->list(entry.path)) {
                     if (file.directory || !lower(std::string(file.path.filename())).ends_with(".trk")) continue;
                     track = true;
@@ -576,8 +576,8 @@ struct Launcher::State {
                 } catch (const std::exception&) {
                 }
                 if (shown.empty()) shown = routes.back();
-                // A route built from an openRTS project (docs/editor.md, 2.4).
-                if (assets::read_route_manifest(*vfs, entry.path)) shown += tr(" (openRTS)");
+                // A route built from an UndoRTS project (docs/editor.md, 2.4).
+                if (assets::read_route_manifest(*vfs, entry.path)) shown += tr(" (UndoRTS)");
                 if (from_mod) shown += tr(" (mod)");
                 route_names.push_back(shown);
             }
@@ -593,6 +593,13 @@ struct Launcher::State {
         route = -1;
         for (std::size_t i = 0; i < routes.size(); ++i)
             if (!chosen.empty() && core::fold_case(routes[i]) == core::fold_case(chosen)) route = static_cast<int>(i);
+    }
+
+    static void mobile_profile(viewer::GraphicsSettings& g) {
+        viewer::apply_graphics_preset(g, viewer::GraphicsPreset::low);
+        g.effects.shadows = false;
+        g.world_draw_distance = 600.0f;
+        g.grass_density = 0.25f;
     }
 
     void scan() {
@@ -767,8 +774,8 @@ struct Launcher::State {
 
     [[nodiscard]] fs::path server_exe() const {
         const std::vector<fs::path> candidates{
-            exe_dir / "openrts-server.exe",
-            exe_dir.parent_path().parent_path() / "server" / exe_dir.filename() / "openrts-server.exe",
+            exe_dir / "undorts-server.exe",
+            exe_dir.parent_path().parent_path() / "server" / exe_dir.filename() / "undorts-server.exe",
         };
         std::error_code error;
         for (const auto& candidate : candidates)
@@ -778,8 +785,8 @@ struct Launcher::State {
 
     [[nodiscard]] fs::path game_exe() const {
         const std::vector<fs::path> candidates{
-            exe_dir / "openrts_viewer.exe",
-            exe_dir.parent_path().parent_path() / "viewer" / exe_dir.filename() / "openrts_viewer.exe",
+            exe_dir / "undorts_viewer.exe",
+            exe_dir.parent_path().parent_path() / "viewer" / exe_dir.filename() / "undorts_viewer.exe",
         };
         std::error_code error;
         for (const auto& candidate : candidates)
@@ -848,7 +855,7 @@ struct Launcher::State {
         if (graphics.hdr && graphics.hdr_output && !editor)
             args.insert(args.end(), {"--hdr-output", "--hdr-paper-white", std::to_string(graphics.hdr_paper_white), "--hdr-peak",
                                      std::to_string(graphics.hdr_peak)});
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
         if (vr && !editor) args.insert(args.end(), {"--vr", "--vr-scale", std::to_string(vr_scale / 100.0f)});
 #endif
         std::string command;
@@ -881,7 +888,7 @@ struct Launcher::State {
         if (net_reason == "no-world") return tr("The server did not send the world.");
         if (net_reason == "timeout") return tr("No train was assigned in 30 minutes.");
         if (net_reason == "no-route") return trf("The server plays route %s, and it is not in the RTS folder.", net_detail.c_str());
-        return trf("The game could not join the server: see openrts.log in %s.", utf8(viewer::user_data_directory()).c_str());
+        return trf("The game could not join the server: see undorts.log in %s.", utf8(viewer::user_data_directory()).c_str());
     }
 
     // A "status: <word> [detail]" line of the game (viewer/src/main.cpp).
@@ -909,10 +916,10 @@ struct Launcher::State {
         status = net_message();
     }
 
-    // The game's new lines in openrts.log, for its status lines.
+    // The game's new lines in undorts.log, for its status lines.
     void read_log() {
 #ifdef _WIN32
-        const auto log_path = viewer::user_data_directory() / L"openrts.log";
+        const auto log_path = viewer::user_data_directory() / L"undorts.log";
         const HANDLE file = CreateFileW(log_path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file == INVALID_HANDLE_VALUE) return;
@@ -940,7 +947,7 @@ struct Launcher::State {
         if (running() || (editor ? route < 0 : !ready_for(which))) return;
         const auto command = command_line(which, editor);
         if (command.empty()) {
-            status = tr("openrts_viewer.exe is not found next to the menu.");
+            status = tr("undorts_viewer.exe is not found next to the menu.");
             return;
         }
         network_game = which == Tab::network && !editor;
@@ -962,17 +969,17 @@ struct Launcher::State {
         const int length = MultiByteToWideChar(CP_UTF8, 0, command.c_str(), -1, nullptr, 0);
         std::wstring wide(static_cast<std::size_t>((std::max)(length, 1)), L'\0');
         MultiByteToWideChar(CP_UTF8, 0, command.c_str(), -1, wide.data(), length);
-        // The game's console output goes to openrts.log beside the settings
+        // The game's console output goes to undorts.log beside the settings
         // (no console window); a network game's steps are read back from it.
         SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-        const auto log_path = viewer::user_data_directory() / L"openrts.log";
-        // The last two runs' logs kept beside it (openrts.1.log, then
-        // openrts.2.log): a player who starts the game again has not lost
+        const auto log_path = viewer::user_data_directory() / L"undorts.log";
+        // The last two runs' logs kept beside it (undorts.1.log, then
+        // undorts.2.log): a player who starts the game again has not lost
         // what happened (testers 2026-11-21: a helper's log, needed for a
         // network bug, was gone once he logged in again).
         {
-            const auto older = viewer::user_data_directory() / L"openrts.2.log";
-            const auto old = viewer::user_data_directory() / L"openrts.1.log";
+            const auto older = viewer::user_data_directory() / L"undorts.2.log";
+            const auto old = viewer::user_data_directory() / L"undorts.1.log";
             MoveFileExW(old.c_str(), older.c_str(), MOVEFILE_REPLACE_EXISTING);
             MoveFileExW(log_path.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING);
         }
@@ -994,11 +1001,11 @@ struct Launcher::State {
             const int units = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
             std::wstring value(static_cast<std::size_t>((std::max)(units, 1)), L'\0');
             MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, value.data(), units);
-            SetEnvironmentVariableW(L"OPENRTS_MP_PASSWORD", value.c_str());
+            SetEnvironmentVariableW(L"UNDORTS_MP_PASSWORD", value.c_str());
         }
         const BOOL ok = CreateProcessW(nullptr, wide.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr,
                                        &startup, &info);
-        if (with_password) SetEnvironmentVariableW(L"OPENRTS_MP_PASSWORD", nullptr);
+        if (with_password) SetEnvironmentVariableW(L"UNDORTS_MP_PASSWORD", nullptr);
         if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
         if (!ok) {
             net_step = NetStep::none;
@@ -1013,7 +1020,7 @@ struct Launcher::State {
 #endif
     }
 
-    // openrts-server.exe in its own window (its start form: the route, the
+    // undorts-server.exe in its own window (its start form: the route, the
     // season, the weather, the time, the port, the dispatcher password),
     // with the RTS folder given; its log beside the settings.
     void start_server() {
@@ -1021,7 +1028,7 @@ struct Launcher::State {
         if (server_running()) return;
         const auto exe = server_exe();
         if (exe.empty()) {
-            status = tr("openrts-server.exe is not found next to the menu.");
+            status = tr("undorts-server.exe is not found next to the menu.");
             return;
         }
         std::vector<std::string> args{utf8(exe)};
@@ -1032,7 +1039,7 @@ struct Launcher::State {
         std::wstring wide(static_cast<std::size_t>((std::max)(length, 1)), L'\0');
         MultiByteToWideChar(CP_UTF8, 0, command.c_str(), -1, wide.data(), length);
         SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
-        const auto log_path = viewer::user_data_directory() / L"openrts-server.log";
+        const auto log_path = viewer::user_data_directory() / L"undorts-server.log";
         const HANDLE log = CreateFileW(log_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit,
                                        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         STARTUPINFOW startup{};
@@ -1063,11 +1070,11 @@ struct Launcher::State {
     // this menu for it, or it was open): its server in the address, as a
     // driver, joined at once when the nick and the RTS folder are there.
     void join_from_discord(const std::string& secret) {
-        constexpr std::string_view prefix = "openrts1 ";
+        constexpr std::string_view prefix = "undorts1 ";
         const auto where = secret.starts_with(prefix) ? secret.substr(prefix.size()) : std::string();
         constexpr std::string_view allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:[]";
         if (where.empty() || where.size() > 100 || where.find_first_not_of(allowed) != std::string::npos) {
-            status = tr("Discord handed over a game that is not an openRTS server's.");
+            status = tr("Discord handed over a game that is not an UndoRTS server's.");
             return;
         }
         set_text(address, where);
@@ -1134,13 +1141,13 @@ struct Launcher::State {
                    : code == static_cast<DWORD>(viewer::exit_code::device_lost)
                        ? std::string(tr("The video card reset the game's graphics (the device was lost). Try DirectX 12 in Graphics."))
                    : code == 0 ? std::string(tr("The game is over."))
-                               : viewer::trf("The game ended with code %lu: see openrts.log in %s.", static_cast<unsigned long>(code),
+                               : viewer::trf("The game ended with code %lu: see undorts.log in %s.", static_cast<unsigned long>(code),
                                              utf8(viewer::user_data_directory()).c_str());
         }
 #endif
     }
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     void draw_tabs();
     void draw_single(float height);
     void draw_network(float height);
@@ -1151,7 +1158,7 @@ struct Launcher::State {
 #endif
 };
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 // The tabs. Their items close at once; the chosen tab is drawn below them.
 void Launcher::State::draw_tabs() {
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {20.0f, 8.0f});
@@ -1416,7 +1423,7 @@ void Launcher::State::draw_network(const float height) {
             ImGui::EndTable();
         }
         if (net_role == net_role_dispatcher) {
-            hint(tr("The dispatcher's console of an openRTS server: the route's map and the console's window (trains, players, station routes, signals, time). "
+            hint(tr("The dispatcher's console of an UndoRTS server: the route's map and the console's window (trains, players, station routes, signals, time). "
                     "On the server's own computer no password is needed; from another one the dispatcher password set in the server's window."));
         } else {
             hint(net_spawn == net_spawn_cab ? tr("When the dispatcher assigns your train, you sit at its desk.")
@@ -1450,15 +1457,15 @@ void Launcher::State::draw_network(const float height) {
         ImGui::Spacing();
         ImGui::SeparatorText(tr("In the game"));
         hint(tr("The server gives the route, the season, the weather and the time. Your train is assigned by the dispatcher on the console; until then the game waits, and this menu says so."));
-        hint(tr("An RTS server (rts_server.exe) takes openRTS and RTS (rts1.exe) players together."));
+        hint(tr("An RTS server (rts_server.exe) takes UndoRTS and RTS (rts1.exe) players together."));
     }
     ImGui::EndChild();
     ImGui::SameLine();
 
     if (ImGui::BeginChild("##host", {host_width, height}, panel_flags)) {
         ImGui::SeparatorText(tr("Own server"));
-        hint(tr("openRTS's server opens a window of its own: there the route, season, weather, time and the dispatcher password are set, "
-                "then it is the dispatcher's console on the route's map. openRTS and RTS (rts1.exe) players join it."));
+        hint(tr("UndoRTS's server opens a window of its own: there the route, season, weather, time and the dispatcher password are set, "
+                "then it is the dispatcher's console on the route's map. UndoRTS and RTS (rts1.exe) players join it."));
         ImGui::Spacing();
         if (server_running()) {
             ImGui::TextUnformatted(tr("The server's window is open. Closing it stops the server."));
@@ -1474,7 +1481,7 @@ void Launcher::State::draw_network(const float height) {
             ImGui::BeginDisabled(!found);
             if (ImGui::Button(tr("Open the server's start window"), {-FLT_MIN, 0.0f})) start_server();
             ImGui::EndDisabled();
-            if (!found) warning(tr("openrts-server.exe is not found next to the menu."));
+            if (!found) warning(tr("undorts-server.exe is not found next to the menu."));
         }
         ImGui::Spacing();
         ImGui::SeparatorText(tr("For the players"));
@@ -1553,11 +1560,11 @@ void Launcher::State::draw_settings(const float height) {
                 remember("language", language == 0 ? "ru" : "en");
             }
             int layout = viewer::key_layout() == viewer::KeyLayout::rts ? 0 : 1;
-            const char* layouts[] = {tr("RTS (Num0 / Num1)"), tr("openRTS (no numeric keypad)")};
+            const char* layouts[] = {tr("RTS (Num0 / Num1)"), tr("UndoRTS (no numeric keypad)")};
             form_row(tr("Keys"));
             if (ImGui::Combo("##keys", &layout, layouts, 2)) {
-                viewer::set_key_layout(layout == 0 ? viewer::KeyLayout::rts : viewer::KeyLayout::openrts);
-                remember("key_layout", layout == 0 ? "rts" : "openrts");
+                viewer::set_key_layout(layout == 0 ? viewer::KeyLayout::rts : viewer::KeyLayout::undorts);
+                remember("key_layout", layout == 0 ? "rts" : "undorts");
             }
             form_row(tr("Key hints at the bottom of the screen"));
             bool hints = viewer::key_hints();
@@ -1645,21 +1652,21 @@ void Launcher::State::draw_settings(const float height) {
             ImGui::EndDisabled();
             form_row(tr("Rail joints"));
             int joints = viewer::rail_joint_layout() == simulation::RailJointLayout::rts ? 1 : 0;
-            const char* joint_layouts[] = {"openRTS", "RTS"};
+            const char* joint_layouts[] = {"UndoRTS", "RTS"};
             ImGui::SetNextItemWidth(220.0f);
             if (ImGui::Combo("##rail_joints", &joints, joint_layouts, 2)) {
-                viewer::set_rail_joint_layout(joints == 1 ? simulation::RailJointLayout::rts : simulation::RailJointLayout::openrts);
-                remember("rail_joints", joints == 1 ? "rts" : "openrts");
+                viewer::set_rail_joint_layout(joints == 1 ? simulation::RailJointLayout::rts : simulation::RailJointLayout::undorts);
+                remember("rail_joints", joints == 1 ? "rts" : "undorts");
             }
             disabled_note(joints == 1 ? tr("(as RTS: a joint every 50 m; on stretches over 2 km four joints 12.5 m apart every 600 m)")
                                                   : tr("(25 m rails; on stretches of 1 km or more between switches welded strings of about 800 m with 3 or 4 joints 12.5 m apart between them)"));
             form_row(tr("Body motion"));
             int bodies = viewer::body_motion_model() == simulation::BodyMotionModel::rts ? 1 : 0;
-            const char* body_models[] = {"openRTS", "RTS"};
+            const char* body_models[] = {"UndoRTS", "RTS"};
             ImGui::SetNextItemWidth(220.0f);
             if (ImGui::Combo("##body_motion", &bodies, body_models, 2)) {
-                viewer::set_body_motion_model(bodies == 1 ? simulation::BodyMotionModel::rts : simulation::BodyMotionModel::openrts);
-                remember("body_motion", bodies == 1 ? "rts" : "openrts");
+                viewer::set_body_motion_model(bodies == 1 ? simulation::BodyMotionModel::rts : simulation::BodyMotionModel::undorts);
+                remember("body_motion", bodies == 1 ? "rts" : "undorts");
             }
             disabled_note(bodies == 1 ? tr("(as RTS: one swing that grows with the speed, sideways, up and down)")
                                                   : tr("(each body on its own springs over its bogies: the track's errors under each bogie, rail joints and switches, hunting, curves; bounce, pitch, sway, yaw and roll)"));
@@ -1675,7 +1682,7 @@ void Launcher::State::draw_settings(const float height) {
 
     if (ImGui::BeginChild("##settings_files", {0.0f, height}, panel_flags)) {
 #ifdef _WIN32
-        // The settings and the game's log (openrts.log, for a bug report).
+        // The settings and the game's log (undorts.log, for a bug report).
         ImGui::SeparatorText(tr("Settings and log"));
         if (ImGui::Button(tr("Open the settings and log folder"), {-FLT_MIN, 0.0f}))
             ShellExecuteW(nullptr, L"open", viewer::user_data_directory().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -1692,7 +1699,7 @@ void Launcher::State::draw_settings(const float height) {
             if (ImGui::Checkbox("##discord_presence", &shown)) viewer::set_discord_presence_enabled(shown);
             ImGui::EndTable();
         }
-        hint(tr("Others see \"Playing openRTS\": in the menu or driving which engine, on which route and for how long. Only the Discord program on this computer is told; nothing of a server's."));
+        hint(tr("Others see \"Playing UndoRTS\": in the menu or driving which engine, on which route and for how long. Only the Discord program on this computer is told; nothing of a server's."));
         ImGui::Spacing();
         draw_ace_settings();
         ImGui::Spacing();
@@ -1709,23 +1716,23 @@ void Launcher::State::draw_settings(const float height) {
     ImGui::EndChild();
 }
 
-// ACE textures: openrts-ace, and opening .ace with it.
+// ACE textures: undorts-ace, and opening .ace with it.
 void Launcher::State::draw_ace_settings() {
     ImGui::SeparatorText(tr("ACE textures"));
-    hint(tr("openrts-ace turns ACE textures into PNG and back (DXT1, RGB, RGB + mask, RGBA). Registered, a double click on an .ace shows it as PNG, and PNG files and folders get \"to ACE (openRTS)\" in their menu (this Windows user only)."));
+    hint(tr("undorts-ace turns ACE textures into PNG and back (DXT1, RGB, RGB + mask, RGBA). Registered, a double click on an .ace shows it as PNG, and PNG files and folders get \"to ACE (UndoRTS)\" in their menu (this Windows user only)."));
     if (ace_tool().empty()) {
-        warning(tr("openrts-ace is not found beside the game."));
+        warning(tr("undorts-ace is not found beside the game."));
         return;
     }
-    if (ImGui::Button(tr("Open .ace with openRTS"))) {
+    if (ImGui::Button(tr("Open .ace with UndoRTS"))) {
         const int code = run_ace_tool("--register --no-wait");
-        ace_status = code == 0 ? tr("Done: .ace opens with openrts-ace. If Windows still opens it with another program: Open with -> openrts-ace -> Always.")
-                               : trf("openrts-ace did not finish (code %d).", code);
+        ace_status = code == 0 ? tr("Done: .ace opens with undorts-ace. If Windows still opens it with another program: Open with -> undorts-ace -> Always.")
+                               : trf("undorts-ace did not finish (code %d).", code);
     }
     ImGui::SameLine();
     if (ImGui::Button(tr("Remove##ace"))) {
         const int code = run_ace_tool("--unregister --no-wait");
-        ace_status = code == 0 ? tr("The association is removed; .ace opens as before.") : trf("openrts-ace did not finish (code %d).", code);
+        ace_status = code == 0 ? tr("The association is removed; .ace opens as before.") : trf("undorts-ace did not finish (code %d).", code);
     }
     if (!ace_status.empty()) hint(ace_status.c_str());
 }
@@ -1733,7 +1740,7 @@ void Launcher::State::draw_ace_settings() {
 namespace {
 
 // What a setting costs the processor and the video card, beside it: from
-// openRTS's own frames and players' reports, roughly; coloured from grey
+// UndoRTS's own frames and players' reports, roughly; coloured from grey
 // (nothing) through green, yellow, orange and red to violet.
 enum class Load { unknown, none, negligible, medium, above_medium, high, extreme };
 
@@ -1814,6 +1821,9 @@ void Launcher::State::draw_graphics(const float height) {
         const float label_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.30f, 220.0f, 360.0f);
 
         ImGui::SeparatorText(tr("Preset"));
+        if (ImGui::Button("Radeon HD 7520G   /   FPS +")) mobile_profile(g);
+        ImGui::SameLine();
+        ImGui::TextDisabled("600 м   /   без теней");
         const auto preset = viewer::matching_graphics_preset(g);
         for (int i = 0; i < viewer::graphics_preset_count; ++i) {
             const auto which = static_cast<viewer::GraphicsPreset>(i);
@@ -1893,7 +1903,7 @@ void Launcher::State::draw_graphics(const float height) {
                 row_note(tr("In the background (another window in front, or minimised): at most 30 frames/s."));
             }
             group_row(tr("VR headset (OpenXR)"), Load::unknown, Load::unknown);
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
             ImGui::Checkbox("##vr", &vr);
             group_row(tr("VR resolution"), Load::high, Load::high);
             ImGui::BeginDisabled(!vr);
@@ -1905,7 +1915,7 @@ void Launcher::State::draw_graphics(const float height) {
             ImGui::BeginDisabled();
             ImGui::Checkbox("##vr", &vr);
             ImGui::EndDisabled();
-            row_note(tr("This build has no VR (it needs openRTS's own wgpu-native)."));
+            row_note(tr("This build has no VR (it needs UndoRTS's own wgpu-native)."));
 #endif
             {
                 constexpr std::uint32_t counts[] = {1, 2, 4, 8};
@@ -1938,7 +1948,7 @@ void Launcher::State::draw_graphics(const float height) {
         if (begin_group("##renderer", label_width)) {
             group_row(tr("Experimental renderer"), Load::negligible, Load::medium);
             ImGui::Checkbox("##experimental", &g.experimental);
-            row_note(tr("openRTS's own lighting, with the shadows, the ambient occlusion and the lamps below. Off: as RTS draws."));
+            row_note(tr("UndoRTS's own lighting, with the shadows, the ambient occlusion and the lamps below. Off: as RTS draws."));
             group_row("HDR", Load::none, Load::negligible);
             ImGui::Checkbox("##hdr", &g.hdr);
             ImGui::SameLine();
@@ -2133,7 +2143,7 @@ void Launcher::State::draw_graphics(const float height) {
 
         ImGui::SeparatorText(tr("Sky and water"));
         if (begin_group("##sky", label_width)) {
-            group_row(tr("openRTS sky: atmosphere, volumetric clouds (not as in RTS)"), Load::negligible, Load::above_medium);
+            group_row(tr("UndoRTS sky: atmosphere, volumetric clouds (not as in RTS)"), Load::negligible, Load::above_medium);
             ImGui::Checkbox("##native_sky", &g.native_sky);
             ImGui::BeginDisabled(!g.native_sky);
             group_row(tr("Cloud cover by the weather (clear 42 %, snow 95 %, rain 92 %, thunderstorm 97 %)"), Load::none, Load::none);
@@ -2158,7 +2168,7 @@ void Launcher::State::draw_graphics(const float height) {
             ImGui::Checkbox("##aerial", &e.aerial_perspective);
             row_note(tr("Distance haze thinning with height and brighter towards the sun, instead of RTS's linear fog."));
             ImGui::EndDisabled();
-            group_row(tr("openRTS water: waves, sky reflection, soft shores (not as in RTS)"), Load::none, Load::medium);
+            group_row(tr("UndoRTS water: waves, sky reflection, soft shores (not as in RTS)"), Load::none, Load::medium);
             ImGui::Checkbox("##native_water", &g.native_water);
             ImGui::EndTable();
         }
@@ -2339,7 +2349,7 @@ void Launcher::State::poll_update() {
     check_whats_new();
 }
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 namespace {
 
 void open_page(const std::string& url) {
@@ -2389,7 +2399,7 @@ void Launcher::State::draw_update_popup() {
     }
     const auto& release = *now.release;
     if (auto* large = viewer::large_font()) ImGui::PushFont(large);
-    ImGui::TextUnformatted(tr("A new version of openRTS"));
+    ImGui::TextUnformatted(tr("A new version of UndoRTS"));
     if (viewer::large_font()) ImGui::PopFont();
     ImGui::TextUnformatted(trf("%s is out; you have %s.", release.tag.c_str(), std::string(core::version()).c_str()).c_str());
     if (!release.changes.empty()) {
@@ -2698,7 +2708,7 @@ void Launcher::State::draw_whats_new_popup() {
     if (!ImGui::BeginPopupModal("##whats_new", nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove))
         return;
     if (auto* large = viewer::large_font()) ImGui::PushFont(large);
-    ImGui::TextUnformatted(tr("What's new in openRTS"));
+    ImGui::TextUnformatted(tr("What's new in UndoRTS"));
     if (viewer::large_font()) ImGui::PopFont();
     if (!whats_new_all) ImGui::TextUnformatted(trf("Your version: %s.", std::string(core::version()).c_str()).c_str());
     ImGui::Spacing();
@@ -2710,7 +2720,7 @@ void Launcher::State::draw_whats_new_popup() {
     if (newest != whats_new.end()) {
         ImGui::SameLine();
         if (ImGui::Button(trf("%s on GitHub: the whole list and the archive", newest->tag.c_str()).c_str(), {0.0f, button_height}))
-            open_page("https://github.com/SmileDoge/openRTS/releases/tag/" + newest->tag);
+            open_page("https://github.com/noudoski-debug/UndoRTS/releases/tag/" + newest->tag);
     }
     ImGui::EndPopup();
 }
@@ -2730,6 +2740,12 @@ Launcher::Launcher(std::filesystem::path exe_dir) : state_(std::make_unique<Stat
     state_->old_files_again = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     state_->update_check = remembered_int("update_check", 1) != 0;
     state_->load_settings();
+    if (!remembered("mobile_profile_initialized") && !remembered("root")) {
+        const auto before = state_->graphics;
+        State::mobile_profile(state_->graphics);
+        viewer::save_graphics_settings(state_->graphics, before);
+        remember("mobile_profile_initialized", "1");
+    }
     state_->scan();
     // No RTS folder yet: the settings first, where it is given.
     if (!state_->vfs) state_->tab = Tab::settings;
@@ -2763,7 +2779,7 @@ Launcher::~Launcher() {
 void Launcher::set_update_check(const bool on) { state_->update_check = on && state_->update_check; }
 
 void Launcher::set_updated_from(std::string version) {
-    state_->status = trf("openRTS is updated: %s -> %s.", version.c_str(), std::string(core::version()).c_str());
+    state_->status = trf("UndoRTS is updated: %s -> %s.", version.c_str(), std::string(core::version()).c_str());
     state_->updated_from = std::move(version);
 }
 
@@ -2792,10 +2808,17 @@ viewer::SceneEnvironment Launcher::environment() const {
 }
 
 void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     auto& s = *state_;
     const auto& io = ImGui::GetIO();
     const MenuStyle style;
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{0.035f,0.065f,0.105f,1});
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4{0.065f,0.105f,0.155f,1});
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.07f,0.29f,0.34f,1});
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.08f,0.43f,0.46f,1});
+    ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4{0.29f,0.93f,0.78f,1});
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 9.0f);
     ImGui::SetNextWindowPos({0.0f, 0.0f});
     ImGui::SetNextWindowSize(io.DisplaySize);
     constexpr auto flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
@@ -2806,11 +2829,13 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     // The name, then the tabs.
     if (auto* title = viewer::title_font()) {
         ImGui::PushFont(title);
-        ImGui::TextUnformatted("openRTS");
+        ImGui::TextUnformatted("UndoRTS");
         ImGui::PopFont();
     } else {
-        ImGui::TextUnformatted("openRTS");
+        ImGui::TextUnformatted("UndoRTS");
     }
+    ImGui::SameLine();
+    ImGui::TextColored(ImVec4{0.29f,0.93f,0.78f,1}, "   /   F10   Помощник в кабине");
     s.draw_tabs();
     ImGui::Spacing();
 
@@ -2845,7 +2870,9 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
         ImGui::PopStyleColor();
     }
     ImGui::End();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(5);
 #endif
 }
 
-} // namespace openrts::game
+} // namespace undorts::game

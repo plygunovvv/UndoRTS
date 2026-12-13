@@ -1,8 +1,8 @@
 #include <cstdio>
 
-#include <openrts/assets/msts_shape_import.hpp>
-#include <openrts/formats/shape_binary.hpp>
-#include <openrts/renderer/rts_material.hpp>
+#include <undorts/assets/msts_shape_import.hpp>
+#include <undorts/formats/shape_binary.hpp>
+#include <undorts/renderer/rts_material.hpp>
 
 namespace {
 
@@ -15,9 +15,9 @@ void check(const bool condition, const char* what) {
     }
 }
 
-namespace rts = openrts::renderer::rts;
-using openrts::formats::ShapeModel;
-using openrts::formats::ShapePrimitiveState;
+namespace rts = undorts::renderer::rts;
+using undorts::formats::ShapeModel;
+using undorts::formats::ShapePrimitiveState;
 
 [[nodiscard]] ShapeModel model_with(const char* shader, const std::int32_t light_material) {
     ShapeModel model;
@@ -36,7 +36,7 @@ using openrts::formats::ShapePrimitiveState;
 // The primitive state as the importer makes it a material.
 [[nodiscard]] rts::PrimitiveMaterial classify(ShapeModel model, const ShapePrimitiveState& s) {
     model.primitive_states = {s};
-    return rts::classify_primitive(openrts::assets::import_msts_shape(model).materials.at(0));
+    return rts::classify_primitive(undorts::assets::import_msts_shape(model).materials.at(0));
 }
 
 } // namespace

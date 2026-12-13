@@ -6,29 +6,29 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#include <openrts/core/profile.hpp>
+#include <undorts/core/profile.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
-#include <openrts/renderer/bc7.hpp>
-#include <openrts/renderer/forest_clearance.hpp>
-#include <openrts/renderer/hdr_output.hpp>
-#include <openrts/renderer/glow_sprites.hpp>
-#include <openrts/renderer/native_sky.hpp>
-#include <openrts/renderer/lightning.hpp>
-#include <openrts/renderer/terrain_renderer.hpp>
-#include <openrts/renderer/webgpu_texture.hpp>
-#include <openrts/assets/texture.hpp>
-#include <openrts/formats/block_compression.hpp>
-#include <openrts/renderer/screen_quads.hpp>
-#include <openrts/renderer/auto_exposure.hpp>
-#include <openrts/renderer/motion_vectors.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
+#include <undorts/renderer/bc7.hpp>
+#include <undorts/renderer/forest_clearance.hpp>
+#include <undorts/renderer/hdr_output.hpp>
+#include <undorts/renderer/glow_sprites.hpp>
+#include <undorts/renderer/native_sky.hpp>
+#include <undorts/renderer/lightning.hpp>
+#include <undorts/renderer/terrain_renderer.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
+#include <undorts/assets/texture.hpp>
+#include <undorts/formats/block_compression.hpp>
+#include <undorts/renderer/screen_quads.hpp>
+#include <undorts/renderer/auto_exposure.hpp>
+#include <undorts/renderer/motion_vectors.hpp>
 #include "dlss_upscaler.hpp"
-#include <openrts/renderer/temporal_aa.hpp>
-#include <openrts/renderer/tone_map.hpp>
-#include <openrts/renderer/bloom.hpp>
-#include <openrts/renderer/light_shafts.hpp>
-#include <openrts/renderer/depth_export.hpp>
+#include <undorts/renderer/temporal_aa.hpp>
+#include <undorts/renderer/tone_map.hpp>
+#include <undorts/renderer/bloom.hpp>
+#include <undorts/renderer/light_shafts.hpp>
+#include <undorts/renderer/depth_export.hpp>
 #include <algorithm>
 #include <random>
 #include <array>
@@ -50,11 +50,11 @@
 
 #include <glm/ext/matrix_clip_space.hpp>
 
-#include <openrts/renderer/route_space.hpp>
-#include <openrts/renderer/scene_effects.hpp>
-#include <openrts/renderer/ray_scene.hpp>
-#include <openrts/renderer/renderer_capabilities.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/route_space.hpp>
+#include <undorts/renderer/scene_effects.hpp>
+#include <undorts/renderer/ray_scene.hpp>
+#include <undorts/renderer/renderer_capabilities.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
 
 #include "controls_help.hpp"
 #include "discord_status.hpp"
@@ -64,9 +64,9 @@
 #include "sound_mixer.hpp"
 #include "graphics_settings.hpp"
 #include "weather_cycle.hpp"
-#include <openrts/renderer/gpu_pass_timer.hpp>
-#include <openrts/renderer/video_memory.hpp>
-#include <openrts/renderer/weather_particles.hpp>
+#include <undorts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/video_memory.hpp>
+#include <undorts/renderer/weather_particles.hpp>
 #include "key_layout.hpp"
 #include "mouse_look.hpp"
 #include "ui_fonts.hpp"
@@ -82,25 +82,25 @@
 #include "exit_codes.hpp"
 #include "gamepad.hpp"
 
-#if defined(OPENRTS_HAS_GLFW) && defined(_WIN32)
+#if defined(UNDORTS_HAS_GLFW) && defined(_WIN32)
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #include <ImGuizmo.h>
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_wgpu.h>
-#include <openrts/editor/host.hpp>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/editor/host.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 #endif
-#include <openrts/core/core.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/formats/png_file.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/formats/png_file.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 // The gamepad as the keyboard and the mouse (gamepad.hpp): its keys held
@@ -115,7 +115,7 @@ std::string gamepad_found;
     return glfwGetKey(window, key) == GLFW_PRESS || (gamepad && gamepad->holds_key(key));
 }
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 // The map editor round the game (--editor, docs/editor.md): null without it.
 editor::Host* editor_host = nullptr;
 // Its Edit tab is shown: the editor's camera, the world standing.
@@ -138,7 +138,7 @@ struct GameRect {
 // edge: the long ones ran past it (testers 2026-11-30, the start menu and
 // the settings cut at their edges).
 void disabled_note(const char* text) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // Not ImGui's own (0): in a window that scrolls sideways it follows the
     // widest item, past the shown edge.
     ui::wrapped_hint(text);
@@ -349,7 +349,7 @@ private:
 
 constexpr int initial_width = 1280;
 constexpr int initial_height = 720;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 // The mark of a setting that waits for a restart (the only kind marked).
 constexpr ImVec4 restart_colour{1.00f, 0.72f, 0.30f, 1.0f};
 #endif
@@ -924,6 +924,9 @@ private:
 
 // Panel controls that the main loop acts on after the panel is built.
 struct PanelState {
+    bool tutor = false;
+    int lesson = 0;
+    int step = 0;
     FrameStats stats;
     const char* present_mode = "Fifo";
     bool vsync = true;
@@ -998,7 +1001,7 @@ struct PanelState {
     float headlight_reach = 1.0f; // the trains' headlights reach this many times the .eng's (experimental renderer)
     bool lamp_own_model = true;    // a scenery lamp throws no shadow of its own model (experimental)
     double loaded_at = -1.0;       // ImGui time the loading screen went (its fade); -1 while it shows
-    // Forests keep their trees off tracks and roads (openRTS; RTS plants them
+    // Forests keep their trees off tracks and roads (UndoRTS; RTS plants them
     // over the whole area): the crown this far from the way's edge, m.
     bool forest_clearance = true;
     float forest_clearance_distance = 3.0f;
@@ -1007,12 +1010,12 @@ struct PanelState {
     float grass_reach = 45.0f;
     float world_draw_distance = 1800.0f;
     int hdr_calibration = 0; // the HDR calibration's step shown (0: closed)
-    bool native_water = true; // the openRTS water instead of the environment's layers
-    bool native_sky = true;   // openRTS's own sky (atmosphere, volumetric clouds) instead of RTS's dome
+    bool native_water = true; // the UndoRTS water instead of the environment's layers
+    bool native_sky = true;   // UndoRTS's own sky (atmosphere, volumetric clouds) instead of RTS's dome
     bool signal_lights_real_size = true; // signal lights at the lens's size however far (not RTS's far angle)
     bool night_textures = true;          // the models' NIGHT textures at night (as RTS)
     // The trains' DXT1 textures without the blocks' squares, kept in BC7
-    // (renderer/bc7.hpp; openRTS's own; remembered as smooth_train_textures).
+    // (renderer/bc7.hpp; UndoRTS's own; remembered as smooth_train_textures).
     bool smooth_train_textures = false;
     int compress_textures = 2; // renderer/bc7.hpp: 0 not, 1 in memory, 2 kept on disk
     int texture_size = 0;      // renderer::texture_size_limit: 0 as the files, 1 1024, 2 512, 3 256
@@ -1147,7 +1150,7 @@ struct ClockControls {
     }
 };
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 class DebugOverlay {
     // The route's picture (its load.ace) under the loading screen: made at
     // its first frame, let go when the screen's fade is over.
@@ -1362,6 +1365,31 @@ private:
         // The console (F2): the game's messages, on every screen (the
         // loading's too).
         draw_log_console(panel.console);
+        if (panel.tutor && !panel.menu && scene.loading().done) {
+            ImGui::SetNextWindowSize({380, 0}, ImGuiCond_Always);
+            if (ImGui::Begin("Запуск локомотива  /  F10", &panel.tutor, ImGuiWindowFlags_NoSavedSettings)) {
+                if (ImGui::RadioButton("Электровоз", &panel.lesson, 0)) panel.step = 0;
+                ImGui::SameLine();
+                if (ImGui::RadioButton("Тепловоз", &panel.lesson, 1)) panel.step = 0;
+                const char* steps[] = {
+                    "В кабине удерживайте Alt для подписей. Поставьте контроллер на ноль, реверсор в нейтраль. Затормозите состав.",
+                    "Включите аккумуляторную батарею и питание цепей управления. Проверьте приборы на пульте.",
+                    panel.lesson ? "Включите топливный насос. Выполните предпусковую прокачку по инструкции модели." : "Под контактным проводом поднимите токоприёмник. Проверьте напряжение сети.",
+                    panel.lesson ? "Нажмите кнопку пуска дизеля. Дождитесь устойчивых оборотов и проверьте давление масла." : "Включите главный или быстродействующий выключатель и вспомогательные машины.",
+                    "Включите компрессор. Зарядите тормозную магистраль и проверьте тормоза по инструкции модели.",
+                    "Проверьте сигнал и маршрут. При разрешении движения выберите направление, отпустите тормоза и наберите первую позицию."
+                };
+                ImGui::ProgressBar((panel.step + 1) / 6.0f, {-1, 5}, "");
+                ImGui::Text("Шаг %d / 6", panel.step + 1);
+                ImGui::TextWrapped("%s", steps[panel.step]);
+                ImGui::Separator();
+                ImGui::TextWrapped("Общая памятка. Порядок зависит от модели.");
+                if (ImGui::Button("Назад") && panel.step > 0) --panel.step;
+                ImGui::SameLine();
+                if (ImGui::Button(panel.step == 5 ? "Сначала" : "Далее")) panel.step = (panel.step + 1) % 6;
+            }
+            ImGui::End();
+        }
 
         if (panel.menu) {
             scene.draw_overlay(camera);
@@ -1425,7 +1453,7 @@ private:
             draw_fps_counter(panel);
             draw_world_clock(panel, clock);
             if (key_hints() && ImGui::GetTime() < panel.panels_hint_until) {
-                const char* text = tr("Esc: the openRTS panel and the DLL cab window");
+                const char* text = tr("Esc: the UndoRTS panel and the DLL cab window");
                 auto* list = ImGui::GetForegroundDrawList();
                 const auto size = ImGui::CalcTextSize(text);
                 list->AddRectFilled({6.0f, 6.0f}, {14.0f + size.x, 14.0f + size.y}, 0x90000000u, 3.0f);
@@ -1443,7 +1471,7 @@ private:
         if (editor) ui::dockable_next_window();
         // Its text wraps at its shown edge; what cannot (a row of buttons, a
         // wide table) scrolls sideways (2026-12-06: text ran past the edges).
-        ImGui::Begin(editor ? tr("Settings###viewer") : tr("openRTS viewer###viewer"), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
+        ImGui::Begin(editor ? tr("Settings###viewer") : tr("UndoRTS viewer###viewer"), nullptr, ImGuiWindowFlags_HorizontalScrollbar);
         ImGui::PushTextWrapPos(ui::wrap_pos_here());
         // What is open and how fast it runs; then a tab each: general,
         // graphics, the train, the world, performance, the keys.
@@ -1514,13 +1542,13 @@ private:
                 set_ui_language(language == 0 ? UiLanguage::russian : UiLanguage::english);
                 remember("language", language == 0 ? "ru" : "en");
             }
-            // The engineer's keys: RTS's (numeric keypad) or openRTS's.
+            // The engineer's keys: RTS's (numeric keypad) or UndoRTS's.
             int layout = key_layout() == KeyLayout::rts ? 0 : 1;
-            const char* layouts[] = {tr("RTS (Num0 / Num1)"), tr("openRTS (no numeric keypad)")};
+            const char* layouts[] = {tr("RTS (Num0 / Num1)"), tr("UndoRTS (no numeric keypad)")};
             ImGui::SetNextItemWidth(220.0f);
             if (ImGui::Combo(tr("Keys"), &layout, layouts, 2)) {
-                set_key_layout(layout == 0 ? KeyLayout::rts : KeyLayout::openrts);
-                remember("key_layout", layout == 0 ? "rts" : "openrts");
+                set_key_layout(layout == 0 ? KeyLayout::rts : KeyLayout::undorts);
+                remember("key_layout", layout == 0 ? "rts" : "undorts");
             }
             bool hints = key_hints();
             if (ImGui::Checkbox(tr("Key hints at the bottom of the screen"), &hints)) {
@@ -1571,32 +1599,32 @@ private:
             }
             disabled_note(tr("(the head nods with speeding up, braking and rail joints and leans in curves; 0: as RTS, the cab only sways)"));
             int joints = rail_joint_layout() == simulation::RailJointLayout::rts ? 1 : 0;
-            const char* joint_layouts[] = {"openRTS", "RTS"};
+            const char* joint_layouts[] = {"UndoRTS", "RTS"};
             ImGui::SetNextItemWidth(220.0f);
             if (ImGui::Combo(tr("Rail joints"), &joints, joint_layouts, 2)) {
-                set_rail_joint_layout(joints == 1 ? simulation::RailJointLayout::rts : simulation::RailJointLayout::openrts);
-                remember("rail_joints", joints == 1 ? "rts" : "openrts");
+                set_rail_joint_layout(joints == 1 ? simulation::RailJointLayout::rts : simulation::RailJointLayout::undorts);
+                remember("rail_joints", joints == 1 ? "rts" : "undorts");
             }
             disabled_note(joints == 1 ? tr("(as RTS: a joint every 50 m; on stretches over 2 km four joints 12.5 m apart every 600 m)")
                                                   : tr("(25 m rails; on stretches of 1 km or more between switches welded strings of about 800 m with 3 or 4 joints 12.5 m apart between them)"));
             int bodies = body_motion_model() == simulation::BodyMotionModel::rts ? 1 : 0;
-            const char* body_models[] = {"openRTS", "RTS"};
+            const char* body_models[] = {"UndoRTS", "RTS"};
             ImGui::SetNextItemWidth(220.0f);
             if (ImGui::Combo(tr("Body motion"), &bodies, body_models, 2)) {
-                set_body_motion_model(bodies == 1 ? simulation::BodyMotionModel::rts : simulation::BodyMotionModel::openrts);
-                remember("body_motion", bodies == 1 ? "rts" : "openrts");
+                set_body_motion_model(bodies == 1 ? simulation::BodyMotionModel::rts : simulation::BodyMotionModel::undorts);
+                remember("body_motion", bodies == 1 ? "rts" : "undorts");
             }
             disabled_note(bodies == 1 ? tr("(as RTS: one swing that grows with the speed, sideways, up and down)")
                                                   : tr("(each body on its own springs over its bogies: the track's errors under each bogie, rail joints and switches, hunting, curves; bounce, pitch, sway, yaw and roll)"));
             int crossings = crossing_mode() == simulation::CrossingMode::rts ? 1 : 0;
-            const char* crossing_modes[] = {"openRTS", "RTS"};
+            const char* crossing_modes[] = {"UndoRTS", "RTS"};
             ImGui::SetNextItemWidth(220.0f);
             if (ImGui::Combo(tr("Level crossings"), &crossings, crossing_modes, 2)) {
                 set_crossing_mode(crossings == 1 ? simulation::CrossingMode::rts : simulation::CrossingMode::approach);
-                remember("level_crossings", crossings == 1 ? "rts" : "openrts");
+                remember("level_crossings", crossings == 1 ? "rts" : "undorts");
             }
             disabled_note(crossings == 1 ? tr("(as RTS: the route's LevelCrParameters and LevelCrTiming every step; a stopped train opens the crossing unless it stands on it)")
-                                                  : tr("(openRTS: a fixed approach section; a train entering it closes the crossing, and a stopped train holds it closed)"));
+                                                  : tr("(UndoRTS: a fixed approach section; a train entering it closes the crossing, and a stopped train holds it closed)"));
             if (bodies == 0) {
                 float throws = switch_throws();
                 ImGui::SetNextItemWidth(220.0f);
@@ -1681,7 +1709,7 @@ private:
             }
             {
                 // The presets of one's own, to pass to other players: the
-                // renderer as it draws now (F10), the rest as the panel has it.
+                // renderer as it draws now (Ctrl+F10), the rest as the panel has it.
                 ImGui::SeparatorText(tr("Your presets (to share with other players)"));
                 auto current = panel_graphics(panel);
                 current.experimental = renderer.shading_path() == renderer::ShadingPath::experimental;
@@ -1729,7 +1757,7 @@ private:
             const char* paths[] = {tr("RTS"), tr("Experimental")};
             ImGui::BeginDisabled(!panel.experimental_supported);
             ImGui::SetNextItemWidth(220.0f);
-            if (ImGui::Combo(tr("Renderer (F10)"), &path_index, paths, 2))
+            if (ImGui::Combo(tr("Renderer (Ctrl+F10)"), &path_index, paths, 2))
                 path = path_index == 1 ? renderer::ShadingPath::experimental : renderer::ShadingPath::rts_compatible;
             ImGui::EndDisabled();
             if (!panel.experimental_supported && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
@@ -1794,7 +1822,7 @@ private:
                 remember("world_draw_distance", std::to_string(panel.world_draw_distance));
             disabled_note(tr("(objects as far as this; 1800 m as RTS; over 1900 m the next ring of tiles loads too, from the route's next load, heavier)"));
             ImGui::BeginDisabled(!panel.experimental_supported);
-            if (ImGui::Checkbox(tr("openRTS grass near the eye (experimental path, not as in RTS)"), &panel.grass))
+            if (ImGui::Checkbox(tr("UndoRTS grass near the eye (experimental path, not as in RTS)"), &panel.grass))
                 remember("grass", panel.grass ? "1" : "0");
             ImGui::BeginDisabled(!panel.grass);
             ImGui::SetNextItemWidth(220.0f);
@@ -1805,7 +1833,7 @@ private:
                 remember("grass_reach", std::to_string(panel.grass_reach));
             ImGui::EndDisabled();
             ImGui::EndDisabled();
-            if (ImGui::Checkbox(tr("openRTS water: waves, sky reflection, soft shores (not as in RTS)"), &panel.native_water))
+            if (ImGui::Checkbox(tr("UndoRTS water: waves, sky reflection, soft shores (not as in RTS)"), &panel.native_water))
                 remember("native_water", panel.native_water ? "1" : "0");
             if (ImGui::Checkbox(tr("Signal lights at the lens's size, far off a dot (not as in RTS)"), &panel.signal_lights_real_size))
                 remember("signal_lights_real_size", panel.signal_lights_real_size ? "1" : "0");
@@ -1865,7 +1893,7 @@ private:
             if (slider_with_input(tr("Near plane seated in the cab (experiment)"), &panel.cab_near_plane, 0.0f, 0.3f, tr("%.2f m"), "%.2f"))
                 remember("cab_near_plane", std::to_string(panel.cab_near_plane));
             disabled_note(tr("(0: as anywhere else, 1 cm; RTS draws with 0.2 m: what is nearer the eye is cut away)"));
-            if (ImGui::Checkbox(tr("openRTS sky: atmosphere, volumetric clouds (not as in RTS)"), &panel.native_sky))
+            if (ImGui::Checkbox(tr("UndoRTS sky: atmosphere, volumetric clouds (not as in RTS)"), &panel.native_sky))
                 remember("native_sky", panel.native_sky ? "1" : "0");
             if (panel.native_sky) {
                 ImGui::Indent();
@@ -2010,7 +2038,7 @@ private:
                             remember("sky_light_tunnel", std::to_string(e.sky_light_tunnel));
                         }
                     }
-                    // openRTS's materials (PBR stage 4, docs/pbr-materials.md):
+                    // UndoRTS's materials (PBR stage 4, docs/pbr-materials.md):
                     // a part of the models' material as the colour, a check.
                     // 7 .. 9: the shadows by rays' mask (common/ray_shadow's effects_ray_debug).
                     const char* material_views[] = {tr("the picture"), tr("base colour"), tr("roughness"), tr("metallic"),
@@ -2590,7 +2618,7 @@ private:
 
         const char* seasons[] = {tr("Spring"), tr("Summer"), tr("Autumn"), tr("Winter")};
         ImGui::Combo(tr("Season"), &clock.season, seasons, 4);
-        // Order of the RTS weather variable: clear, snow, rain; then openRTS's thunderstorm.
+        // Order of the RTS weather variable: clear, snow, rain; then UndoRTS's thunderstorm.
         const char* weathers[] = {tr("Clear"), tr("Snow"), tr("Rain"), tr("Thunderstorm")};
         auto& cycle = weather_cycle();
         ImGui::BeginDisabled(cycle.settings.dynamic);
@@ -2626,7 +2654,7 @@ private:
     static void draw_dynamic_weather(const int season) {
         auto& cycle = weather_cycle();
         auto& s = cycle.settings;
-        if (ImGui::Checkbox(tr("Dynamic weather (openRTS)"), &s.dynamic)) remember("weather_dynamic", s.dynamic ? "1" : "0");
+        if (ImGui::Checkbox(tr("Dynamic weather (UndoRTS)"), &s.dynamic)) remember("weather_dynamic", s.dynamic ? "1" : "0");
         ImGui::SameLine();
         disabled_note(tr(s.dynamic ? "(clouds, rain or snow and thunderstorms change by themselves; not in network games, where the server's weather stands)"
                                                : "(off: the weather chosen stays, as in RTS)"));
@@ -2706,7 +2734,7 @@ private:
 // `left`: for the left button (the lamp gizmo's square takes only that one;
 // the right and middle buttons and the wheel stay the camera's there).
 [[nodiscard]] bool overlay_wants_mouse(const bool left = true) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!left && lamp_gizmo_square_hovered() && !lamp_gizmo_wants_mouse()) return false;
     return ImGui::GetIO().WantCaptureMouse || lamp_gizmo_wants_mouse();
 #else
@@ -2838,7 +2866,7 @@ void center_locked_cursor(GLFWwindow* window, CameraInput& input) {
 }
 
 void on_mouse_button(GLFWwindow* window, const int button, const int action, [[maybe_unused]] const int mods) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     ImGui_ImplGlfw_MouseButtonCallback(window, button, action, mods);
 #endif
     // A held cab button comes back wherever the mouse is let go.
@@ -2919,7 +2947,7 @@ void on_cursor_moved(GLFWwindow* window, const double x, const double y) {
     // In the lock the panels get no mouse (DebugOverlay::build): a hidden
     // cursor's wandering would hover them and stop the view.
     const bool locked = input && input->locked;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!locked) ImGui_ImplGlfw_CursorPosCallback(window, x, y);
 #endif
     // A turn under way goes on over a panel too (the editor's orbit and move too).
@@ -2957,11 +2985,11 @@ void on_cursor_moved(GLFWwindow* window, const double x, const double y) {
 }
 
 void on_scroll(GLFWwindow* window, [[maybe_unused]] const double x, const double y) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     ImGui_ImplGlfw_ScrollCallback(window, x, y);
 #endif
     if (overlay_wants_mouse(false)) return;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The map editor's Edit tab: the wheel sets its camera's speed.
     if (editing()) {
         editor_host->scale_camera_speed(static_cast<float>(y));
@@ -2990,7 +3018,7 @@ void on_key([[maybe_unused]] GLFWwindow* window,
             [[maybe_unused]] const int scancode,
             [[maybe_unused]] const int action,
             [[maybe_unused]] const int mods) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     ImGui_ImplGlfw_KeyCallback(window, key, scancode, action, mods);
     // A key pressed with Ctrl over a window is the window's (Track control's
     // Ctrl+T teleport): the locomotives' DLLs, which read the keyboard
@@ -3018,7 +3046,7 @@ void on_key([[maybe_unused]] GLFWwindow* window,
 }
 
 void on_char([[maybe_unused]] GLFWwindow* window, [[maybe_unused]] const unsigned codepoint) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     ImGui_ImplGlfw_CharCallback(window, codepoint);
 #endif
 }
@@ -3148,7 +3176,7 @@ struct FovKeys {
 // message, a filter): the keys polled here stay out of the game then, as the
 // key callback's do (on_key).
 [[nodiscard]] bool imgui_has_keyboard() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The map editor: the game's only in its Play tab with the focus there
     // (DebugOverlay::build sets it so).
     return ImGui::GetIO().WantCaptureKeyboard;
@@ -3159,7 +3187,7 @@ struct FovKeys {
 
 void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const float seconds) {
     auto& camera = *input.camera;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The map editor's Edit tab: its camera flies with W A S D, Q and E
     // while the right button turns it, at its speed (the wheel's).
     if (editing()) {
@@ -3203,7 +3231,7 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
 }
 
 [[nodiscard]] GameRect game_rect(GLFWwindow* window) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (editor_host) {
         const auto pos = editor_host->game_pos();
         const auto size = editor_host->game_size();
@@ -3248,12 +3276,12 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     const bool f5 = pressed(GLFW_KEY_F5, input.info_key_down);
     const bool f4 = pressed(GLFW_KEY_F4, input.drive_key_down);
     const bool f7 = pressed(GLFW_KEY_F7, input.track_control_key_down);
-    // OPENRTS_TEST_CAR_VIEW=<s>[,<s>...] (automated runs): F3 pressed at
+    // UNDORTS_TEST_CAR_VIEW=<s>[,<s>...] (automated runs): F3 pressed at
     // those seconds from the start, each once.
     const bool f3 = pressed(GLFW_KEY_F3, input.car_view_key_down) || [] {
         static std::vector<double> at = [] {
             std::vector<double> times;
-            if (const char* text = std::getenv("OPENRTS_TEST_CAR_VIEW")) {
+            if (const char* text = std::getenv("UNDORTS_TEST_CAR_VIEW")) {
                 std::string rest = text;
                 while (!rest.empty()) {
                     times.push_back(std::atof(rest.c_str()));
@@ -3279,7 +3307,7 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     // F among them, may all be the cab's; testers 2026-11-18).
     const bool free_camera = pressed(GLFW_KEY_F, input.free_camera_key_down) && ctrl && !alt;
     // The keypad the КЛУБ's (key_layout.hpp, klub_numpad: NumLock on, in a
-    // cab): its own keys wait, the openRTS layout's do their work.
+    // cab): its own keys wait, the UndoRTS layout's do their work.
     const bool keypad_klub = klub_numpad_active() && input.keyboard_captured;
     const bool enter_now = down(GLFW_KEY_ENTER) || (!keypad_klub && down(GLFW_KEY_KP_ENTER));
     const bool enter = enter_now && !input.enter_key_down;
@@ -3291,10 +3319,10 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     const bool minus = pressed(rts_keys ? GLFW_KEY_KP_0 : GLFW_KEY_MINUS, input.kp0_down);
     const bool kp0 = minus && (rts_keys || !shift);
     const bool kp4 = rts_keys ? pressed(GLFW_KEY_KP_4, input.kp4_down) : minus && shift;
-    // Ctrl+= is the boarding's in openRTS's layout, not the head out.
+    // Ctrl+= is the boarding's in UndoRTS's layout, not the head out.
     const bool equal = pressed(rts_keys ? GLFW_KEY_KP_1 : GLFW_KEY_EQUAL, input.kp1_down);
     const bool kp1 = equal && (rts_keys || (!ctrl && !shift));
-    // On foot outside, collide with objects or not (Shift+= in openRTS's keys).
+    // On foot outside, collide with objects or not (Shift+= in UndoRTS's keys).
     const bool walk_collision = rts_keys ? pressed(GLFW_KEY_KP_DIVIDE, input.kp_divide_down) && !ctrl && !alt : equal && shift && !ctrl && !alt;
     // ` alone the car menu, Shift+` the flashlight, Ctrl+` the tape (RTS:
     // Num3, Num2 and Ctrl+Num5).
@@ -3305,7 +3333,7 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     const bool kp2 = rts_keys ? pressed(GLFW_KEY_KP_2, input.kp2_down) : grave && shift && !ctrl;
     const bool kp5 = rts_keys && pressed(GLFW_KEY_KP_5, input.kp5_down);
     const bool tape = rts_keys ? kp5 && ctrl : grave && ctrl;
-    // E on foot in openRTS's keys (key_layout.hpp): Enter's action where
+    // E on foot in UndoRTS's keys (key_layout.hpp): Enter's action where
     // he stands, Shift+E Ctrl+Enter's; with nothing for Enter the car menu.
     const bool use_now = !rts_keys && input.on_foot && down(GLFW_KEY_E) && !ctrl && !alt;
     const bool use = use_now && !input.use_key_down;
@@ -3327,7 +3355,7 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     // W A S D walk the engineer on his feet (key_layout.hpp): not the cab's
     // then, nor the free camera's.
     const bool wasd = wasd_walking() && input.on_foot && !ctrl && !alt;
-    // E too in openRTS's keys (the engineer's use, above).
+    // E too in UndoRTS's keys (the engineer's use, above).
     const auto walk_keys_out = [&](std::vector<KeyEvent>& keys) {
         if (!input.on_foot) return;
         const bool wasd_out = wasd_walking();
@@ -3440,11 +3468,13 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     return result;
 }
 
-// F10 (until 2026-11-14 R, which cabs take too: both went at once).
-void toggle_shading_from_keyboard(GLFWwindow* window, CameraInput& input, renderer::ModelRenderer& renderer) {
+// Ctrl+F10 (until 2026-11-14 R, which cabs take too: both went at once).
+void toggle_shading_from_keyboard(GLFWwindow* window, CameraInput& input, renderer::ModelRenderer& renderer, PanelState& panel, bool playable) {
     const bool down = key_down(window, GLFW_KEY_F10);
     if (down && !input.shading_key_down) {
-        renderer.set_shading_path(renderer.shading_path() == renderer::ShadingPath::rts_compatible
+        if (playable && !key_down(window, GLFW_KEY_LEFT_CONTROL) && !key_down(window, GLFW_KEY_RIGHT_CONTROL)) {
+            panel.tutor = !panel.tutor;
+        } else renderer.set_shading_path(renderer.shading_path() == renderer::ShadingPath::rts_compatible
                                       ? renderer::ShadingPath::experimental
                                       : renderer::ShadingPath::rts_compatible);
     }
@@ -3948,7 +3978,7 @@ void report_reshade_depth(const renderer::WgpuDeviceContext& context, const Fram
     return formats::encode_png(width, height, rgba);
 }
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 // The map editor's side of the viewer (docs/editor.md, stage 1).
 
 // The camera's look as a compass (degrees: 0 north, 90 east), MCP's.
@@ -4277,7 +4307,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         hdr_calibration = std::make_unique<renderer::HdrCalibration>(device, surface.format());
     }
     if (!surface.ok()) return exit_code::surface_failed;
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
     std::unique_ptr<VrSession> vr;
     if (options.vr && !options.editor) {
         std::string error;
@@ -4293,13 +4323,13 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     }
     bool vr_recenter_down = false;
 #else
-    if (options.vr) std::cerr << tr("VR off: this build has no OpenXR (openRTS's wgpu-native, docs/vr.md)") << std::endl;
+    if (options.vr) std::cerr << tr("VR off: this build has no OpenXR (UndoRTS's wgpu-native, docs/vr.md)") << std::endl;
 #endif
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The map editor's interface goes over the window in a pass of its own
     // too (the game's picture is drawn into the panel's textures).
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
     const bool overlay_own_pass = renderer::scene_hdr() || vr != nullptr || options.editor;
 #else
     const bool overlay_own_pass = renderer::scene_hdr() || options.editor;
@@ -4435,8 +4465,8 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     }
 
     // The keys chosen last time (RTS's, with the keypad, by default since
-    // 2026-11-14: most players come from RTS; openRTS's for laptops).
-    set_key_layout(remembered("key_layout").value_or("rts") == "openrts" ? KeyLayout::openrts : KeyLayout::rts);
+    // 2026-11-14: most players come from RTS; UndoRTS's for laptops).
+    set_key_layout(remembered("key_layout").value_or("rts") == "undorts" ? KeyLayout::undorts : KeyLayout::rts);
     if (const auto throws = remembered("switch_throws")) set_switch_throws(std::strtof(throws->c_str(), nullptr));
     // A thunderstorm's lightning as last set.
     if (const auto rate = remembered("lightning_rate")) renderer::lightning_rate() = std::clamp(std::strtof(rate->c_str(), nullptr), 0.0f, 30.0f);
@@ -4467,9 +4497,9 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     gamepad_on = remembered("gamepad").value_or("1") != "0";
     set_head_motion(parse_head_motion(remembered("head_motion").value_or("").c_str()));
     set_background_sound(parse_background_sound(remembered("background_sound").value_or("").c_str()));
-    set_rail_joint_layout(parse_rail_joint_layout(remembered("rail_joints").value_or("openrts").c_str()));
-    set_body_motion_model(parse_body_motion_model(remembered("body_motion").value_or("openrts").c_str()));
-    set_crossing_mode(parse_crossing_mode(remembered("level_crossings").value_or("openrts").c_str()));
+    set_rail_joint_layout(parse_rail_joint_layout(remembered("rail_joints").value_or("undorts").c_str()));
+    set_body_motion_model(parse_body_motion_model(remembered("body_motion").value_or("undorts").c_str()));
+    set_crossing_mode(parse_crossing_mode(remembered("level_crossings").value_or("undorts").c_str()));
     // Sound is optional: without a device the viewer runs silent.
     std::unique_ptr<audio::AudioEngine> sound;
     if (options.sound) {
@@ -4503,13 +4533,13 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     // from the view each frame, as the scene moves its origin along with a
     // camera far from it (rebase_near): a copy of the camera would be left
     // behind and the origin would run away.
-    // --capture-camera's pose; OPENRTS_TEST_CAMERA_LATER="<s> ex ey ez tx ty tz"
+    // --capture-camera's pose; UNDORTS_TEST_CAMERA_LATER="<s> ex ey ez tx ty tz"
     // (automated runs, the light kept in the world's check): from that many
     // seconds after the start's loading on, another (a lit platform seen
     // first, then turned from).
     const auto capture_pose = [&]() -> std::array<float, 6> {
         static const auto later = []() -> std::optional<std::pair<double, std::array<float, 6>>> {
-            const char* text = std::getenv("OPENRTS_TEST_CAMERA_LATER");
+            const char* text = std::getenv("UNDORTS_TEST_CAMERA_LATER");
             if (!text) return std::nullopt;
             double at = 0.0;
             std::array<float, 6> pose{};
@@ -4596,11 +4626,11 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     panel.msaa_asked = options.msaa;
     panel.fps_counter = remembered("fps_counter").value_or("0") == "1";
     panel.smooth_train_textures = remembered("smooth_train_textures").value_or("0") == "1";
-    // Tests: OPENRTS_SMOOTH_TRAIN_TEXTURES turns it on for the run, not remembered.
+    // Tests: UNDORTS_SMOOTH_TRAIN_TEXTURES turns it on for the run, not remembered.
     {
         char* forced = nullptr;
         std::size_t length = 0;
-        if (_dupenv_s(&forced, &length, "OPENRTS_SMOOTH_TRAIN_TEXTURES") == 0 && forced && *forced == '1') panel.smooth_train_textures = true;
+        if (_dupenv_s(&forced, &length, "UNDORTS_SMOOTH_TRAIN_TEXTURES") == 0 && forced && *forced == '1') panel.smooth_train_textures = true;
         std::free(forced);
     }
     renderer::texture_cache_directory() = user_data_directory() / "texture_cache" / "bc7";
@@ -4738,7 +4768,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     }
     FovKeys fov_keys;
     double last_time = glfwGetTime();
-    // Every 10 s the frame's breakdown goes to the console (openrts.log when
+    // Every 10 s the frame's breakdown goes to the console (undorts.log when
     // the menu runs the game): what a frame waits on, without the panel.
     double perf_at = last_time + 10.0;
     // After the rays' textures are made again (a setting, the frame's size),
@@ -4751,7 +4781,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     bool scripted_view_saved = false;
     bool scripted_save_done = false;
     bool lost = false;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The map editor (--editor, docs/editor.md, stage 1): its shell round
     // the game, the game drawn into its panel's textures.
     std::unique_ptr<editor::Host> editor;
@@ -4887,7 +4917,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         // the game ends here with its own code, the menu says why, instead
         // of wgpu-native aborting at the surface's next call.
         if (renderer::device_lost()) {
-            std::cerr << trf("openRTS: the graphics device was lost (%s); the game ends. DirectX 12 may hold where Vulkan lost it.",
+            std::cerr << trf("UndoRTS: the graphics device was lost (%s); the game ends. DirectX 12 may hold where Vulkan lost it.",
                              renderer::device_lost_reason().c_str())
                       << std::endl;
             lost = true;
@@ -4904,18 +4934,18 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
                                 && (glfwGetWindowAttrib(window.get(), GLFW_FOCUSED) == GLFW_FALSE
                                     || glfwGetWindowAttrib(window.get(), GLFW_ICONIFIED) == GLFW_TRUE);
         // VR: the headset paces the frames (xrWaitFrame), never the limit
-        // (openRTS's fake headset does not).
+        // (UndoRTS's fake headset does not).
         const bool vr_paced =
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
             vr != nullptr && !vr->fake();
 #else
             false;
 #endif
-        limiter.set(vr_paced ? 0 : frame_limit(options.editor ? editor_fps : panel.fps_limit, !loading.done, background));
+        limiter.set(vr_paced ? 0 : frame_limit(panel.menu ? 30 : options.editor ? editor_fps : panel.fps_limit, !loading.done, background));
         panel.background = background && !vr_paced && loading.done;
         limiter.wait();
         stage_clock.start();
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (editor) {
             // MCP's calls, between frames.
             editor->poll();
@@ -4970,10 +5000,10 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         if (!panel.window_mode_fixed) {
             // Alt+Enter: the window, or the full screen kind chosen last.
             const auto down = [&window](const int key) { return key_down(window.get(), key); };
-            // OPENRTS_TEST_ALT_ENTER=<s>[,<s>...] (automated runs): Alt+Enter held for a frame at those seconds.
+            // UNDORTS_TEST_ALT_ENTER=<s>[,<s>...] (automated runs): Alt+Enter held for a frame at those seconds.
             static std::vector<double> test_at = [] {
                 std::vector<double> times;
-                if (const char* text = std::getenv("OPENRTS_TEST_ALT_ENTER")) {
+                if (const char* text = std::getenv("UNDORTS_TEST_ALT_ENTER")) {
                     for (std::string rest = text; !rest.empty();) {
                         times.push_back(std::atof(rest.c_str()));
                         const auto comma = rest.find(',');
@@ -5038,7 +5068,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         // (the Play tab between the game's frames, by its FPS limit)?
         [[maybe_unused]] bool editor_windows_only = false;
         float scene_elapsed = elapsed;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (editor) {
             const bool paced = loading.done && !cameras_swapped && panel.fps_limit > 0 && panel.fps_limit < editor_fps && !capture
                                && snapshots_waiting.empty();
@@ -5065,7 +5095,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         input.scene_takes_scroll = scene.takes_scroll();
         apply_look(input, elapsed);
         update_camera_from_keyboard(window.get(), input, elapsed);
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // The Edit tab: Alt and the left button orbit round a point ahead,
         // the middle button moves the view sideways and up.
         if (editor && cameras_swapped) {
@@ -5074,7 +5104,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
                              editor->camera_speed());
         }
 #endif
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // Not while the keypad is the КЛУБ's (Num* its П).
         const bool fov_keyboard_free = !ImGui::GetIO().WantCaptureKeyboard && !(klub_numpad_active() && input.keyboard_captured);
 #else
@@ -5100,11 +5130,11 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         }
         last_time = now;
 
-        toggle_shading_from_keyboard(window.get(), input, renderer);
+        toggle_shading_from_keyboard(window.get(), input, renderer, panel, loading.done && !panel.menu && !options.editor);
         if (!panel.experimental_supported) renderer.set_shading_path(renderer::ShadingPath::rts_compatible);
         {
             // Pause: trains, DLLs, the clock and the sound stop; the free camera still flies.
-            // Pause, as RTS; F1 too (openRTS's), for keyboards without Pause
+            // Pause, as RTS; F1 too (UndoRTS's), for keyboards without Pause
             // (laptops, testers 2026-11-18): no cab of the installed content
             // assigns an F key, and RTS's F1 works only with Shift
             // (0x402C88).
@@ -5120,7 +5150,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             if (scene.networked()) panel.paused = false;
         }
         // The map editor: the world stands but in a play session (Play).
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         const bool world_stands = panel.paused || (editor && !session);
 #else
         const bool world_stands = panel.paused;
@@ -5155,7 +5185,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         renderer::grass_density() = panel.grass ? panel.grass_density : 0.0f;
         renderer::grass_reach() = panel.grass_reach;
         world_draw_distance() = panel.world_draw_distance;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // The map editor's windows for this frame, the game's picture in its
         // panel; `follow_panel`: its target made at the panel's size (not
         // between the game's frames: the last picture is shown as it is).
@@ -5264,7 +5294,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             surface.present();
             wgpuTextureRelease(ui_texture);
             stage_clock.mark(FrameStage::submit, stages);
-            OPENRTS_FRAME();
+            UNDORTS_FRAME();
             continue;
         }
 #endif
@@ -5458,7 +5488,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
                           << (renderer.shading_path() == renderer::ShadingPath::experimental ? "experimental" : "RTS") << std::endl;
             }
         }
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (editor) {
             if (cameras_swapped) {
                 // The Edit tab: none of the game's keys; a click chooses
@@ -5589,7 +5619,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
                                              && renderer::linear_hdr()
                                          ? renderer::FrameEncoding::linear
                                          : renderer::FrameEncoding::gamma;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         const auto origin_before = scene.origin();
 #endif
         if (options.snow_eddies) renderer::snow_eddies() = true;
@@ -5597,7 +5627,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         if (options.wind >= 0.0f) renderer::wind_override() = options.wind;
         frame_input.lamp_strength = effects.stats().lamp_strength;
         scene.update(renderer, camera, scene_clock, frame_input);
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // The Play tab shown: the Edit tab's camera kept, moved with the
         // scene's origin (in Edit the scene moves the Play tab's itself).
         if (editor && !cameras_swapped) {
@@ -5630,7 +5660,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             }
         }
 #endif
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
         // VR: the head is the player's own; the game's nods and tilts make sick.
         if (vr) camera.head_nod = camera.head_tilt = 0.0f;
 #endif
@@ -5675,7 +5705,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         }
         const auto environment = scene.environment();
         stage_clock.mark(FrameStage::update, stages);
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // Ctrl+F6 (F6 alone is RTS's stations-ahead panel).
         const bool save_keys = key_down(window.get(), GLFW_KEY_F6)
             && (key_down(window.get(), GLFW_KEY_LEFT_CONTROL) || key_down(window.get(), GLFW_KEY_RIGHT_CONTROL));
@@ -5722,14 +5752,14 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         seated_cab_near = panel.cab_near_plane > 0.0f && scene.seated_in_cab() ? panel.cab_near_plane : 0.0f;
         // VR (docs/vr.md): the frame once per eye into the headset, the
         // window then shows the left eye and the panels.
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
         if (vr) {
             // Insert or the keypad's point (the controller's button: VrSession).
             const bool keys = key_down(window.get(), GLFW_KEY_INSERT) || key_down(window.get(), GLFW_KEY_KP_DECIMAL);
             if (keys && !vr_recenter_down) vr->recenter();
             vr_recenter_down = keys;
         }
-        // A capture draws the window alone, but with openRTS's fake headset
+        // A capture draws the window alone, but with UndoRTS's fake headset
         // (the VR path's check): the window then shows the mirror.
         const bool vr_frame = vr && (!capture || vr->fake()) && vr->begin_frame();
         const std::size_t view_count = vr_frame ? vr->eye_count() : 1;
@@ -5753,17 +5783,17 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         WGPUTexture capture_texture = frame_texture;
         WGPUTexture capture_hdr_texture = surface.hdr_texture();
         int editor_view = 0;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (editor && game_target.colour_view) {
             editor_frame = true;
             capture_texture = game_target.colour;
             capture_hdr_texture = game_target.hdr;
             editor_view = editor->material_view();
             // A material view is the new renderer's: chosen in the old one,
-            // it turns the new one on (said in the log; F10 turns it back).
+            // it turns the new one on (said in the log; Ctrl+F10 turns it back).
             if (editor_view != 0 && tone && panel.experimental_supported && renderer.shading_path() != renderer::ShadingPath::experimental) {
                 renderer.set_shading_path(renderer::ShadingPath::experimental);
-                std::cout << tr("editor: a material view turned the new renderer on (F10 turns it back)") << std::endl;
+                std::cout << tr("editor: a material view turned the new renderer on (Ctrl+F10 turns it back)") << std::endl;
             }
         }
 #endif
@@ -5785,7 +5815,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         glm::mat4 projection_matrix = projection(camera, aspect, vertical_fov);
         width = window_width;
         height = window_height;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (editor_frame) {
             frame_view = game_target.colour_view;
             hdr_view = game_target.hdr_view;
@@ -5797,7 +5827,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             projection_matrix = projection(camera, aspect, vertical_fov);
         }
 #endif
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
         if (vr_frame) {
             const auto& e = vr->eye(view_index);
             frame_view = e.colour;
@@ -5954,7 +5984,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         frame.pool = &recording_pool;
         renderer.set_effects(frame.effects);
         renderer.set_depth_passes(effects.wants_depth());
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         renderer.set_pick(editor_pick && editor_pick->wanted() && cameras_swapped);
 #endif
         renderer.begin_frame({
@@ -5992,7 +6022,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
                            renderer::DepthCasters::still);
             });
         }
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // The map editor's pick (3.1): what a rectangle of the Edit picture
         // shows, by the instances' ids; the Edit camera as drawn.
         if (editor && cameras_swapped && view_index == 0) {
@@ -6062,7 +6092,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
                         [&] { scene.draw_after_translucent(pass, frame); });
         stage_clock.mark(FrameStage::models, stages);
         scene.draw_foreground(pass, frame);
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (!hdr && !vr_frame && !overlay_own_pass && (!capture || options.capture_ui)) overlay.render(pass);
 #endif
         stage_clock.mark(FrameStage::foreground, stages);
@@ -6335,7 +6365,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             // The window's size again for the panels and the captures.
             width = output_width;
             height = output_height;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
             if (editor_frame) opaque_picture.draw(device, encoder, game_target.colour_view, surface.format());
             if (!vr_frame) {
             // HDR output: the panels into their own target (cleared), laid over below.
@@ -6361,7 +6391,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             }
 #endif
         }
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // VR without the HDR frame, the headset not drawn this frame: the
         // panels over the window in their own pass, as the pipeline is made.
         if (!hdr && !vr_frame && overlay_own_pass && (!capture || options.capture_ui || editor_frame)) {
@@ -6395,7 +6425,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         depth_shot = {};
         // A VR frame: the window's shot after the mirror (below), none of an eye.
         if (capture_now && !vr_frame) shot = begin_capture(device, encoder, capture_texture, static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height));
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         // MCP's snapshot once the picture is the tab's as it is now: its
         // camera swapped in, its target at the panel's size (a tab or a
         // size changed takes a frame or two).
@@ -6416,7 +6446,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         if (capture_last && !vr_frame && shafts && shafts->texture() && panel.effects.light_shafts)
             shafts_shot = begin_capture(device, encoder, shafts->texture(), static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), 8);
         stage_clock.mark(FrameStage::post, stages);
-#ifdef OPENRTS_HAS_XR
+#ifdef UNDORTS_HAS_XR
         if (vr_frame) {
             const auto eye_commands = renderer::finish_commands(encoder);
             auto eye_submitted = parallel ? effects.finish_parallel(recording_pool) : std::vector<WGPUCommandBuffer>{};
@@ -6436,7 +6466,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             wgpuCommandEncoderRelease(encoder);
             encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
             vr->mirror(encoder, window_view);
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
             const WGPURenderPassColorAttachment ui_colour{
                 .view = window_view, .depthSlice = WGPU_DEPTH_SLICE_UNDEFINED, .loadOp = WGPULoadOp_Load, .storeOp = WGPUStoreOp_Store};
             const WGPURenderPassDescriptor ui_descriptor{.colorAttachmentCount = 1, .colorAttachments = &ui_colour};
@@ -6472,7 +6502,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         if (const auto timing = pass_timer.finish()) submitted.push_back(timing);
         const auto queue = wgpuDeviceGetQueue(device);
         wgpuQueueSubmit(queue, submitted.size(), submitted.data());
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (editor_pick) editor_pick->submitted();
 #endif
         if (const auto report = effects.shadow_cache_check_report(context.context.instance()); !report.empty()) std::cout << report << std::flush;
@@ -6487,7 +6517,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         if (pass) wgpuRenderPassEncoderRelease(pass);
         wgpuCommandEncoderRelease(encoder);
         wgpuTextureViewRelease(frame_view);
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
         if (editor_shot.buffer) {
             // MCP's snapshot: the picture as a PNG.
             const auto png = ppm_to_png(capture_ppm(context.context, editor_shot, surface.format()));
@@ -6552,7 +6582,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             for (std::size_t i = 0; i < frame_stage_count; ++i) std::cout << ' ' << frame_stage_names[i] << ' ' << panel.stats.stage_ms()[i];
             std::cout << "; gpu main pass " << panel.stats.gpu_ms() << " ms" << std::endl;
             std::cout << "gpu frame " << panel.stats.gpu_frame_ms() << " ms: " << panel.stats.gpu_report() << std::endl;
-#ifdef OPENRTS_HAS_RAY_QUERY
+#ifdef UNDORTS_HAS_RAY_QUERY
             if (renderer::ray_queries()) {
                 using Rays = renderer::detail::RayScene;
                 const auto use = Rays::get().table_use();
@@ -6597,12 +6627,12 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         wgpuTextureRelease(frame_texture);
         renderer.collect_retired();
         stage_clock.mark(FrameStage::submit, stages);
-        OPENRTS_FRAME();
+        UNDORTS_FRAME();
         {
             const auto models = renderer.stats();
-            OPENRTS_PLOT("draw calls", static_cast<std::int64_t>(models.draw_calls));
-            OPENRTS_PLOT("draw commands", static_cast<std::int64_t>(models.draw_commands));
-            OPENRTS_PLOT("model instances", static_cast<std::int64_t>(models.instances));
+            UNDORTS_PLOT("draw calls", static_cast<std::int64_t>(models.draw_calls));
+            UNDORTS_PLOT("draw commands", static_cast<std::int64_t>(models.draw_commands));
+            UNDORTS_PLOT("model instances", static_cast<std::int64_t>(models.instances));
         }
         if (video_memory_probe && now >= video_memory_at) {
             video_memory_at = now + 0.5;
@@ -6709,11 +6739,11 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     return scene.close_code();
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 
 #else // windowed viewer unavailable
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 int run_window_viewer(ViewerScene&, const WindowOptions&) {
     auto context = renderer::create_headless_wgpu_device();
@@ -6725,7 +6755,7 @@ int run_window_viewer(ViewerScene&, const WindowOptions&) {
     return exit_code::platform_failed;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 
 #endif
 #endif

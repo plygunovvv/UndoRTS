@@ -11,7 +11,7 @@ reverse notes behind it are in `docs/reverse/train-dll.md` (§15–§18) and
 
 RTS lights a car's `Lights` by their `Conditions` whenever no DLL switches
 them (`0x4F07D4` for a train, `0x4FFDF8` for one light); for the player's
-train it skips only the engines a DLL drives. openRTS:
+train it skips only the engines a DLL drives. UndoRTS:
 `simulation/train_lights` (`car_lights`, `light_condition`).
 
 | Condition | Values | When on |
@@ -30,7 +30,7 @@ train it skips only the engines a DLL drives. openRTS:
   cycles them by their `Duration`s, or spreads `Cycle` evenly over them
   (`0x4FF9B8`).
 - RTS re-evaluates them on events (night falling, coupling, the train's
-  type or direction changing); openRTS every frame, which gives the same.
+  type or direction changing); UndoRTS every frame, which gives the same.
 - Trains farther than 3 km are not worked out; the nearest nine beams
   light the scene, glows show for every train.
 
@@ -45,17 +45,17 @@ one pantograph named 1 in its front half, so it is pantograph 2, and the
 same car turned (`_MR`) has pantograph 1; its DLL raises them by these
 numbers (masks 0x2 and 0x1, seen in the live game of 2026-11-06). RTS
 takes each part's own z, so a middle arm with a z of its own (the ED9M's
-`MIDDLE1A`, −1.05 on the `_M`) gets the other number; openRTS lets the
+`MIDDLE1A`, −1.05 on the `_M`) gets the other number; UndoRTS lets the
 pantograph's base (`BOTTOM`) decide for all its parts. Before 2026-11-06
-openRTS took the last character of the name, so the ED9M's front motor
+UndoRTS took the last character of the name, so the ED9M's front motor
 cars never raised theirs. Numbers 3 to 8 keep their names. Until
-2026-12-03 openRTS knew only 1 to 4 and took 5 to 8 as 1, then as 1 or 2
+2026-12-03 UndoRTS knew only 1 to 4 and took 5 to 8 as 1, then as 1 or 2
 by where they stand, so pantograph 5 went up with 7 and 6 with 8 (testers).
 
 The raised pose is the last key frame of the pantograph's own nodes, not
 the shape animation's frame count: the ChS4z's keys run 0..1 in an
 animation that says 1 frame, and until 2026-11-06 its pantographs stayed
-down in openRTS (the line still worked, it took the DLL's mask).
+down in UndoRTS (the line still worked, it took the DLL's mask).
 
 ## Pantographs without a DLL
 
@@ -63,14 +63,14 @@ RTS's AI trains (`0x424488`): the main pantograph is 1, or 2 when the car
 is turned or the train runs reversed (RTS compares bit 0 with bit 0x80, so
 both together give 2 too); the second goes up below
 `RaiseSecondPantoWhenSpeedBelow`; `LowerPantoOnStop` lowers its mask at a
-stop (PROBABLE: openRTS takes a traffic train's waiting point);
+stop (PROBABLE: UndoRTS takes a traffic train's waiting point);
 `AlwaysUsePanto` raises its mask. `ExcludePantograph` (repeated, 1..8)
 is no mask: when the shape loads, RTS leaves out the parts whose names
 carry an excluded number (`PANTOGRAPHBOTTOM2A` with 2 excluded), before it
 numbers the rest by where they stand; those never move, with a DLL or
 without (`0x4F0BC8`; the ВЛ80С's booster with 1 and 2 excluded keeps its
 pantograph down). The driven train without a DLL raises the rear one by
-the direction of travel (an openRTS choice) and applies the same masks;
+the direction of travel (an UndoRTS choice) and applies the same masks;
 `P` lowers and raises them. A cold engine keeps them down.
 
 - `PantographRaiseTime` (the wagon's, default 3 s) is how long one takes.
@@ -104,7 +104,7 @@ rail lasts the engine's length of travel after it stops. A DLL sands with
   bit j of the State, or with `DISPLAY_SEQUENCE` for the State j + 1.
   `DisplayFade ( fade blink )`: with a blink a lamp or display is shown
   `blink` s and hidden `blink` s. Not done: the fade itself (RTS fades the
-  node in and out; openRTS switches it). The displays go in their order,
+  node in and out; UndoRTS switches it). The displays go in their order,
   each showing or hiding its own nodes: of two on one node the later
   decides (the ЭП2К's gauge dials, a LAMP left out and a later DISPLAY's
   StateNode).
@@ -152,7 +152,7 @@ offers:
   with `FreightAnimRemove ( )` takes it off (the one of its
   `FreightAnimShape`, any when it names none). Not drawn before 2026-12-04
   (testers: no cargo on loaded gondolas).
-- **The pipe's continuity check, Т07** (openRTS, testers 2026-12-04;
+- **The pipe's continuity check, Т07** (UndoRTS, testers 2026-12-04;
   Инструкция 808-2022 ПКБ ЦВ, приложение К gives 8–10 s; 10 s since
   2026-12-05, the testers', 7 s before): from the cab, the Train window's Brakes section has "Pipe
   continuity check (the car inspector): open the tail car's end cock for
@@ -209,8 +209,8 @@ the DLL's tractive effort curves, the reversing keys, the 395 and 254
 valves, the gauges and lamps. Not ported: multiple units, regenerative
 braking, КЛУБ / САУТ, the auxiliary machines. To try it: a copy of the
 ВЛ10к whose `.eng` names the plugin instead of `LibraryModule` (the
-installation here has `TRAINS/TRAINSET/openRTS_VL10k-native` and the
-consist `openRTS_VL10k-native`, made for this test and not shipped).
+installation here has `TRAINS/TRAINSET/UndoRTS_VL10k-native` and the
+consist `UndoRTS_VL10k-native`, made for this test and not shipped).
 
 ## ALSN
 

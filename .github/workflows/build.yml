@@ -1,7 +1,7 @@
 # Windows build: Release, the tests, and an archive with the viewer and the
-# tools (openRTS-windows-x64). The tests need no RTS content, GPU or sound
+# tools (UndoRTS-windows-x64). The tests need no RTS content, GPU or sound
 # card: they build their own small tracks and render sound offline.
-# Releases: a tag vX.Y.Z makes the release "openRTS vX.Y.Z"; every push to
+# Releases: a tag vX.Y.Z makes the release "UndoRTS vX.Y.Z"; every push to
 # master replaces the "nightly" pre-release.
 name: Build
 
@@ -20,8 +20,8 @@ jobs:
   windows:
     runs-on: windows-latest
     env:
-      # openRTS's wgpu-native (github.com/SmileDoge/wgpu-native, branch
-      # openrts: the official one with the D3D11 shared-texture import, for
+      # UndoRTS's wgpu-native (github.com/SmileDoge/wgpu-native, branch
+      # undorts: the official one with the D3D11 shared-texture import, for
       # VR and DLSS; built and released by its own GitHub Actions).
       WGPU_VERSION: v27.0.4.0-openrts.6
       WGPU_REPO: SmileDoge/wgpu-native
@@ -94,7 +94,7 @@ jobs:
 
       # Ninja (Multi-Config: the programs stay in their Release folders) in
       # the MSVC environment: the Visual Studio generator cannot call a
-      # compiler launcher. openrts-dllhost32 is still built by Visual
+      # compiler launcher. undorts-dllhost32 is still built by Visual
       # Studio's (CMakeLists.txt).
       - name: MSVC environment
         uses: ilammy/msvc-dev-cmd@v1
@@ -114,7 +114,7 @@ jobs:
           if ($env:GITHUB_REF -like 'refs/tags/v*') { $label = '' }
           elseif ($env:GITHUB_REF -eq 'refs/heads/master' -and $env:GITHUB_EVENT_NAME -eq 'push') { $label = "nightly $commit" }
           else { $label = "ci $commit" }
-          cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DOPENRTS_ENABLE_WGPU=ON "-DOPENRTS_WGPU_ROOT=$env:GITHUB_WORKSPACE/wgpu-native" "-DOPENRTS_DXC_ROOT=$env:GITHUB_WORKSPACE/dxc" "-DOPENRTS_STREAMLINE_ROOT=$env:GITHUB_WORKSPACE/streamline" "-DOPENRTS_BUILD_LABEL=$label"
+          cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DUNDORTS_ENABLE_WGPU=ON "-DUNDORTS_WGPU_ROOT=$env:GITHUB_WORKSPACE/wgpu-native" "-DUNDORTS_DXC_ROOT=$env:GITHUB_WORKSPACE/dxc" "-DUNDORTS_STREAMLINE_ROOT=$env:GITHUB_WORKSPACE/streamline" "-DUNDORTS_BUILD_LABEL=$label"
 
       - name: Build
         run: cmake --build build --config Release --parallel
@@ -129,27 +129,27 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $out = "openRTS-windows-x64"
+          $out = "UndoRTS-windows-x64"
           New-Item -ItemType Directory -Force "$out/tools" | Out-Null
-          Copy-Item build/game/Release/openrts_game.exe, build/game/Release/openrts-updater.exe, build/viewer/Release/openrts_viewer.exe, build/viewer/Release/wgpu_native.dll, build/viewer/Release/dxcompiler.dll, build/viewer/Release/dxil.dll, build/viewer/Release/openrts-dllhost32.exe, build/viewer/Release/openrts-dllhost64.exe, build/server/Release/openrts-server.exe $out
+          Copy-Item build/game/Release/undorts_game.exe, build/game/Release/undorts-updater.exe, build/viewer/Release/undorts_viewer.exe, build/viewer/Release/wgpu_native.dll, build/viewer/Release/dxcompiler.dll, build/viewer/Release/dxil.dll, build/viewer/Release/undorts-dllhost32.exe, build/viewer/Release/undorts-dllhost64.exe, build/server/Release/undorts-server.exe $out
           # VR (the OpenXR loader) and DLSS (Streamline's DLLs), beside the game.
           Copy-Item build/viewer/Release/openxr_loader.dll, build/viewer/Release/sl.interposer.dll, build/viewer/Release/sl.common.dll, build/viewer/Release/sl.dlss.dll, build/viewer/Release/nvngx_dlss.dll $out
-          Get-ChildItem build/tools -Recurse -Filter *.exe | Where-Object { $_.DirectoryName -like '*\Release' -and $_.Name -ne 'openrts-zds-convert.exe' } |
+          Get-ChildItem build/tools -Recurse -Filter *.exe | Where-Object { $_.DirectoryName -like '*\Release' -and $_.Name -ne 'undorts-zds-convert.exe' } |
               ForEach-Object { Copy-Item $_.FullName "$out/tools" }
           # The ZDSimulator route converter has a window (WebGPU): beside the
           # game, where wgpu_native.dll is.
-          Copy-Item build/tools/zds-convert/Release/openrts-zds-convert.exe $out
+          Copy-Item build/tools/zds-convert/Release/undorts-zds-convert.exe $out
           # Luau samples (the ВР 292) and how to script, for the brake stand.
           New-Item -ItemType Directory -Force "$out/sdk/luau" | Out-Null
           Copy-Item sdk/luau/*.luau, docs/ru/scripting.md "$out/sdk/luau"
           Copy-Item docs/scripting.md "$out/sdk/luau/scripting_en.md"
-          # openRTS materials: templates, a demo mod and the guide (PBR stage 4).
+          # UndoRTS materials: templates, a demo mod and the guide (PBR stage 4).
           New-Item -ItemType Directory -Force "$out/sdk/materials" | Out-Null
           Copy-Item sdk/materials/* "$out/sdk/materials" -Recurse
           Copy-Item docs/ru/pbr-materials.md "$out/sdk/materials"
           Copy-Item docs/pbr-materials.md "$out/sdk/materials/pbr-materials_en.md"
           # The map editor's documents (Russian; English as *_en.md: MCP's
-          # openrts://editor/docs/* reads those).
+          # undorts://editor/docs/* reads those).
           New-Item -ItemType Directory -Force "$out/sdk/editor" | Out-Null
           foreach ($name in "editor", "scene", "assets") {
               Copy-Item "docs/ru/$name.md" "$out/sdk/editor/$name.md"
@@ -169,15 +169,15 @@ jobs:
           # Opus's (BSD 3-clause): the voice chat's codec, built in.
           New-Item -ItemType Directory -Force "$out/licenses/opus" | Out-Null
           Copy-Item build/_deps/opus-src/COPYING "$out/licenses/opus"
-          # openRTS's own packs (the thunder) and their authors.
+          # UndoRTS's own packs (the thunder) and their authors.
           Copy-Item build/game/Release/PACKS "$out/PACKS" -Recurse
-          Copy-Item packs/thunder/CREDITS.txt "$out/PACKS/openrts-thunder-CREDITS.txt"
-          Copy-Item packs/snow/CREDITS.txt "$out/PACKS/openrts-snow-CREDITS.txt"
-          Copy-Item packs/rails/CREDITS.txt "$out/PACKS/openrts-rails-CREDITS.txt"
-          Copy-Item packs/cargo/CREDITS.txt "$out/PACKS/openrts-cargo-CREDITS.txt"
+          Copy-Item packs/thunder/CREDITS.txt "$out/PACKS/undorts-thunder-CREDITS.txt"
+          Copy-Item packs/snow/CREDITS.txt "$out/PACKS/undorts-snow-CREDITS.txt"
+          Copy-Item packs/rails/CREDITS.txt "$out/PACKS/undorts-rails-CREDITS.txt"
+          Copy-Item packs/cargo/CREDITS.txt "$out/PACKS/undorts-cargo-CREDITS.txt"
           # What people miss first: the VC++ runtime and the RTS installation.
           @(
-            'openRTS - перед запуском / before you start',
+            'UndoRTS - перед запуском / before you start',
             '',
             '1. Нужен Microsoft Visual C++ Redistributable (x64). Без него Windows пишет,',
             '   что не найден VCRUNTIME140.dll / VCRUNTIME140_1.dll / MSVCP140.dll.',
@@ -188,30 +188,30 @@ jobs:
             '2. Нужна своя установка RTS с маршрутами и подвижным составом.',
             '   You need your own RTS installation with routes and rolling stock.',
             '',
-            '3. Запустите openrts_game.exe (стартовое меню) и укажите папку RTS.',
-            '   Run openrts_game.exe (the start menu) and give it the RTS folder.',
+            '3. Запустите undorts_game.exe (стартовое меню) и укажите папку RTS.',
+            '   Run undorts_game.exe (the start menu) and give it the RTS folder.',
             '',
-            '4. Обновить openRTS без игры (например, на сервере): openrts-updater.exe.',
-            '   To update openRTS without the game (a server, say): openrts-updater.exe.',
+            '4. Обновить UndoRTS без игры (например, на сервере): undorts-updater.exe.',
+            '   To update UndoRTS without the game (a server, say): undorts-updater.exe.',
             '',
-            '5. Маршруты ZDSimulator из своей копии игры в Steam: openrts-zds-convert.exe.',
-            '   ZDSimulator routes from your own Steam copy: openrts-zds-convert.exe.',
+            '5. Маршруты ZDSimulator из своей копии игры в Steam: undorts-zds-convert.exe.',
+            '   ZDSimulator routes from your own Steam copy: undorts-zds-convert.exe.',
             '',
             'Подробности / details: INSTALL.md (русский), INSTALL_EN.md (English).'
           ) | Out-File -Encoding utf8BOM "$out/README_FIRST.txt"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: openRTS-windows-x64
-          path: openRTS-windows-x64
+          name: UndoRTS-windows-x64
+          path: UndoRTS-windows-x64
           retention-days: 14
 
       # The programs' .pdb apart from the archive: a player's crash log names
-      # "openrts_viewer.exe+0x..." where it has no symbols (core/src/crash_report.cpp),
+      # "undorts_viewer.exe+0x..." where it has no symbols (core/src/crash_report.cpp),
       # looked up in these.
       - uses: actions/upload-artifact@v4
         with:
-          name: openRTS-windows-x64-pdb
+          name: UndoRTS-windows-x64-pdb
           path: build/**/Release/*.pdb
           retention-days: 90
           if-no-files-found: warn
@@ -232,8 +232,8 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: openRTS-windows-x64
-          path: openRTS-windows-x64
+          name: UndoRTS-windows-x64
+          path: UndoRTS-windows-x64
 
       - name: Publish
         env:
@@ -242,15 +242,15 @@ jobs:
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             tag="${GITHUB_REF#refs/tags/}"
-            title="openRTS $tag"
+            title="UndoRTS $tag"
           else
             tag=nightly
-            title="openRTS nightly ($(date -u +%Y-%m-%d), ${GITHUB_SHA::7})"
+            title="UndoRTS nightly ($(date -u +%Y-%m-%d), ${GITHUB_SHA::7})"
           fi
           # One folder inside the zip, so unpacking does not spill files.
-          folder="openRTS-$tag"
-          mv openRTS-windows-x64 "$folder"
-          archive="openRTS-windows-x64-$tag.zip"
+          folder="UndoRTS-$tag"
+          mv UndoRTS-windows-x64 "$folder"
+          archive="UndoRTS-windows-x64-$tag.zip"
           zip -qr "$archive" "$folder"
           bash .github/scripts/release-notes.sh "$tag" > notes.md
           if [ "$tag" = nightly ]; then

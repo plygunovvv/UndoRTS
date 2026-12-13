@@ -1,10 +1,10 @@
-#include <openrts/scene/components.hpp>
-#include <openrts/scene/scene.hpp>
+#include <undorts/scene/components.hpp>
+#include <undorts/scene/scene.hpp>
 
 #include <algorithm>
 #include <stdexcept>
 
-namespace openrts::scene {
+namespace undorts::scene {
 
 void describe(reflect::Type<Transform>& type) {
     type.name("Transform");
@@ -289,4 +289,4 @@ std::vector<const reflect::TypeInfo*> Registry::types() const {
     return out;
 }
 
-} // namespace openrts::scene
+} // namespace undorts::scene

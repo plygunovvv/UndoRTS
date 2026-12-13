@@ -4,7 +4,7 @@
 // and diesel smoke (DieselSpecialEffects, 0x50D3B4 / 0x50E4F8), drawn as
 // sprites over the scene. See docs/world-objects.md.
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -21,13 +21,13 @@
 #include <glm/vec4.hpp>
 #include <webgpu/webgpu.h>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/environment.hpp>
-#include <openrts/renderer/glow_sprites.hpp>
-#include <openrts/renderer/light_shafts.hpp>
-#include <openrts/renderer/weather_particles.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/environment.hpp>
+#include <undorts/renderer/glow_sprites.hpp>
+#include <undorts/renderer/light_shafts.hpp>
+#include <undorts/renderer/weather_particles.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 class PrecipitationView {
 public:
@@ -44,7 +44,7 @@ public:
     // (renderer::snow_eddies; nothing otherwise).
     void simulate(WGPUCommandEncoder encoder);
     // The air round the eye (renderer::snow_wind_volume with the eddies,
-    // openRTS's look): on this frame.
+    // UndoRTS's look): on this frame.
     [[nodiscard]] bool air_on() const noexcept;
     // Its frame (before update()): the snow lying (0..1), the trains' cars,
     // the snow thrown up from under them (the nearest first) and how much a
@@ -56,13 +56,13 @@ public:
     [[nodiscard]] bool cover_wanted() const;
     [[nodiscard]] float cover_range() const;
     void draw_cover(WGPUCommandEncoder encoder, const renderer::WeatherParticleRenderer::CoverDraw& draw);
-    // `single_sample`: openRTS's own drops over DLAA's output (one sample,
+    // `single_sample`: UndoRTS's own drops over DLAA's output (one sample,
     // the camera's depth pre-pass); RTS's sprites never so.
     void render(WGPURenderPassEncoder pass, const glm::mat4& projection, const glm::mat4& view, float viewport_height,
                 bool single_sample = false);
-    // openRTS's own drops are drawn (not RTS's sprites).
+    // UndoRTS's own drops are drawn (not RTS's sprites).
     [[nodiscard]] bool own_particles() const noexcept { return own_drawn_ && particles_ != nullptr; }
-    // After render(): openRTS's own drops into the temporal AA's / DLSS's
+    // After render(): UndoRTS's own drops into the temporal AA's / DLSS's
     // mask (renderer::WeatherParticleRenderer::render_mask); RTS's sprites
     // (the RTS path, no temporal AA) none. true: drawn.
     bool render_mask(WGPURenderPassEncoder pass);
@@ -73,12 +73,12 @@ public:
         last_eye_ -= shift;
     }
     // The ground under a scene point (x, z; none: no ground there): no drop
-    // or flake below it (openRTS's look).
+    // or flake below it (UndoRTS's look).
     void set_ground(std::function<std::optional<float>(float x, float z)> ground) { ground_ = std::move(ground); }
     // The trains' cars as drawn this frame (before render()): none fall
-    // inside them (openRTS's look).
+    // inside them (UndoRTS's look).
     void set_cars(std::span<const renderer::MovingCar> cars) { weather_.cars.assign(cars.begin(), cars.end()); }
-    // The cab he is in (none fall inside it; openRTS's look).
+    // The cab he is in (none fall inside it; UndoRTS's look).
     void set_room(const std::optional<renderer::LightShaftRoom>& room) {
         weather_.has_room = room.has_value();
         if (room) {
@@ -98,7 +98,7 @@ public:
 
 private:
     std::unique_ptr<renderer::GlowSpriteRenderer> sprites_;
-    // openRTS's look (renderer::own_precipitation): particles made on the
+    // UndoRTS's look (renderer::own_precipitation): particles made on the
     // GPU; the eye's velocity (smoothed) and the clock they run on.
     std::unique_ptr<renderer::WeatherParticleRenderer> particles_;
     renderer::WeatherParticles weather_;
@@ -188,5 +188,5 @@ private:
     std::minstd_rand random_{19750331u};
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

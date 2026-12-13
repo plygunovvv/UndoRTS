@@ -1,4 +1,4 @@
-#include <openrts/trainplugin/native_plugin.hpp>
+#include <undorts/trainplugin/native_plugin.hpp>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -17,7 +17,7 @@
 #include <cmath>
 #include <utility>
 
-namespace openrts::trainplugin {
+namespace undorts::trainplugin {
 
 namespace {
 
@@ -166,7 +166,7 @@ std::unique_ptr<NativeLocomotive> NativeLocomotive::load(const std::filesystem::
     loco->plugin_ = entry(ORTS_TRAIN_API_VERSION);
     const auto* p = loco->plugin_;
     if (!p || p->size < sizeof(OrtsTrainPlugin) || !p->create || !p->step)
-        return fail(dll.string() + ": the plugin table is incomplete or newer than this openRTS");
+        return fail(dll.string() + ": the plugin table is incomplete or newer than this UndoRTS");
     loco->name_ = p->name ? p->name : dll.filename().string();
     loco->engine_ = &engine;
     auto& h = loco->host_;
@@ -253,4 +253,4 @@ std::vector<std::uint32_t> NativeLocomotive::take_sounds(bool cab) { return std:
 
 std::vector<std::string> NativeLocomotive::take_messages() { return std::exchange(messages_, {}); }
 
-} // namespace openrts::trainplugin
+} // namespace undorts::trainplugin

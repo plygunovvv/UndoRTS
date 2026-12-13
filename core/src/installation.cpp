@@ -1,4 +1,4 @@
-#include <openrts/core/installation.hpp>
+#include <undorts/core/installation.hpp>
 
 #include <algorithm>
 #include <fstream>
@@ -17,7 +17,7 @@
 #include <windows.h>
 #endif
 
-namespace openrts::core {
+namespace undorts::core {
 namespace fs = std::filesystem;
 namespace {
 
@@ -63,7 +63,7 @@ namespace {
 
 InstallationConfig load_installation_config(const fs::path& root) {
     InstallationConfig config;
-    std::ifstream input(root / "openrts.ini", std::ios::binary);
+    std::ifstream input(root / "undorts.ini", std::ios::binary);
     if (!input) return config;
 
     std::string section;
@@ -131,7 +131,7 @@ fs::path program_directory() {
 fs::path own_packs_directory() {
     const auto here = program_directory();
     // The release's tools (tools/*.exe) use the programs' PACKS (the stock
-    // rules, openrts-train-check as the game sees the cars).
+    // rules, undorts-train-check as the game sees the cars).
     const auto folder = here.filename().u8string();
     if (std::error_code error; !fs::is_directory(here / "PACKS", error) &&
                                fold_case(std::string_view(reinterpret_cast<const char*>(folder.data()), folder.size())) == "tools") {
@@ -142,13 +142,13 @@ fs::path own_packs_directory() {
 
 namespace {
 
-// Routes built from openRTS projects (docs/editor.md, 2.3): each folder or
-// <id>.zip of ROUTES_OPENRTS as ROUTES/<id>, never over an installed route of
+// Routes built from UndoRTS projects (docs/editor.md, 2.3): each folder or
+// <id>.zip of ROUTES_UNDORTS as ROUTES/<id>, never over an installed route of
 // that name. Those whose location is in `mounted` are left. Returns how many
 // were mounted.
 std::size_t mount_built_routes(Vfs& vfs, const fs::path& root, const std::set<fs::path>& mounted) {
     std::size_t count = 0;
-    const auto built = find_child(root, "ROUTES_OPENRTS");
+    const auto built = find_child(root, "ROUTES_UNDORTS");
     if (!built) return count;
     std::error_code error;
     const auto routes = find_child(root, "ROUTES");
@@ -180,7 +180,7 @@ std::size_t mount_built_routes(Vfs& vfs, const fs::path& root, const std::set<fs
 } // namespace
 
 void mount_installation(Vfs& vfs, const fs::path& root, const InstallationConfig& config) {
-    // openRTS's own packs first: the installation's packs, folders and mods
+    // UndoRTS's own packs first: the installation's packs, folders and mods
     // win over them (a mod may replace the thunder).
     if (std::error_code error; fs::is_directory(own_packs_directory(), error)) {
         vfs.mount_pack_directory(own_packs_directory(), VfsLayer::base_pack);
@@ -199,7 +199,7 @@ void mount_installation(Vfs& vfs, const fs::path& root, const InstallationConfig
     if (const auto packs = find_child(root, "PACKS")) {
         if (const auto patch = find_child(*packs, "patch")) vfs.mount_pack_directory(*patch, VfsLayer::patch_pack);
     }
-    if (const auto mods = find_child(root, "MODS_OPENRTS")) {
+    if (const auto mods = find_child(root, "MODS_UNDORTS")) {
         int order = 0;
         for (const auto& name : config.mods) {
             const auto location = find_child(*mods, name);
@@ -294,4 +294,4 @@ std::optional<fs::path> find_installation_root(const fs::path& inside) {
     return std::nullopt;
 }
 
-} // namespace openrts::core
+} // namespace undorts::core

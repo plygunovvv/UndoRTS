@@ -1,4 +1,4 @@
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include "track_control.hpp"
 
 #include "console_panel.hpp"
@@ -13,16 +13,16 @@
 #include <cstdio>
 #include <map>
 
-#include <openrts/core/core.hpp>
-#include <openrts/simulation/track_traveller.hpp>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/layout.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/layout.hpp>
 
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 constexpr double tile = 2048.0;
@@ -73,7 +73,7 @@ void TrackControl::show_train(TrainView& trains, const std::uint64_t train) {
 }
 
 std::optional<bool> TrackControl::radio_handle_at(const ImVec2 mouse) const {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!radio_editing_ || !network_actions_.radio_zone || !network_actions_.set_radio_zone) return std::nullopt;
     const auto zone = network_actions_.radio_zone();
     if (*radio_editing_ >= zone.circles.size()) return std::nullopt;
@@ -507,7 +507,7 @@ void TrackControl::spawn_options() {
 }
 
 void TrackControl::draw(TrainView& trains, simulation::SignalSystem* signals) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!open_) return;
     if (!centred_ && !editor_tab_) {
         centred_ = true;
@@ -563,7 +563,7 @@ void TrackControl::draw(TrainView& trains, simulation::SignalSystem* signals) {
 }
 
 void TrackControl::draw_map(TrainView& trains, const simulation::SignalSystem* signals) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     auto& io = ImGui::GetIO();
     map_.trains.clear();
     map_.lines.clear();
@@ -1025,7 +1025,7 @@ void TrackControl::draw_map(TrainView& trains, const simulation::SignalSystem* s
 }
 
 void TrackControl::radio_zone_menu() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The dispatcher's radio zone (net/voice.hpp, 2026-12-12): circles on
     // the map; only the players in them hear him and are heard. A circle
     // the clicked point is in is edited on the map (then dragged) or taken
@@ -1088,7 +1088,7 @@ void TrackControl::radio_zone_menu() {
 }
 
 void TrackControl::draw_menu(TrainView& trains, simulation::SignalSystem* signals) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!ImGui::BeginPopup("track_control_menu")) return;
     if (routing_.active) {
         routing_menu();
@@ -1659,7 +1659,7 @@ void TrackControl::set_retarder(const std::uint32_t retarder, const std::uint32_
     if (!retarders || !retarders_editable()) return;
     retarders->set(retarder, point, setting);
     if (!network_actions_.set_retarder) return;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     const double now = ImGui::GetTime();
 #else
     const double now = 0.0;
@@ -1673,7 +1673,7 @@ void TrackControl::set_retarder(const std::uint32_t retarder, const std::uint32_
 // and each one's points with a slider (0 % its least force, 100 % its
 // greatest).
 void TrackControl::draw_retarder_panel() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     auto* retarders = network_->retarders();
     if (!retarders) return;
     const bool editable = retarders_editable();
@@ -1712,7 +1712,7 @@ void TrackControl::draw_retarder_panel() {
 }
 
 void TrackControl::draw_signal_window(simulation::SignalSystem* signals) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (!signal_window_ || !signals || *signal_window_ >= signals->objects().size()) {
         signal_window_.reset();
         return;
@@ -1791,7 +1791,7 @@ void TrackControl::draw_signal_window(simulation::SignalSystem* signals) {
 }
 
 void TrackControl::draw_panel(TrainView& trains, simulation::SignalSystem* signals) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // The map back to where the camera (the player's figure) is; in the
     // map editor to either of its cameras.
     if (editor_tab_) {
@@ -2019,7 +2019,7 @@ void TrackControl::draw_panel(TrainView& trains, simulation::SignalSystem* signa
 }
 
 void TrackControl::draw_electrification_panel(TrainView& trains) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     auto& electro = trains.electrification();
     const auto& data = electro.data();
     using Mode = simulation::Electrification::Mode;
@@ -2168,13 +2168,13 @@ void TrackControl::send_routing(const net::ConsoleRouteAsk::Kind kind) {
     ask.kind = kind;
     network_actions_.console_route(routing_.free ? 0 : routing_.train, ask);
     routing_.dirty = false;
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     routing_.asked_at = ImGui::GetTime();
 #endif
 }
 
 void TrackControl::poll_routing() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     if (network_actions_.console_route_answer) {
         while (auto answer = network_actions_.console_route_answer()) {
             if (!routing_.active) {
@@ -2202,7 +2202,7 @@ void TrackControl::poll_routing() {
 }
 
 void TrackControl::routing_banner() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     auto& r = routing_;
     const auto names = network_actions_.train_names && !r.free ? network_actions_.train_names(r.train) : std::pair<std::string, std::string>{};
     ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.1f, 1.0f), "%s",
@@ -2259,7 +2259,7 @@ void TrackControl::routing_banner() {
 }
 
 void TrackControl::routing_menu() {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     auto& r = routing_;
     const auto spot = [](const simulation::TrackLocation& at) { return net::ConsoleRouteSpot{at.node, at.offset}; };
     if (menu_.kind == PickKind::track) {
@@ -2324,7 +2324,7 @@ void TrackControl::routing_menu() {
 }
 
 void TrackControl::draw_routing(ImDrawList* draw) {
-#ifdef OPENRTS_HAS_IMGUI
+#ifdef UNDORTS_HAS_IMGUI
     // Where the way starts and which way it goes.
     const auto& r = routing_;
     if (!r.preview || !r.preview->ok || r.preview->spans.empty()) return;
@@ -2340,5 +2340,5 @@ void TrackControl::draw_routing(ImDrawList* draw) {
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

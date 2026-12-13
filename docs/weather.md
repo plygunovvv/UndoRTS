@@ -4,11 +4,11 @@ RTS knows three weathers, the activity's and the server's `weather`: clear
 (0), snow (1) and rain (2). They choose the environment file
 (`SummerRain` ...), the seasonal and snow textures, the rain or snow
 falling round the eye (`world_precipitation`, `PrecipitationView`), its
-sound (`rain_ex.sms`, `snow_ex.sms`) and the cover of openRTS's own clouds
-(clear 42 %, snow 95 %, rain 92 %; experimental-effects.md, "openRTS sky").
-openRTS's dynamic weather (below) changes it by itself.
+sound (`rain_ex.sms`, `snow_ex.sms`) and the cover of UndoRTS's own clouds
+(clear 42 %, snow 95 %, rain 92 %; experimental-effects.md, "UndoRTS sky").
+UndoRTS's dynamic weather (below) changes it by itself.
 
-## Thunderstorm (openRTS's own, 2026-11-16)
+## Thunderstorm (UndoRTS's own, 2026-11-16)
 
 A fourth weather, «Гроза»: rain with lightning. RTS has none; to RTS
 programs it is rain. Testers asked for one ("а есть какие нибудь планы на
@@ -22,7 +22,7 @@ Where it is chosen: the start menu's weather («Гроза»), the viewer panel'
 `--weather storm` (docs/server.md). A scenario's weather is RTS's (0..2).
 
 What changes under it:
-- **Clouds** (openRTS's sky): 97 % cover; the layer from 1.1 km above sea
+- **Clouds** (UndoRTS's sky): 97 % cover; the layer from 1.1 km above sea
   (or 500 m over the eye where the route lies high), 4.4 km thick instead
   of 2.2; its base darker, the light from below cut by 65 % (the land under
   a storm is in its shadow). The player's own cover («Облачность» with
@@ -49,7 +49,7 @@ default), spread over the cells there, times the storm's gathering at the
 cell, `0.2 + 2.7 n^2` of a smooth value noise on a 16 km lattice drifting
 6 m/s north-east (about 1 on average, 0.2..2.9): some minutes many strikes
 on one side, then fewer. Over an hour at one place the count is within
-0.35..2.2 times the rate (`openrts.lightning`).
+0.35..2.2 times the rate (`undorts.lightning`).
 
 A strike: 60 % to the ground, 40 % within the cloud; strength 0.5..1.5.
 
@@ -84,7 +84,7 @@ texture of its own (R16F, half the view's size, `NativeSky`), for a light
 of 1, and is built up over the frames like the clouds' (0.12 a frame) while
 the strike is the same; a new strike starts it again. The sky adds it times
 the flash's colour (0.80, 0.86, 1.0, linear) x its light x 0.6. Under RTS's
-sky dome (openRTS's sky off) the clouds do not glow.
+sky dome (UndoRTS's sky off) the clouds do not glow.
 
 ### On the scene
 
@@ -114,7 +114,7 @@ brightness 0.2..0.5), half of them with a twig. The top's last eighth fades
 into the cloud. The ground point's height is the land's there when it is
 loaded, else the eye's less 2 m.
 
-Drawn by `LightningRenderer` after the sky (before the openRTS water and the
+Drawn by `LightningRenderer` after the sky (before the UndoRTS water and the
 glass): each piece a strip 1.5 px wide at its core (the main channel; at
 least 1.2) with a halo six times as wide, added, depth-tested without
 writing depth; a piece past the far plane is kept on it, in front of the
@@ -139,8 +139,8 @@ of outside sound that reaches the listener (the cab's walls,
 struck (`VoiceSpace::panned`: direction only). A clap due over 20 s late (the
 clock jumped) is dropped.
 
-The claps are openRTS's own pack `openrts-thunder` (docs/vfs.md, "openRTS's
-own packs"): `SOUND/OPENRTS/THUNDER/thunder_near_*.wav`, `thunder_mid_*`,
+The claps are UndoRTS's own pack `undorts-thunder` (docs/vfs.md, "UndoRTS's
+own packs"): `SOUND/UNDORTS/THUNDER/thunder_near_*.wav`, `thunder_mid_*`,
 `thunder_far_*` (also `.ogg`, `.flac`, `.mp3`), loaded at the first clap. A
 mod can replace them or add more of a kind. The pack's are cut from three
 Freesound recordings by `tools/sound/make_thunder.py` (`packs/thunder`,
@@ -171,24 +171,24 @@ x16).
 
 ### Network
 
-The login's weather byte stays RTS's: the server sends rain. An openRTS
-server adds a byte to its answer to `openrts_hello` (docs/net.md): 1 when
-the game is a thunderstorm. An openRTS player then plays it (with the rain
+The login's weather byte stays RTS's: the server sends rain. An UndoRTS
+server adds a byte to its answer to `undorts_hello` (docs/net.md): 1 when
+the game is a thunderstorm. An UndoRTS player then plays it (with the rain
 it was given). Older players read only the features.
 
 **The server's weather while it runs** (2026-11-21, the organiser): the
 server sets the game's weather at any time (its window's top bar, the
-`weather` command) and sends it to its openRTS players and consoles with
-`0x45FA` `openrts_weather` (`net::OpenrtsWeather`): one that stands
+`weather` command) and sends it to its UndoRTS players and consoles with
+`0x45FA` `undorts_weather` (`net::UndoRTSWeather`): one that stands
 (clear, snow, rain, a thunderstorm), or the dynamic weather below, the same
 for everyone by the server's seed, its settings and its clock (the game
 seconds the cycle has run, kept by the server, stopped while paused, sent
 again every 30 s; a player's cycle takes it and runs on). The start form's
-"Динамическая (openRTS)" starts the game with it. RTS's players keep their
+"Динамическая (UndoRTS)" starts the game with it. RTS's players keep their
 login's weather; the hello's thunderstorm counts only from a server that
 sends no weather.
 
-## Dynamic weather (openRTS's own, 2026-11-18)
+## Dynamic weather (UndoRTS's own, 2026-11-18)
 
 Testers' proposal: a weather that changes by itself, by the season, and
 can be changed in the game. RTS keeps one weather for the whole game.
@@ -204,7 +204,7 @@ strength (0..1). The scene makes of it:
   environment file, the seasonal and snow textures, the falling drops and
   their sound, the rails by the weather. That switch is a step, as RTS's
   is when a scenario changes the weather; the rest comes gradually;
-- the clouds' cover of openRTS's sky (the player's own cover, «Облачность
+- the clouds' cover of UndoRTS's sky (the player's own cover, «Облачность
   по погоде» off, still wins), closed ahead of what falls (`sky_cover`): a
   change blends the clouds and the rain at one pace, so by the cover alone
   the rain would begin under some 40 % of clouds; the sky is most of the
@@ -263,12 +263,12 @@ weather; a summer week a second at a time changes at most 0.2 % a second,
 rains 30 % of the time, storms 10 %, never snows; winter snows, never
 rains or storms; a dry climate never rains, an all-wet one always; a
 change by hand comes, holds and goes back). In the game
-(`OPENRTS_WEATHER_CHECK`: on for the run, 600 times as fast, the weather
+(`UNDORTS_WEATHER_CHECK`: on for the run, 600 times as fast, the weather
 logged every game hour; Kuban, 30 game hours): clouds 12..97 %, rains of
 1700..3300 drops, a thunderstorm of 0.91, the environment switched between
 clear and rain again and again.
 
-## Raindrops on the cab's glass (openRTS, 2026-11-22)
+## Raindrops on the cab's glass (UndoRTS, 2026-11-22)
 
 While it rains (not the snow) and the engineer is in a cab or salon, its
 glass gathers drops (the panel's World tab: "Raindrops on the cab's glass",
@@ -339,10 +339,10 @@ on by default).
   cut along the blade's way (until the blade passes its middle). Behind a
   blade a thin streak of water, gone in a second.
 
-## openRTS's rain and snow (2026-11-22)
+## UndoRTS's rain and snow (2026-11-22)
 
-RTS draws a few thousand flat sprites of its environment's texture. openRTS
-(the World tab: "Rain and snow: openRTS's", on by default; off: RTS's
+RTS draws a few thousand flat sprites of its environment's texture. UndoRTS
+(the World tab: "Rain and snow: UndoRTS's", on by default; off: RTS's
 sprites) draws its own (`renderer::WeatherParticleRenderer`):
 
 - **Made on the GPU.** 60 000 rain drops or 40 000 flakes at RTS's density
@@ -378,7 +378,7 @@ sprites) draws its own (`renderer::WeatherParticleRenderer`):
 - **The air round the eye** (2026-12-08, the World tab: "The wind flows
   round the trains and shelters…", under the eddies and only with them,
   off by default; `--snow-volume` for one run, the eddies with it;
-  `renderer::snow_wind_volume`, `include/openrts/renderer/snow_wind.hpp`).
+  `renderer::snow_wind_volume`, `include/undorts/renderer/snow_wind.hpp`).
   - *The volume.* 64 × 32 × 64 cells of 1 m round the eye (12 below it),
     wrapping as it moves (a cell keeps its texel while it stays inside; one
     coming in starts as the weather's air). Each frame on the GPU

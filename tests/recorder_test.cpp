@@ -1,4 +1,4 @@
-// openRTS's speed recorder's parts in place of Brakes.dll's
+// UndoRTS's speed recorder's parts in place of Brakes.dll's
 // (simulation/recorder.hpp): the УКБМ's periodic check (SL_SETUP 8) and the
 // КПД-3's screen (SL_KPDSPD1).
 #include <cmath>
@@ -6,11 +6,11 @@
 #include <string>
 #include <vector>
 
-#include <openrts/simulation/recorder.hpp>
+#include <undorts/simulation/recorder.hpp>
 
 namespace {
 
-using namespace openrts::simulation;
+using namespace undorts::simulation;
 
 int failures = 0;
 
@@ -143,12 +143,12 @@ void alsn_on_at_kzh() {
                                        + std::to_string(u.s.flags) + ", whistle_flag " + std::to_string(u.s.whistle_flag) + ")");
     }
     {
-        // openRTS: the РБ answers it too (Brakes.dll's does not past 35 s).
+        // UndoRTS: the РБ answers it too (Brakes.dll's does not past 35 s).
         auto u = make();
         step(u, 2.0f);
         u.cabs[0].rb = u.cabs[0].rb_pressed = true;
         step(u, dt);
-        check(u.s.whistle == 0.0f && !(u.s.flags & recorder_flag::stood), "ALSN on at КЖ standing: the РБ answers (openRTS)");
+        check(u.s.whistle == 0.0f && !(u.s.flags & recorder_flag::stood), "ALSN on at КЖ standing: the РБ answers (UndoRTS)");
         step(u, 10.0f);
         check(!u.out.vent, "ALSN on at КЖ standing, answered: no ЭПК");
     }
@@ -164,7 +164,7 @@ void alsn_on_at_kzh() {
         step(u, 1.0f);
         u.cabs[0].rb = u.cabs[0].rb_pressed = true;
         step(u, dt);
-        check(u.s.whistle == 0.0f && !(u.s.flags & recorder_flag::stood), "ALSN on, К past the delay: the РБ answers (openRTS)");
+        check(u.s.whistle == 0.0f && !(u.s.flags & recorder_flag::stood), "ALSN on, К past the delay: the РБ answers (UndoRTS)");
         step(u, 10.0f);
         check(!u.out.vent, "ALSN on, К past the delay, answered: no ЭПК");
     }

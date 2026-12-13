@@ -1,13 +1,13 @@
-#include <openrts/net/snapshot.hpp>
+#include <undorts/net/snapshot.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 
-#include <openrts/net/packages.hpp>
-#include <openrts/net/play.hpp>
+#include <undorts/net/packages.hpp>
+#include <undorts/net/play.hpp>
 
-namespace openrts::net {
+namespace undorts::net {
 
 namespace {
 
@@ -935,7 +935,7 @@ Bytes encode_train_id(const std::uint32_t train) {
     return w.take();
 }
 
-Bytes encode_openrts_motion(const OpenrtsMotion& m) {
+Bytes encode_undorts_motion(const UndoRTSMotion& m) {
     WireWriter w;
     w.u32(m.train);
     w.u32(m.sent_ms);
@@ -949,9 +949,9 @@ Bytes encode_openrts_motion(const OpenrtsMotion& m) {
     return w.take();
 }
 
-std::optional<OpenrtsMotion> decode_openrts_motion(const ByteView body) {
+std::optional<UndoRTSMotion> decode_undorts_motion(const ByteView body) {
     WireReader r(body);
-    OpenrtsMotion m;
+    UndoRTSMotion m;
     m.train = r.u32();
     m.sent_ms = r.u32();
     m.node = r.u32();
@@ -1179,7 +1179,7 @@ std::optional<std::vector<ConsoleWaitingRoute>> decode_console_waiting(const Byt
     return out;
 }
 
-Bytes encode_openrts_car_view(const OpenrtsCarView& view) {
+Bytes encode_undorts_car_view(const UndoRTSCarView& view) {
     WireWriter w;
     w.u32(view.train);
     w.u32(view.car);
@@ -1201,9 +1201,9 @@ Bytes encode_openrts_car_view(const OpenrtsCarView& view) {
     return w.take();
 }
 
-std::optional<OpenrtsCarView> decode_openrts_car_view(const ByteView body) {
+std::optional<UndoRTSCarView> decode_undorts_car_view(const ByteView body) {
     WireReader r(body);
-    OpenrtsCarView v;
+    UndoRTSCarView v;
     v.train = r.u32();
     v.car = r.u32();
     v.whole = (r.u8() & 1u) != 0;
@@ -1237,7 +1237,7 @@ namespace {
 }
 } // namespace
 
-Bytes encode_openrts_helper_cars(const OpenrtsHelperCars& cars) {
+Bytes encode_undorts_helper_cars(const UndoRTSHelperCars& cars) {
     WireWriter w;
     w.u32(cars.train);
     w.u32(cars.driven);
@@ -1258,9 +1258,9 @@ Bytes encode_openrts_helper_cars(const OpenrtsHelperCars& cars) {
     return w.take();
 }
 
-std::optional<OpenrtsHelperCars> decode_openrts_helper_cars(const ByteView body) {
+std::optional<UndoRTSHelperCars> decode_undorts_helper_cars(const ByteView body) {
     WireReader r(body);
-    OpenrtsHelperCars out;
+    UndoRTSHelperCars out;
     out.train = r.u32();
     out.driven = r.u32();
     const auto ur = r.u16();
@@ -1282,7 +1282,7 @@ std::optional<OpenrtsHelperCars> decode_openrts_helper_cars(const ByteView body)
     return out;
 }
 
-Bytes encode_openrts_car_action(const OpenrtsCarAction& action) {
+Bytes encode_undorts_car_action(const UndoRTSCarAction& action) {
     WireWriter w;
     w.u32(action.train);
     w.u32(action.car);
@@ -1292,9 +1292,9 @@ Bytes encode_openrts_car_action(const OpenrtsCarAction& action) {
     return w.take();
 }
 
-std::optional<OpenrtsCarAction> decode_openrts_car_action(const ByteView body) {
+std::optional<UndoRTSCarAction> decode_undorts_car_action(const ByteView body) {
     WireReader r(body);
-    OpenrtsCarAction a;
+    UndoRTSCarAction a;
     a.train = r.u32();
     a.car = r.u32();
     a.coupling = r.u8() != 0;
@@ -1304,7 +1304,7 @@ std::optional<OpenrtsCarAction> decode_openrts_car_action(const ByteView body) {
     return a;
 }
 
-Bytes encode_openrts_car_cargo(const OpenrtsCarCargo& cargo) {
+Bytes encode_undorts_car_cargo(const UndoRTSCarCargo& cargo) {
     WireWriter w;
     w.u32(cargo.train);
     w.u32(cargo.car);
@@ -1324,16 +1324,16 @@ Bytes encode_openrts_car_cargo(const OpenrtsCarCargo& cargo) {
     return w.take();
 }
 
-std::optional<OpenrtsCarCargo> decode_openrts_car_cargo(const ByteView body) {
+std::optional<UndoRTSCarCargo> decode_undorts_car_cargo(const ByteView body) {
     WireReader r(body);
-    OpenrtsCarCargo cargo;
+    UndoRTSCarCargo cargo;
     cargo.train = r.u32();
     cargo.car = r.u32();
     if (r.u8() != 'o' || r.u8() != 1 || !r.ok()) return std::nullopt;
     const auto n = r.u32();
     if (!r.ok() || n > 10000) return std::nullopt;
     for (std::uint32_t i = 0; i < n && r.ok(); ++i) {
-        OpenrtsCarCargo::Load load;
+        UndoRTSCarCargo::Load load;
         load.cargo = r.u16();
         load.object = to_utf8(r.text_u16());
         load.area = r.i32();
@@ -1348,7 +1348,7 @@ std::optional<OpenrtsCarCargo> decode_openrts_car_cargo(const ByteView body) {
     return cargo;
 }
 
-Bytes encode_openrts_cab_doors(const OpenrtsCabDoors& doors) {
+Bytes encode_undorts_cab_doors(const UndoRTSCabDoors& doors) {
     WireWriter w;
     w.u32(doors.train);
     w.u32(doors.car);
@@ -1359,9 +1359,9 @@ Bytes encode_openrts_cab_doors(const OpenrtsCabDoors& doors) {
     return w.take();
 }
 
-std::optional<OpenrtsCabDoors> decode_openrts_cab_doors(const ByteView body) {
+std::optional<UndoRTSCabDoors> decode_undorts_cab_doors(const ByteView body) {
     WireReader r(body);
-    OpenrtsCabDoors d;
+    UndoRTSCabDoors d;
     d.train = r.u32();
     d.car = r.u32();
     const auto count = r.u32();
@@ -1380,7 +1380,7 @@ std::optional<OpenrtsCabDoors> decode_openrts_cab_doors(const ByteView body) {
     return d;
 }
 
-Bytes encode_openrts_doors(const OpenrtsDoors& doors) {
+Bytes encode_undorts_doors(const UndoRTSDoors& doors) {
     WireWriter w;
     w.u32(doors.train);
     w.u32(static_cast<std::uint32_t>(doors.groups.size()));
@@ -1388,9 +1388,9 @@ Bytes encode_openrts_doors(const OpenrtsDoors& doors) {
     return w.take();
 }
 
-std::optional<OpenrtsDoors> decode_openrts_doors(const ByteView body) {
+std::optional<UndoRTSDoors> decode_undorts_doors(const ByteView body) {
     WireReader r(body);
-    OpenrtsDoors d;
+    UndoRTSDoors d;
     d.train = r.u32();
     const auto count = r.u32();
     if (!r.ok() || count > 4096) return std::nullopt;
@@ -2201,7 +2201,7 @@ Bytes encode_console_place(const ConsolePlace& p) {
     return w.take();
 }
 
-Bytes encode_openrts_weather(const OpenrtsWeather& w) {
+Bytes encode_undorts_weather(const UndoRTSWeather& w) {
     WireWriter out;
     out.u8(w.dynamic);
     out.u8(w.weather);
@@ -2217,15 +2217,15 @@ Bytes encode_openrts_weather(const OpenrtsWeather& w) {
     return out.take();
 }
 
-Bytes encode_openrts_clock(const OpenrtsClock& c) {
+Bytes encode_undorts_clock(const UndoRTSClock& c) {
     WireWriter out;
     out.f32(c.speed);
     out.u8(c.season);
     return out.take();
 }
 
-std::optional<OpenrtsClock> decode_openrts_clock(const ByteView body) {
-    OpenrtsClock c;
+std::optional<UndoRTSClock> decode_undorts_clock(const ByteView body) {
+    UndoRTSClock c;
     const bool ok = parse_body(body, [&](WireReader& r) {
         c.speed = r.f32();
         c.season = r.u8();
@@ -2234,8 +2234,8 @@ std::optional<OpenrtsClock> decode_openrts_clock(const ByteView body) {
     return c;
 }
 
-std::optional<OpenrtsWeather> decode_openrts_weather(const ByteView body) {
-    OpenrtsWeather w;
+std::optional<UndoRTSWeather> decode_undorts_weather(const ByteView body) {
+    UndoRTSWeather w;
     const bool ok = parse_body(body, [&](WireReader& r) {
         w.dynamic = r.u8();
         w.weather = r.u8();
@@ -2326,7 +2326,7 @@ std::optional<OtherPlayer> decode_other_player(const ByteView body) {
     return p;
 }
 
-Bytes encode_openrts_hello(const std::uint16_t features, const bool storm, const std::optional<OpenrtsDiscord> discord,
+Bytes encode_undorts_hello(const std::uint16_t features, const bool storm, const std::optional<UndoRTSDiscord> discord,
                            const std::optional<RouteHash> route_hash) {
     WireWriter w;
     w.u16(features);
@@ -2349,7 +2349,7 @@ Bytes encode_openrts_hello(const std::uint16_t features, const bool storm, const
     return w.take();
 }
 
-std::optional<RouteHash> openrts_hello_route_hash(const ByteView body) {
+std::optional<RouteHash> undorts_hello_route_hash(const ByteView body) {
     WireReader r(body);
     (void)r.u16();
     (void)r.u8();
@@ -2370,12 +2370,12 @@ std::optional<RouteHash> openrts_hello_route_hash(const ByteView body) {
     return hash;
 }
 
-std::optional<OpenrtsDiscord> openrts_hello_discord(const ByteView body) {
+std::optional<UndoRTSDiscord> undorts_hello_discord(const ByteView body) {
     WireReader r(body);
     (void)r.u16();
     (void)r.u8();
     if (!r.ok() || r.at_end() || r.u8() != 1) return std::nullopt;
-    OpenrtsDiscord discord;
+    UndoRTSDiscord discord;
     discord.address = r.text_u16();
     discord.players = r.u16();
     discord.places = r.u16();
@@ -2383,14 +2383,14 @@ std::optional<OpenrtsDiscord> openrts_hello_discord(const ByteView body) {
     return discord;
 }
 
-bool openrts_hello_storm(const ByteView body) {
+bool undorts_hello_storm(const ByteView body) {
     WireReader r(body);
     (void)r.u16();
     const auto storm = r.u8();
     return r.ok() && storm == 1;
 }
 
-std::optional<std::uint16_t> decode_openrts_hello(const ByteView body) {
+std::optional<std::uint16_t> decode_undorts_hello(const ByteView body) {
     // Later versions may add to it.
     WireReader r(body);
     const auto features = r.u16();
@@ -2484,4 +2484,4 @@ double front_distance(const SnapshotTrain& train) {
     return length;
 }
 
-} // namespace openrts::net
+} // namespace undorts::net

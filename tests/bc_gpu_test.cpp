@@ -16,16 +16,16 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/block_compression.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/webgpu_texture.hpp>
+#include <undorts/formats/block_compression.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
 
 #include <webgpu/webgpu.h>
 #include <webgpu/wgpu.h>
 
 namespace {
 
-using namespace openrts;
+using namespace undorts;
 using formats::BlockFormat;
 int failures = 0;
 

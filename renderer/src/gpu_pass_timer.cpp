@@ -1,7 +1,7 @@
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/gpu_pass_timer.hpp>
-#include <openrts/renderer/webgpu_context.hpp>
-#include <openrts/renderer/renderer_capabilities.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/gpu_pass_timer.hpp>
+#include <undorts/renderer/webgpu_context.hpp>
+#include <undorts/renderer/renderer_capabilities.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -10,7 +10,7 @@
 
 #include <webgpu/wgpu.h>
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 
 const char* gpu_pass_name(const GpuPass pass) noexcept {
     switch (pass) {
@@ -196,5 +196,5 @@ std::optional<WGPUComputePassTimestampWrites> compute_pass_timestamps(const GpuP
     return timer ? timer->compute_pass(pass) : std::nullopt;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

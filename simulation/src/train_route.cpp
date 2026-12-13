@@ -1,4 +1,4 @@
-#include <openrts/simulation/train_route.hpp>
+#include <undorts/simulation/train_route.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 #include <queue>
 #include <set>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 namespace {
 
 struct Step {
@@ -89,7 +89,7 @@ struct Way {
 };
 
 // A facing junction taken off its main route costs this much more than
-// its length, m. Measured on the installed routes (openrts-path-check
+// its length, m. Measured on the installed routes (undorts-path-check
 // --replan: every .pat planned again from its start and end only): without
 // it 2 457 of the authors' 4 781 junction passes come out the same, with
 // 25 m 3 401, with 100 m 3 409, with 300 m 3 427 (the rest are mostly the
@@ -537,4 +537,4 @@ formats::TrainPath path_from_route(const TrackNetwork& network, const PathPlan& 
     return path;
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

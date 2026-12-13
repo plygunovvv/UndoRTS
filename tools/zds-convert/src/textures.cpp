@@ -7,12 +7,12 @@
 #include <cmath>
 #include <fstream>
 
-#include <openrts/formats/block_compression.hpp>
-#include <openrts/formats/bmp_tga.hpp>
+#include <undorts/formats/block_compression.hpp>
+#include <undorts/formats/bmp_tga.hpp>
 
 #include "msts_text.hpp"
 
-namespace openrts::zds {
+namespace undorts::zds {
 namespace {
 
 namespace fs = std::filesystem;
@@ -148,4 +148,4 @@ bool zds_v_from_bottom(const fs::path& image) {
     return false;
 }
 
-} // namespace openrts::zds
+} // namespace undorts::zds

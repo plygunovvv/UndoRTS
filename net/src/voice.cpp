@@ -1,9 +1,9 @@
-#include <openrts/net/voice.hpp>
+#include <undorts/net/voice.hpp>
 
 #include <algorithm>
 #include <cmath>
 
-namespace openrts::net {
+namespace undorts::net {
 
 namespace {
 
@@ -194,4 +194,4 @@ bool in_radio_zone(const RadioZone& zone, const std::int32_t tile_x, const std::
     return false;
 }
 
-} // namespace openrts::net
+} // namespace undorts::net

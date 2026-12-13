@@ -1,11 +1,11 @@
 #pragma once
 
-// NVIDIA DLSS through Streamline (openRTS; docs/experimental-effects.md,
+// NVIDIA DLSS through Streamline (UndoRTS; docs/experimental-effects.md,
 // "DLSS"): the frame's HDR, depth and motion copied into textures shared
 // with a D3D11 device of its own, Streamline's DLSS run there, its output
 // read back by wgpu for the tone curve. Windows, an RTX video card, the
 // Streamline DLLs beside the game (sl.interposer.dll, sl.common.dll,
-// sl.dlss.dll, nvngx_dlss.dll; LICENSE-EXCEPTIONS.md) and openRTS's
+// sl.dlss.dll, nvngx_dlss.dll; LICENSE-EXCEPTIONS.md) and UndoRTS's
 // wgpu-native on Vulkan or D3D12 (its D3D11 shared-texture import, as VR's).
 // Without any of it available() is false and the rest is never called.
 
@@ -18,7 +18,7 @@
 #include <glm/vec3.hpp>
 #include <webgpu/webgpu.h>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // What DLSS does: off; DLAA (at the frame's own size); upscaling from a
 // smaller internal size (the quality: 67, 58, 50, 33 % a side).
@@ -75,4 +75,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

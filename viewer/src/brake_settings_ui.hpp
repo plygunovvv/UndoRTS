@@ -9,21 +9,21 @@
 
 #include <string>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 struct BrakeSettings {
-    bool realistic = true;     // realistic_air: openRTS's air model
-    int dll_air = 2;           // dll_air: trains with locomotive DLLs, 0 RTS's air, 1 the DLL's valve, 2 openRTS's valve
-    bool gauges = true;        // gauges_openrts_air: the cab's air gauges from the model
+    bool realistic = true;     // realistic_air: UndoRTS's air model
+    int dll_air = 2;           // dll_air: trains with locomotive DLLs, 0 RTS's air, 1 the DLL's valve, 2 UndoRTS's valve
+    bool gauges = true;        // gauges_undorts_air: the cab's air gauges from the model
     int rails = 1;             // rails: 0 as RTS, 1 by the weather, 2.. dry, wet, snow, ice, leaves
     bool limit = true;         // limit_brake_force: at most real stock's
     bool stability = true;     // distributor_stability (the RTS model)
     int condition = 6;         // brake_condition: 0 as the files, 1..10
     int pressing = 100;        // brake_pressing, %
-    int own_brakes = 1;        // own_brakes: 1 openRTS's cab brake devices
+    int own_brakes = 1;        // own_brakes: 1 UndoRTS's cab brake devices
     int brake_numbers = 1;     // brake_numbers: 1 the books' (the default since 2026-12-05), 0 Brakes.dll's
-    int own_klub = 1;          // own_klub: 1 openRTS's КЛУБ
-    bool no_brakes_dll = true; // no_brakes_dll: not loaded where all of it is openRTS's (from the next train)
+    int own_klub = 1;          // own_klub: 1 UndoRTS's КЛУБ
+    bool no_brakes_dll = true; // no_brakes_dll: not loaded where all of it is UndoRTS's (from the next train)
     bool klub_objects = false; // klub_objects
     bool ek_switches = false;  // ek_switches: the ЭК's limits at switches (simulation::ek_switch_limits())
     bool klub_map = true;      // klub_map
@@ -31,12 +31,12 @@ struct BrakeSettings {
     bool freight_auto_mode = true; // freight_auto_mode (on unless turned off, 2026-12-03): the freight cars' auto mode 265А-1 (simulation::TrainSettings::freight_auto_mode)
     bool dll_64 = false;
     int own_savpe = 0;
-    int passenger_gear = 0;    // passenger_gear: under openRTS's couplers the passenger cars' and multiple units' draft gear: 0 the files' couplings, 1 Р-2П, 2 Р-5П (experimental)
-    int own_couplers = 0;      // own_couplers: 1 openRTS's (draft gears), 0 RTS's springs         // own_savpe: 1 openRTS's САВПЭ (Usavp.dll not loaded)           // dll_64: the locomotive DLLs' 64-bit builds where a consist has them all (LegacyConsist::set_prefer_64bit_dlls)
+    int passenger_gear = 0;    // passenger_gear: under UndoRTS's couplers the passenger cars' and multiple units' draft gear: 0 the files' couplings, 1 Р-2П, 2 Р-5П (experimental)
+    int own_couplers = 0;      // own_couplers: 1 UndoRTS's (draft gears), 0 RTS's springs         // own_savpe: 1 UndoRTS's САВПЭ (Usavp.dll not loaded)           // dll_64: the locomotive DLLs' 64-bit builds where a consist has them all (LegacyConsist::set_prefer_64bit_dlls)
     bool operator==(const BrakeSettings&) const = default;
 };
 
-enum class BrakePreset { openrts, rts, own };
+enum class BrakePreset { undorts, rts, own };
 
 // The preset's settings (the КЛУБ's object line and map, the overcharge's
 // removal and the freight cars' auto mode stay as they are).
@@ -60,4 +60,4 @@ struct BrakeSettingsStatus {
 // `settings` changed. `label_width`: its labels' column, as the page's.
 bool draw_brake_settings(BrakeSettings& settings, const BrakeSettingsStatus* status, float label_width = 200.0f);
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

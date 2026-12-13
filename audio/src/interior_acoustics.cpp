@@ -1,11 +1,11 @@
-#include <openrts/audio/interior_acoustics.hpp>
+#include <undorts/audio/interior_acoustics.hpp>
 
 #include <algorithm>
 #include <cctype>
 #include <string>
 #include <string_view>
 
-namespace openrts::audio {
+namespace undorts::audio {
 
 namespace {
 
@@ -113,4 +113,4 @@ float InteriorAcoustics::pass(const int from, const int to, std::vector<int>& vi
     return best;
 }
 
-} // namespace openrts::audio
+} // namespace undorts::audio

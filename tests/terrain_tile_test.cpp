@@ -1,7 +1,7 @@
-// openRTS's own terrain tile and the height sampler (docs/editor.md, 3.2):
+// UndoRTS's own terrain tile and the height sampler (docs/editor.md, 3.2):
 // the floor and step, the container and the sources there and back, the
 // min/max tree, the sampler's rule against MSTS's, an MSTS tile turned into
-// openRTS's own giving the same ground, shared edges, rays.
+// UndoRTS's own giving the same ground, shared edges, rays.
 
 #include <cmath>
 #include <iostream>
@@ -11,13 +11,13 @@
 #include <string>
 #include <vector>
 
-#include <openrts/assets/container.hpp>
-#include <openrts/assets/height_field.hpp>
-#include <openrts/assets/terrain_tile.hpp>
-#include <openrts/formats/png_file.hpp>
-#include <openrts/formats/terrain.hpp>
+#include <undorts/assets/container.hpp>
+#include <undorts/assets/height_field.hpp>
+#include <undorts/assets/terrain_tile.hpp>
+#include <undorts/formats/png_file.hpp>
+#include <undorts/formats/terrain.hpp>
 
-using namespace openrts;
+using namespace undorts;
 
 namespace {
 
@@ -44,7 +44,7 @@ void check(const bool condition, const std::string& what) {
     return tile;
 }
 
-// RTS's rule as openRTS's renderer had it (renderer/src/terrain_heights.hpp
+// RTS's rule as UndoRTS's renderer had it (renderer/src/terrain_heights.hpp
 // before 3.2), on one MSTS tile and its neighbours.
 [[nodiscard]] std::optional<float> old_rule(const std::map<std::pair<int, int>, formats::TerrainTile>& tiles, std::int32_t tile_x,
                                             std::int32_t tile_z, double x, double z) {
@@ -190,7 +190,7 @@ void tile_checks() {
         check(imported.ok(), "the sources read back: " + imported.error);
         check(imported.warnings.empty(), "the sources read without warnings" + (imported.warnings.empty() ? std::string() : ": " + imported.warnings[0]));
         if (imported.ok()) same(imported.tile, "sources");
-        const auto bad = assets::import_terrain_tile("{ format: 'openrts-terrain/1' }", "-7_12.terrain.json5", [](std::string_view) { return std::nullopt; });
+        const auto bad = assets::import_terrain_tile("{ format: 'undorts-terrain/1' }", "-7_12.terrain.json5", [](std::string_view) { return std::nullopt; });
         check(!bad.ok() && bad.error.find("height.png") != std::string::npos, "the heights' image required");
         const auto other = assets::import_terrain_tile("{ format: 'x' }", "-7_12.terrain.json5", [](std::string_view) { return std::nullopt; });
         check(!other.ok(), "another format refused");
@@ -232,7 +232,7 @@ void sampler_checks() {
     check(on_msts.corner(10, 20, 256, 3) == msts.at({10, 19}).height(0, 3), "a sample past the south edge the neighbour's first");
     check(!on_msts.height(30, 30, 0.0, 0.0), "no ground without a tile");
 
-    // The middle MSTS tile turned into openRTS's own: its 2 m samples the
+    // The middle MSTS tile turned into UndoRTS's own: its 2 m samples the
     // MSTS ground there. The 2 m checkerboard has MSTS's 8 m diagonals as
     // edges, so the ground is the same but for the heights' step.
     assets::TerrainTile own;
@@ -260,8 +260,8 @@ void sampler_checks() {
         else ++missing;
     }
     check(missing == 0 && worst <= static_cast<float>(own.step) * 0.5f + 1e-4f,
-          "an MSTS tile turned into openRTS's own: the same ground to half a step (" + std::to_string(worst) + " m)");
-    std::cout << "MSTS tile as openRTS's own: " << worst * 1000.0f << " mm at most" << std::endl;
+          "an MSTS tile turned into UndoRTS's own: the same ground to half a step (" + std::to_string(worst) + " m)");
+    std::cout << "MSTS tile as UndoRTS's own: " << worst * 1000.0f << " mm at most" << std::endl;
 
     // Two own tiles side by side: their shared edge the same from either.
     assets::TerrainTile west = own, east = own;

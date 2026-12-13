@@ -2,8 +2,8 @@
 
 Status: the model, the reflection and the file are built (2026-12-05,
 step 1 of the common order, `roadmap.md` §9): the `reflect` and `scene`
-modules, the test `openrts.scene`; nothing uses them in the game yet. The
-editor on them and the rest: `editor.md` (2026-12-05). The base the openRTS editors
+modules, the test `undorts.scene`; nothing uses them in the game yet. The
+editor on them and the rest: `editor.md` (2026-12-05). The base the UndoRTS editors
 (the map editor first, then train and cab: `roadmap.md`, `inspector.md`)
 keep their data in, and the way that data goes to a file and back. The
 files they use are assets (`assets.md`). Modelled on Unity's GameObjects and
@@ -12,7 +12,7 @@ settled is at the end.
 
 ## The model (built 2026-12-05)
 
-- **Scene:** what one file holds: a list of objects. A route's openRTS layer,
+- **Scene:** what one file holds: a list of objects. A route's UndoRTS layer,
   a car, a cab, a station are each a scene.
 - **Object** (Unity's GameObject):
   - `id`: a 64-bit number, stable, written in the file (Unity's fileID);
@@ -32,7 +32,7 @@ settled is at the end.
   own types to it.
 
 ```cpp
-namespace openrts::scene {           // include/openrts/scene/scene.hpp
+namespace undorts::scene {           // include/undorts/scene/scene.hpp
 class Object {
 public:
     ObjectId id() const;
@@ -121,7 +121,7 @@ void describe(reflect::Type<Light>& type) {
 - **The metadata** (label, unit, range, colour, replicated, the kind of
   asset) is only for the inspector and the tools; the file holds names and
   values. The labels and units are English, shown through `tr()`; their
-  Russian is in `ui/src/text_fields.cpp`, and `openrts.scene` checks every
+  Russian is in `ui/src/text_fields.cpp`, and `undorts.scene` checks every
   described type's.
 - **Described so far:** the scene's components; the cars' doors, lights,
   pantographs and cargo (`car-architecture.md`). Methods and events come
@@ -134,9 +134,9 @@ comma after the last item, diffs that read, an error with its line and
 column. `<name>.scene.json5`.
 
 ```json5
-// openRTS scene
+// UndoRTS scene
 {
-  format: "openrts.scene",
+  format: "undorts.scene",
   version: 1,
   objects: [
     { id: 4503599627370517, name: "Станция", components: [
@@ -144,7 +144,7 @@ column. `<name>.scene.json5`.
     ]},
     { id: 1125899906842701, name: "Фонарь", parent: 4503599627370517, components: [
         { type: "Transform", position: [3, 0, 5], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
-        { type: "Model", file: "ROUTES/Kuban_openrts/SHAPES/lamp.s" },
+        { type: "Model", file: "ROUTES/Kuban_undorts/SHAPES/lamp.s" },
         { type: "Light", colour: [1, 0.9, 0.7], intensity: 1, range: 25, half_angle: 30, kind: "cone" },
     ]},
   ],
@@ -195,11 +195,11 @@ column. `<name>.scene.json5`.
 - **In the game:** an edit mode of the game itself, the world already
   loaded; it needs the hot reload of everything it changes (`assets.md`,
   "Hot reload").
-- **openRTS maps only.** MSTS, Open Rails and RTS routes are not edited:
+- **UndoRTS maps only.** MSTS, Open Rails and RTS routes are not edited:
   for them only what the inspector does now (`inspector.md`: the lamps and
-  their `.openrts` files). Editing over an RTS route (its `.w` objects
+  their `.undorts` files). Editing over an RTS route (its `.w` objects
   changed by UiD) would be patch upon patch; an RTS route is converted
-  into an openRTS one instead (below), and that one is edited.
+  into an UndoRTS one instead (below), and that one is edited.
 - **A map is scenes by tile:** one scene for each world tile (2048 m, as
   the `.w` files), `Scenes/tiles/<x>_<z>.scene.json5` in the project, and
   `Scenes/route.scene.json5` for the route itself and what spans tiles;
@@ -250,42 +250,42 @@ Inspector, Log and Assets (`editor.md`, stage 1).
   its gizmos beside the player's; two renders a frame, the fps paid for
   it); windows taken out onto another monitor (ImGui's multi-viewports:
   its WebGPU backend does not do them yet).
-## The RTS → openRTS converter (proposed; the user, 2026-12-04)
+## The RTS → UndoRTS converter (proposed; the user, 2026-12-04)
 
-A tool that makes an openRTS project (its sources, `editor.md` 2.3) of an
-MSTS / RTS route, in a folder of its own; building makes the openRTS route
+A tool that makes an UndoRTS project (its sources, `editor.md` 2.3) of an
+MSTS / RTS route, in a folder of its own; building makes the UndoRTS route
 of it. The original stays as it is. One way only: nothing converts an
-openRTS route back into an RTS one, or a built route back into a project.
+UndoRTS route back into an RTS one, or a built route back into a project.
 - **The route:** `.trk` (name, start, environments) → `route.scene.json5`
   and data assets.
 - **The objects:** each tile's `.w` → its scene; every object an object
   with `Transform` (its position and quaternion in the tile's metres),
   `MstsLink` (its tile and UiD) and the components of its kind: `Model`
   (the `.s`, its flags), `Light` (its
-  shape's lamps, the `.openrts` overrides applied), `Forest`, `Transfer`,
+  shape's lamps, the `.undorts` overrides applied), `Forest`, `Transfer`,
   and the MSTS kinds tied to the TDB as components of their own until
   stages 4–5 replace them: `MstsSignal`, `MstsSpeedPost`,
   `MstsLevelCrossing`, `MstsPickup`, `MstsCarSpawner`, `MstsTrackObj`,
-  `MstsDyntrack` (`editor.md`, 2.5). A kind openRTS does not know yet is
+  `MstsDyntrack` (`editor.md`, 2.5). A kind UndoRTS does not know yet is
   kept as a component of unknown type with the `.w` block's values, so
   nothing is lost.
 - **Kept as they are in the first version, as assets:** the terrain (`.t`,
   `_y.raw`, `_f.raw`), the track database (`.tdb`, `.rdb`, `tsection.dat`),
   signals (`sigcfg.dat`, `sigscr.dat`), paths and activities. The
   simulation, signals and paths then work unchanged on a converted route.
-  Terrain becomes openRTS's own at stage 3, the track at stage 4, its
+  Terrain becomes UndoRTS's own at stage 3, the track at stage 4, its
   items at stage 5 (`editor.md`); signals keep RTS's logic, and signals of
-  openRTS's own come later, as an experiment.
+  UndoRTS's own come later, as an experiment.
 - **Files:** the route's own folders (shapes, textures, terrain textures,
   sounds, environments) copied with it, `GLOBAL` referred to as it is.
   Converting is for the user's own copy: whether a converted route may be
   shared is up to the original's licence.
-- **The game runs an openRTS route:** the world from the tiles' scenes
+- **The game runs an UndoRTS route:** the world from the tiles' scenes
   instead of `.w`, the rest as for an RTS route, all through
   `RouteContent` (`editor.md`, 2.4); the server too.
 - **Check:** a converted route looks as the original from the same
   places (captures compared) and its paths are laid the same
-  (`openrts_path_check`); a test on an installed route.
+  (`undorts_path_check`); a test on an installed route.
 
 ## Later (proposed)
 
@@ -298,7 +298,7 @@ openRTS route back into an RTS one, or a built route back into a project.
 ## Steps
 
 The order of work is `editor.md` (2026-12-05): the editor's shell first
-(stage 1), then the `scene` module, the representation of openRTS's own,
+(stage 1), then the `scene` module, the representation of UndoRTS's own,
 projects, building and the converter (stage 2), objects and terrain
 (stage 3), track (stage 4), the objects on the track (stage 5). Prefabs are
 "Later" there.
@@ -309,12 +309,12 @@ projects, building and the converter (stage 2), objects and terrain
 - The editor: in the game, with a hot reload of everything; the game in a
   docked window of its own, as in Unity or Unreal, in Edit and Play tabs.
 - MSTS / Open Rails / RTS routes: not edited, only the inspector's present
-  functions; an RTS route is converted into an openRTS one, one way only.
+  functions; an RTS route is converted into an UndoRTS one, one way only.
 - Every imported format (`.s`, glTF, ACE, PNG…) becomes one representation
-  of openRTS's own; a project of sources is built into a route, and
+  of UndoRTS's own; a project of sources is built into a route, and
   nothing turns a built route back into a project (`assets.md`,
   `editor.md`).
 - Signals keep RTS's logic (`sigcfg.dat`, `sigscr.dat`); signals of
-  openRTS's own come later, as an experiment.
+  UndoRTS's own come later, as an experiment.
 - MCP: AI clients edit the map through the editor's own commands
   (`editor.md`).

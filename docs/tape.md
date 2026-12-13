@@ -4,22 +4,22 @@ RTS's "tape roll": while it rolls, the game writes a text line about one
 locomotive every game second. RTS's `lenta.xls` (an Excel book with the
 macro `ImportWRLenta`, shipped in `RTS\` of RTS 0.44.1) reads such a file
 into a table: the distance, the speed, the signal ahead, the pressures, the
-limit, and more. openRTS writes the same file in the same format, and draws it in a window
+limit, and more. UndoRTS writes the same file in the same format, and draws it in a window
 of its own as a speed recorder's paper (the tape window, below).
 
 Source: `rts1.exe` (functions below), and the macro in `lenta.xls`.
-openRTS: `simulation/tape.hpp` (the line, the file, reading it back),
+UndoRTS: `simulation/tape.hpp` (the line, the file, reading it back),
 `TrainView::tape_*` (the keys, what goes into a line), the DLL host
 (`RTSGetInteger` / `RTSSetIntegerG` 7), `viewer/src/tape_view.cpp` (the
 window).
 
 ## Keys
 
-| RTS keys | openRTS keys | What |
+| RTS keys | UndoRTS keys | What |
 |---|---|---|
 | Ctrl+Num5 | Ctrl+`` ` `` | start the tape on the locomotive driven; stop it (on whichever locomotive) |
 | Num5 | — | while it rolls: which locomotive it records |
-| — | Ctrl+F9 | the tape window: the tapes drawn as a speed recorder's paper (openRTS's own, below) |
+| — | Ctrl+F9 | the tape window: the tapes drawn as a speed recorder's paper (UndoRTS's own, below) |
 
 RTS (CONFIRMED, `0x402C88` key 0x65, `0x414B40`, `0x414C10`):
 - Ctrl+Num5 stops a tape that rolls. Otherwise it starts one on the current
@@ -31,7 +31,7 @@ RTS (CONFIRMED, `0x402C88` key 0x65, `0x414B40`, `0x414C10`):
 - The tape stops when the game ends (`0x40521C`) and when the locomotive is
   taken out of the game (`0x503A90`).
 
-openRTS:
+UndoRTS:
 - Any locomotive he drives can be recorded (with a DLL, a native plugin, or
   the keyboard driver). What only a DLL keeps (throttle, sand, ЭПТ, the
   equalising reservoir, the consumption) comes from the DLL's `Engine`; for
@@ -47,8 +47,8 @@ the computer's date and time at the start, `<series>` the engine's
 `LocomotiveSeries` (ENG `+386`). The folder is made when missing; the file is
 created anew (`CREATE_ALWAYS`) and shared for reading.
 
-openRTS: the same name in `RTS_TAPES` of its own data folder
-(`%LOCALAPPDATA%\openRTS\RTS_TAPES`), not in the RTS install. A series with
+UndoRTS: the same name in `RTS_TAPES` of its own data folder
+(`%LOCALAPPDATA%\UndoRTS\RTS_TAPES`), not in the RTS install. A series with
 characters Windows refuses in a name gets `_` for them; an engine without a
 series gives its file name.
 
@@ -57,7 +57,7 @@ series gives its file name.
 RTS (CONFIRMED, `0x424488`): the frame time is added up; at 1 s or more a
 line is written and the count goes back to 0.
 
-openRTS: each game second, in the fixed simulation step; the second is taken
+UndoRTS: each game second, in the fixed simulation step; the second is taken
 off the count instead of setting it to 0. RTS's lines come a frame late each
 (a second and a frame apart), and `lenta.xls` takes each line for one
 second when it adds the speeds up into the distance.
@@ -111,7 +111,7 @@ Notes (RTS, CONFIRMED unless marked):
   the nearest obeyed head ahead, 0 when there is none. The distance (9) is
   not cleared then and keeps the last one. RTS writes 8 instead of the
   aspect when the signal lies beyond what `0x47FE14` finds from the train's
-  end (UNKNOWN what: PROBABLE the end of its path); openRTS does not.
+  end (UNKNOWN what: PROBABLE the end of its path); UndoRTS does not.
 - **The limit** (26, 44): the route's `SpeedLimit` (100 m/s without one),
   lowered by the train's track limit (`+0x68`), signal limit (`+0x6C`) and
   `+0x90`, each only when set.
@@ -138,17 +138,17 @@ RTS (CONFIRMED):
     then the file opens (0 when it cannot) and the tape rolls on this
     locomotive (1).
 
-openRTS: the DLL host answers the same from the car the game names, and the
+UndoRTS: the DLL host answers the same from the car the game names, and the
 game opens the file after the step; the host answers 1 without knowing
 whether the file opens. `LocoFlags` 0x10000 marks the car the tape rolls on.
 
-## The tape window (openRTS)
+## The tape window (UndoRTS)
 
-RTS has none: its tapes are read in `lenta.xls`. openRTS draws a tape as a
+RTS has none: its tapes are read in `lenta.xls`. UndoRTS draws a tape as a
 speed recorder's paper, in the manner of the 3СЛ-2М (its look, not its
 scales): Ctrl+F9, or "Speed recorder tape" in the game panel.
 
-- **The tapes:** the files of `RTS_TAPES` in openRTS's folder and in the RTS
+- **The tapes:** the files of `RTS_TAPES` in UndoRTS's folder and in the RTS
   installation's (marked "RTS"), the newest first. The one rolling is read
   as it grows and followed; a new tape is followed when the window showed
   the one rolling.
@@ -178,7 +178,7 @@ scales): Ctrl+F9, or "Speed recorder tape" in the game panel.
   the pantographs, the pressures, ЭПТ, the consumption, the train.
 - **The summary** above it: the path, the time, the top speed, the stops,
   how many times above the limit and the most above it. The 0.5 km/h and the
-  10 s are openRTS's own, not a decoding standard's.
+  10 s are UndoRTS's own, not a decoding standard's.
 - The wheel scales, a drag scrolls (and stops following the end), a double
   click shows the whole tape.
 
@@ -187,11 +187,11 @@ be numbers (RTS 0.44.1's lines end at 44), 45 and 46 are read when there; a
 line that is not a tape's is counted and left out. `TapeReader` reads the
 whole lines added since the last time; the one being written waits.
 
-## The brake log (openRTS)
+## The brake log (UndoRTS)
 
-Next to each tape openRTS writes a file of its own: the tape's name with
-`_openrts.csv` for `_rts.txt`
-(`2026.11.13_10_53_24_ed9m_trainlog_openrts.csv`), started and stopped with
+Next to each tape UndoRTS writes a file of its own: the tape's name with
+`_undorts.csv` for `_rts.txt`
+(`2026.11.13_10_53_24_ed9m_trainlog_undorts.csv`), started and stopped with
 the tape (`TrainView::log_brakes`). It holds what the tape has not, so a
 run can be read back without being told when which handle stood where:
 twice a second, and a row more at every change of a handle, the change
@@ -203,8 +203,8 @@ decimal point; a header again when the cars change (coupled, cut).
 |---|---|
 | `время`, `с_начала` | the game clock; s since the tape started |
 | `скорость_кмч`, `км`, `сигнал`, `до_сигнала_м` | the speed, the kilometre by the posts, the signal obeyed ahead and the distance to it |
-| `воздух`, `поезда_с_DLL` | RTS's air or the realistic one; with DLLs: RTS's, the DLL's valve or openRTS's valve (docs/train.md) |
-| `кран`, `кран_состояние` | the 395's position (I, II, III, IV, VЭ, V, VI): the keyboard's, or the cab's control under Brakes.dll (`BR_395ID1`) as openRTS's valve reads it (the cab's StateHints: the ВЛ80С numbers them VI..I); its raw state |
+| `воздух`, `поезда_с_DLL` | RTS's air or the realistic one; with DLLs: RTS's, the DLL's valve or UndoRTS's valve (docs/train.md) |
+| `кран`, `кран_состояние` | the 395's position (I, II, III, IV, VЭ, V, VI): the keyboard's, or the cab's control under Brakes.dll (`BR_395ID1`) as UndoRTS's valve reads it (the cab's StateHints: the ВЛ80С numbers them VI..I); its raw state |
 | `редуктор`, `КК`, `блокировка_367` | under Brakes.dll: the reducer's charging pressure (`BR_REDID1`), the combined valve усл. 114 (`BR_KKID1`: нормальное, двойная тяга, экстренное), the 367 on or off (`BR_367ID1`, `BR_367OPPOL`) |
 | `АЛСН_вкл`, `огонь_АЛСН` | the DLL's Engine::ALSNOn (0: the cab's signal lights out) and the aspect its cab signal shows (Cabin::Signal.Aspect[0], an index into the cab's SignalAspects; 8 none) |
 | `вспом_цель` | the independent brake's target the controller asks, atm |
@@ -219,11 +219,11 @@ decimal point; a header again when the cars change (coupled, cut).
 
 ## Testing
 
-- `openrts_tape_test`: the line field by field against RTS's format, the
+- `undorts_tape_test`: the line field by field against RTS's format, the
   name, a line a game second, the file shared for reading; a line read back
   (and written again the same), RTS 0.44.1's shorter line, lines that are
   not a tape's, a file read as it grows, the path and the summary.
-- `openrts_dllhost_test`: `RTSGetInteger` / `RTSSetIntegerG` 7 with the
+- `undorts_dllhost_test`: `RTSGetInteger` / `RTSSetIntegerG` 7 with the
   fake locomotive DLL.
 - `--capture-tape` (the viewer's capture): the tape starts at 0.2 of
   `--capture-at` and its window opens; it rolls until the capture ends,

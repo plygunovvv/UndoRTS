@@ -1,4 +1,4 @@
-#include <openrts/server/server_log.hpp>
+#include <undorts/server/server_log.hpp>
 
 #include <array>
 #include <atomic>
@@ -8,9 +8,9 @@
 #include <mutex>
 #include <system_error>
 
-#include <openrts/core/crash_report.hpp>
-#include <openrts/net/packages.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/crash_report.hpp>
+#include <undorts/net/packages.hpp>
+#include <undorts/ui/text.hpp>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -24,7 +24,7 @@
 #include <tlhelp32.h>
 #endif
 
-namespace openrts::server {
+namespace undorts::server {
 namespace {
 
 namespace fs = std::filesystem;
@@ -158,7 +158,7 @@ bool open_server_log(const fs::path& data) {
     }
     // The crash report goes into the journal, its minidump beside it; the
     // server ends at once after it (no error dialog holding its port).
-    core::install_crash_report({.program = "openRTS server",
+    core::install_crash_report({.program = "UndoRTS server",
                                 .log_file = j.open ? j.path : fs::path(),
                                 .dump_folder = j.open ? j.path.parent_path() : fs::path(),
                                 .end_process = true});
@@ -237,7 +237,7 @@ std::string process_status() {
 }
 
 std::string shown_command_line(const std::vector<std::string>& arguments) {
-    std::string out = "openrts-server";
+    std::string out = "undorts-server";
     bool hide = false;
     for (const auto& a : arguments) {
         out += ' ';
@@ -252,4 +252,4 @@ std::string shown_command_line(const std::vector<std::string>& arguments) {
     return out;
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

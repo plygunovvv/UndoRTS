@@ -1,16 +1,16 @@
-#include <openrts/editor/host.hpp>
+#include <undorts/editor/host.hpp>
 
 #include "assets_window.hpp"
 #include "objects.hpp"
 #include "project_work.hpp"
 
-#include <openrts/assets/route_content.hpp>
-#include <openrts/core/installation.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/mcp/http_server.hpp>
-#include <openrts/scene/scene_file.hpp>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/mcp/http_server.hpp>
+#include <undorts/scene/scene_file.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <imgui_internal.h>
 
@@ -26,7 +26,7 @@
 #include <random>
 #include <sstream>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 namespace json5 = core::json5;
 using ui::tr;
@@ -34,7 +34,7 @@ using ui::trf;
 
 namespace {
 
-// An editor's document for MCP (openrts://editor/docs/<name>): the release's
+// An editor's document for MCP (undorts://editor/docs/<name>): the release's
 // sdk/editor/<name>_en.md, else docs/<name>.md of the repository the program
 // was built in (a folder above it).
 std::string editor_document(const std::string& name) {
@@ -314,7 +314,7 @@ struct Host::Impl {
         std::ofstream out(options.settings_file, std::ios::binary);
         if (!out) return;
         const McpSettings& mcp = options.mcp_port != 0 ? mcp_saved : this->mcp;
-        out << "// The map editor's settings (openRTS, docs/editor.md). The MCP token is a password: keep it to yourself.\n"
+        out << "// The map editor's settings (UndoRTS, docs/editor.md). The MCP token is a password: keep it to yourself.\n"
             << "{\n"
             << "  camera_speed: " << json5::number(camera_speed, true) << ",\n"
             << "  tool: " << static_cast<int>(tool) << ",\n"
@@ -348,7 +348,7 @@ struct Host::Impl {
         mcp::ServerInfo info{
             .version = options.version,
             .instructions =
-                "openRTS map editor (a train simulator's map editor running inside the game). Tools show the editor's and the game's "
+                "UndoRTS map editor (a train simulator's map editor running inside the game). Tools show the editor's and the game's "
                 "state, the log, a snapshot of the game's view, move the Edit camera (route coordinates: tile_x, tile_z, metres in "
                 "the 2048 m tile, MSTS axes, y up), switch preview modes, and play, pause or stop the game session. While the game "
                 "shows the open project's built route the live world's objects are edited (objects_tree, object_read, "
@@ -433,9 +433,9 @@ struct Host::Impl {
         endpoint->add_tool({
             .name = "route_convert",
             .title = "Convert an RTS route",
-            .description = "Makes an openRTS project of an installed RTS route (File > Convert an RTS route..., docs/editor.md "
+            .description = "Makes an UndoRTS project of an installed RTS route (File > Convert an RTS route..., docs/editor.md "
                            "2.5): in the background, then the project is opened and built. route: the route's folder in ROUTES; "
-                           "id: the built route's folder name (default <route>_openrts); folder: where the project's folder "
+                           "id: the built route's folder name (default <route>_undorts); folder: where the project's folder "
                            "<id> is made (default the projects folder); with_mods: the route as the game shows it. "
                            "editor_state's project tells when it is open; open_project_route then shows it.",
             .input_schema = object_schema({{"route", typed_schema("string", "The RTS route's folder in ROUTES.")},
@@ -456,7 +456,7 @@ struct Host::Impl {
                     const auto found = std::find_if(routes.begin(), routes.end(), [&](const std::string& r) { return core::fold_case(r) == core::fold_case(route); });
                     if (found == routes.end()) return reply(mcp::text_result("no such route in ROUTES: " + route, true));
                     auto id = text_of("id");
-                    if (id.empty()) id = *found + "_openrts";
+                    if (id.empty()) id = *found + "_undorts";
                     if (!project::valid_route_id(id)) return reply(mcp::text_result("not a valid route id (a folder name: letters, digits, _ -): " + id, true));
                     auto base = text_of("folder");
                     const auto folder = (base.empty() ? project::default_projects_folder() : std::filesystem::path(std::u8string(base.begin(), base.end())))
@@ -489,7 +489,7 @@ struct Host::Impl {
             .name = "renderer_capabilities",
             .title = "Graphics device capabilities",
             .description = "The graphics device: adapter, backend, driver; each capability (ray queries, binding arrays, subgroups, "
-                           "f16, int64, ...) as the adapter offers it, as the device was made with it, and whether openRTS has seen "
+                           "f16, int64, ...) as the adapter offers it, as the device was made with it, and whether UndoRTS has seen "
                            "it work; the device's limits as the adapter has them and as the device got them.",
             .input_schema = object_schema({}),
             .call =
@@ -717,14 +717,14 @@ struct Host::Impl {
         });
         objects.add_tools(*endpoint);
         endpoint->add_resource({
-            .uri = "openrts://editor/state",
+            .uri = "undorts://editor/state",
             .name = "Editor state",
             .description = "The editor's and the game's state (as the editor_state tool).",
             .mime_type = "application/json",
             .read = [this] { return state_json(); },
         });
         endpoint->add_resource({
-            .uri = "openrts://editor/log",
+            .uri = "undorts://editor/log",
             .name = "Game log",
             .description = "The last 200 lines of the game's log.",
             .mime_type = "text/plain",
@@ -736,23 +736,23 @@ struct Host::Impl {
                                           {"scene", "Scenes: objects and components, their files"},
                                           {"assets", "Assets: importing, building, hot reload"}}) {
             endpoint->add_resource({
-                .uri = "openrts://editor/docs/" + name,
+                .uri = "undorts://editor/docs/" + name,
                 .name = title,
-                .description = "docs/" + name + ".md of openRTS.",
+                .description = "docs/" + name + ".md of UndoRTS.",
                 .mime_type = "text/markdown",
                 .read = [name] { return editor_document(name); },
             });
         }
         endpoint->add_resource_template({
-            .uri_template = "openrts://editor/scene/{tile_x}/{tile_z}",
+            .uri_template = "undorts://editor/scene/{tile_x}/{tile_z}",
             .name = "A scene of the live world",
             .description = "A tile's scene as its file has it (JSON5), the edits not yet saved in it; "
-                           "openrts://editor/scene/route is the route's scene. objects_tree lists the scenes.",
+                           "undorts://editor/scene/route is the route's scene. objects_tree lists the scenes.",
             .mime_type = "application/json5",
             .read = [this](const std::string& uri) -> std::optional<std::string> {
                 auto& world = objects.world();
                 if (!world.active()) return std::nullopt;
-                const auto rest = uri.substr(std::string_view("openrts://editor/scene/").size());
+                const auto rest = uri.substr(std::string_view("undorts://editor/scene/").size());
                 SceneKey key{.route = true};
                 if (rest != "route") {
                     const auto slash = rest.find('/');
@@ -1408,7 +1408,7 @@ struct Host::Impl {
         }
         const std::string new_title = std::string(tr("New project")) + "###new_project";
         if (ImGui::BeginPopupModal(new_title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::TextUnformatted(tr("A project is a folder of sources; Build makes a route of it in ROUTES_OPENRTS."));
+            ImGui::TextUnformatted(tr("A project is a folder of sources; Build makes a route of it in ROUTES_UNDORTS."));
             ImGui::InputText(tr("Name"), new_name, sizeof new_name);
             ImGui::InputText(tr("Route id (a folder name: letters, digits, _ -)"), new_id, sizeof new_id);
             ImGui::InputText(tr("Into the folder"), new_folder, sizeof new_folder);
@@ -1444,7 +1444,7 @@ struct Host::Impl {
         }
         const std::string convert_title = std::string(tr("Convert an RTS route")) + "###convert_route";
         if (ImGui::BeginPopupModal(convert_title.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::TextUnformatted(tr("The route becomes an openRTS project: its world tiles scenes, its other files sources."));
+            ImGui::TextUnformatted(tr("The route becomes an UndoRTS project: its world tiles scenes, its other files sources."));
             ImGui::TextUnformatted(tr("The original is only read; then the project is opened and built."));
             const char* shown = convert_route >= 0 && convert_route < static_cast<int>(convert_routes.size())
                                     ? convert_routes[static_cast<std::size_t>(convert_route)].c_str()
@@ -1454,7 +1454,7 @@ struct Host::Impl {
                 for (std::size_t i = 0; i < convert_routes.size(); ++i)
                     if (ImGui::Selectable(convert_routes[i].c_str(), static_cast<int>(i) == convert_route)) {
                         convert_route = static_cast<int>(i);
-                        std::snprintf(convert_id, sizeof convert_id, "%s_openrts", convert_routes[i].c_str());
+                        std::snprintf(convert_id, sizeof convert_id, "%s_undorts", convert_routes[i].c_str());
                     }
                 ImGui::EndCombo();
             }
@@ -1552,7 +1552,7 @@ struct Host::Impl {
             changed = true;
         }
         const auto port = server.running() ? server.port() : mcp.port;
-        const std::string command = "claude mcp add --transport http openrts http://127.0.0.1:" + std::to_string(port)
+        const std::string command = "claude mcp add --transport http undorts http://127.0.0.1:" + std::to_string(port)
                                     + "/mcp --header \"Authorization: Bearer " + mcp.token + "\"";
         if (ImGui::Button(tr("Copy the command for Claude Code"))) ImGui::SetClipboardText(command.c_str());
         ImGui::SameLine();
@@ -1597,7 +1597,7 @@ Host::Host(Options options) : impl_(std::make_unique<Impl>()) {
     impl_->project.set_installation(impl_->options.installation);
     impl_->project.set_version(impl_->options.version);
     if (!impl_->options.project.empty()) impl_->open_project(Impl::utf8_path(impl_->options.project));
-    impl_->dock_class = ImHashStr("openrts_editor");
+    impl_->dock_class = ImHashStr("undorts_editor");
     // Saved scenes built (a build under way: once it ends).
     impl_->objects.set_saved_callback([impl = impl_.get()] {
         if (!impl->project.project()) return;
@@ -1628,7 +1628,7 @@ void Host::begin_frame(const FrameState& state) {
     impl.menu_bar();
     impl.toolbar(viewport);
     impl.status_bar(viewport);
-    impl.dock_id = ImHashStr("openrts_editor_dock");
+    impl.dock_id = ImHashStr("undorts_editor_dock");
     if (impl.reset_layout || !ImGui::DockBuilderGetNode(impl.dock_id)) {
         impl.build_layout(viewport);
         impl.reset_layout = false;
@@ -1812,4 +1812,4 @@ std::uint16_t Host::mcp_port() const {
     return impl_->server.running() ? impl_->server.port() : 0;
 }
 
-} // namespace openrts::editor
+} // namespace undorts::editor

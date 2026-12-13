@@ -6,7 +6,7 @@ and starts it again from there, as RTS's save and Load did (RTS saves on F2,
 
 ## In the game
 
-- **Saving:** the openRTS panel (Esc), "Saved games": a name and "Save";
+- **Saving:** the UndoRTS panel (Esc), "Saved games": a name and "Save";
   F2 saves at once as "быстрое сохранение" (the quick save). Not in a
   network game yet.
 - **Loading in the game:** the same section, a save and "Load": the save
@@ -17,7 +17,7 @@ and starts it again from there, as RTS's save and Load did (RTS saves on F2,
   route, the scenario, the time, season and weather come from the save's
   header; the world loads as for a new game and the save goes over it.
 - The files: `saves/<route>/<name>.save` in the user data folder
-  (`%LOCALAPPDATA%\openRTS`).
+  (`%LOCALAPPDATA%\UndoRTS`).
 
 ## What is kept
 

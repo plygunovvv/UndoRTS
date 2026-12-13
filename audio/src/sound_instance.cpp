@@ -1,4 +1,4 @@
-#include <openrts/audio/sound_instance.hpp>
+#include <undorts/audio/sound_instance.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -9,7 +9,7 @@
 #include <optional>
 #include <vector>
 
-namespace openrts::audio {
+namespace undorts::audio {
 
 using formats::SoundActionKind;
 using formats::SoundTriggerKind;
@@ -334,7 +334,7 @@ void SoundInstance::activate(const SoundInputs& inputs, VoiceSink& sink) {
         ~Done() { flag = false; }
     } done{activating_};
     if (!trace_.empty()) note(SIZE_MAX, activated_once_ ? "group on again" : "group on");
-    // openRTS (RTS 0x4A9BA8 waits a random trigger's minimum delay again,
+    // UndoRTS (RTS 0x4A9BA8 waits a random trigger's minimum delay again,
     // its first activation a whole delay): a random trigger comes in part
     // of its way through a delay, as if the group had played all along. A
     // wagon's run is random one-shots every 1 to 5 s
@@ -410,7 +410,7 @@ void SoundInstance::activate(const SoundInputs& inputs, VoiceSink& sink) {
 // The codes that came while the object was off (the camera elsewhere, out
 // of reach): RTS runs them all at the next active update (0x4A8284), so a
 // horn blown in the cab sounded outside when the engineer stepped out,
-// however long after. openRTS takes their states only: a loop they
+// however long after. UndoRTS takes their states only: a loop they
 // started is on, one they released off, triggers and streams enabled or
 // not, volumes and variables set; a one-shot is not played.
 void SoundInstance::catch_up(const SoundInputs& inputs, VoiceSink& sink) {
@@ -862,7 +862,7 @@ void SoundInstance::update_streams(const float dt, const SoundInputs& raw_inputs
         }
         crossings(inputs);
         activate(inputs, sink);
-    // openRTS: an active group whose deactivation distance is not beyond
+    // UndoRTS: an active group whose deactivation distance is not beyond
     // its activation one goes off a little past it (5 %, at least 2 m). The ЭР9П's motor cars (50 / 50 m) stood
     // at the edge: their TED came and went every few frames as the camera
     // swayed (testers 2026-11-24). RTS tests the same distance every frame
@@ -926,7 +926,7 @@ void SoundInstance::update_streams(const float dt, const SoundInputs& raw_inputs
     const auto codes = pass_pairs(incoming);
     passed_.insert(passed_.end(), codes.begin(), codes.end());
 
-    // ORTSDay_Trigger / ORTSNight_Trigger (openRTS): once the sound is on,
+    // ORTSDay_Trigger / ORTSNight_Trigger (UndoRTS): once the sound is on,
     // the one of the time now; then each time day or night comes.
     if (inputs.night && night_fired_ != inputs.night) {
         night_fired_ = inputs.night;
@@ -1092,4 +1092,4 @@ void SoundInstance::update_streams(const float dt, const SoundInputs& raw_inputs
     }
 }
 
-} // namespace openrts::audio
+} // namespace undorts::audio

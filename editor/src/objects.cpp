@@ -2,16 +2,16 @@
 
 #include "field_ui.hpp"
 
-#include <openrts/assets/content_resolver.hpp>
-#include <openrts/assets/model_loader.hpp>
-#include <openrts/assets/route_content.hpp>
-#include <openrts/assets/world_scene.hpp>
-#include <openrts/core/json5.hpp>
-#include <openrts/project/project.hpp>
-#include <openrts/scene/components.hpp>
-#include <openrts/scene/scene_file.hpp>
-#include <openrts/ui/game_view.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/assets/content_resolver.hpp>
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/assets/world_scene.hpp>
+#include <undorts/core/json5.hpp>
+#include <undorts/project/project.hpp>
+#include <undorts/scene/components.hpp>
+#include <undorts/scene/scene_file.hpp>
+#include <undorts/ui/game_view.hpp>
+#include <undorts/ui/text.hpp>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -25,7 +25,7 @@
 #include <cstring>
 #include <set>
 
-namespace openrts::editor {
+namespace undorts::editor {
 
 using ui::tr;
 using ui::trf;
@@ -263,7 +263,7 @@ void ObjectsEditor::draw_in_picture(const ImVec2 pos, const ImVec2 size, const b
     // A model dragged from the Assets window: its object follows the ground
     // under the cursor, made with the first frame over the picture.
     if (ImGui::BeginDragDropTarget()) {
-        if (const auto* payload = ImGui::AcceptDragDropPayload("OPENRTS_ASSET", ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
+        if (const auto* payload = ImGui::AcceptDragDropPayload("UNDORTS_ASSET", ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
             const std::string file(static_cast<const char*>(payload->Data), static_cast<std::size_t>(payload->DataSize));
             if (model_file(file)) {
                 ghost_frame_ = ImGui::GetFrameCount();
@@ -612,12 +612,12 @@ void ObjectsEditor::tree_node(const SceneKey& scene_key, scene::Object& object, 
         }
         // Dragged onto another: under it (the same scene).
         if (ImGui::BeginDragDropSource()) {
-            ImGui::SetDragDropPayload("OPENRTS_OBJECT", &key, sizeof key);
+            ImGui::SetDragDropPayload("UNDORTS_OBJECT", &key, sizeof key);
             ImGui::TextUnformatted(label.c_str());
             ImGui::EndDragDropSource();
         }
         if (ImGui::BeginDragDropTarget()) {
-            if (const auto* payload = ImGui::AcceptDragDropPayload("OPENRTS_OBJECT")) {
+            if (const auto* payload = ImGui::AcceptDragDropPayload("UNDORTS_OBJECT")) {
                 ObjectKey dragged;
                 std::memcpy(&dragged, payload->Data, sizeof dragged);
                 if (dragged.scene == scene_key && dragged != key) world_.set_parent(dragged, key);
@@ -715,7 +715,7 @@ void ObjectsEditor::draw_windows() {
                 if (scroll_to_ && scroll_to_->scene == key) ImGui::SetNextItemOpen(true);
                 const bool open = ImGui::TreeNodeEx("##scene", ImGuiTreeNodeFlags_SpanAvailWidth, "%s", label.c_str());
                 if (ImGui::BeginDragDropTarget()) {
-                    if (const auto* payload = ImGui::AcceptDragDropPayload("OPENRTS_OBJECT")) {
+                    if (const auto* payload = ImGui::AcceptDragDropPayload("UNDORTS_OBJECT")) {
                         ObjectKey dragged;
                         std::memcpy(&dragged, payload->Data, sizeof dragged);
                         if (dragged.scene == key) world_.set_parent(dragged, std::nullopt);
@@ -1513,4 +1513,4 @@ void ObjectsEditor::add_tools(mcp::Endpoint& endpoint) {
     });
 }
 
-} // namespace openrts::editor
+} // namespace undorts::editor

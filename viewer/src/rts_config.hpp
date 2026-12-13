@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A positive number from RTS's config.ini (UTF-16 LE as RTS writes it, or
 // 8-bit text): the key, case-insensitive, at the start of a line, then "=".
@@ -45,4 +45,4 @@ namespace openrts::viewer {
     return {};
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

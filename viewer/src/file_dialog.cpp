@@ -12,7 +12,7 @@
 #include <shobjidl.h>
 #endif
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 std::optional<std::filesystem::path> open_file_dialog(const std::filesystem::path& folder, const std::wstring_view description,
                                                       const std::wstring_view pattern) {
@@ -90,4 +90,4 @@ std::optional<std::filesystem::path> open_folder_dialog(const std::filesystem::p
 #endif
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

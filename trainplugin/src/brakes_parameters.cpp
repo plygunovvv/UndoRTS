@@ -1,15 +1,15 @@
-// MaDaDev's Brakes.dll parameters as openRTS's cab brake devices take them
+// MaDaDev's Brakes.dll parameters as UndoRTS's cab brake devices take them
 // (legacy_consist.hpp, BrakesParameters; docs/brakes-dll-replacement.md,
 // step 2; the parameters: docs/reverse/brakes-dll.md §2, §10).
-#include <openrts/trainplugin/legacy_consist.hpp>
+#include <undorts/trainplugin/legacy_consist.hpp>
 
 #include <algorithm>
 #include <cstdlib>
 #include <string_view>
 
-#include <openrts/core/virtual_path.hpp>
+#include <undorts/core/virtual_path.hpp>
 
-namespace openrts::trainplugin {
+namespace undorts::trainplugin {
 
 namespace {
 
@@ -55,9 +55,9 @@ constexpr std::pair<std::string_view, std::int32_t Cab::*> cab_ids[] = {
 // BR_OTIDID1 (Brakes.dll asks for BR_OTID<cab>).
 constexpr std::string_view never_read[] = {"br_otidid"};
 
-// Global parameters openRTS takes or that only Brakes.dll's other parts
+// Global parameters UndoRTS takes or that only Brakes.dll's other parts
 // (its sounds, the ЭПК's mode) read, which go on running. BR_AUTO 1 (the
-// ДТ116's): Brakes.dll takes no slave sections; openRTS's devices work each
+// ДТ116's): Brakes.dll takes no slave sections; UndoRTS's devices work each
 // car's own air anyway.
 constexpr std::string_view global_known[] = {"br_numcabs", "br_flipcabs", "br_mode",    "br_zarpress", "br_367oppol",
                                              "br_razobshk", "br_buferkvt", "br_ept",     "br_sknum",    "br_130mode",
@@ -90,7 +90,7 @@ BrakesParameters brakes_parameters(const formats::EngineDefinition& engine) {
     // A name given twice: Brakes.dll looks each up by name and finds the
     // first. The ТЭМ2s give BR_FLIPCABS 1 and further down 0, and its 254
     // and 395 go by the 1 (state 2 of the 254 one atm, state 1 of the 395
-    // II; openrts-train-check --dll). Until 2026-12-09 the last counted
+    // II; undorts-train-check --dll). Until 2026-12-09 the last counted
     // here, and the ТЭМ2's 254 worked the wrong way round: its release
     // braked fully, its last position sprang back (testers).
     std::vector<std::string> seen;
@@ -113,7 +113,7 @@ BrakesParameters brakes_parameters(const formats::EngineDefinition& engine) {
         if (field != std::end(cab_ids)) {
             // Without its cab's number (the ВЛ82м's BR_OTID): Brakes.dll asks
             // for the name with the cab's appended and never finds it (no
-            // such device), as openRTS.
+            // such device), as UndoRTS.
             if (index < 1 || index > 8) continue;
             const auto k = static_cast<std::size_t>(index - 1);
             if (p.cabs.size() <= k) p.cabs.resize(k + 1);
@@ -123,7 +123,7 @@ BrakesParameters brakes_parameters(const formats::EngineDefinition& engine) {
         if (base == "br_kid") continue; // the speed recorder's
         if (std::find(std::begin(never_read), std::end(never_read), base) != std::end(never_read)) continue;
         // The engine's own 292 (docs/reverse/brakes-dll.md §10): on
-        // openRTS's air the car's distributor is a real one already, a 292
+        // UndoRTS's air the car's distributor is a real one already, a 292
         // as its type gives it; nothing more to take over.
         if (name == "br_292custom") {
             p.custom292 = parameter.value != 0.0f;
@@ -294,4 +294,4 @@ void show_cab_brakes(const BrakesParameters& p, const std::size_t working, const
     }
 }
 
-} // namespace openrts::trainplugin
+} // namespace undorts::trainplugin

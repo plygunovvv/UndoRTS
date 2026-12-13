@@ -1,6 +1,6 @@
-"""The thunder of openRTS's thunderstorms (docs/weather.md, "Thunder"):
+"""The thunder of UndoRTS's thunderstorms (docs/weather.md, "Thunder"):
 claps cut from three Freesound recordings into packs/thunder (the
-openrts-thunder pack). Not run by the build: the recordings are not kept in
+undorts-thunder pack). Not run by the build: the recordings are not kept in
 the repository, the claps are.
 
     python make_thunder.py <folder with the recordings> <packs/thunder>

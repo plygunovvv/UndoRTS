@@ -1,4 +1,4 @@
-// openRTS's body motion (simulation/body_motion.hpp): the track's errors
+// UndoRTS's body motion (simulation/body_motion.hpp): the track's errors
 // laid along a node (the same every time, nothing at the ends, millimetres),
 // cars of one kind not swaying in step, a curve leaning the body outwards,
 // a joint's knock dying away, a turned car's motion.
@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include <openrts/formats/rolling_stock.hpp>
-#include <openrts/simulation/body_motion.hpp>
+#include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/body_motion.hpp>
 
 namespace {
 
@@ -26,8 +26,8 @@ constexpr float dt = 0.05f;
 } // namespace
 
 int main() {
-    using namespace openrts;
-    using namespace openrts::simulation;
+    using namespace undorts;
+    using namespace undorts::simulation;
 
     // The track: from the node's index, nothing at its ends, a few mm.
     {

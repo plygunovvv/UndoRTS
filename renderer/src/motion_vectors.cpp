@@ -1,6 +1,6 @@
-#include <openrts/renderer/motion_vectors.hpp>
+#include <undorts/renderer/motion_vectors.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,7 +11,7 @@
 #include <glm/matrix.hpp>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 [[nodiscard]] WGPUStringView wgsl_name(const char* name) {
@@ -256,5 +256,5 @@ WGPUTextureView MotionVectors::compute(const WGPUCommandEncoder encoder, const W
     return target ? target : impl.view;
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif

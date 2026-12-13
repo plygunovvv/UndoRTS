@@ -12,7 +12,7 @@
 # 419 2, 422 3, 415 4, 418 5, 421 6, 414 7, 417 8, 420 9. The КЛУБ's power
 # 58 and 59, the ЭПК key 26.
 #
-#   openrts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
+#   undorts-train-check <RTS root> --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P
 #       mdd_ED9M-0060_M mdd_ED9M-0060_MR mdd_ED9M-0060_GR --script tests/data/golden/ed9m_klub_modes.script
 #       [--record ed9m_klub_modes.tsv | --klub shadow]
 0    voltage 25000 50

@@ -1,9 +1,9 @@
-#include <openrts/compat/compat.hpp>
+#include <undorts/compat/compat.hpp>
 
-namespace openrts::compat {
+namespace undorts::compat {
 
 std::string_view module_name() noexcept {
-    return "openrts_compat";
+    return "undorts_compat";
 }
 
-} // namespace openrts::compat
+} // namespace undorts::compat

@@ -14,7 +14,7 @@
 
 #include "ui_text.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 namespace {
 
 KeyLayout current = KeyLayout::rts;
@@ -25,8 +25,8 @@ float sensitivity = 1.0f;
 float smoothing = default_mouse_smoothing;
 bool lock = false;
 float head = default_head_motion;
-simulation::RailJointLayout joints = simulation::RailJointLayout::openrts;
-simulation::BodyMotionModel bodies = simulation::BodyMotionModel::openrts;
+simulation::RailJointLayout joints = simulation::RailJointLayout::undorts;
+simulation::BodyMotionModel bodies = simulation::BodyMotionModel::undorts;
 simulation::CrossingMode crossing_logic = simulation::CrossingMode::approach;
 float throws = 1.0f;
 BackgroundSound background = BackgroundSound::play;
@@ -116,7 +116,7 @@ simulation::RailJointLayout rail_joint_layout() noexcept { return joints; }
 void set_rail_joint_layout(const simulation::RailJointLayout layout) noexcept { joints = layout; }
 
 simulation::RailJointLayout parse_rail_joint_layout(const char* text) noexcept {
-    return text && std::strcmp(text, "rts") == 0 ? simulation::RailJointLayout::rts : simulation::RailJointLayout::openrts;
+    return text && std::strcmp(text, "rts") == 0 ? simulation::RailJointLayout::rts : simulation::RailJointLayout::undorts;
 }
 
 simulation::BodyMotionModel body_motion_model() noexcept { return bodies; }
@@ -128,7 +128,7 @@ float switch_throws() noexcept { return throws; }
 void set_switch_throws(const float factor) noexcept { throws = factor < 0.0f ? 0.0f : factor > 2.0f ? 2.0f : factor; }
 
 simulation::BodyMotionModel parse_body_motion_model(const char* text) noexcept {
-    return text && std::strcmp(text, "rts") == 0 ? simulation::BodyMotionModel::rts : simulation::BodyMotionModel::openrts;
+    return text && std::strcmp(text, "rts") == 0 ? simulation::BodyMotionModel::rts : simulation::BodyMotionModel::undorts;
 }
 
 simulation::CrossingMode crossing_mode() noexcept { return crossing_logic; }
@@ -192,4 +192,4 @@ float background_sound_gain(const BackgroundSound sound) noexcept {
     return sound == BackgroundSound::quiet ? 1.0f / 3.0f : sound == BackgroundSound::off ? 0.0f : 1.0f;
 }
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

@@ -23,7 +23,7 @@ bool has(const std::string& text, const std::string& line) { return text.find(li
 } // namespace
 
 int main() {
-    using openrts::viewer::merge_handover;
+    using undorts::viewer::merge_handover;
     // Our train: our two cars (uids 10, 11), then the two taken in (12, 13).
     const std::string ours =
         "state=head 5 10 1\n"

@@ -1,7 +1,7 @@
 #include <map>
-#include <openrts/assets/route_content.hpp>
-#include <openrts/core/core.hpp>
-#include <openrts/server/server_route.hpp>
+#include <undorts/assets/route_content.hpp>
+#include <undorts/core/core.hpp>
+#include <undorts/server/server_route.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -10,17 +10,17 @@
 #include <iterator>
 #include <set>
 
-#include <openrts/core/installation.hpp>
-#include <openrts/core/virtual_path.hpp>
-#include <openrts/formats/electrification.hpp>
-#include <openrts/formats/route_database.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/formats/signal_config.hpp>
-#include <openrts/formats/signal_script.hpp>
-#include <openrts/net/wire.hpp>
-#include <openrts/ui/text.hpp>
+#include <undorts/core/installation.hpp>
+#include <undorts/core/virtual_path.hpp>
+#include <undorts/formats/electrification.hpp>
+#include <undorts/formats/route_database.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/formats/signal_config.hpp>
+#include <undorts/formats/signal_script.hpp>
+#include <undorts/net/wire.hpp>
+#include <undorts/ui/text.hpp>
 
-namespace openrts::server {
+namespace undorts::server {
 
 // The notes and results in the interface language (ui/src/text_console.cpp).
 using ui::tr;
@@ -526,4 +526,4 @@ std::optional<simulation::TrackTraveller> ServerRoute::path_front(const formats:
     return front;
 }
 
-} // namespace openrts::server
+} // namespace undorts::server

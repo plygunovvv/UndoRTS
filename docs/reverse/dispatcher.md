@@ -1,6 +1,6 @@
 # RTS dispatcher console (`RTS/Пульт ДСП/rts_server_DSP.exe`)
 
-Analysed read-only on a copy (`openRTS/build/dsp`, IDA database `dsp.i64`,
+Analysed read-only on a copy (`UndoRTS/build/dsp`, IDA database `dsp.i64`,
 forms extracted to `build/dsp/forms/*.dfm.txt`). 2026-11-01.
 
 ## The program
@@ -79,12 +79,12 @@ trace, settings), pickups, retarders.
   `460D, 4609 (460A × n), 4646 × 3, 4648, 460B (460C × n), 4607, 4603,
   4606, 4601, 4608` — the server's snapshot of the world sent to a client.
 
-## For openRTS
+## For UndoRTS
 
 - The network side (logins `0x4500` / `0x4600`, the server's threads,
   rights and routing, the mini-server in `rts1.exe`) is in
   `multiplayer.md`.
-- A dispatcher in openRTS can be an HTML client of the server
+- A dispatcher in UndoRTS can be an HTML client of the server
   (`roadmap.md` step 4 / 6). The forms above are its feature list.
 - The multiplayer protocol (step 6) can start from `0x45D3EC` (writer) and
   the client parser in `rts1.exe` (`0x4C3DE0`, `0x4CA588`): one format for
@@ -146,9 +146,9 @@ player `+328`, the speed `+332` as the owner's `0x4603` gave it, flags
   whose speed is not 0.
 
 So a client that stops but sends a last position with a few mm/s left
-keeps its train "moving" for the console: openRTS did until 2026-11-06
+keeps its train "moving" for the console: UndoRTS did until 2026-11-06
 (the snapshot held 0.01 m/s), and the ChS4z's state and player could not
-be changed. `rts1.exe` and now openRTS send 0 for a train that stands.
+be changed. `rts1.exe` and now UndoRTS send 0 for a train that stands.
 
 ## How the map is drawn: `rts1.exe` vs the console (2026-11-01)
 
@@ -167,7 +167,7 @@ into a VCL form. CONFIRMED by the matching function bodies:
 | Text | GL bitmap fonts: Arial 16, Times New Roman 14, Book Antiqua 16, Arial 12 bold | the same mechanism (`0x420870`, `0x420974`) |
 | Extras | editor layers by a bitmask (block points, paths, platforms with names, electrification, global objects) and an edit selection | operation layers: signals as icons rotated to their heading (`glRotatef`), aspect colour; trains (`0x4782F4`) as rotated rectangles coloured by state (player, traffic, static, loose: magenta, purple, brown, olive, green) with a red outline when selected and small markers (yellow, dark red) for brakes / chocks; players' icons; platform and station names (blue / olive); route end points; the route being assembled (green points, Ctrl toggles); pickups; red "E" marks |
 
-For openRTS the dispatcher is one map with two modes (editor layers,
+For UndoRTS the dispatcher is one map with two modes (editor layers,
 operation layers) over the same geometry renderer; its look (grey
 background, black track, route colours) follows the console.
 
@@ -225,7 +225,7 @@ activity viewer ("RTS Activity track control", `0x54FF80`).
 So RTS has three faces of one map: the in-game track control (single
 player / host: trains, paths, junctions, signals, power, cargo), the route
 editor map (editing layers) and the dispatcher console (multiplayer
-operation). openRTS: one map component with these modes.
+operation). UndoRTS: one map component with these modes.
 
 ## The path module and junction reservations (`rts1.exe`) — 2026-11-01
 
@@ -274,7 +274,7 @@ current point, junction points one after another:
 - it stops at a locked junction, at a waiting point not yet due, and at a
   block point whose conditions (`0x48E36C`) fail.
 
-openRTS keeps the queue, takeover and release semantics (`docs/paths.md`)
+UndoRTS keeps the queue, takeover and release semantics (`docs/paths.md`)
 with a simpler priority (30 s earlier and the holder beyond its stopping
 distance) and a section lock for single lines instead of `0x48C21C` /
 `0x48C654`.
@@ -323,7 +323,7 @@ at the load none is selected and nothing is held, so a manual signal shows
 what its scripts give with `enabled` 0 — CONFIRMED by the live capture
 of 2026-11-05: its first snapshot, 40 s after the start (12:01), has no
 head dark (−1) and 932 at STOP_AND_PROCEED (Kuban's red), though every
-`DefaultAspect` is STOP; openRTS on the same route matches all its 1951
+`DefaultAspect` is STOP; UndoRTS on the same route matches all its 1951
 heads in aspect, draw state and mode (with the matching below). (Kuban's `-also` heads map STOP to the draw state "No", no
 light: held at STOP they would be dark.) `DefaultAspect` is read through
 `0x426AC0` (STOP 0 … CLEAR_2 7, 8, 9; anything else 0). Bit 1
@@ -402,7 +402,7 @@ dispatcher (PROBABLE, not read in `rts1.exe` for this: it reads the
 `.rtsdb` for the signals' names, `0x4903DC`): every signal runs its script
 there, so an exit signal clears by itself when the way ahead is free.
 
-**openRTS's server** does this since 2026-11-19 (`server.md`, "Signals";
+**UndoRTS's server** does this since 2026-11-19 (`server.md`, "Signals";
 `simulation::SignalSystem::set_dispatched`), the consoles' `0x4618`,
 `SignalTypeShownAsNormal`, "set as defaults" and the signals' part of
 "save all" included; the station routes too (below).
@@ -469,7 +469,7 @@ says how the operator uses them:
   train's way on) at that point; a route onto a station track shows "[П]"
   for a platform and the track's length; a priority (the smaller first);
   the lower list is every train's routes at the station. How it finds the
-  routes from the point is not read from the code: openRTS walks on from
+  routes from the point is not read from the code: UndoRTS walks on from
   the point the way chosen, through junctions any way, to the first route
   point on each way and takes the routes starting there that way (an exit
   with nothing that way, and a point nothing starts from, are passed) —
@@ -521,10 +521,10 @@ when run from its end), `+8` the route, `+12` run from its end, `+13` hold
   request's id, the segment's, ok, the reason (UTF-16 to a zero). A
   console's world brings every segment's `0x450B`.
 - UNKNOWN: what drops a segment at state 4 on the server (the console
-  drops it; no code found that frees it); openRTS drops it at the next
+  drops it; no code found that frees it); UndoRTS drops it at the next
   step with `0x450D`.
 
-openRTS: `server::StationRoutes` (the points on the track, each path's way
+UndoRTS: `server::StationRoutes` (the points on the track, each path's way
 both ways through its junctions) and `GameServer::add_segment` and its step
 (`server.md`, "Station routes").
 
@@ -562,7 +562,7 @@ object (world kind 20) 3 m above each named signal.
 | Ctrl+F7 | `byte_5E04BD` | signal names (kind 20 labels) within 150 m of the camera, full colour up to 30 m and fading out to 150 m, colour (1, 0.9, 0.25); the other players (person.ace icons at their trains, `dword_631E58` list) |
 | F7 | `byte_5E04BC` | platform names "platform (station)" 10 m above the platform item with a line down, blue (0.1, 0.1, 1); siding names, yellow; car numbers on both sides of every car body (the number the console gives, `0x45C54C`: car +16 written "AAAA-BBBB-CCCC" with bits 18+, 10..17 and 0..9, each zero-padded to 4 digits; drawn 2.64–2.8 m from the body's rear end at half its height, both side walls) |
 | Ctrl+Alt+F7 | — | the Track control menu (`0x462FC8`, mode 4) |
-| F6 | `byte_61D55E` | the train's timetable when it has one: station, arrival, actual, departure, actual, distance (`0x466F70`, columns at 25/40/55/70/85 % of its width; `docs/activities.md`, "The timetable"); else a panel of the stations and stops ahead with distances; openRTS adds the sidings ahead in yellow, a name starting with `%` (a mark for the announcer, САВПЭ: "%3 мост", "%A ...") only with its "marks (%n ...)" box |
+| F6 | `byte_61D55E` | the train's timetable when it has one: station, arrival, actual, departure, actual, distance (`0x466F70`, columns at 25/40/55/70/85 % of its width; `docs/activities.md`, "The timetable"); else a panel of the stations and stops ahead with distances; UndoRTS adds the sidings ahead in yellow, a name starting with `%` (a mark for the announcer, САВПЭ: "%3 мост", "%A ...") only with its "marks (%n ...)" box |
 | Ctrl+F5 | `byte_5E04BE` | the speed limit now and the kilometre post (ordinate) at the top, the limits ahead and their distances (`0x468544` / `0x4686F4`) |
 | F5 | `byte_5E04B9` | a per-car information page, paged through the train with F5 (Shift: ...) |
 | F4 | `byte_5E04BA` | performance and position statistics |
@@ -581,6 +581,6 @@ too.)
   counter (`dword_61D6CC`). PROBABLE: the low bits are the UiD of the car's
   consist entry, set when the consist loads (the ED4M consists number their
   cars 3..14). In single player the middle part is PROBABLY 0.
-- **openRTS:** each car keeps its number through uncoupling and coupling,
+- **UndoRTS:** each car keeps its number through uncoupling and coupling,
   as the field stays with the car; the train part counts the trains put on
   the track, the middle part is 0.

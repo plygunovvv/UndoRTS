@@ -11,10 +11,10 @@
 #include <utility>
 #include <vector>
 
-#include <openrts/formats/activity.hpp>
-#include <openrts/simulation/signals.hpp>
+#include <undorts/formats/activity.hpp>
+#include <undorts/simulation/signals.hpp>
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // A train of the scenario: its service and its number in it (TrainID ( s t )).
 struct ActivityTrainId {
@@ -160,7 +160,7 @@ public:
         std::string text;
     };
     [[nodiscard]] const std::vector<Entry>& journal() const noexcept { return journal_; }
-    // The conditions and outcomes met that openRTS does not run yet.
+    // The conditions and outcomes met that UndoRTS does not run yet.
     [[nodiscard]] const std::set<std::string>& not_run() const noexcept { return not_run_; }
     [[nodiscard]] std::int32_t main_menu() const noexcept { return main_menu_; }
     enum class Outcome : std::uint8_t { running, succeeded, failed };
@@ -254,4 +254,4 @@ private:
     std::set<std::string> not_run_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer

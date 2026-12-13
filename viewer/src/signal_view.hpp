@@ -1,6 +1,6 @@
 #pragma once
 
-#ifdef OPENRTS_HAS_WGPU
+#ifdef UNDORTS_HAS_WGPU
 #include <functional>
 #include <future>
 #include <map>
@@ -14,18 +14,18 @@
 #include <glm/mat4x4.hpp>
 #include <webgpu/webgpu.h>
 
-#include <openrts/core/vfs.hpp>
-#include <openrts/formats/route_world.hpp>
-#include <openrts/renderer/debug_lines.hpp>
-#include <openrts/renderer/glow_sprites.hpp>
-#include <openrts/renderer/model_library.hpp>
-#include <openrts/renderer/model_renderer.hpp>
-#include <openrts/renderer/route_streamer.hpp>
-#include <openrts/simulation/signals.hpp>
+#include <undorts/core/vfs.hpp>
+#include <undorts/formats/route_world.hpp>
+#include <undorts/renderer/debug_lines.hpp>
+#include <undorts/renderer/glow_sprites.hpp>
+#include <undorts/renderer/model_library.hpp>
+#include <undorts/renderer/model_renderer.hpp>
+#include <undorts/renderer/route_streamer.hpp>
+#include <undorts/simulation/signals.hpp>
 
 #include "viewer_scene.hpp"
 
-namespace openrts::viewer {
+namespace undorts::viewer {
 
 // The route's signals in the viewer: the signal system (loaded in the
 // background: sigcfg, compiled scripts, every world signal), stepped with
@@ -108,7 +108,7 @@ private:
     bool textures_uploaded_ = false;
     bool show_markers_ = false;
     std::vector<renderer::GlowSprite> sprites_;
-    // openRTS: where a light's quad goes in front of its lens. A signal
+    // UndoRTS: where a light's quad goes in front of its lens. A signal
     // shape's triangles (shape root space, the nearest distance level),
     // loaded once; each light's place once (shape, type, light index).
     [[nodiscard]] float lens_front(const core::VirtualPath& shape, const std::string& type, std::uint32_t light, const glm::vec3& at);
@@ -131,5 +131,5 @@ private:
     std::vector<DangerPass> danger_passes_;
 };
 
-} // namespace openrts::viewer
+} // namespace undorts::viewer
 #endif

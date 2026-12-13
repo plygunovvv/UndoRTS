@@ -1,8 +1,8 @@
-#include <openrts/simulation/milepost.hpp>
+#include <undorts/simulation/milepost.hpp>
 
-#include <openrts/formats/track_database.hpp>
+#include <undorts/formats/track_database.hpp>
 
-namespace openrts::simulation {
+namespace undorts::simulation {
 
 namespace {
 
@@ -57,4 +57,4 @@ float car_milepost(const MilepostState& state, const double along) {
     return state.decreasing ? static_cast<float>(state.base - along * 0.001) : static_cast<float>(along * 0.001 + state.base);
 }
 
-} // namespace openrts::simulation
+} // namespace undorts::simulation

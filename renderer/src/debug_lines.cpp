@@ -1,12 +1,12 @@
-#include <openrts/renderer/debug_lines.hpp>
+#include <undorts/renderer/debug_lines.hpp>
 
-#ifdef OPENRTS_HAS_WGPU
-#include <openrts/renderer/depth.hpp>
+#ifdef UNDORTS_HAS_WGPU
+#include <undorts/renderer/depth.hpp>
 #include <array>
 #include <cstddef>
 #include "shader_code.hpp"
 
-namespace openrts::renderer {
+namespace undorts::renderer {
 namespace {
 
 // The lines' uniform: the matrix and the frame's encoding.
@@ -185,5 +185,5 @@ void DebugLineRenderer::render(const WGPURenderPassEncoder pass, const glm::mat4
     }
 }
 
-} // namespace openrts::renderer
+} // namespace undorts::renderer
 #endif
