@@ -951,7 +951,7 @@ const std::unordered_map<std::string_view, const char*>& russian() {
         {"%s: trains put on the track", "%s: поезда поставлены на путь"},
         {"The game is running", "Игра запущена"},
         {"Graphics", "Графика"},
-        {"Renderer (F10)", "Рендер (F10)"},
+        {"Renderer (Ctrl+F10)", "Рендер (Ctrl+F10)"},
         {"Sun", "Солнце"},
         {"Lamps", "Фонари"},
         {"Sky and surroundings", "Небо и окружение"},
