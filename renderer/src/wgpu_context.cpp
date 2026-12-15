@@ -486,6 +486,7 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
         for (const auto feature : {WGPUFeatureName_TimestampQuery, WGPUFeatureName_IndirectFirstInstance,
                                    WGPUFeatureName_TextureCompressionBC,
                                    static_cast<WGPUFeatureName>(WGPUNativeFeature_TextureAdapterSpecificFormatFeatures)}) {
+            if (feature == WGPUFeatureName_TimestampQuery && adapter_backend_name(context.adapter_).starts_with("OpenGL")) continue;
             if (wgpuAdapterHasFeature(context.adapter_, feature)) features.push_back(feature);
         }
 #ifdef UNDORTS_HAS_XR

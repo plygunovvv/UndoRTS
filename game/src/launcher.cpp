@@ -601,7 +601,8 @@ struct Launcher::State {
         g.world_draw_distance = 600.0f;
         g.grass_density = 0.25f;
         g.grass = false;
-        g.texture_size = 1;
+        g.texture_size = 2;
+        g.compress_textures = 0;
     }
 
     void scan() {

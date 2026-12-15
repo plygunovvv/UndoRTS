@@ -1220,12 +1220,13 @@ public:
     // scene's own: `title` (the route and the train, may be empty) and
     // `stage` (English, for tr()) under an empty bar, over the route's
     // `picture` (SceneLoading::picture).
-    void build_startup(const std::string& title, const std::string& picture, const core::Vfs* vfs, const char* stage) const {
+    void build_startup(const std::string& title, const std::string& picture, const core::Vfs* vfs, const char* stage, const SceneLoading* progress) const {
         new_frame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
         ImGuizmo::BeginFrame();
-        draw_loading_screen({.done = false, .progress = 0.0f, .stage = stage, .title = title}, loading_picture(vfs, picture));
+        const SceneLoading initial{.done = false, .progress = 0.0f, .stage = stage, .title = title};
+        draw_loading_screen(progress ? *progress : initial, loading_picture(vfs, picture));
         ImGui::Render();
     }
 
@@ -4358,7 +4359,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     // dazzled, 2026-11-20). `stage`: English, for tr().
     const std::string startup_title = scene.loading().title;
     const std::string startup_picture = scene.loading().picture;
-    const auto startup_frame = [&](const char* stage) {
+    const auto startup_frame = [&](const char* stage, const SceneLoading* progress = nullptr) {
         glfwPollEvents();
         int width = 0, height = 0;
         glfwGetFramebufferSize(window.get(), &width, &height);
@@ -4366,7 +4367,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         surface.resize(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height));
         const auto texture = surface.acquire();
         if (!texture) return;
-        overlay.build_startup(startup_title, startup_picture, scene.vfs(), stage);
+        overlay.build_startup(startup_title, startup_picture, scene.vfs(), stage, progress);
         const auto view = wgpuTextureCreateView(texture, nullptr);
         const auto encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
         constexpr glm::vec4 dark{22.0f / 255.0f, 24.0f / 255.0f, 29.0f / 255.0f, 1.0f};
@@ -5639,6 +5640,14 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         frame_input.lamp_strength = effects.stats().lamp_strength;
         scene.update(renderer, camera, scene_clock, frame_input);
 #ifdef UNDORTS_HAS_IMGUI
+        // Old GL drivers stall when world passes compete with model uploads.
+        // Stream normally, but submit only the loading UI until the scene settles.
+        if (!experimental_supported && !loading.done && !options.menu && !options.editor && !options.vr) {
+            const auto progress = scene.loading();
+            startup_frame(progress.stage, &progress);
+            capture_start = glfwGetTime();
+            continue;
+        }
         // The Play tab shown: the Edit tab's camera kept, moved with the
         // scene's origin (in Edit the scene moves the Play tab's itself).
         if (editor && !cameras_swapped) {
