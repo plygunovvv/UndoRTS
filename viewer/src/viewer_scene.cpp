@@ -502,7 +502,7 @@ public:
         thunder_ = std::make_unique<ThunderView>(content_.vfs());
         test_strikes_.clear();
         terrain_ = std::make_unique<renderer::TerrainRenderer>(gpu.device, gpu.target_format, content_.vfs(), route_,
-                                                               origin_, terrain_radius);
+                                                               origin_, draw_distance_now() <= 800.0f ? 1 : terrain_radius);
         if (!terrain_->ready()) terrain_.reset();
         wide_lines_ = std::make_unique<renderer::WideLineRenderer>(gpu.device, gpu.target_format);
         if (!wide_lines_->ready()) wide_lines_.reset();
@@ -1289,10 +1289,12 @@ public:
             native_sky_->update(sky);
         }
 
+        const bool compact = culling_ && draw_distance_now() <= 800.0f;
+        streamer_->set_model_reach(compact ? draw_distance_now() : 0.0);
         streamer_->update(camera_position);
         // Behind the loading screen the models load on most of the cores; in
         // the background too, so its 30 frames/s do not slow the streaming.
-        streamer_->set_task_limit(loading_.done && !clock.background ? 4 : (std::max)(4u, std::thread::hardware_concurrency() / 2 + 2));
+        streamer_->set_task_limit(compact ? 2 : loading_.done && !clock.background ? 4 : (std::max)(4u, std::thread::hardware_concurrency() / 2 + 2));
         streamer_->poll();
         for (auto& asset : streamer_->take_ready_models()) library_->add(std::move(asset));
         let_go_world_models();

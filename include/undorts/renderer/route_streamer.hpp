@@ -76,6 +76,8 @@ public:
     void poll();
     // Model jobs at once (4 by default: the frame stays smooth while a tile
     // fills in; more behind a loading screen).
+    // Zero keeps the full tile set for editors and tools.
+    void set_model_reach(double metres);
     void set_task_limit(std::size_t tasks) noexcept;
     [[nodiscard]] std::vector<StreamedModelAsset> take_ready_models();
     // The models handed out by take_ready_models() that no loaded tile around

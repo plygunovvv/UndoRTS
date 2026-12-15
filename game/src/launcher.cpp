@@ -1162,32 +1162,31 @@ struct Launcher::State {
 };
 
 #ifdef UNDORTS_HAS_IMGUI
-// The tabs. Their items close at once; the chosen tab is drawn below them.
+// Wide windows use a persistent navigation rail. On smaller screens keep
+// the full width for route selection and scroll the navigation horizontally.
 void Launcher::State::draw_tabs() {
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {20.0f, 8.0f});
-    auto* large = viewer::large_font();
-    if (large) ImGui::PushFont(large);
-    // A tab chosen in code shows on the next frame; till then the bar's
-    // own choice does not count.
-    const bool forcing = select_tab;
+    const bool rail = ImGui::GetIO().DisplaySize.x >= 1150.0f;
+    const char* labels[] = {tr("Single player"), tr("Network game"), tr("Settings"), tr("Graphics"), tr("Information")};
     select_tab = false;
-    if (ImGui::BeginTabBar("##tabs", ImGuiTabBarFlags_NoTooltip)) {
-        const std::string labels[] = {std::string(tr("Single player")) + "###single", std::string(tr("Network game")) + "###network",
-                                      std::string(tr("Settings")) + "###settings", std::string(tr("Graphics")) + "###graphics",
-                                      std::string(tr("Information")) + "###info"};
-        for (int i = 0; i < tab_count; ++i) {
-            const auto which = static_cast<Tab>(i);
-            const ImGuiTabItemFlags flags = forcing && tab == which ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
-            if (!ImGui::BeginTabItem(labels[i].c_str(), nullptr, flags)) continue;
-            ImGui::EndTabItem();
-            if (!forcing && tab != which) {
-                tab = which;
-                remember("launcher_tab", tab_keys[i]);
-            }
+    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0.12f, 0.5f});
+    for (int i = 0; i < tab_count; ++i) {
+        if (!rail && i) ImGui::SameLine();
+        const auto which = static_cast<Tab>(i);
+        const bool chosen = tab == which;
+        ImGui::PushID(i);
+        ImGui::PushStyleColor(ImGuiCol_Button, chosen ? ImVec4{0.12f,0.31f,0.29f,0.95f} : ImVec4{1,1,1,0.035f});
+        if (ImGui::Button(labels[i], {rail ? -1.0f : ImGui::CalcTextSize(labels[i]).x + 32, rail ? 44.0f : 34.0f})) {
+            tab = which;
+            remember("launcher_tab", tab_keys[i]);
         }
-        ImGui::EndTabBar();
+        if (chosen) {
+            auto pos = ImGui::GetItemRectMin();
+            ImGui::GetWindowDrawList()->AddRectFilled({pos.x+3,pos.y+9}, {pos.x+6,ImGui::GetItemRectMax().y-9},
+                                                       IM_COL32(102,245,211,255), 2);
+        }
+        ImGui::PopStyleColor();
+        ImGui::PopID();
     }
-    if (large) ImGui::PopFont();
     ImGui::PopStyleVar();
 }
 
@@ -1207,7 +1206,7 @@ void Launcher::State::draw_single(const float height) {
         return;
     }
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float options_width = std::clamp(ImGui::GetIO().DisplaySize.x * 0.36f, 430.0f, 540.0f);
+    const float options_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.43f, 360.0f, 520.0f);
     const float lists_width = ImGui::GetContentRegionAvail().x - options_width - spacing;
 
     if (ImGui::BeginChild("##lists", {lists_width, height})) {
@@ -1394,7 +1393,7 @@ void Launcher::State::draw_single(const float height) {
 // Network play: joining a server on the left; an own server on the right.
 void Launcher::State::draw_network(const float height) {
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float host_width = std::clamp(ImGui::GetIO().DisplaySize.x * 0.36f, 430.0f, 540.0f);
+    const float host_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.43f, 360.0f, 520.0f);
     const float join_width = ImGui::GetContentRegionAvail().x - host_width - spacing;
 
     if (ImGui::BeginChild("##join", {join_width, height}, panel_flags)) {
@@ -1832,8 +1831,8 @@ void Launcher::State::draw_graphics(const float height) {
             const auto which = static_cast<viewer::GraphicsPreset>(i);
             const bool chosen = preset && *preset == which;
             if (chosen) {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.16f, 0.52f, 0.30f, 1.0f});
-                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.20f, 0.62f, 0.36f, 1.0f});
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.04f, 0.45f, 0.37f, 1.0f});
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.06f, 0.56f, 0.46f, 1.0f});
                 ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{0.14f, 0.45f, 0.26f, 1.0f});
             }
             // The last, everything at its most: its name bold and red.
@@ -2308,8 +2307,8 @@ void Launcher::State::draw_bar(const float button_width, const float button_heig
     } else {
         const bool busy = running();
         ImGui::BeginDisabled(busy || !ready_for(tab));
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.16f, 0.52f, 0.30f, 1.0f});
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.20f, 0.62f, 0.36f, 1.0f});
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.04f, 0.45f, 0.37f, 1.0f});
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.06f, 0.56f, 0.46f, 1.0f});
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{0.14f, 0.45f, 0.26f, 1.0f});
         const char* label = busy ? tr("The game is running") : tab == Tab::network ? tr("Connect") : tr("Start");
         if (ImGui::Button(label, {button_width, button_height})) launch(tab);
@@ -2435,8 +2434,8 @@ void Launcher::State::draw_update_popup() {
         ImGui::Spacing();
         if (can_install) {
             ImGui::BeginDisabled(running());
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.16f, 0.52f, 0.30f, 1.0f});
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.20f, 0.62f, 0.36f, 1.0f});
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.04f, 0.45f, 0.37f, 1.0f});
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.06f, 0.56f, 0.46f, 1.0f});
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{0.14f, 0.45f, 0.26f, 1.0f});
             if (ImGui::Button(tr("Update"), {0.0f, button_height})) updater.install(exe_dir, update_folder(), old_files());
             ImGui::PopStyleColor(3);
@@ -2832,17 +2831,55 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
                            ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollbar;
     ImGui::Begin("##launcher", nullptr, flags);
 
-    // The name, then the tabs.
-    if (auto* title = viewer::title_font()) {
-        ImGui::PushFont(title);
-        ImGui::TextUnformatted("UndoRTS");
-        ImGui::PopFont();
-    } else {
-        ImGui::TextUnformatted("UndoRTS");
+    const bool rail = io.DisplaySize.x >= 1150.0f;
+    auto* canvas = ImGui::GetWindowDrawList();
+    const auto size = io.DisplaySize;
+    canvas->AddRectFilledMultiColor({0,0}, size, IM_COL32(15,28,32,255), IM_COL32(9,10,15,255),
+                                   IM_COL32(19,19,31,255), IM_COL32(5,6,9,255));
+    if (rail) ImGui::BeginChild("##rail", {208,0}, true);
+    const auto mark = ImGui::GetCursorScreenPos();
+    canvas = ImGui::GetWindowDrawList();
+    for (int line = 0; line < 3; ++line) {
+        const float x = mark.x + 5 + line * 8;
+        canvas->AddLine({x,mark.y+25}, {x+9,mark.y+4}, IM_COL32(113,242,213,255), 4);
     }
+    ImGui::Dummy({32,30});
     ImGui::SameLine();
-    ImGui::TextColored(ImVec4{0.29f,0.93f,0.78f,1}, "   /   F10   Помощник в кабине");
+    auto* title = viewer::title_font();
+    if (title) ImGui::PushFont(title);
+    ImGui::TextUnformatted("UndoRTS");
+    if (title) ImGui::PopFont();
+    if (rail) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+    } else {
+        ImGui::BeginChild("##compact_nav", {0,56}, false, ImGuiWindowFlags_HorizontalScrollbar);
+    }
     s.draw_tabs();
+    if (rail) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::TextDisabled("F10");
+        ImGui::TextWrapped("Помощник в кабине");
+        ImGui::Spacing();
+        if (ImGui::Button("Radeon 7520G", {-1,36})) {
+            const auto before = s.graphics;
+            State::mobile_profile(s.graphics);
+            viewer::save_graphics_settings(s.graphics, before);
+            remember("backend", "opengl");
+        }
+        ImGui::TextDisabled("OpenGL   /   512 px");
+    }
+    ImGui::EndChild();
+    if (rail) ImGui::SameLine();
+    ImGui::BeginChild("##workspace", {0,0}, false);
+    const char* headings[] = {tr("Single player"), tr("Network game"), tr("Settings"), tr("Graphics"), tr("Information")};
+    if (auto* large = viewer::large_font()) {
+        ImGui::PushFont(large);
+        ImGui::TextUnformatted(headings[static_cast<int>(s.tab)]);
+        ImGui::PopFont();
+    }
     ImGui::Spacing();
 
     // The bottom keeps its height (the separator with its spacing, on a game
@@ -2875,6 +2912,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
         ImGui::TextWrapped("%s", s.status.c_str());
         ImGui::PopStyleColor();
     }
+    ImGui::EndChild();
     ImGui::End();
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(8);

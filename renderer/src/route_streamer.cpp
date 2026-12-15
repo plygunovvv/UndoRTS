@@ -58,6 +58,22 @@ struct RouteStreamer::Impl {
     TextureVariant variant;
     formats::RoutePosition origin;
     int radius{};
+    double reach = 0;
+    formats::RoutePosition centre{};
+    bool recenter = true;
+
+    double distance_squared(const formats::RoutePosition& p) const {
+        const double x = (double(p.tile_x) - centre.tile_x) * formats::route_tile_size + p.x - centre.x;
+        const double z = (double(p.tile_z) - centre.tile_z) * formats::route_tile_size + p.z - centre.z;
+        return x * x + z * z;
+    }
+
+    bool nearby(const StreamedInstance& item) const {
+        if (reach <= 0) return true;
+        // Track sections can extend well beyond their placement point.
+        const double margin = item.kind == formats::WorldObjectKind::track ? 512.0 : 192.0;
+        return distance_squared(item.position) <= (reach + margin) * (reach + margin);
+    }
     std::map<TileKey, core::VirtualPath> world_files;
     // The route's shared tiles (docs/editor.md, 2.4).
     std::shared_ptr<assets::RouteContent> content;
@@ -189,16 +205,16 @@ struct RouteStreamer::Impl {
         for (auto& [_, state] : tiles) {
             if (!is_ready(state.task)) continue;
 
-            const auto result = state.task.get();
+            auto result = state.task.get();
             state.loaded = true;
             if (!result.error.empty()) continue;
 
-            state.instances = result.instances;
+            state.instances = std::move(result.instances);
             // The tile may have been read before an origin change.
             for (auto& instance : state.instances) relocate(instance);
             visible_stale = true;
             for (const auto& instance : state.instances) {
-                request_model(instance.source_path);
+                if (nearby(instance)) request_model(instance.source_path);
                 if (instance.kind == formats::WorldObjectKind::track && plain_models.erase(instance.source_path.key()) != 0) {
                     rebuilt.push_back(instance.source_path);
                 }
@@ -237,7 +253,7 @@ struct RouteStreamer::Impl {
         for (const auto& [_, state] : tiles) {
             if (!state.desired || !state.loaded) continue;
             for (const auto& instance : state.instances) {
-                if (!instance.source_path.empty()) wanted.insert(instance.source_path.key());
+                if (nearby(instance) && !instance.source_path.empty()) wanted.insert(instance.source_path.key());
             }
         }
         std::erase_if(pending_models, [&](const core::VirtualPath& path) {
@@ -300,6 +316,12 @@ void RouteStreamer::set_origin(const formats::RoutePosition& origin) {
     impl_->visible_stale = true;
 }
 
+void RouteStreamer::set_model_reach(double metres) {
+    if (impl_->reach == metres) return;
+    impl_->reach = metres;
+    impl_->recenter = true;
+}
+
 void RouteStreamer::set_task_limit(const std::size_t tasks) noexcept {
     impl_->task_limit = (std::max)(tasks, std::size_t{1});
 }
@@ -336,6 +358,16 @@ void RouteStreamer::update(const formats::RoutePosition& camera) {
                 });
             }
         }
+    }
+    if (impl_->recenter || (impl_->reach > 0 && impl_->distance_squared(camera) >= 64.0 * 64.0)) {
+        impl_->centre = camera;
+        impl_->recenter = false;
+        for (const auto& [_, tile] : impl_->tiles) {
+            if (!tile.desired || !tile.loaded) continue;
+            for (const auto& item : tile.instances)
+                if (impl_->nearby(item)) impl_->request_model(item.source_path);
+        }
+        impl_->prune_models = true;
     }
     if (desired != impl_->desired_tiles) {
         impl_->desired_tiles = std::move(desired);
@@ -414,7 +446,7 @@ std::vector<core::VirtualPath> RouteStreamer::take_released_models(const std::ch
         // again when it is in, if they were let go meanwhile.
         if (!state.desired || !state.loaded) continue;
         for (const auto& instance : state.instances)
-            if (!instance.source_path.empty()) wanted.insert(instance.source_path.key());
+            if (impl.nearby(instance) && !instance.source_path.empty()) wanted.insert(instance.source_path.key());
     }
     const auto now = std::chrono::steady_clock::now();
     for (auto it = impl.held_models.begin(); it != impl.held_models.end();) {

@@ -4428,7 +4428,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
 #endif
     // Drawn, shown, drawn again (what a hidden window was given may not stay).
     startup_frame("Starting the graphics");
-    glfwShowWindow(window.get());
+    if (!capture || experimental_supported) glfwShowWindow(window.get());
     startup_frame("Starting the graphics");
 
     // The shaders' pipelines take long on some drivers (a Radeon's D3D12 sat
