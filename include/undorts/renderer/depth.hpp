@@ -41,7 +41,7 @@ inline bool& models_made_off_thread() {
 
 // Anisotropic filtering for samplers with linear min, mag and mip filters
 // (WebGPU allows it only then). RTS config: Anisotropy = 16.
-inline constexpr std::uint16_t max_anisotropy = 16;
+inline std::uint16_t max_anisotropy = 16;
 
 // HDR frame (--hdr): the scene is drawn into hdr_format, still gamma 2.2
 // encoded but with values above 1 kept, and a ToneMapper makes the screen's

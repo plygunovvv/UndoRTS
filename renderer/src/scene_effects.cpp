@@ -1955,7 +1955,7 @@ SceneEffects::SceneEffects(const WGPUDevice device, bool depth_load_supported) :
     impl.blur_low = make_compute(device, impl.blur_layout, header + detail::shader_code("effects/gtao_blur"), "blur",
                                  {{.key = name("scale"), .value = 2.0}, {.key = name("reach"), .value = 1.0}});
     impl.cluster = make_compute(device, impl.cluster_layout, header + detail::shader_code("effects/light_clusters"), "assign");
-    impl.prefilter = make_compute(device, impl.prefilter_layout, header + detail::shader_code("effects/prefilter"), "prefilter");
+    if (depth_load_supported) impl.prefilter = make_compute(device, impl.prefilter_layout, header + detail::shader_code("effects/prefilter"), "prefilter");
 
     if (depth_load_supported) {
         // The sun's shadow cache: the unwrap (its offsets, the cache's
@@ -2971,7 +2971,7 @@ void SceneEffects::Impl::record_camera(const WGPUCommandEncoder encoder, const D
             wgpuComputePassEncoderRelease(compute);
         };
         // The sun's shadows by rays: a ray a pixel from the pre-pass's depth.
-        if (frame.flags[1] != 0u && prefilter_group) {
+        if (frame.flags[1] != 0u && prefilter && prefilter_group) {
             // The view depth's levels, then GTAO: one pass (its time the two's).
             const auto writes = compute_pass_timestamps(GpuPass::occlusion);
             const WGPUComputePassDescriptor compute_descriptor{.timestampWrites = writes ? &*writes : nullptr};

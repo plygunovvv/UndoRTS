@@ -4194,7 +4194,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     if (!backend && !options.menu) {
         if (const auto key = remembered("backend")) backend = renderer::parse_graphics_backend(*key);
     }
-    if (!backend || options.menu && !options.backend) backend = renderer::GraphicsBackend::opengl;
+    if (!backend) backend = renderer::GraphicsBackend::opengl;
     // VR: the eyes' textures are shared with Vulkan only.
     if (options.vr && !options.editor) backend = renderer::GraphicsBackend::vulkan;
     // Said, so a log shows a chosen API apart from the automatic one (a
@@ -4227,6 +4227,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     // OpenGL: the experimental path's compute shaders read depth textures
     // with textureLoad, which wgpu's GLSL output cannot do.
     const bool experimental_supported = renderer::adapter_backend_name(context.context.adapter()).substr(0, 6) != "OpenGL";
+    renderer::max_anisotropy = experimental_supported ? 16 : 2;
 
     const GlfwSession glfw;
     if (!glfw.ok()) {
@@ -6096,12 +6097,16 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
                                 : environment.clear_colour,
                             renderer::render_pass_timestamps(renderer::GpuPass::main), scene.occlusion_query_set());
         stage_clock.mark(FrameStage::begin, stages);
-        scene.draw_background(pass, frame);
+        // Keep streaming and uploads running behind the opaque loading screen.
+        const bool draw_world = loading.done || experimental_supported || vr_frame || editor_frame;
+        if (draw_world) scene.draw_background(pass, frame);
         stage_clock.mark(FrameStage::background, stages);
-        renderer.render(pass, [&] { scene.draw_before_translucent(pass, frame); },
-                        [&] { scene.draw_after_translucent(pass, frame); });
+        if (draw_world) {
+            renderer.render(pass, [&] { scene.draw_before_translucent(pass, frame); },
+                            [&] { scene.draw_after_translucent(pass, frame); });
+        }
         stage_clock.mark(FrameStage::models, stages);
-        scene.draw_foreground(pass, frame);
+        if (draw_world) scene.draw_foreground(pass, frame);
 #ifdef UNDORTS_HAS_IMGUI
         if (!hdr && !vr_frame && !overlay_own_pass && (!capture || options.capture_ui)) overlay.render(pass);
 #endif
