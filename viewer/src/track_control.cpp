@@ -10,8 +10,10 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <map>
+#include <utility>
 
 #include <undorts/core/core.hpp>
 #include <undorts/simulation/track_traveller.hpp>
@@ -713,6 +715,7 @@ void TrackControl::draw_map(TrainView& trains, const simulation::SignalSystem* s
                  : summary.role == TrainView::Role::ai     ? IM_COL32(40, 60, 220, 255)
                                                            : IM_COL32(140, 120, 20, 255);
         for (const auto& car : train->placements()) t.cars.emplace_back(car.front, car.rear);
+        if (auto engines = trains.engine_cars(summary.id); engines.size() == t.cars.size()) t.engines = std::move(engines);
         auto title = summary.name;
         if (network_actions_.train_names) {
             if (auto names = network_actions_.train_names(summary.id).first; !names.empty()) title = std::move(names);
@@ -747,6 +750,7 @@ void TrackControl::draw_map(TrainView& trains, const simulation::SignalSystem* s
                                       .letter_colour = IM_COL32(0, 0, 0, 255), .radius = 9.0f});
         }
     }
+    cut_hover_ = std::exchange(cut_hover_next_, CutHover{});
     map_.overlay = [&](ImDrawList* draw) {
         const auto at = [&](const simulation::TrackPoint& p) { return map_.screen(p); };
         // The dispatchers' radio zones (net/voice.hpp): his own green, the
@@ -786,6 +790,50 @@ void TrackControl::draw_map(TrainView& trains, const simulation::SignalSystem* s
             }
         }
         if (routing_.active) draw_routing(draw);
+        // The cut the uncouple menu's hovered item makes: the cars cut off
+        // edged orange, a red bar across the coupling with "cut 5-12", the
+        // first and last cars numbered.
+        for (const auto& t : map_.trains) {
+            if (cut_hover_.train == 0 || t.id != cut_hover_.train || cut_hover_.at == 0 || cut_hover_.at >= t.cars.size()) continue;
+            const float width = std::clamp(static_cast<float>(map_.scale() * 3.2), 4.0f, 14.0f);
+            for (std::size_t i = cut_hover_.at; i < t.cars.size(); ++i) {
+                const auto a = at(t.cars[i].first), b = at(t.cars[i].second);
+                draw->AddLine(a, b, IM_COL32(255, 140, 0, 255), width + 8.0f);
+                draw->AddLine(a, b, t.colour, width);
+                if (i < t.engines.size() && t.engines[i]) draw->AddLine(a, b, IM_COL32(225, 25, 25, 255), (std::max)(width * 0.5f, 2.0f));
+            }
+            // Across the line, the screen's way: a unit normal at a car.
+            const auto across = [&](const std::size_t car) {
+                const auto a = at(t.cars[car].first), b = at(t.cars[car].second);
+                const float dx = b.x - a.x, dy = b.y - a.y, length = std::hypot(dx, dy);
+                return length > 0.5f ? ImVec2(-dy / length, dx / length) : ImVec2(0.0f, -1.0f);
+            };
+            const auto boxed = [&](const ImVec2 p, const char* text, const ImU32 ink) {
+                const auto size = ImGui::CalcTextSize(text);
+                const ImVec2 lo(p.x - size.x * 0.5f - 3.0f, p.y - size.y * 0.5f - 1.0f);
+                const ImVec2 hi(p.x + size.x * 0.5f + 3.0f, p.y + size.y * 0.5f + 1.0f);
+                draw->AddRectFilled(lo, hi, IM_COL32(255, 255, 255, 235), 3.0f);
+                draw->AddRect(lo, hi, ink, 3.0f);
+                draw->AddText(ImVec2(lo.x + 3.0f, lo.y + 1.0f), ink, text);
+            };
+            const auto behind = at(t.cars[cut_hover_.at - 1].second), ahead = at(t.cars[cut_hover_.at].first);
+            const ImVec2 joint((behind.x + ahead.x) * 0.5f, (behind.y + ahead.y) * 0.5f);
+            const auto n = across(cut_hover_.at);
+            const float reach = width + 10.0f;
+            draw->AddLine(ImVec2(joint.x - n.x * reach, joint.y - n.y * reach), ImVec2(joint.x + n.x * reach, joint.y + n.y * reach),
+                          IM_COL32(255, 255, 255, 255), 6.0f);
+            draw->AddLine(ImVec2(joint.x - n.x * reach, joint.y - n.y * reach), ImVec2(joint.x + n.x * reach, joint.y + n.y * reach),
+                          IM_COL32(220, 0, 0, 255), 3.0f);
+            const auto count = t.cars.size();
+            const auto part = cut_hover_.at + 1 == count ? std::to_string(count)
+                                                         : std::to_string(cut_hover_.at + 1) + "\xE2\x80\x93" + std::to_string(count);
+            const auto cut_text = trf("cut %s", part.c_str());
+            boxed(ImVec2(joint.x + n.x * (reach + 14.0f), joint.y + n.y * (reach + 14.0f)), cut_text.c_str(), IM_COL32(200, 0, 0, 255));
+            const auto first = at(t.cars.front().first), last = at(t.cars.back().second);
+            const auto n0 = across(0), n1 = across(count - 1);
+            boxed(ImVec2(first.x - n0.x * (width + 12.0f), first.y - n0.y * (width + 12.0f)), "1", IM_COL32(0, 0, 0, 255));
+            boxed(ImVec2(last.x - n1.x * (width + 12.0f), last.y - n1.y * (width + 12.0f)), std::to_string(count).c_str(), IM_COL32(0, 0, 0, 255));
+        }
         if (editing_) {
             if (const auto start = network_->point(plan_.start.node, plan_.start.offset)) {
                 const auto p = at(*start);
@@ -1120,7 +1168,7 @@ void TrackControl::draw_menu(TrainView& trains, simulation::SignalSystem* signal
         if (it == summaries.end()) break;
         selected_ = id;
         ImGui::TextDisabled(tr("%s (%s, %zu cars)"), it->name.c_str(), role_name(it->role), it->cars);
-        if (ImGui::MenuItem(tr("Jump to train"))) trains.follow_train(id);
+        if (ImGui::MenuItem(tr("Jump to train"))) trains.jump_to_train(id);
         // A player's map: the train's number and name as the server keeps
         // them, nothing more to do with it.
         if (read_only_) {
@@ -1231,14 +1279,23 @@ void TrackControl::draw_menu(TrainView& trains, simulation::SignalSystem* signal
             }
             ImGui::EndMenu();
         }
+        // Each item says what stays and what goes; the hovered one is shown
+        // on the map (testers 2026-12-13: which end is car 1?).
         if (it->cars > 1 && ImGui::BeginMenu(tr("Uncouple cars"))) {
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24.0f);
+            ImGui::TextDisabled("%s", tr("Car 1 is the end with the train's label on the map. The cars from the coupling to the last one go as a "
+                                         "train of their own; the map shows the item under the cursor."));
+            ImGui::PopTextWrapPos();
+            const auto range = [](const std::size_t from, const std::size_t to) {
+                return from == to ? std::to_string(from) : std::to_string(from) + "\xE2\x80\x93" + std::to_string(to);
+            };
             for (std::size_t k = 1; k < it->cars; ++k) {
-                char label[48];
-                std::snprintf(label, sizeof label, tr("before car %zu"), k + 1);
-                if (ImGui::MenuItem(label)) {
+                const auto label = trf("before car %zu: train %s, cut %s", k + 1, range(1, k).c_str(), range(k + 1, it->cars).c_str());
+                if (ImGui::MenuItem(label.c_str())) {
                     const auto error = trains.uncouple_at(id, k);
                     message_ = error.empty() ? std::string(tr("uncoupled")) : error;
                 }
+                if (ImGui::IsItemHovered()) cut_hover_next_ = {.train = id, .at = k};
             }
             ImGui::EndMenu();
         }
@@ -1860,7 +1917,7 @@ void TrackControl::draw_panel(TrainView& trains, simulation::SignalSystem* signa
                           summary.asleep ? "STATIC" : role_name(summary.role), std::abs(summary.speed) * 3.6,
                           summary.derailed ? tr("  DERAILED") : "", static_cast<unsigned long long>(summary.id));
             if (ImGui::Selectable(label, summary.id == selected_)) selected_ = summary.id;
-            if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) trains.follow_train(summary.id);
+            if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) trains.jump_to_train(summary.id);
         }
         ImGui::EndListBox();
     }
@@ -1899,7 +1956,7 @@ void TrackControl::draw_panel(TrainView& trains, simulation::SignalSystem* signa
                 }
             }
         }
-        if (ImGui::Button(tr("Jump to"))) trains.follow_train(selected->id);
+        if (ImGui::Button(tr("Jump to"))) trains.jump_to_train(selected->id);
         // A player's map: nothing to change on a train.
         if (!read_only_) {
             ImGui::SameLine();
@@ -1996,6 +2053,24 @@ void TrackControl::draw_panel(TrainView& trains, simulation::SignalSystem* signa
         box(tr("Electrification"), show_electrification_);
         if (network_->retarders()) box(tr("Track retarders"), map_.layers.retarders);
         ImGui::EndTable();
+    }
+    // The signal names' size and plates (testers 2026-12-12), kept.
+    if (!name_settings_loaded_) {
+        name_settings_loaded_ = true;
+        if (const auto size = remembered("track_signal_name_size"))
+            map_.layers.signal_name_scale = std::clamp(static_cast<float>(std::atof(size->c_str())) / 100.0f, 0.5f, 3.0f);
+        if (const auto plates = remembered("track_signal_name_plates")) map_.layers.signal_name_plates = *plates == "1";
+    }
+    if (map_.layers.signal_names) {
+        int percent = static_cast<int>(std::lround(map_.layers.signal_name_scale * 100.0f));
+        ImGui::TextUnformatted(tr("Signal names' size"));
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::SliderInt("##signal_name_size", &percent, 50, 300, "%d%%")) {
+            map_.layers.signal_name_scale = static_cast<float>(percent) / 100.0f;
+            remember("track_signal_name_size", std::to_string(percent));
+        }
+        if (ImGui::Checkbox(tr("Signal names on white plates"), &map_.layers.signal_name_plates))
+            remember("track_signal_name_plates", map_.layers.signal_name_plates ? "1" : "0");
     }
     if (show_electrification_) draw_electrification_panel(trains);
     if (network_->retarders() && map_.layers.retarders) draw_retarder_panel();
@@ -2146,20 +2221,30 @@ void TrackControl::start_routing(const std::uint64_t train, const bool edit) {
 }
 
 // A route without a train from a signal (2026-12-03): its first placed
-// head, facing the way it protects.
+// head with a name (on a mast with the other way's marker, the named
+// signal's way, 2026-12-13), else its first placed head, facing the way it
+// protects.
 void TrackControl::start_free_routing(simulation::SignalSystem& signals, const std::uint32_t object) {
     if (object >= signals.objects().size()) return;
+    std::optional<std::uint32_t> from;
+    std::string name;
     for (const auto h : signals.objects()[object].heads) {
-        const auto& head = signals.heads()[h];
-        if (!head.placed) continue;
-        routing_ = {};
-        routing_.active = true;
-        routing_.free = true;
-        const auto name = map_.signal_name ? map_.signal_name(object) : std::string();
-        routing_.from_name = name.empty() ? trf("signal %u", head.track_item) : name;
-        routing_.ask.from = net::ConsoleRouteStart{head.node, head.offset, head.forward};
-        return;
+        if (!signals.heads()[h].placed) continue;
+        auto own = map_.signal_head_name ? map_.signal_head_name(h) : std::string();
+        if (!from || (name.empty() && !own.empty())) {
+            from = h;
+            name = std::move(own);
+        }
+        if (!name.empty()) break;
     }
+    if (!from) return;
+    const auto& head = signals.heads()[*from];
+    routing_ = {};
+    routing_.active = true;
+    routing_.free = true;
+    if (name.empty() && map_.signal_name) name = map_.signal_name(object);
+    routing_.from_name = name.empty() ? trf("signal %u", head.track_item) : name;
+    routing_.ask.from = net::ConsoleRouteStart{head.node, head.offset, head.forward};
 }
 
 void TrackControl::send_routing(const net::ConsoleRouteAsk::Kind kind) {
@@ -2214,6 +2299,17 @@ void TrackControl::routing_banner() {
                                  r.ask.branches.size(), r.free ? r.from_name.c_str() : r.ask.rear_first ? tr("the rear") : tr("the head"))
                                  .c_str());
     const bool ok = r.preview && r.preview->ok && r.ask.end;
+    // The plate (a dispatcher, 2026-12-12): a hostile route or the track
+    // occupied, big and red above the server's words.
+    if (r.ask.end && r.preview && r.preview->block != 0) {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.72f, 0.08f, 0.08f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.72f, 0.08f, 0.08f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.72f, 0.08f, 0.08f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
+        ImGui::Button(r.preview->block == 1 ? tr("HOSTILE ROUTE") : tr("TRACK OCCUPIED"),
+                      ImVec2(-FLT_MIN, ImGui::GetFrameHeight() * 1.6f));
+        ImGui::PopStyleColor(4);
+    }
     if (ok) {
         double length = 0.0;
         for (const auto& s : r.preview->spans) length += s.forward ? s.to - s.from : s.from - s.to;

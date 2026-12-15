@@ -1,6 +1,6 @@
 # UndoRTS
 
-[English version](README_EN.md) · **[Установка и запуск](INSTALL.md)** · [Discord](https://discord.gg/NGTU7mKJXZ) · [Как помочь проекту](CONTRIBUTING.md)
+[English version](README_EN.md) · **[Установка и запуск](INSTALL.md)** · [Discord](https://discord.undorts.dev) · [Как помочь проекту](CONTRIBUTING.md)
 
 **UndoRTS** — открытая независимая реализация железнодорожного симулятора
 RTrainSim (RTS). Цель — запускать существующий контент RTS и MSTS (маршруты
@@ -24,7 +24,7 @@ RTrainSim (RTS). Цель — запускать существующий кон
 > по погоде и юз.
 
 Вопросы, обсуждение и сообщения об ошибках — в нашем
-[Discord](https://discord.gg/NGTU7mKJXZ).
+[Discord](https://discord.undorts.dev).
 
 ## Что уже работает
 
@@ -236,7 +236,7 @@ nightly — из коммитов.
   (`wgpu-windows-x86_64-msvc-release.zip`), распакованный в папку с `include/`
   и `lib/`.
 
-GLFW, Dear ImGui, glm, miniaudio, Opus, zlib, zstd и Luau CMake скачивает сам.
+GLFW, Dear ImGui, glm, miniaudio, Opus, zlib, zstd, Luau, RmlUi и FreeType CMake скачивает сам.
 
 ```powershell
 cmake -S . -B build -DUNDORTS_ENABLE_WGPU=ON -DUNDORTS_WGPU_ROOT=C:\sdk\wgpu-native
@@ -442,6 +442,7 @@ RTS — с цифровым блоком (Num0, Num1, Num2, Num3), UndoRTS — �
 | Ctrl+F4 | профиль пути вверху экрана: уклоны (цветом и в ‰ по элементам), километры, ограничения, светофоры, станции, поезд с массой; колёсико — масштаб, перетаскивание — сдвиг |
 | F6 | станции впереди и (UndoRTS) запасные пути жёлтым; галочка «метки (%n ...)» показывает и служебные метки автоинформатора вроде «%3 мост» |
 | F7, Ctrl+F7 | названия платформ, названия сигналов |
+| Ctrl+Num* | границы объектов из `.sd` (`ESD_Bounding_Box`, `ESD_Complex`) и зоны погрузки пунктов, каждая точка с её местом на пути, — для проверки маршрута, как в RTS ([подробнее](docs/ru/cargo.md)) |
 | Ctrl+Alt+F7 | Track control |
 | Ctrl+F6 | сохранить вид для отладки |
 

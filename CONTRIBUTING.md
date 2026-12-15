@@ -7,7 +7,7 @@
 
 ## Перед началом
 
-- Вопросы, идеи и ошибки — в [Discord](https://discord.gg/NGTU7mKJXZ). Для
+- Вопросы, идеи и ошибки — в [Discord](https://discord.undorts.dev). Для
   ошибки напишите, что делали, чего ждали и что вышло, и приложите
   `undorts.log`. Он лежит в `%LOCALAPPDATA%\UndoRTS`, рядом —
   `undorts.1.log` и `undorts.2.log` двух прошлых запусков.

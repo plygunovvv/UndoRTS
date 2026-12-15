@@ -7,7 +7,7 @@ accepted.
 
 ## Before you start
 
-- Questions, ideas and bugs go to [Discord](https://discord.gg/NGTU7mKJXZ).
+- Questions, ideas and bugs go to [Discord](https://discord.undorts.dev).
   For a bug, say what you did, what you expected and what happened, and
   attach `undorts.log`. It is in `%LOCALAPPDATA%\UndoRTS`, next to
   `undorts.1.log` and `undorts.2.log` from the two runs before.

@@ -1433,6 +1433,7 @@ struct ModelRenderer::Impl {
     std::array<std::array<WGPURenderPipeline, pipeline_variant_count>, shading_path_count> pipelines{};
     std::array<std::array<WGPURenderPipeline, pipeline_variant_count>, shading_path_count> pipelines_two_sided{};
     bool face_culling = true;
+    bool allow_experimental = true;
     ShadingPath shading = ShadingPath::rts_compatible;
     bool batching = true;
     std::map<rts::TextureFilter, WGPUSampler> samplers;
@@ -1644,6 +1645,21 @@ struct ModelRenderer::Impl {
         };
     }
 
+    // Whether a queued instance draws this draw unlit: its node is unlit
+    // (RTS node flag 0x40), or a texture override of its image says so (a
+    // cab TextureChange, RTS prim_state flag 0x100, 0x4AC17C).
+    [[nodiscard]] bool draws_unlit(const QueuedModel& queued, const RenderModel::Impl::Draw& draw) const {
+        for (std::uint32_t k = 0; k < queued.unlit_count; ++k) {
+            if (frame_unlit[queued.unlit + k] == draw.range.node) return true;
+        }
+        if (draw.image == UINT32_MAX) return false;
+        for (std::uint32_t k = 0; k < queued.override_count; ++k) {
+            const auto& o = frame_overrides[queued.overrides + k];
+            if (o.image == draw.image && o.unlit) return true;
+        }
+        return false;
+    }
+
     // The binding a queued instance's draw is drawn with: its texture
     // override and/or unlit node, else the draw's own.
     [[nodiscard]] WGPUBindGroup binding_for(const QueuedModel& queued, const RenderModel::Impl::Draw& draw) {
@@ -1658,10 +1674,7 @@ struct ModelRenderer::Impl {
                 break;
             }
         }
-        bool unlit = false;
-        for (std::uint32_t k = 0; k < queued.unlit_count && !unlit; ++k) {
-            unlit = frame_unlit[queued.unlit + k] == draw.range.node;
-        }
+        const bool unlit = draws_unlit(queued, draw);
         if (!texture && !unlit) return draw.binding;
         const auto& model = *queued.model;
         if (unlit && !model.unlit_range.page) {
@@ -1689,16 +1702,12 @@ struct ModelRenderer::Impl {
             model.variant_textures.push_back(held);
         return binding ? binding : draw.binding;
     }
-    // The draw's MaterialUniform slot for this instance: an unlit node's in
-    // the model's unlit range (after binding_for made it).
+    // The draw's MaterialUniform slot for this instance: an unlit one's
+    // (draws_unlit) in the model's unlit range (after binding_for made it).
     [[nodiscard]] std::uint32_t slot_for(const QueuedModel& queued, const RenderModel::Impl::Draw& draw) const {
         const auto& model = *queued.model;
-        if (!model.unlit_range.page) return draw.slot;
-        for (std::uint32_t k = 0; k < queued.unlit_count; ++k) {
-            if (frame_unlit[queued.unlit + k] == draw.range.node)
-                return model.unlit_range.base + (draw.slot - model.material_range.base);
-        }
-        return draw.slot;
+        if (!model.unlit_range.page || !draws_unlit(queued, draw)) return draw.slot;
+        return model.unlit_range.base + (draw.slot - model.material_range.base);
     }
     // The binding for a model's draw with a texture, filter and unlit (its
     // material page): every draw of every model with the same page and
@@ -1798,7 +1807,7 @@ struct ModelRenderer::Impl {
 
     [[nodiscard]] bool ready() const noexcept {
         return material_layout && frame_layout && frame_buffer && black_view && white_view && flat_normal_view
-            && std::all_of(pipelines.begin(), pipelines.end(), [](const auto& variants) {
+            && std::all_of(pipelines.begin(), allow_experimental ? pipelines.end() : pipelines.begin() + 1, [](const auto& variants) {
                    return std::all_of(variants.begin(), variants.end(), [](auto pipeline) { return pipeline; });
                });
     }
@@ -2552,7 +2561,7 @@ void ModelRenderer::Impl::create_draws(RenderModel::Impl& gpu, const StreamedMod
     }
 }
 
-ModelRenderer::ModelRenderer(const WGPUDevice device, const WGPUTextureFormat target_format)
+ModelRenderer::ModelRenderer(const WGPUDevice device, const WGPUTextureFormat target_format, bool allow_experimental)
     : impl_(std::make_unique<Impl>()) {
     impl_->device = device;
     impl_->pools = std::make_shared<ModelPools>();
@@ -2591,8 +2600,10 @@ ModelRenderer::ModelRenderer(const WGPUDevice device, const WGPUTextureFormat ta
     const auto rts_layout = wgpuDeviceCreatePipelineLayout(device, &rts_layout_descriptor);
     const auto experimental_layout = wgpuDeviceCreatePipelineLayout(device, &experimental_layout_descriptor);
 
+    impl_->allow_experimental = allow_experimental;
     for (const auto path : {ShadingPath::rts_compatible, ShadingPath::experimental}) {
         const bool experimental = path == ShadingPath::experimental;
+        if (experimental && !allow_experimental) continue;
         const auto shader = create_shader_module(device, experimental ? detail::shader_code("model/experimental") : detail::shader_code("model/rts"), experimental);
         const auto pipeline_layout = experimental ? experimental_layout : rts_layout;
         for (const bool blend : {false, true}) {
@@ -2609,7 +2620,7 @@ ModelRenderer::ModelRenderer(const WGPUDevice device, const WGPUTextureFormat ta
         wgpuShaderModuleRelease(shader);
     }
     // The experimental path for models with tangents (a normal map).
-    {
+    if (allow_experimental) {
         const auto shader = create_shader_module(device, detail::shader_code("model/experimental"), true, true);
         for (const bool blend : {false, true}) {
             for (const bool depth_write : {false, true}) {
@@ -2682,7 +2693,7 @@ bool ModelRenderer::ready() const noexcept {
 }
 
 void ModelRenderer::set_shading_path(const ShadingPath path) noexcept {
-    if (impl_) impl_->shading = path;
+    if (impl_) impl_->shading = impl_->allow_experimental ? path : ShadingPath::rts_compatible;
 }
 
 ShadingPath ModelRenderer::shading_path() const noexcept {
@@ -2763,6 +2774,7 @@ RenderModel ModelRenderer::create_model(StreamedModelAsset&& asset) {
         rig->parents = model.parents;
         rig->animations = model.animations;
         rig->wheels = model.wheels;
+        rig->images = model.images; // a train's displays find theirs by name (viewer/src/train_displays.cpp)
         // The pantographs' own geometry (the nearest level's primitives on a
         // PANTOGRAPH* node or under one): where each one's head is when up,
         // for its arcs (the viewer's fit_shapes).
@@ -3198,6 +3210,15 @@ std::shared_ptr<const GpuTexture> ModelRenderer::texture(const core::Vfs& vfs, c
     auto texture = impl_->upload(path, *decoded.image);
     const std::lock_guard lock(impl_->shared_mutex);
     if (texture) impl_->texture_cache[path.key()] = texture;
+    return texture;
+}
+
+std::shared_ptr<const GpuTexture> ModelRenderer::wrap_texture(const WGPUTextureView view) const {
+    if (!view) return nullptr;
+    wgpuTextureViewAddRef(view);
+    auto texture = std::make_shared<GpuTexture>();
+    texture->view = view; // released with it (~GpuTexture)
+    texture->rgba8 = true;
     return texture;
 }
 

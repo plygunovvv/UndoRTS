@@ -194,6 +194,18 @@ int main(int argc, char** argv) {
     // chamber), the game sees it each step.
     {
         check(reply.cars[0].cab_doors_operable == std::vector<std::uint8_t>{1, 0}, "the cab doors' CanBeOpened from the .sd");
+        // UndoRTS's extension of ts.h (undorts_ts.h): the display variables
+        // its DLL set, each once with its last value.
+        const auto& shown = reply.cars[0].display_variables;
+        check(shown.size() == 2, "two display variables");
+        if (shown.size() == 2) {
+            check(shown[0].display == "board" && shown[0].variable == "Destination" && shown[0].train == 1 && !shown[0].is_number
+                      && shown[0].text == "\xD0\x9A\xD0\xB8\xD1\x97\xD0\xB2",
+                  "the train's destination, UTF-16 to UTF-8, the display's name in lower case");
+            check(shown[1].display == "cab" && shown[1].variable == "Figure" && shown[1].train == 0 && shown[1].is_number
+                      && shown[1].number == 42.5,
+                  "the car's figure: its last value");
+        }
         StepRequest s = step;
         s.cars[0].velocity = 61.0f; // the fake DLL turns them round
         check(host->step(s, reply) && reply.cars[0].cab_doors_operable == std::vector<std::uint8_t>{0, 1},
@@ -373,6 +385,23 @@ int main(int argc, char** argv) {
     check(host->step(step, reply), "step with a flipped slave");
     check(std::abs(reply.cars[1].engine.brake_force + 2.0f) < 1e-6f, "the flipped car saw -velocity");
     check(std::abs(reply.cars[1].engine.power + 1.0f) < 1e-6f, "the flipped car's TRAINDIR is -1");
+    check(reply.cars[1].engine.flags == 1u && reply.cars[0].engine.flags == 0u, "the flipped slave is shown turned");
+
+    // The player's engine turned in its train too (coupled front to front
+    // into another train, testers 2026-12-12): the DLLs see the turns
+    // relative to it, as RTS shows the player his engine; its own speed and
+    // TRAINDIR stay those of its real turn.
+    {
+        StepRequest s = step;
+        s.cars[0].flags |= 1;
+        s.train_direction = 0;
+        check(host->step(s, reply), "step with the player's engine turned");
+        check(reply.cars.size() == 3 && reply.cars[0].engine.flags == 0u && reply.cars[1].engine.flags == 0u,
+              "the turned engine and its slave turned with it are shown not turned");
+        check(reply.cars.size() == 3 && std::abs(reply.cars[0].engine.brake_force + 2.0f) < 1e-6f,
+              "the turned engine saw -velocity");
+        check(reply.cars.size() == 3 && std::abs(reply.cars[0].engine.power - 1.0f) < 1e-6f, "its TRAINDIR is 1");
+    }
 
     // Coupling and cutting (RTS 0x469ED8 / 0x469858 -> 0x4F995C): the DLLs
     // keep their state, an engine coupled on joins the group as a slave

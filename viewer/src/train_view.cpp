@@ -4,6 +4,7 @@
 #include <undorts/assets/height_field.hpp>
 #include <undorts/assets/model_loader.hpp>
 #include "cargo_view.hpp"
+#include "train_displays.hpp"
 
 #include <undorts/core/core.hpp>
 #include <undorts/net/placement.hpp>
@@ -47,6 +48,7 @@
 
 #ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
+#include <undorts/trackmap/track_map.hpp>
 #include <undorts/ui/game_view.hpp>
 #endif
 
@@ -906,6 +908,9 @@ std::uint32_t TrainView::car_for_server_uid(const std::uint32_t uid, const std::
 
 void TrainView::release_cars(const std::vector<std::uint32_t>& keys) {
     for (const auto key : keys) {
+#ifdef UNDORTS_HAS_RMLUI
+        if (displays_) displays_->forget(key);
+#endif
         // What this view kept by the car (its cab, the car view's place):
         // nothing is left that a later car could be taken for; the cab views
         // still drawing it keep a copy of its state (step 3: the state is
@@ -2354,9 +2359,13 @@ audio::SoundCategory TrainView::sound_category(const Unit& unit, const std::size
     return aboard(unit, u) ? audio::SoundCategory::own_train : audio::SoundCategory::other_trains;
 }
 
-std::string TrainView::help(const std::uint64_t id, const std::size_t seat, const bool owner, const int guest) {
+std::string TrainView::help(const std::uint64_t id, const std::size_t seat, const bool owner, const int guest, const bool by_server) {
     guest_hands_ = guest != 1;
-    if (helping_ == id) return {};
+    if (helping_ == id) {
+        helping_owner_ = owner;
+        helping_by_server_ = by_server && guest == 0;
+        return {};
+    }
     const auto feet = engineer_.feet();
     const bool on_foot = engineer_.mode() == Engineer::Mode::outside;
     auto* unit = find_unit(id);
@@ -2375,6 +2384,8 @@ std::string TrainView::help(const std::uint64_t id, const std::size_t seat, cons
     const auto index = static_cast<std::size_t>(unit - units_.data());
     if (index != 0) std::swap(units_.front(), units_[index]);
     helping_ = id;
+    helping_owner_ = owner;
+    helping_by_server_ = by_server && guest == 0;
     helper_outputs_.clear();
     helper_hands_.clear();
     set_engineer(false);
@@ -2426,9 +2437,15 @@ std::string TrainView::help(const std::uint64_t id, const std::size_t seat, cons
     if (cab_) set_engineer(true);
     helper_enter_pending_ = !cab_;
     follow_train(id);
-    message_ = owner ? trf("%s is yours with others: at its controls.", units_.front().name.c_str())
-                     : trf("You help the engineer of %s: its cab is his.", units_.front().name.c_str());
-    std::cout << trf("net: the player helps in train %s, cab car %zu", units_.front().name.c_str(), cab_car_ + 1) << std::endl;
+    // The server runs it: he is its engineer, not anyone's helper (testers
+    // 2026-12-13: "given a train, it says I am a helper").
+    message_ = helping_by_server_ ? trf("You drive %s; the server computes the train.", units_.front().name.c_str())
+               : owner            ? trf("%s is yours with others: at its controls.", units_.front().name.c_str())
+                                  : trf("You help the engineer of %s: its cab is his.", units_.front().name.c_str());
+    std::cout << (helping_by_server_ ? trf("net: the player drives train %s (the server computes it), cab car %zu", units_.front().name.c_str(),
+                                           cab_car_ + 1)
+                                     : trf("net: the player helps in train %s, cab car %zu", units_.front().name.c_str(), cab_car_ + 1))
+              << std::endl;
     return {};
 }
 
@@ -2440,6 +2457,7 @@ void TrainView::stop_helping() {
     helper_outputs_.clear();
     helper_hands_.clear();
     helping_ = 0;
+    helping_owner_ = helping_by_server_ = false;
     set_engineer(false);
     cab_.reset();
     visit_cab_.reset();
@@ -6476,8 +6494,29 @@ void TrainView::car_info_key(const bool shift) {
     if (car_page_ >= unit->cars.size()) car_info_ = false;
 }
 
+std::vector<bool> TrainView::engine_cars(const std::uint64_t id) const {
+    std::vector<bool> out;
+    if (const auto* unit = find_unit(id)) {
+        out.reserve(unit->cars.size());
+        for (const auto& car : unit->cars) out.push_back(car.definition && car.definition->engine.has_value());
+    }
+    return out;
+}
+
 const TrainView::Unit* TrainView::shown_unit() const {
-    const Unit* unit = follow_id_ != 0 ? find_unit(follow_id_) : nullptr;
+    // The train he is in or was last in first: his driven one, or another's
+    // he is aboard (an owner, helper or guest; help() puts it first). The
+    // followed one only without such (2026-12-12: after a coupling and a
+    // cut the camera still followed the freight part, under the old number,
+    // and F5 showed it, not his engine).
+    const Unit* unit = nullptr;
+    // One he chose on Track control, the camera still on it (the cut-off
+    // cars he loads, another's train), first.
+    if (follow_chosen_ != 0 && follow_chosen_ == follow_id_) unit = find_unit(follow_chosen_);
+    if (!unit && !units_.empty() && units_.front().train
+        && (units_.front().role == Role::driven || (helping_ != 0 && units_.front().train->id() == helping_)))
+        unit = &units_.front();
+    if (!unit && follow_id_ != 0) unit = find_unit(follow_id_);
     if (!unit && !units_.empty()) unit = &units_.front();
     return unit && unit->train && unit->train->placed() ? unit : nullptr;
 }
@@ -6547,13 +6586,22 @@ void TrainView::draw_profile_strip(const Unit& unit) {
                 const bool front_leads = !front || (front->node() == lead->node() && std::abs(front->offset() - lead->offset()) < 1e-3);
                 for (const auto& at : signals_->positions(train, front_leads)) {
                     if (!(at.flags & 1u) || at.distance > ahead) continue; // a normal head
-                    // The lamp of its normal heads' strongest aspect.
-                    const auto aspect = at.aspect[0];
-                    const std::uint32_t colour = aspect <= 1 ? IM_COL32(230, 50, 40, 255)
-                                                 : aspect == 2 ? IM_COL32(240, 240, 240, 255)
-                                                 : aspect <= 5 ? IM_COL32(250, 210, 40, 255)
-                                                 : aspect <= 7 ? IM_COL32(60, 210, 90, 255)
-                                                               : IM_COL32(120, 120, 120, 255);
+                    // The lamp of its normal heads' strongest aspect, in the
+                    // map's palette; dark if that head lights nothing (the
+                    // map's rule, 2026-12-13).
+                    const auto aspect = static_cast<int>(at.aspect[0]);
+                    bool dark = false;
+                    if (at.object < signals_->objects().size()) {
+                        const auto& heads = signals_->heads();
+                        const simulation::SignalHead* strongest = nullptr;
+                        for (const auto h : signals_->objects()[at.object].heads) {
+                            const auto& head = heads[h];
+                            if (!head.type || head.type->function != formats::SignalFunction::normal || static_cast<int>(head.state) != aspect) continue;
+                            if (!strongest || simulation::head_dark(*strongest)) strongest = &head;
+                        }
+                        dark = strongest && simulation::head_dark(*strongest);
+                    }
+                    const std::uint32_t colour = trackmap::signal_aspect_colour(aspect, dark);
                     profile_marks_.push_back({ProfileMark::Kind::signal, at.distance, signal_names_ ? signal_names_(at.object) : std::string(), colour});
                 }
             }
@@ -7169,6 +7217,11 @@ void TrainView::draw_hud() {
 void TrainView::follow_train(const std::uint64_t id) {
     follow_id_ = id;
     follow_ = true;
+}
+
+void TrainView::jump_to_train(const std::uint64_t id) {
+    follow_train(id);
+    follow_chosen_ = id;
 }
 
 std::string TrainView::path_status(const std::uint64_t id) const {
@@ -8304,7 +8357,7 @@ void TrainView::gather_walk_world(const glm::vec3& around, renderer::ModelLibrar
             ++in_flight;
             WalkMesh entry;
             entry.loading = std::async(std::launch::async, [vfs = vfs_, path = object.source_path] {
-                return CabCollision::load(*vfs, path);
+                return CabCollision::load(*vfs, path, true);
             });
             walk_meshes_.emplace(key, std::move(entry));
             continue;
@@ -8508,9 +8561,14 @@ void TrainView::update_engineer(const SceneInput& input, ViewerCamera& camera, c
             }
             if (input.engineer_action) {
                 const auto* boarded = find_unit(target->train);
-                if (is_player(target->train)) {
+                // The train he is an owner of, a helper or a guest on (the
+                // server has him aboard still, out on foot): back into its
+                // cab as into his own, not "another player drives this
+                // train" (2026-12-12: an owner out of another's ЧМЭ3 could
+                // not climb back in).
+                if (is_player(target->train) || (helping_ && target->train == helping_)) {
                     walk_up_to_cab(target->car, engineer_.feet());
-                } else if (boarded && boarded->remote && !(helping_ && target->train == helping_)) {
+                } else if (boarded && boarded->remote) {
                     // Another's train: the server says whether he comes aboard.
                     const auto& doors = doors_of(boarded->cars[target->car]);
                     guest_asks_.push_back({target->train, target->car, doors.group_sent_open(1) || doors.group_sent_open(2)});
@@ -8758,6 +8816,7 @@ void TrainView::enter_cab() {
 void TrainView::set_engineer(const bool on) {
     visit_cab_.reset();
     visit_requested_ = false;
+    if (on) follow_chosen_ = 0; // in a cab: F5 his train again
     engineer_car_ = cab_car_;
     hovered_.reset();
     if (on) {
@@ -9764,6 +9823,9 @@ std::vector<TrainView::CargoCar> TrainView::cargo_cars(const glm::vec3& near, co
     for (std::size_t u = 0; u < units_.size(); ++u) {
         auto& unit = units_[u];
         if (!unit.train || unit.current.empty()) continue;
+        // Another's train is loaded by whoever runs it, not by a pickup
+        // switched on here; the one we are aboard is ours to load.
+        if (others_trains_.contains(unit.train->id()) && unit.train->id() != helping_) continue;
         const auto& states = unit.train->cars();
         for (std::size_t i = 0; i < unit.cars.size() && i < states.size() && i < unit.current.size(); ++i) {
             auto& car = unit.cars[i];
@@ -13703,8 +13765,36 @@ void TrainView::submit(renderer::ModelRenderer& renderer, renderer::ModelLibrary
     if (!placed()) return;
     const float t = alpha();
     std::vector<renderer::NodeAdjustment> adjustments;
+#ifdef UNDORTS_HAS_RMLUI
+    // A car's displays' built-in variables (docs/train-displays.md).
+    const auto display_inputs = [&](const Unit& of, const std::size_t index) {
+        return DisplayInputs{.train = of.name,
+                             .speed_kmh = static_cast<float>(std::abs(of.train->speed()) * 3.6),
+                             .clock = display_clock_,
+                             .car = static_cast<std::uint32_t>(index + 1),
+                             .cars = static_cast<std::uint32_t>(of.cars.size())};
+    };
+#endif
     for (auto& unit : units_) {
     if (unit.current.empty()) continue;
+#ifdef UNDORTS_HAS_RMLUI
+    // Its DLLs' display variables (undorts_ts.h): a train's to every car.
+    if (displays_) {
+        const auto u = static_cast<std::size_t>(&unit - units_.data());
+        for (std::size_t i = 0; i < unit.cars.size(); ++i) {
+            const auto* out = dll_output(u, i);
+            if (!out) continue;
+            for (const auto& v : out->display_variables) {
+                const DisplayValue value{.number = v.is_number != 0, .figure = v.number, .text = v.text};
+                if (v.train) {
+                    for (const auto& other : unit.cars) displays_->set_value(other.key, v.display, v.variable, value);
+                } else {
+                    displays_->set_value(unit.cars[i].key, v.display, v.variable, value);
+                }
+            }
+        }
+    }
+#endif
     const auto& states = unit.train->cars();
     for (std::size_t i = 0; i < unit.cars.size() && i < unit.current.size() && i < states.size(); ++i) {
         auto& car = unit.cars[i];
@@ -13752,7 +13842,13 @@ void TrainView::submit(renderer::ModelRenderer& renderer, renderer::ModelLibrary
                                     i == cab_before_car_ ? &blend : nullptr, gauges ? &*gauges : nullptr);
                 const glm::mat4 to_scene = transform * inside->placement();
                 // TextureChanges a DLL switched on (TexChange SetState): the
-                // cab's image TexID drawn as the change's file.
+                // cab's image TexID drawn as the change's file. With Change 1
+                // or 2 RTS also draws its primitives unlit while it is on
+                // (0x51514C -> 0x4AC17C, prim_state flag 0x100): the lit
+                // variant (the 2ЭС6's gauges, a ЧС7's КЛУБ keys, a ТЭП70БС's
+                // or ЧС4т's night cab textures) is its own light, not lit by
+                // the dark cab (testers 2026-12-13: backlights and the
+                // "texture lighting" dim at night).
                 std::vector<renderer::TextureOverride> textures;
                 if (const auto* out = &unit == &units_.front() ? interior_output(i) : nullptr) {
                     const auto& changes = inside->description().texture_changes;
@@ -13762,12 +13858,18 @@ void TrainView::submit(renderer::ModelRenderer& renderer, renderer::ModelLibrary
                         if (!path) continue;
                         auto& texture = cab_textures_[path->key()];
                         if (!texture) texture = renderer.texture(*vfs_, *path);
-                        if (texture) textures.push_back({changes[k].texture, texture});
+                        const bool unlit = changes[k].values[0] == 1 || changes[k].values[0] == 2;
+                        if (texture) textures.push_back({.image = changes[k].texture, .texture = texture, .unlit = unlit});
                     }
                 }
+                const auto texture_changes = textures.size();
+#ifdef UNDORTS_HAS_RMLUI
+                // Its displays drawn by RmlUi (docs/train-displays.md).
+                if (displays_) displays_->add_overrides(car.key, inside->shape_file(), *cab_model, display_inputs(unit, i), renderer, textures);
+#endif
                 // RTS draws the cab in object pass 3 (0x438D50).
                 renderer.submit(*cab_model, to_scene, adjustments, textures, renderer::ObjectPass::last);
-                cab_texture_changes_ = textures.size();
+                cab_texture_changes_ = texture_changes;
                 cab_to_scene_ = to_scene;
                 if (const auto box = cab_model->bounds(); box.max.x > box.min.x)
                     cab_room_ = renderer::LightShaftRoom{.to_room = glm::inverse(to_scene), .lower = box.min, .upper = box.max};
@@ -13897,7 +13999,17 @@ void TrainView::submit(renderer::ModelRenderer& renderer, renderer::ModelLibrary
         }
         // Its hatches opened, its body tipped (LoadingAnimation, cargo_view.hpp).
         if (car.cargo && car.cargo->opening > 0.0f) cargo_node_adjustments(*car.cargo, *model, adjustments);
-        renderer.submit(*model, transform, adjustments);
+        // Its displays drawn by RmlUi over their images (a destination
+        // board; docs/train-displays.md).
+        std::vector<renderer::TextureOverride> shown;
+#ifdef UNDORTS_HAS_RMLUI
+        if (displays_) displays_->add_overrides(car.key, car.shape, *model, display_inputs(unit, i), renderer, shown);
+#endif
+        if (shown.empty()) {
+            renderer.submit(*model, transform, adjustments);
+        } else {
+            renderer.submit(*model, transform, adjustments, shown);
+        }
         // UndoRTS: the next car's salon or cab seen through the open passage
         // door of the car he is in (update_neighbour_rooms): only through the
         // doorway, and the car's outside everywhere but there.
@@ -14476,8 +14588,10 @@ void TrainView::draw_panel() {
     // track and another client's is first now; nothing below is his.
     if (units_.front().remote) {
         if (helping_ && units_.front().train->id() == helping_) {
-            ImGui::TextWrapped("%s", trf("You are the engineer's helper in %s: its cab shows what his DLLs show, your hands work it.",
-                                         units_.front().name.c_str()).c_str());
+            const auto* name = units_.front().name.c_str();
+            ImGui::TextWrapped("%s", helping_by_server_ ? trf("You drive %s: the server computes the train, its cab shows the server's state, your hands work it.", name).c_str()
+                                     : helping_owner_   ? trf("%s is yours with others: its cab shows what the UndoRTS that runs it shows, your hands work it.", name).c_str()
+                                                        : trf("You are the engineer's helper in %s: its cab shows what his DLLs show, your hands work it.", name).c_str());
             return;
         }
         ImGui::TextUnformatted(tr("You have no train: the free camera (the dispatcher assigns one)"));

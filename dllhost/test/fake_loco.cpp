@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "../src/ts_abi.hpp"
+#include "../../include/undorts/dllhost/undorts_ts.h"
 
 using namespace undorts::dllhost::abi;
 
@@ -136,6 +137,7 @@ void __cdecl Run(ElectricEngine* eng, ElectricLocomotive* loco, unsigned state, 
     // velocity it sees is already in its own direction.
     eng->force = 1000.0f * static_cast<float>(eng->throttle_position) * static_cast<float>(eng->reverse);
     eng->brake_force = loco->velocity; // echo for the test
+    eng->flags = loco->flags & 1u;     // the turn it is shown (Flags bit 0)
     // At 61 m/s: the cab doors' CanBeOpened (flag 4) turned round.
     if (loco->velocity >= 60.5f && loco->velocity <= 61.5f) {
         if (auto* cab = static_cast<Cabin*>(g_loco_object(g_dll, loco, ot_cabin, 0, 0))) {
@@ -220,6 +222,20 @@ void __cdecl Run(ElectricEngine* eng, ElectricLocomotive* loco, unsigned state, 
     // ';' (VK_OEM_1) down, the game's gamepad's (StepRequest::pad_keys):
     // ALSNOn + 1000.
     if ((GetAsyncKeyState(0xBA) & 0x8000) != 0) eng->alsn_on += 1000;
+    // UndoRTS's extension (undorts_ts.h): found in the host as a DLL finds
+    // it, a destination for the train's boards and its own speed figure.
+    static UndoRTS_TS ext{};
+    static bool looked = false;
+    if (!looked) {
+        UndoRTS_LoadTS(&ext);
+        looked = true;
+    }
+    if (ext.ExtensionVersion && ext.ExtensionVersion() >= 1 && ext.SetDisplayTextW && ext.SetDisplayNumber) {
+        ext.SetDisplayTextW(loco, UNDORTS_DISPLAY_TRAIN, L"Board", L"Destination", L"\x041A\x0438\x0457\x0432"); // Київ
+        ext.SetDisplayNumber(loco, UNDORTS_DISPLAY_CAR, "cab", "Figure", static_cast<double>(eng->var[2]));
+        ext.SetDisplayText(loco, UNDORTS_DISPLAY_CAR, "cab", "Figure", "replaced by the number"); // the same variable: one entry
+        ext.SetDisplayNumber(loco, UNDORTS_DISPLAY_CAR, "cab", "Figure", 42.5);
+    }
 }
 
 } // extern "C"

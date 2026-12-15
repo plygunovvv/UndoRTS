@@ -1555,7 +1555,7 @@ struct SceneEffects::Impl {
     }
 };
 
-SceneEffects::SceneEffects(const WGPUDevice device) : impl_(std::make_unique<Impl>()) {
+SceneEffects::SceneEffects(const WGPUDevice device, bool depth_load_supported) : impl_(std::make_unique<Impl>()) {
     auto& impl = *impl_;
     impl.device = device;
     impl.main_layout = create_scene_effects_layout(device);
@@ -1957,7 +1957,7 @@ SceneEffects::SceneEffects(const WGPUDevice device) : impl_(std::make_unique<Imp
     impl.cluster = make_compute(device, impl.cluster_layout, header + detail::shader_code("effects/light_clusters"), "assign");
     impl.prefilter = make_compute(device, impl.prefilter_layout, header + detail::shader_code("effects/prefilter"), "prefilter");
 
-    {
+    if (depth_load_supported) {
         // The sun's shadow cache: the unwrap (its offsets, the cache's
         // layers) and the far plane's fill (nothing bound).
         std::array<WGPUBindGroupLayoutEntry, 2> entries{};
@@ -1981,7 +1981,7 @@ SceneEffects::SceneEffects(const WGPUDevice device) : impl_(std::make_unique<Imp
         wgpuPipelineLayoutRelease(far_layout);
         impl.unwrap_params = make_buffer(device, WGPUBufferUsage_Uniform, sizeof(impl.unwrap_at));
     }
-    {
+    if (depth_load_supported) {
         // --shadow-cache-check: the working maps against the cascades drawn whole.
         std::array<WGPUBindGroupLayoutEntry, 3> entries{};
         for (std::uint32_t b = 0; b < 2; ++b) {

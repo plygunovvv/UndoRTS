@@ -1,13 +1,18 @@
 # undorts_net: the RTS network protocol (docs/net.md): the framing, the
 # package names, the startup snapshot, the packages of a game in play, and a
-# TCP connection to an RTS server as a player.
+# TCP connection to an RTS server as a player; UndoRTS's protocol v2
+# (src/v2: its message format, frames and messages).
 add_library(undorts_net STATIC
+    src/bots.cpp
     src/connection.cpp
     src/packages.cpp
     src/placement.cpp
     src/snapshot.cpp
     src/voice.cpp
-    src/wire.cpp)
+    src/wire.cpp
+    src/v2/codec.cpp
+    src/v2/frames.cpp
+    src/v2/messages.cpp)
 undorts_configure_target(undorts_net)
 if(WIN32)
     target_link_libraries(undorts_net PUBLIC ws2_32)

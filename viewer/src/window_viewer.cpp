@@ -2775,6 +2775,7 @@ struct CameraInput {
     bool kp4_down = false;
     bool kp7_down = false;
     bool kp_divide_down = false;
+    bool kp_multiply_down = false; // Ctrl+Num*: the objects' bounds
     bool inspector_key_down = false;
     bool tape_window_key_down = false; // F9
     bool free_camera_key_down = false; // Ctrl+F
@@ -3340,6 +3341,10 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     input.use_key_down = use_now;
     // The boarding at a scenario's stop (RTS: Ctrl+Num7, 0x403208).
     const bool board = rts_keys ? pressed(GLFW_KEY_KP_7, input.kp7_down) && ctrl : equal && ctrl;
+    // The objects' bounds and the pickups' loading zones, as RTS's Ctrl+Num*
+    // (testers 2026-12-13), in either layout; not while the keypad is the
+    // КЛУБ's (Num* its П). Num* alone is the field of view's reset.
+    const bool object_bounds = pressed(GLFW_KEY_KP_MULTIPLY, input.kp_multiply_down) && ctrl && !alt && !keypad_klub;
     // The game's picture: the window, or the map editor's panel; the
     // cursor from its top left corner.
     const GameRect rect = game_rect(window);
@@ -3376,6 +3381,7 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
         in.tape_which = kp5 && !ctrl;
         in.board = board;
         in.walk_collision = walk_collision;
+        in.object_bounds = object_bounds;
         // F12: "for developers" on or off (viewer_state.hpp), the inspector with it.
         if (f12) set_developer_mode(!developer_mode());
         in.inspector = f12;
@@ -4181,10 +4187,14 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     // the log's first line: the log is in it too.
     set_ui_language(remembered("language").value_or("ru") == "en" ? UiLanguage::english : UiLanguage::russian);
     // The graphics API: --backend for this run, else the remembered choice.
+    // The menu always on the automatic choice: an API chosen for the game
+    // that fails (its driver crashes, the window stays black) must not lock
+    // the player out of the menu where it is changed.
     auto backend = options.backend;
-    if (!backend) {
+    if (!backend && !options.menu) {
         if (const auto key = remembered("backend")) backend = renderer::parse_graphics_backend(*key);
     }
+    if (!backend || options.menu && !options.backend) backend = renderer::GraphicsBackend::opengl;
     // VR: the eyes' textures are shared with Vulkan only.
     if (options.vr && !options.editor) backend = renderer::GraphicsBackend::vulkan;
     // Said, so a log shows a chosen API apart from the automatic one (a
@@ -4425,7 +4435,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     const auto seconds_since = [](const std::chrono::steady_clock::time_point from) {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
     };
-    renderer::ModelRenderer renderer(device, surface.scene_format());
+    renderer::ModelRenderer renderer(device, surface.scene_format(), experimental_supported && !options.menu);
     std::cout << trf("graphics: the models' shaders ready in %.2f s", seconds_since(shaders_started)) << std::endl;
     std::unique_ptr<renderer::ToneMapper> tone;
     std::unique_ptr<renderer::TemporalAA> temporal_aa;
@@ -4449,7 +4459,7 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     renderer.set_batching(options.batching);
     startup_frame("Preparing the shaders");
     // The experimental path's shadows, lamps, occlusion and haze.
-    renderer::SceneEffects effects(device);
+    renderer::SceneEffects effects(device, experimental_supported && !options.menu);
     effects.set_shadow_cache_check(options.shadow_cache_check);
     // The sky's light from its probe (PBR stage 2).
     renderer::SkyLight sky_light(device);
@@ -5117,9 +5127,9 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             // of view back to where it starts and Ctrl+wheel's zoom off
             // (testers 2026-11-18; Num+ / Num- move it, as in RTS).
             const auto held = [&](const int key) { return key_down(window.get(), key); };
-            const bool reset = fov_keyboard_free
-                               && (held(GLFW_KEY_KP_MULTIPLY)
-                                   || ((held(GLFW_KEY_LEFT_CONTROL) || held(GLFW_KEY_RIGHT_CONTROL)) && held(GLFW_KEY_0)));
+            // Ctrl+Num* is the objects' bounds (scene_input), not the reset.
+            const bool ctrl_held = held(GLFW_KEY_LEFT_CONTROL) || held(GLFW_KEY_RIGHT_CONTROL);
+            const bool reset = fov_keyboard_free && ((held(GLFW_KEY_KP_MULTIPLY) && !ctrl_held) || (ctrl_held && held(GLFW_KEY_0)));
             if (reset && !fov_reset_down) {
                 panel.fov = base_fov;
                 camera.zoom_target = 1.0f;

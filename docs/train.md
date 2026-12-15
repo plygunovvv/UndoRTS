@@ -324,9 +324,10 @@ default (remembered as `own_couplers`; `TrainSettings::coupler_model`).
   `--sections 1..4`. `--loco vl10`: a 3 kV DC electric as a ВЛ10's
   section (92 t, 307 kN at the start, 2600 kW, 37 positions) for the AC
   one; `--loco te10m`: a diesel as a 2ТЭ10М's (138 t, 400 kN at the start,
-  1610 kW at the rims, 15 notches); `--spin-up s`: the engine takes up a
-  thrown controller no faster than idle to the last notch in s (0, the
-  default: at once, as the keyboard driver's engine). `--forces name,...|all`: every joint's force each
+  1610 kW at the rims, 15 notches); `--spin-up s`: any of the locomotives
+  takes up a thrown controller no faster than idle to the last notch in s
+  (a diesel's engine, an electric's positions and current protection; 0,
+  the default: at once, as the keyboard driver's). `--forces name,...|all`: every joint's force each
   0.1 s from 10 s before the scenario's event, for a heat map of the
   forces along the train. Wrong handling, for the largest forces (testers: a
   coupler break model): the throttle opened as the brakes release across a
@@ -359,6 +360,34 @@ default (remembered as `own_couplers`; `TrainSettings::coupler_model`).
   ВЛ80с sections, 0.84-1.02 behind two ВЛ10 ones, 1.59-1.87 behind three,
   1.31-1.34 behind two diesel sections and 2.33-3.64 behind three at once;
   with `--spin-up 15` no more than the steady pull (0.81 and 1.19 MN).
+  With the force built up in 20-30 s, as testers give for reaching the
+  current protection or adhesion limit in service, every start and
+  traction error of all three locomotives stays within 1.26 times the
+  steady pull (the most: the throttle opened from a stand on a hump with
+  the tail still braked, the train's head running down the far side); the
+  hard starts leave the steady pull once the force comes in under 10 s
+  (three ВЛ80с sections: 1.29-1.45 MN in 5 s, 1.46-1.6 in 3 s).
+  From the testers' review of RZD's recommendations against coupler breaks
+  (the release after a braking, the start before the tail has let go, the
+  traction lost): `release_*_level|sag|hump`, a release after a 0.7 atm
+  step from 60 km/h, correct (IV until the last wagon's cylinder has
+  stopped rising and 5 s on, I to 0.6 atm over the charging pressure, the
+  locomotive's brake at 1.5 atm until the tail has let go, the throttle
+  after that) or with one fault (`short_lap`: IV 3 s; `low_overcharge`: I
+  1 s; `no_loco_brake`; `early_traction`: the throttle as soon as in II;
+  `all_faults`); `start_*_level|sag|hump` after a stop on a 1.0 atm step
+  (`after_release`: once the last wagon's cylinder is under 0.1 atm;
+  `wait30`, `wait10`: that long after I; `at_once_thrown`: at once, the last
+  notch); `trip_sag|hump` (the protection: 5 s without traction, then the
+  positions again), `slip_rise` (three 1 s losses), `drop_sag|hump` (the
+  controller thrown back to 0). Over ВЛ80с and 2ТЭ10М, 2 and 3 sections, 5
+  consists, condition 10 and 1, the force at once or in 20 s: at most 1.36
+  times the steady pull (a start 10 s after I with the train on a hump),
+  swings up to 1.6 MN (a start at once on the last notch); the release
+  faults bring up to 2.4 times the swing of the correct release, not more
+  tension; the traction lost under way little at all. The release wave
+  runs faster than RZD's 17-20 s over 100 wagons: over 75 wagons the last
+  one's cylinder starts down 8.5 s after I in condition 10, 11 s in 1.
 
 ### Brakes
 
@@ -535,19 +564,36 @@ built, against the proposal below:
   delay left out; still printed), which made the freight train's 296 m/s
   look like 383 and the passenger train's release wave 55 m/s like 183.
 
-  | | 2026-11-17 | 2026-12-04 | 2026-12-10 | Крылов |
-  |---|---|---|---|---|
-  | ВЛ80С + 100 loaded gondolas (1407 m): full service, 90 % of the cylinder at the first / last car | 18.6 / 46.8 s | 19.1 / 44.9 s | 19.6 / 55.4 s | 18 / 48 s to 0.35 MPa (table 9) |
-  | its brake wave | 299 m/s | 276 m/s | 263 m/s | 270 m/s (table 9; 290–300 in the literature) |
-  | II after full service: the last car released (< 0.4) | 41 s (the first 32 s) | 42 s | 42.4 s | 60 s to 0.04 MPa |
-  | its release wave | 123 m/s | 116 m/s | 93 m/s | — |
-  | its pipe charged from empty in II, 4.5 at the tail | 516 s | 653 s | 752 s | — |
-  | a step of 0.3 (V 1.6 s) | the whole train, 0.68–0.75 | the whole train, 0.74 | the whole train, 0.51–0.72 | — |
-  | its emergency wave (VI) | 356 m/s | 352 m/s | 343 m/s | 290 m/s (table 9) |
-  | ЧС7 + 15 coaches (416 m): brake wave, full service | 252 m/s | 149 m/s | 136 m/s | 120 m/s (§31) |
-  | its release wave in II | 61 m/s | 55 m/s | 51 m/s | 50–70 (teaching material) |
-  | its emergency wave (VI) | 438 m/s | 347 m/s | 320 m/s | 190 m/s (§31) |
+  | | 2026-11-17 | 2026-12-04 | 2026-12-10 | 2026-12-13 | Крылов |
+  |---|---|---|---|---|---|
+  | ВЛ80С + 100 loaded gondolas (1407 m): full service, 90 % of the cylinder at the first / last car | 18.6 / 46.8 s | 19.1 / 44.9 s | 19.6 / 55.4 s | 19.6 / 55.4 s | 18 / 48 s to 0.35 MPa (table 9) |
+  | its brake wave | 299 m/s | 276 m/s | 263 m/s | 263 m/s | 270 m/s (table 9; 290–300 in the literature) |
+  | II after full service: the last car released (< 0.4) | 41 s (the first 32 s) | 42 s | 42.4 s (the first 32.3 s) | 58.2 s (the first 37.5 s) | 60 s to 0.04 MPa |
+  | its release wave | 123 m/s | 116 m/s | 93 m/s | 46 m/s | — |
+  | a step of 0.7, then I: the last car's cylinder starts down (`undorts-coupler-run`, condition 10) | — | — | 13 s | 18 s | 17–20 s (the РЖД's practice) |
+  | its pipe charged from empty in II, 4.5 at the tail | 516 s | 653 s | 752 s | 765 s | — |
+  | a step of 0.3 (V 1.6 s) | the whole train, 0.68–0.75 | the whole train, 0.74 | the whole train, 0.51–0.72 | the whole train, 0.51–0.72 | — |
+  | its emergency wave (VI) | 356 m/s | 352 m/s | 343 m/s | 343 m/s | 290 m/s (table 9) |
+  | ЧС7 + 15 coaches (416 m): brake wave, full service | 252 m/s | 149 m/s | 136 m/s | 136 m/s | 120 m/s (§31) |
+  | its release wave in II | 61 m/s | 55 m/s | 51 m/s | 51 m/s | 50–70 (teaching material) |
+  | its emergency wave (VI) | 438 m/s | 347 m/s | 320 m/s | 320 m/s | 190 m/s (§31) |
 
+  The 2026-12-13 column with the 483 releasing by its ЗК ("Distributor
+  types" below), measured the same way; only the release moved. After a
+  step of 0.7 and I (`undorts-coupler-run --cars 100 --condition 10
+  --scenario release_ok_level`) the last wagon's cylinder starts down at
+  18 s and is under 0.4 at 26 s (13 and 21 s before), the first wagon's
+  at 3.5 and 14.5 s (1 and 11 s). The tail's pipe charges a little slower,
+  the РК and ЗК now taking the pipe's air (from empty to 4.8 at the tail
+  1049 s, 1017 before); after VI the train is released in 82 s (78) and
+  its tail's pipe at 4.5 in 92 s (69: the ЗК empties in an emergency and
+  fills again from the pipe). 20 wagons: II after full service releases
+  the first in 37.8 s and the last in 38.6 s (32.6 and 33.6 before: a
+  fast rise fills the ЗК from the pipe while the РК stays high, and after
+  full service the ЗК has to come up some 0.6 atm first); Т07 (the
+  pipe's continuity check, below) brakes 98 of 100 wagons (91) and is
+  released again at 82 s (62), 20 wagons' at 38 s (34). The ЧС7's 292s
+  are as they were.
   The 2026-12-10 column with the joints, the cars without wear (no
   condition set); the same day without them: 22.9 / 47.0 s, 266 m/s,
   42.5 s, 114 m/s, 675 s, 0.73–0.74, 348 m/s; the ЧС7's 136, 53 and 333
@@ -568,13 +614,38 @@ built, against the proposal below:
   car's file or a mod names one (`ORTSBrakeDistributor`, "Choosing a car's
   distributor" below). 483: РК with its
   0.3 atm/min stability, application at 0.15, quick service, the cylinder
-  by load (3.8 / 3.0 / 1.5 atm over 60 / 35 t); flat mode releases fully
-  on a rise of the pipe of 0.25 over where it stood in lap (Крылов, table
-  9: 0.015–0.03 MPa by the step; a rise while the cylinder still fills,
-  the quick service's dip filling back, releases nothing), or with the pipe
-  back within 0.06 of the РК, and its РК then lets its air into the pipe
-  (charging again from there). Until 2026-11-17 only the pipe back by the
-  РК released, and a 100-car train's tail did not release in II for
+  by load (3.8 / 3.0 / 1.5 atm over 60 / 35 t). Its flat mode releases
+  by its ЗК (2026-12-13; Крылов §32, pp. 153–156): the main piston has
+  the РК (6 l) on one side and the ЗК (5.5 l) on the other, the magistral
+  part's diaphragm the pipe and the ЗК. Braked, the ЗК follows the pipe
+  down. A rise of the pipe 0.15 over the ЗК moves the plunger, which lets
+  the РК into the ЗК (hole 21, 0.6 mm); from 0.15 to 0.3 over it the
+  plunger also opens holes 27 (two of 1 mm), the pipe into the ЗК and the
+  РК into the pipe. The plunger goes back with the ЗК within 0.05 of the
+  pipe (the lap's stability). Once the ЗК is within 0.2 of the РК the main
+  piston goes back: the car releases fully, the two chambers joined. At
+  the head, the pipe rising fast, the ЗК fills from the pipe while the РК
+  stays high; at the tail, the pipe rising slowly, the РК empties into the
+  ЗК and the pipe; the head starts first, the tail later and quicker
+  (Крылов p. 156). A rise held releases fully at 40–48 % of the reduction
+  before it (Крылов: about 40 %; table 9: 0.015–0.03 MPa by the step); a
+  rise of 0.1 releases nothing, nor a rise while the cylinder still fills
+  (the quick service's dip filling back). Released, the РК charges from
+  the pipe and the ЗК follows it through hole 40 (0.65 mm), both with the
+  pipe's air. On a slow fall they give it back (the softness, Крылов
+  p. 154; testers 2026-12-13): up to 0.02 MPa in 50 s the РК's air (by
+  the ЗК, hole 44) and the ЗК's go into the pipe through hole 40, the
+  diaphragm not moved; hole 40 passes that with the ЗК about 0.14 over the
+  pipe. Faster, the ЗК 0.15 over the pipe moves the diaphragm and valve 29
+  lets the rest into the КДР. The РК still follows a fall at 0.3 atm/min
+  at most and applies at 0.15. Until 2026-12-13 both chambers' air went
+  into nothing. Until 2026-12-13 a rise of 0.25 over where the pipe stood in
+  lap released fully, whatever the reduction, or the pipe back within 0.06
+  of the РК, and the РК charged without taking the pipe's air: after a
+  step of 0.7 and I a 100-car train's tail started releasing at 12.5 s
+  (in the РЖД's practice 17–20 s), and in II after full service it was
+  released in 42 s (Крылов: 60). Until 2026-11-17 only the pipe back by
+  the РК released, and a 100-car train's tail did not release in II for
   minutes. 292: applies at a fall of 0.25 below its ЗР (Крылов §31: its
   piston moves at a fall of 0.03 MPa and more; a passenger train's first
   step is 0.03–0.04 MPa; 0.10 until 2026-12-04, its brake wave then 250
@@ -844,9 +915,10 @@ built, against the proposal below:
       through the whole pipe, so the tail stands lower: 60 cars in II,
       0.03 atm at 10, 0.18 at 4, 0.29 at 1 (`train_test`; 0.004, 0.03 and
       0.04 before the joints' resistance of 2026-12-10, "Pipe" above); a
-      minute in III, the tail's pipe falls 0.02 at 10, 0.21 at 6, 0.40 at
-      1, and a car brakes by itself (cylinder over 0.4) after 15 s at 1
-      (73 s before the joints: in III the head's pipe also falls as the
+      minute in III, the tail's pipe falls 0.02 at 10, 0.13 at 6, 0.27 at
+      1, and a car brakes by itself (cylinder over 0.4) after 27 s at 1
+      (with the 483s' softness of 2026-12-13; 0.21 and 0.40, 15 s before
+      it; 73 s before the joints: in III the head's pipe also falls as the
       pipe evens out), never in 3 min at 4 and 6. The tail's drop in II is
       the leaks' flow through the pipe's resistance, and with the valve in
       III the same flow empties the pipe: 0.2 at the tail of 75 cars by the
@@ -896,7 +968,14 @@ built, against the proposal below:
     1 and 2 (the first wagon after 10-25 s), at 3 on three draws of four,
     at 4 on one, never at 6 and 10; no car did at any condition before.
     The testers took that for the drop (0.35-0.40 at 1 first, then
-    0.31-0.35; 0.27-0.30 would have kept III at 3, 0.25 at 2). 100 cars
+    0.31-0.35; 0.27-0.30 would have kept III at 3, 0.25 at 2). With the
+    483s' softness (2026-12-13, the same train, two draws; the drop in II
+    unchanged): a minute in III the head's pipe falls 0.39-0.40 at 1, 0.27
+    at 4, 0.19 at 6, 0.05 at 10, the tail's 0.11, 0.09, 0.07 and 0.01, and
+    no car brakes by itself at any condition. 100 gondolas (one draw) still
+    brake by themselves at 1 (the first after 9 s; 8 s before) and at 3
+    (22 s; 12 s before): there the drop of 0.4-0.5 evens out at the head
+    faster than the chambers give back. 100 cars
     (400 axles; gondolas a little more, their pipe 14 % longer a car):
     0.06 at 10, 0.18-0.20 at 6 (the testers: 0.226 is right), 0.29-0.33
     at 4, 0.36-0.41 at 3, 0.43-0.48 at 2, 0.47-0.52 at 1; III brakes the
@@ -1196,7 +1275,9 @@ built, against the proposal below:
   `packs/stock/freight_locomotives.luau`, `docs/scripting.md`); their EP
   flag stays: the locomotive feeds the train's ЭПТ line and its 395
   works it, its own cylinder answers the pipe through the 483 (an ЭВР 305
-  sits on a 292). In VЭ a light 2ТЭ10 with the ЭПТ on brakes only as far
+  sits on a 292). A 394 does not work it (the 2ТЭ10М's «Тормоз поезда
+  усл. 394»: no controller; since 2026-12-13, "UndoRTS's valve over
+  Brakes.dll" below). In VЭ a light 2ТЭ10 with the ЭПТ on brakes only as far
   as the slow fall of the pipe takes its 483 (about 0.5); Brakes.dll fills
   its cylinder by the ЭПТ too, which a 2ТЭ10М's brake scheme (483 alone)
   does not have; kept so (2026-12-02, after testers asked for RTS's way).
@@ -1261,8 +1342,13 @@ built, against the proposal below:
   reservoir at 0.80 MPa over a pipe at 0.53, so the rise is taken in
   proportion to this main reservoir's lead over the pipe
   (`direct_rise_mpa` in `realistic_air.cpp`). Held past 2 s, once the
-  wave is back from the tail (2L / 343 m/s), the limit rises at 2 atm/s:
-  a long hold releases a long train as before. Measured from 5.0 atm
+  wave is back from the tail (2L / 343 m/s), the limit rises at 0.5
+  atm/s: a long hold releases a long train as before. Until 2026-12-13 it
+  rose at 2 atm/s and the pipe at the engine leapt to the main reservoir
+  (testers: a ТЭП70 and 13 coaches stood at 6.1 for 2 s, then reached 7.8
+  in a second); now 6.1, then up at about 0.5 atm/s to 7.7 in another 3.5
+  s, the 75 tank cars behind a ВЛ10 at 7.05 two seconds later than
+  before. Measured from 5.0 atm
   (`tests/train_test.cpp`): 2 wagons (60 m, main reservoir 8.7) up to
   the main reservoir in 1 s (+2.7 in 1 s until 2026-12-09); 10 wagons
   (220 m, 8.7) +1.2 / +1.7; 60 wagons (1220 m, 7.7) +0.85 at 1 s and at
@@ -1495,7 +1581,21 @@ The other two choices take the air after the valve from the model:
   handle of the train brake, the КПТ (`BR_KPTID1`, its states named as its
   395's; Brakes.dll works the pipe from either): the handle moved last sets
   UndoRTS's valve, the 395 at first. Until 2026-11-16 the КПТ did nothing to
-  it (testers braked by it, the ТЦ empty). The charging pressure is the cab's reducer
+  it (testers braked by it, the ТЦ empty). With UndoRTS's brakes the
+  handle commands the ЭПТ (III, IV hold; VЭ, V apply) as a 395's
+  controller does (Крылов 1983, §25, pp. 108–110: in VЭ the controller
+  powers the ЭВР's brake valves and the УР goes down slowly as in Va).
+  A 394 has no controller (§24, pp. 98–103: its Va is a service braking
+  at a slow rate of the УР, nothing more). A valve whose hint
+  names the 394 and not the 395 (`trainplugin::valve_is_394`: the ЭП2Д's
+  «394 кран машиниста:», the 2ТЭ10М's, 2ТЭ10У's and 3ТЭ10М's «Тормоз
+  поезда усл. 394») commands no ЭПТ by its handle: its Va lowers the УР
+  at 0.03 atm/s and the cylinders fill only as the ВР answer the pipe;
+  nor does the handle in a cab with a КПТ, which commands the ЭПТ alone,
+  as in Brakes.dll (`CabBrakeControls::valve_ep`, 2026-12-13; testers: the
+  ЭП2Д's 394 in Va with the ЭПТ on filled every cylinder to 3.8 in 6 s,
+  which RTS does not). The ЭПТ's buttons, the КПТ and the train's DLL
+  still command it. The charging pressure is the cab's reducer
   where Brakes.dll names one (`BR_REDID1`, its StateHints "[4.0]" ..
   "[5.9]"; the ВЛ80С's starts at 5.2), else `BR_ZARPRESS`, else 5.0. The
   blocking device усл. 367 (`BR_367ID1`, a KEY switch: 0 the key out, 1

@@ -134,6 +134,10 @@ add_executable(undorts_signal_test signal_test.cpp)
 undorts_configure_target(undorts_signal_test)
 target_link_libraries(undorts_signal_test PRIVATE undorts_simulation undorts_formats)
 add_test(NAME undorts.signal COMMAND undorts_signal_test)
+# The same with Uspensk's signal names on their masts (content).
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.signal_names COMMAND undorts_signal_test "${UNDORTS_TEST_ROOT}")
+endif()
 
 # Level crossings: UndoRTS's approach section against RTS's distance / speed,
 # on a synthetic track with one crossing.
@@ -179,6 +183,17 @@ if(UNDORTS_TEST_ROOT)
     add_test(NAME undorts.content.night_textures COMMAND undorts_alternative_texture_test "${UNDORTS_TEST_ROOT}")
 endif()
 
+# How RTS samples a cab screen's textures (linear, repeated: a point UV at
+# the image's corner mixes its four corners); installed, the 2ЭС4К's MSUD's
+# ЭПТ page under its full-screen frame (black before 2026-12-13).
+add_executable(undorts_cab_screen_sampling_test cab_screen_sampling_test.cpp ../viewer/src/cab_screens.cpp ../viewer/src/screen_glyphs.cpp)
+undorts_configure_target(undorts_cab_screen_sampling_test)
+target_link_libraries(undorts_cab_screen_sampling_test PRIVATE undorts_formats undorts_core glm::glm)
+add_test(NAME undorts.cab_screen_sampling COMMAND undorts_cab_screen_sampling_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.cab_screen_sampling COMMAND undorts_cab_screen_sampling_test "${UNDORTS_TEST_ROOT}")
+endif()
+
 # Characters a cab screen's font lacks: look-alikes, I and V put together
 # from the font's Т, Н and Х (a dot font here, the КЛУБ's installed).
 add_executable(undorts_screen_glyphs_test screen_glyphs_test.cpp ../viewer/src/screen_glyphs.cpp)
@@ -194,6 +209,11 @@ add_executable(undorts_net_test net_test.cpp)
 undorts_configure_target(undorts_net_test)
 target_link_libraries(undorts_net_test PRIVATE undorts_net)
 add_test(NAME undorts.net COMMAND undorts_net_test)
+
+add_executable(undorts_net_v2_test net_v2_test.cpp)
+undorts_configure_target(undorts_net_v2_test)
+target_link_libraries(undorts_net_v2_test PRIVATE undorts_net)
+add_test(NAME undorts.net_v2 COMMAND undorts_net_v2_test)
 
 # A snapshot in UndoRTS terms on a synthetic track: distances, junctions,
 # train fronts, remote trains' motion.
@@ -298,6 +318,14 @@ add_executable(undorts_cargo_sim_test cargo_sim_test.cpp)
 undorts_configure_target(undorts_cargo_sim_test)
 target_link_libraries(undorts_cargo_sim_test PRIVATE undorts_simulation undorts_formats)
 add_test(NAME undorts.cargo_sim COMMAND undorts_cargo_sim_test)
+
+# A pickup's several points at once (docs/cargo.md, "Several points"): a car
+# at each point, one point a car, the stock and the whole rate shared fairly,
+# no flicker at the edge, the same whatever order the cars come in.
+add_executable(undorts_cargo_points_test cargo_points_test.cpp)
+undorts_configure_target(undorts_cargo_points_test)
+target_link_libraries(undorts_cargo_points_test PRIVATE undorts_simulation undorts_formats)
+add_test(NAME undorts.cargo_points COMMAND undorts_cargo_points_test)
 
 # RTS scenarios (.act): header, services, trains, events; Kuban's with the content.
 add_executable(undorts_activity_test activity_test.cpp)
@@ -557,6 +585,11 @@ if(UNDORTS_TEST_ROOT AND TARGET undorts_dllhost32 AND TARGET undorts_train_check
     add_test(NAME undorts.content.ep2d_edt_trailers COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_EP2D-0181 mdd_EP2D_HP_01 mdd_EP2D_HP_02 mdd_EP2D_HP_03 mdd_EP2D_HP_04 mdd_EP2D_HP_10! mdd_EP2D_HP_09! --seconds 27
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/ep2d_edt_trailers.script" --brakes undorts)
+    # The ЭП2Д's 394 in Va with the ЭПТ on: no ЭПТ braking, the ВР by the
+    # pipe alone (testers 2026-12-13: every cylinder at 3.8 by the ЭПТ).
+    add_test(NAME undorts.content.ep2d_394_va COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+        --dll mdd_EP2D-0181 mdd_EP2D_HP_01 mdd_EP2D_HP_02 mdd_EP2D_HP_03 mdd_EP2D_HP_04 mdd_EP2D_HP_10! mdd_EP2D_HP_09! --start on
+        --seconds 43 --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/ep2d_394_va.script" --brakes undorts --numbers books)
     add_test(NAME undorts.content.klub_ep1 COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_EP1-002 mdd_EP1-002_RTS --start on --seconds 66
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/klub_ep1.script" --klub shadow)
@@ -679,6 +712,14 @@ if(UNDORTS_TEST_ROOT AND TARGET undorts_viewer)
     target_link_libraries(undorts_engineer_test PRIVATE undorts_assets undorts_audio undorts_formats undorts_renderer undorts_trainplugin undorts_text)
     add_test(NAME undorts.content.engineer_vl10k COMMAND undorts_engineer_test "${UNDORTS_TEST_ROOT}")
 endif()
+
+# The engineer's walking rules without content: the way out through a cab's
+# outer door by its rooms (the M62's cab.sd), the see-through primitives of
+# world objects he walks through (trees' cards, grass).
+add_executable(undorts_walk_rules_test walk_rules_test.cpp ../viewer/src/walk_rules.cpp)
+undorts_configure_target(undorts_walk_rules_test)
+target_link_libraries(undorts_walk_rules_test PRIVATE undorts_formats undorts_core glm::glm)
+add_test(NAME undorts.walk_rules COMMAND undorts_walk_rules_test)
 
 # UndoRTS's braking sound: the squeal's highs remade, a train braking to a
 # stop squeals, its moan ends with the stop, all quiet standing.

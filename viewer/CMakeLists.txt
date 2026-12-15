@@ -13,6 +13,8 @@ add_library(undorts_viewer_core STATIC
     src/track_view.cpp
     src/crossing_view.cpp
     src/cargo_view.cpp
+    src/object_bounds.cpp
+    src/track_attach.cpp
     src/road_traffic.cpp
     src/road_crossing.cpp
     src/particle_effects.cpp
@@ -24,6 +26,7 @@ add_library(undorts_viewer_core STATIC
     src/train_extra_sounds.cpp
     src/pantograph_arcs.cpp
     src/console_bell.cpp
+    src/radio_call.cpp
     src/speed_post_view.cpp
     src/signal_view.cpp
     src/track_control.cpp
@@ -44,6 +47,8 @@ add_library(undorts_viewer_core STATIC
     src/screen_glyphs.cpp
     src/engineer.cpp
     src/walk_rules.cpp
+    src/rml_render.cpp
+    src/train_displays.cpp
     src/key_layout.cpp
     src/frame_limiter.cpp
     src/head_motion.cpp
@@ -61,6 +66,11 @@ target_include_directories(undorts_viewer_core PUBLIC src)
 target_link_libraries(undorts_viewer_core PUBLIC undorts_assets undorts_formats undorts_renderer undorts_platform undorts_simulation undorts_audio undorts_trainplugin undorts_net_world)
 # The helper's cab streams (net_session.cpp) are zlib-packed.
 target_link_libraries(undorts_viewer_core PRIVATE ZLIB::ZLIB)
+# RmlUi: the trains' displays (docs/train-displays.md).
+if(TARGET RmlUi::Core AND UNDORTS_ENABLE_WGPU)
+    target_link_libraries(undorts_viewer_core PRIVATE RmlUi::Core)
+    target_compile_definitions(undorts_viewer_core PUBLIC UNDORTS_HAS_RMLUI=1)
+endif()
 # A locomotive DLL's link opened when the player allows it (shell_open.cpp).
 if(WIN32)
     target_link_libraries(undorts_viewer_core PRIVATE shell32)

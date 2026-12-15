@@ -381,10 +381,11 @@ inline bool& saut_service_braking() {
     return on;
 }
 
-// The signal that gave КЖ opened without codes (a shunting signal) keeps
-// giving КЖ until the train passes it; К only past it (testers 2026-12-02:
-// the real track's coding). False: К at once, as Brakes.dll and the old RTS
-// (the shadow against Brakes.dll's golden runs). Read each step.
+// The signal that gave КЖ opened to a shunting aspect (without codes, or
+// white on its train head: code Б) keeps giving КЖ until the train passes
+// it, standing or running; К only past it (testers 2026-12-02 and
+// 2026-12-12: the real track's coding). False: К at once, as Brakes.dll and
+// the old RTS (the shadow against Brakes.dll's golden runs). Read each step.
 inline bool& klub_kzh_until_passed() {
     static bool on = true;
     return on;
@@ -414,6 +415,11 @@ inline bool& ek_switch_limits() {
 
 // The ЭК mode: a track entered and the map (when there is one) has it.
 [[nodiscard]] inline bool klub_ek(const KlubState& s) noexcept { return (s.track & 0x7F) != 0 && !s.ek_off; }
+
+// The train's length the КЛУБ waits out before a higher limit, by its
+// entered car count: in conventional 14 m cars (условные полувагоны), for
+// every train (testers 2026-12-13).
+inline constexpr float klub_conventional_wagon = 14.0f;
 
 // The КЛУБ's frequency has not been the route's for over 6 s: it takes no
 // codes.

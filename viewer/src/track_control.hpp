@@ -32,8 +32,10 @@ public:
     TrackControl(simulation::TrackNetwork& network, formats::RoutePosition origin);
 
     void toggle() noexcept { open_ = !open_; }
-    // Signal names (route database, Ctrl+F7) by signal object.
+    // Signal names (route database, Ctrl+F7) by signal object, and by head
+    // (each name by the track of its own heads, trackmap::TrackMap).
     void set_signal_names(std::function<std::string(std::uint32_t)> names) { map_.signal_name = std::move(names); }
+    void set_signal_head_names(std::function<std::string(std::uint32_t head)> names) { map_.signal_head_name = std::move(names); }
     [[nodiscard]] bool is_open() const noexcept { return open_; }
     // A consist is being placed (Esc drops it).
     [[nodiscard]] bool placing() const noexcept { return placement_.active; }
@@ -247,6 +249,16 @@ private:
     Pick menu_;
     std::string message_;
     char path_name_[64]{};
+    // The uncouple menu's item under the cursor (testers 2026-12-13: which
+    // end is car 1?): the map shows the cut it makes. The menu comes after
+    // the map in a frame, so it sets the next one and the map draws it a
+    // frame late; a closed menu clears it.
+    struct CutHover {
+        std::uint64_t train = 0;
+        std::size_t at = 0; // cut before this car (0-based), 0 none
+    };
+    CutHover cut_hover_{};
+    CutHover cut_hover_next_{};
     float wait_seconds_ = 60.0f;
     float radio_radius_km_ = 5.0f; // a new radio zone circle's (the console's map menu)
     // The dispatcher's own radio zone circle being edited on the map
@@ -364,6 +376,7 @@ private:
     [[nodiscard]] int placement_car_at(float mouse_x, float mouse_y) const;
     bool show_all_paths_ = false;
     bool show_electrification_ = false;
+    bool name_settings_loaded_ = false; // the signal names' size and plates read from viewer_state.ini
     // The electrification layer: each node's stretches, built when first drawn.
     std::vector<std::vector<simulation::Electrification::Stretch>> electro_stretches_;
     std::vector<bool> electro_built_;

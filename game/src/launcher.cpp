@@ -211,8 +211,8 @@ constexpr int no_train = 3;
 // Controls tab of the keys alone, remembered as "controls").
 enum class Tab { single, network, settings, graphics, info };
 constexpr const char* tab_keys[] = {"single", "network", "settings", "graphics", "info"};
-constexpr const char* discord_invite = "https://discord.gg/NGTU7mKJXZ";
-constexpr const char* project_page = "https://github.com/noudoski-debug/UndoRTS";
+constexpr const char* discord_invite = "https://discord.undorts.dev";
+constexpr const char* project_page = "https://github.undorts.dev";
 constexpr int tab_count = static_cast<int>(std::size(tab_keys));
 
 // How far the running game got in joining a server: its "status:" lines in
@@ -1876,7 +1876,7 @@ void Launcher::State::draw_graphics(const float height) {
             group_row(tr("Graphics API"), Load::unknown, Load::unknown);
             if (ImGui::Combo("##backend", &backend, backends, 4))
                 remember("backend", renderer::graphics_backend_key(static_cast<renderer::GraphicsBackend>(backend)));
-            row_note(tr("Automatic: Vulkan, else DirectX 12. Try DirectX 12 if the game does not start or the screen stays black; OpenGL is for old cards, the experimental renderer may not work there."));
+            row_note(tr("The game's API; this menu always takes the automatic one. Automatic: Vulkan, else DirectX 12, else OpenGL; drawing by the CPU (about a frame a second) only when none has the video card. Try DirectX 12 if the game does not start or the screen stays black; OpenGL is for old cards, the experimental renderer may not work there."));
             {
                 int mode = static_cast<int>(window_mode);
                 const char* modes[] = {viewer::window_mode_name(viewer::WindowMode::windowed),
@@ -1948,7 +1948,7 @@ void Launcher::State::draw_graphics(const float height) {
         if (begin_group("##renderer", label_width)) {
             group_row(tr("Experimental renderer"), Load::negligible, Load::medium);
             ImGui::Checkbox("##experimental", &g.experimental);
-            row_note(tr("UndoRTS's own lighting, with the shadows, the ambient occlusion and the lamps below. Off: as RTS draws."));
+            row_note(tr("UndoRTS's own lighting, with the shadows, the ambient occlusion and the lamps below. Off: as RTS draws. On graphics built into the processor (Intel HD/UHD, AMD Radeon Graphics) it draws about twice as slowly as RTS's way even with the shadows off: at a low frame rate switch it off first."));
             group_row("HDR", Load::none, Load::negligible);
             ImGui::Checkbox("##hdr", &g.hdr);
             ImGui::SameLine();
@@ -2720,7 +2720,7 @@ void Launcher::State::draw_whats_new_popup() {
     if (newest != whats_new.end()) {
         ImGui::SameLine();
         if (ImGui::Button(trf("%s on GitHub: the whole list and the archive", newest->tag.c_str()).c_str(), {0.0f, button_height}))
-            open_page("https://github.com/noudoski-debug/UndoRTS/releases/tag/" + newest->tag);
+            open_page("https://github.undorts.dev/releases/tag/" + newest->tag);
     }
     ImGui::EndPopup();
 }
@@ -2812,13 +2812,16 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     auto& s = *state_;
     const auto& io = ImGui::GetIO();
     const MenuStyle style;
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{0.035f,0.065f,0.105f,1});
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4{0.065f,0.105f,0.155f,1});
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.07f,0.29f,0.34f,1});
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.08f,0.43f,0.46f,1});
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{0.012f,0.013f,0.018f,1});
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4{0.12f,0.13f,0.15f,0.56f});
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.24f,0.25f,0.29f,0.60f});
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.32f,0.34f,0.40f,0.85f});
     ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4{0.29f,0.93f,0.78f,1});
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 9.0f);
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4{1, 1, 1, 0.16f});
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{1, 1, 1, 0.07f});
+    ImGui::PushStyleColor(ImGuiCol_Header, ImVec4{0.44f, 0.65f, 0.82f, 0.28f});
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 16.0f);
     ImGui::SetNextWindowPos({0.0f, 0.0f});
     ImGui::SetNextWindowSize(io.DisplaySize);
     constexpr auto flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
@@ -2871,7 +2874,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor(5);
+    ImGui::PopStyleColor(8);
 #endif
 }
 

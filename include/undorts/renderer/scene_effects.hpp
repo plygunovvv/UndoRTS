@@ -246,7 +246,7 @@ public:
     static constexpr std::uint32_t max_lights = 512;
     static constexpr std::uint32_t max_lamp_shadows = 8;
 
-    explicit SceneEffects(WGPUDevice device);
+    explicit SceneEffects(WGPUDevice device, bool depth_load_supported = true);
     ~SceneEffects();
     SceneEffects(const SceneEffects&) = delete;
     SceneEffects& operator=(const SceneEffects&) = delete;

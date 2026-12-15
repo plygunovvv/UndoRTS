@@ -29,7 +29,8 @@ constexpr float pipe_area = 0.0008f;
 // with ВР 483 (undorts-train-check --charge, docs/train.md): full service
 // fills the first car's cylinder to 90 % in 18.6 s and the last's in 45.0 s
 // (Крылов, table 9: 18 and 48 s to 0.35 MPa; 46.8 with r 0.025 alone); II
-// releases the last in 42.4 s (60 s; 40.9); its pipe charges from empty in
+// releases the last in 42.4 s (60 s; 40.9; 58 s since 2026-12-13, the 483
+// releasing by its ЗК, distributor.cpp); its pipe charges from empty in
 // II to 4.5 at the tail in 653 s (614; 516). Its service brake wave is
 // about 385 m/s (Крылов: 270), a 16-car passenger train's about 550 (120):
 // a stiffer pipe that slowed it would leave a long freight train uncharged
@@ -67,7 +68,8 @@ constexpr float pipe_turbulence = 4.0f;    // atm²·s²/m⁶ per metre of pipe
 // III the head's pipe also falls as the drop evens out, at first faster
 // than a 483's stability: a long train brakes by itself in III at 1-3
 // (the testers chose 0.31-0.35 at 1 over III working there; 0.35-0.40
-// first).
+// first). Since the 483s give their chambers' air back (2026-12-13,
+// distributor.cpp) 75 cars no longer do; 100 cars still at 1 and 3.
 constexpr float joint_resistance = 1.0f;   // s/m³ (atm per m³·atm/s)
 constexpr float joint_wear = 12.0f;        // per (atm/min)² of the pipe's leak (BrakeWear::pipe_leak)
 constexpr float joint_flow = 0.0025f;      // m³·atm/s
@@ -224,7 +226,7 @@ constexpr float mpa_to_atm = 1.0f / 0.0980665f;
 constexpr float direct_table_lead = (0.80f - 0.53f) * mpa_to_atm; // the table's main reservoir over the pipe, atm
 // The same by absolute pressures.
 constexpr float direct_table_ratio = (0.80f + 0.101325f) / (0.53f + 0.101325f);
-constexpr float direct_cap_growth = 2.0f;                          // atm/s
+constexpr float direct_cap_growth = 0.5f;                          // atm/s (2 until 2026-12-13)
 
 float car_length(const CarState& car) {
     return car.definition && car.definition->length > 1.0f ? car.definition->length : 14.0f;
@@ -281,7 +283,7 @@ void RealisticAir::save(StateWriter& out) const {
     for (std::size_t i = 0; i < air_.size(); ++i) {
         const auto& a = air_[i];
         out.put("a" + std::to_string(i) + ".state", a.braking, a.emergency, a.reference, a.last_pipe, a.wave, a.accelerator, a.ep_chamber,
-                a.ep_side, a.pipe_low);
+                a.ep_side, a.spool, a.plunger);
         if (a.auto_control >= 0.0f) out.put("a" + std::to_string(i) + ".auto", a.auto_control, a.auto_load);
     }
     out.put_list("air.links", link_flow_);
@@ -290,8 +292,16 @@ void RealisticAir::save(StateWriter& out) const {
 void RealisticAir::restore(const StateReader& in) {
     for (std::size_t i = 0; i < air_.size(); ++i) {
         auto& a = air_[i];
-        in.get("a" + std::to_string(i) + ".state", a.braking, a.emergency, a.reference, a.last_pipe, a.wave, a.accelerator, a.ep_chamber,
-               a.ep_side, a.pipe_low);
+        const std::string state = "a" + std::to_string(i) + ".state";
+        if (!in.get(state, a.braking, a.emergency, a.reference, a.last_pipe, a.wave, a.accelerator, a.ep_chamber, a.ep_side, a.spool,
+                    a.plunger)) {
+            // A save from before 2026-12-13: the pipe's lowest of the 483's
+            // last application where its ЗК is now; released, the ЗК is
+            // taken from the pipe at its next step.
+            in.get(state, a.braking, a.emergency, a.reference, a.last_pipe, a.wave, a.accelerator, a.ep_chamber, a.ep_side, a.spool);
+            a.plunger = false;
+            if (!a.braking) a.spool = -1.0f;
+        }
         if (!in.get("a" + std::to_string(i) + ".auto", a.auto_control, a.auto_load)) a.auto_control = a.auto_load = -1.0f;
     }
     std::vector<float> links;
@@ -361,6 +371,7 @@ void RealisticAir::reset(const std::vector<CarState>& cars) {
     for (std::size_t i = 0; i < cars.size(); ++i) {
         if (cars[i].definition) air_[i].type = distributor_kind(*cars[i].definition);
         air_[i].reference = cars[i].pipe;
+        air_[i].spool = cars[i].pipe;
         air_[i].last_pipe = cars[i].pipe;
         // The car's own distributor in Luau (ORTSBrakeDistributor), each car
         // its own VM; a script that does not load is reported once and the
@@ -515,6 +526,12 @@ void RealisticAir::step(std::vector<CarState>& cars, const AirInputs& inputs, co
                         const float lead = (std::max)((std::max)((car.main_reservoir - held.direct_base) / direct_table_lead, by_ratio), 0.0f);
                         float cap = held.direct_base + direct_rise_mpa(length, held.direct_held) * mpa_to_atm * lead;
                         const float back = (std::max)(2.0f, 2.0f * length / 343.0f);
+                        // The wave back from the tail, the limit rises at
+                        // direct_cap_growth: at 2 atm/s the pipe at the engine
+                        // leapt to the main reservoir (testers 2026-12-13: a
+                        // ТЭП70 and 13 coaches, 6.1 for 2 s, then 7.8 a second
+                        // later). The rest of the pipe never outruns it: the
+                        // engine's is what feeds it.
                         if (held.direct_held > back) cap += direct_cap_growth * (held.direct_held - back);
                         // No lower than II's relay would feed it now (its
                         // УР, the space over the piston): from a low pipe II
@@ -678,7 +695,8 @@ void RealisticAir::step(std::vector<CarState>& cars, const AirInputs& inputs, co
                 .sensitivity = car.wear.sensitivity,
             };
             DistributorState state{car.pipe, car.auxiliary, auto_mode ? a.auto_control : car.cylinder, a.reference, a.braking, a.emergency,
-                                   a.ep_chamber, a.ep_side, a.pipe_low, a.channel};
+                                   a.ep_chamber, a.ep_side, a.spool, a.channel};
+            state.plunger = a.plunger;
             bool stepped = false;
             // A built-in one named (the car menu, a mod) stands in for a script.
             if (a.script && car.definition->brakes.distributor == formats::BrakeDistributor::inferred) {
@@ -716,7 +734,8 @@ void RealisticAir::step(std::vector<CarState>& cars, const AirInputs& inputs, co
             a.braking = state.braking;
             a.ep_chamber = state.ep_chamber;
             a.ep_side = state.ep_side;
-            a.pipe_low = state.pipe_low;
+            a.spool = state.spool;
+            a.plunger = state.plunger;
             a.channel = state.channel;
             if (state.discharge) car.distributor_discharge = true;
             // A script may start the emergency front itself.

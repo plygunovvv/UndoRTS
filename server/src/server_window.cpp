@@ -310,6 +310,8 @@ struct StartForm {
     bool udp_positions = false; // ServerOptions::udp_positions (experimental)
     bool voice = true; // ServerOptions::voice
     bool record_voice = false; // SessionSettings::record_voice
+    bool packet_dump = false;  // SessionSettings::packet_dump
+    bool protocol2 = true;     // SessionSettings::protocol 2 (off: 1, RTS's)
     std::string error;
     int loading = 0; // frames since "Start": the load runs after "Loading" is shown
 
@@ -355,6 +357,8 @@ struct StartForm {
                 else if (key == "udp_positions") udp_positions = value == "1";
                 else if (key == "voice") voice = value == "1";
                 else if (key == "record_voice") record_voice = value == "1";
+                else if (key == "packet_dump") packet_dump = value == "1";
+                else if (key == "protocol") protocol2 = value != "1";
             } catch (const std::exception&) {
                 // a number spoilt by hand: the default kept
             }
@@ -369,7 +373,8 @@ struct StartForm {
             << "\ndispatcher_password=" << password << "\nplaces=" << places << "\ndiscord_join=" << (discord ? 1 : 0) << "\npublic_address=" << address
             << "\nweather_dynamic=" << (weather_dynamic ? 1 : 0) << "\nfast_positions=" << (fast_positions ? 1 : 0) << "\nserver_runs_trains=" << (server_runs_trains ? 1 : 0)
             << "\nudp_positions=" << (udp_positions ? 1 : 0) << "\nvoice=" << (voice ? 1 : 0)
-            << "\nrecord_voice=" << (record_voice ? 1 : 0) << '\n';
+            << "\nrecord_voice=" << (record_voice ? 1 : 0) << "\npacket_dump=" << (packet_dump ? 1 : 0) << "\nprotocol=" << (protocol2 ? 2 : 1)
+            << '\n';
     }
 };
 
@@ -387,18 +392,13 @@ class Console {
 public:
     explicit Console(ServerSession& session) : s_(session), map_(session.route().network(), origin_of(session.route().network())) {
         auto& route = s_.route();
-        // The signals' names by signal object (the route database's, by TDB item).
-        std::map<std::uint32_t, std::string> by_item;
-        for (const auto& [name, item] : route.signal_names()) by_item.emplace(item, name);
+        // The signals' names (the route database's on rts_server.exe's signal
+        // objects, by TDB item): by head, and a world signal's its heads'
+        // (testers 2026-12-13: Uspensk's М26 had gone to М28's mast).
         if (const auto* signals = route.signals()) {
             const auto& objects = signals->objects();
             for (std::uint32_t o = 0; o < objects.size(); ++o) {
-                for (const auto h : objects[o].heads) {
-                    if (const auto it = by_item.find(signals->heads()[h].track_item); it != by_item.end()) {
-                        names_[o] = it->second;
-                        break;
-                    }
-                }
+                if (auto name = simulation::signal_object_name(*signals, o, route.signal_item_names()); !name.empty()) names_[o] = std::move(name);
             }
             std::set<std::string> types;
             for (const auto& head : signals->heads()) {
@@ -409,6 +409,13 @@ public:
         map_.signal_name = [this](const std::uint32_t object) {
             const auto it = names_.find(object);
             return it == names_.end() ? std::string() : it->second;
+        };
+        map_.signal_head_name = [this](const std::uint32_t head) {
+            const auto* signals = s_.route().signals();
+            if (!signals || head >= signals->heads().size()) return std::string();
+            const auto& names = s_.route().signal_item_names();
+            const auto it = names.find(signals->heads()[head].track_item);
+            return it == names.end() ? std::string() : it->second;
         };
         map_.signal_notes = [this](const std::uint32_t object) {
             std::vector<std::string> notes;
@@ -485,7 +492,9 @@ public:
             routing_banner();
             ImGui::BeginDisabled();
         }
-        if (ImGui::BeginTabBar("tabs")) {
+        // Tabs at their full names, scrolled with the arrows or picked from
+        // the list, not squeezed till their names are cut (2026-12-12).
+        if (ImGui::BeginTabBar("tabs", ImGuiTabBarFlags_FittingPolicyScroll | ImGuiTabBarFlags_TabListPopupButton)) {
             if (ImGui::BeginTabItem(tr("Trains"))) {
                 trains_tab();
                 ImGui::EndTabItem();
@@ -769,7 +778,13 @@ private:
                          : t.kind == kind_static    ? IM_COL32(140, 120, 20, 255)
                                                     : IM_COL32(120, 120, 120, 255);
             for (const auto& car : cars) train.cars.emplace_back(car.front, car.rear);
-            train.label = std::to_string(t.number) + (t.owner.empty() ? std::string() : ' ' + t.owner);
+            if (t.engines.size() == cars.size()) train.engines = t.engines;
+            // Its number and name, as the players' and dispatchers' maps
+            // show them (testers 2026-12-13: the server's map had the
+            // number alone), then its owners.
+            train.label = t.number ? "№" + std::to_string(t.number) : std::string();
+            if (const auto name = net::to_utf8(game.names(t.id).first); !name.empty()) train.label += (train.label.empty() ? "" : " ") + name;
+            if (!t.owner.empty()) train.label += ' ' + t.owner;
             for (const auto& o : t.owners) train.label += '+' + o;
             train.label += ' ' + trf("%.0f km/h", std::abs(t.speed) * 3.6);
             map_.trains.push_back(std::move(train));
@@ -1549,8 +1564,8 @@ private:
                 ImGui::Separator();
             }
             // Who runs it (docs/car-architecture.md step 5 part 6): the server
-            // (its physics and DLLs here, its player at the controls as the
-            // server's helper) or its player's UndoRTS.
+            // (its physics and DLLs here, its player its engineer at the
+            // controls) or its player's UndoRTS (given to him at once).
             if (it->kind != kind_traffic) {
                 const bool by_server = game.server_runs(id);
                 if (ImGui::BeginMenu(trf("Runs it: %s", by_server ? tr("the server") : tr("its player's UndoRTS")).c_str())) {
@@ -3034,6 +3049,10 @@ bool draw_form(StartForm& form) {
     ImGui::EndDisabled();
     ImGui::TextDisabled("%s", form.discord ? tr("UndoRTS players' Discord profiles get \"Join\": it hands over this address (empty: the one each player connected to).")
                                            : tr("Without it the players' Discord profiles show no \"Join\"."));
+    ImGui::Checkbox(tr("UndoRTS's protocol 2"), &form.protocol2);
+    ImGui::TextWrapped("%s", form.protocol2
+                                 ? tr("Players need UndoRTS 0.72.0 or newer: pings, train structures checked, one driver's packages per train. Older UndoRTS cannot connect.")
+                                 : tr("RTS's protocol: older UndoRTS connects too; protocol 2's pings and checks are off."));
     ImGui::Checkbox(tr("Fast train positions (10 times a second)"), &form.fast_positions);
     ImGui::TextDisabled("%s", form.fast_positions ? tr("The others' trains are seen 0.2 s behind (off: 1.75 s).")
                                                   : tr("As in RTS: the others' trains are seen 1.75 s behind."));
@@ -3050,8 +3069,12 @@ bool draw_form(StartForm& form) {
     ImGui::TextWrapped("%s", form.voice && form.record_voice
                                  ? tr("Each talk an .opus file in voice_records in the server's folder, with a table of the talks' times (talks.csv); the players are told it is recorded.")
                                  : tr("The talks are not kept."));
+    ImGui::Checkbox(tr("Packet dump from the start"), &form.packet_dump);
+    ImGui::TextWrapped("%s", form.packet_dump
+                                 ? tr("Every package in and out into packet_dumps in the server's folder, for taking a game apart (tools/mp-capture/mp_dump.py reads it); no passwords, voice or chat text.")
+                                 : tr("No packet dump at the start (the top bar's \"Packet dump\" turns it on at any time)."));
     ImGui::Checkbox(tr("The server runs the players' trains (experimental)"), &form.server_runs_trains);
-    ImGui::TextDisabled("%s", form.server_runs_trains ? tr("A train given to an UndoRTS player runs here (its physics and DLLs); he is at its controls as the server's helper.")
+    ImGui::TextDisabled("%s", form.server_runs_trains ? tr("A train given to an UndoRTS player runs here (its physics and DLLs); the player is its engineer. \"Runs it: its player's UndoRTS\" in the train's menu gives it to his UndoRTS.")
                                                     : tr("Each player's UndoRTS runs his own train (as always)."));
     ImGui::TextUnformatted(tr("The server's folder (the route database it saves)"));
     ImGui::SetNextItemWidth(-1.0f);
@@ -3151,6 +3174,8 @@ int run_server_window(SessionSettings settings, const std::vector<std::string>& 
         form.udp_positions = settings.udp_positions;
         form.voice = settings.voice;
         form.record_voice = settings.record_voice;
+        form.packet_dump = settings.packet_dump;
+        form.protocol2 = settings.protocol != 1;
         if (settings.max_players > 0) form.places = static_cast<int>(settings.max_players);
         std::snprintf(form.address, sizeof form.address, "%s", settings.public_address.c_str());
         form.list_routes();
@@ -3232,6 +3257,8 @@ int run_server_window(SessionSettings settings, const std::vector<std::string>& 
                 chosen.udp_positions = form.udp_positions;
                 chosen.voice = form.voice;
                 chosen.record_voice = form.voice && form.record_voice;
+                chosen.packet_dump = form.packet_dump;
+                chosen.protocol = form.protocol2 ? 2 : 1;
                 chosen.max_players = static_cast<std::uint32_t>(form.places);
                 chosen.public_address = form.address;
                 std::string error;

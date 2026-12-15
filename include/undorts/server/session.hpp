@@ -50,6 +50,9 @@ struct SessionSettings {
     // packet_dump_file, or <data>/packet_dumps/<the start>.mpdump.
     bool packet_dump = false;
     std::filesystem::path packet_dump_file;
+    // The network protocol (ServerOptions::protocol): 2, UndoRTS's protocol
+    // v2 (UndoRTS v0.72.0 and newer); 1, RTS's (older UndoRTS, RTS's programs).
+    int protocol = 2;
 };
 
 class ServerSession {

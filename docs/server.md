@@ -5,7 +5,8 @@ This is its first mode, **Legacy on**: it speaks the RTS protocol, so the
 original `rts1.exe` and UndoRTS clients log in to it as they log in to
 `rts_server.exe`. How RTS's server behaves: `reverse/multiplayer.md`,
 `reverse/multiplayer-protocol.md`. The client side of the same protocol:
-`net.md`.
+`net.md`. Who decides what, and the plan for the server's authority:
+`net-authority.md`.
 
 Not yet:
 - the UndoRTS protocol (Legacy off) and its settings for everyone;
@@ -37,7 +38,7 @@ undorts-server --route Kuban_RTS --root D:\Games\MDDRTS --port 800 --season summ
 | `--max-players <n>` | places: a new player beyond so many connected is refused (`0x4702`, as with `--no-admit`); one coming back under his nick and the dispatcher's consoles are not counted against it; 0 (the default): no limit |
 | `--autosave <minutes>` | every train on the track saved as the placement `autosave` so often and at the stop (2 by default, 0 never); at the start the last run's kept as `autosave-previous` (Placements) |
 | `--discord-join`, `--public-address <host:port>` | UndoRTS players' Discord profiles get "Join" with that address (none given: the one each player connected to); net.md, "Joining from Discord" |
-| `--server-runs-trains` | experimental: the server runs the trains it gives UndoRTS players (their physics and DLLs here, the players at the controls as its helpers; car-architecture.md, step 5 part 6; the window's "The server runs the players' trains", the console's `serverruns on\|off`) |
+| `--server-runs-trains` | experimental: the server runs the trains it gives UndoRTS players (their physics and DLLs here, the players their engineers at the controls; the train menu's "Runs it: its player's UndoRTS" gives the train to the player at its controls at once, 2026-12-13; car-architecture.md, step 5 part 6; the window's "The server runs the players' trains", the console's `serverruns on\|off`; a dispatcher's console sees the player at such a train's controls as its driver, one of its owners first, and giving it to him again changes nothing, 2026-12-12) |
 | `--no-fast-positions` | the players send their trains' positions as RTS, every 1.5 s, not 10 times a second (net.md, "Fast positions"; the window's "Fast train positions", the console's `fastpos on\|off` at any time) |
 | `--udp-positions` | experimental: those positions by UDP on the same port number where it gets through, else TCP (net.md, "Positions by UDP"; the window's "Positions by UDP (experimental)", the console's `udppos on\|off`) |
 | `--no-voice` | no voice between UndoRTS players and dispatchers, the text chat alone (net.md, "Chat and voice"; the window's "Voice between players and dispatchers", the console's `voice on\|off` at any time) |
@@ -135,8 +136,12 @@ testers).
 - **Then the console on the route's map** (the same map as the viewer's
   Track control, `trackmap/`): the track, junctions, signals with their
   names, platforms, sidings, stations, the trains in the colour of their
-  kind (player's, traffic, standing) with their numbers, owners and speed
-  and an arrow ahead of the head the way each faces, each train's route and the station routes' segments (waiting grey, set
+  kind (player's, traffic, standing) with their numbers, names (since
+  2026-12-13, as the players' maps), owners and speed
+  and an arrow ahead of the head the way each faces (its locomotives with
+  a red core: a train pushed from behind has the arrow at its cars ahead,
+  the red engine at its rear, 2026-12-12; red since 2026-12-13, the dark
+  core was hard to see), each train's route and the station routes' segments (waiting grey, set
   green, the train on it dark green). The wheel zooms, a right drag moves
   the map, the first train placed brings the map to it. A right click
   opens what can be done there:
@@ -307,8 +312,24 @@ UndoRTS itself is the console (the user's choice, 2026-11-09):
   (`set_requested_route`), its junctions are thrown and held till the rear
   passes them; a train order opens its manual signals facing the train; a
   shunting order holds them at RESTRICTING (the white where the type has
-  it), each back to STOP as the head passes it, and sets the train's signal
-  mode SHUNT (an activity's SetSignalMode) till the route ends. The map's
+  it), each closed as the head passes it, and sets the train's signal
+  mode SHUNT (an activity's SetSignalMode) till the route ends. A shunting
+  signal closes as a train route's does, manual under its scripts (until
+  2026-12-13 STOP held: on types that light nothing at STOP, "No", the
+  signal went dark and the home signal before it, its script taking the
+  next at STOP, showed the invitation aspect for a train route; testers).
+  An aspect the dispatcher holds lights the head of the way set (by the
+  heads' links); a train aspect that head has not, another way's head has,
+  is the set head's nearest more restrictive one, the other way's head
+  dark (2026-12-13: CLEAR_2 asked, the main track's head went green and
+  the side track's set route dark); a shunting white still the first head
+  that has it. Signals on the map and on the line profile (Ctrl+F4) share
+  one palette (`trackmap::signal_aspect_colour`): red STOP, white
+  RESTRICTING (it was yellow on the map), yellow the approaches, green the
+  clears, grey a head that lights nothing (`simulation::head_dark`). The
+  signal names' size (50-300 %) and white plates under them are in "Show"
+  (`track_signal_name_size`, `track_signal_name_plates`; testers
+  2026-12-12). The map's
   "Route for train N to here" goes round other trains too.
 - **The way and why (2026-12-03, ideas from TME's console):**
   - no way: the preview says why, as plainly as it can: which trains
@@ -504,6 +525,12 @@ UndoRTS itself is the console (the user's choice, 2026-11-09):
     map's Ctrl+T takes it there. On or off by their own checkbox (on by
     default, remembered), for the same stations as the bell. The package
     carries the home signal's TDB item for it.
+  - A radio call heard (2026-12-13; net.md, "The radio call") is a notice
+    among them too, amber, 12 s: "Calling: Alice, train 2104"; a click
+    centres the map on the caller's train (`TrackControl::show_train`).
+    The server relays the calls (protocol 2's `radio_call`) by the voice's
+    rules, the dispatcher's radio zone among them; its journal has each
+    ("radio call: … heard by N").
 - **The same on the console's map (2026-11-27):** a train's menu, "Set a
   route" (or "Edit the route" for a route it holds), the same route mode
   on the console's map: the request goes to the server, which answers with
@@ -515,7 +542,15 @@ UndoRTS itself is the console (the user's choice, 2026-11-09):
   server previews (`GameServer::preview_route`), sets
   (`set_requested_route`) and gives back the request its map kept
   (`route_request`), as its own window does; asked again each second and
-  when the request changes. Only for a console.
+  when the request changes. Only for a console. What stops the way comes
+  with it as a plate above the server's words (2026-12-12, asked by a
+  dispatcher; the answer's flags bits 2-3): "ВРАЖДЕБНЫЙ МАРШРУТ" for a
+  junction on another route or a route coming the other way, "ПУТЬ
+  ЗАНЯТ" for a train on the way, on the track it ends on or on a
+  junction. A shunting order or an invitation cut short of the cars on
+  its track is set as before, said with the plate and "the track is
+  occupied: the way stops 5 m short of train N's cars" (2026-12-13,
+  testers: a route went onto the cars without a word).
 - **A train's route from the map, as RTS's console sets it (Legacy):**
   pick the train, right-click the track, "Route for the selected train to
   here". The console finds the way from the train's head (or its rear,
@@ -1176,7 +1211,8 @@ voice ("Voice between players and dispatchers" off) nothing is recorded.
 For taking a game apart afterwards (a coupling that went wrong, a player
 thrown out): every package in and out, as it went, with its time and
 connection (`include/undorts/server/packet_dump.hpp`). On from the start
-with `--packet-dump [file]`; at any time with the window's "Packet dump"
+with the start form's "Packet dump from the start" (remembered in
+`server_window.ini`, `packet_dump`) or `--packet-dump [file]`; at any time with the window's "Packet dump"
 (its size beside it while it writes) or the console's `packets on [<name>]`
 / `packets off` (`packets`: whether it writes, how much). A dump goes into
 `<the server's folder>/packet_dumps/<YYYY-MM-DD_HH-MM-SS>.mpdump`, or
@@ -1273,6 +1309,10 @@ itself at 4 GiB, and the journal says so.
     not by the dispatcher, a dispatcher's "aloud" by radio; the voice
     recorded: the players told, the Ogg Opus pages and their CRCs, a lost
     frame kept as lost, talks.csv;
+  - the radio call (protocol 2, `radio_call()`): filled in by the server,
+    to those who would hear the caller's voice by radio with how they hear
+    it, back to him with how many heard it, one in 4 s, the dispatcher's
+    radio zone, to one nick alone, another channel dropped;
   - over TCP: UndoRTS's own client (`net::RtsConnection`) logs in, gets
     the train the dispatcher gives it, and the world;
   - with an installation (`undorts.content.server_kuban`): on the 2025
