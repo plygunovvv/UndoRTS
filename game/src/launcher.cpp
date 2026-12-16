@@ -600,6 +600,11 @@ struct Launcher::State {
         g.effects.shadows = false;
         g.world_draw_distance = 600.0f;
         g.grass_density = 0.25f;
+        g.native_sky = false;
+        g.native_water = false;
+        g.msaa = 1;
+        g.hdr = false;
+        g.hdr_output = false;
         g.grass = false;
         g.texture_size = 2;
         g.compress_textures = 0;

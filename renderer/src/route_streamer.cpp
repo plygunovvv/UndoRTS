@@ -3,6 +3,7 @@
 #include <undorts/core/profile.hpp>
 
 #include <algorithm>
+#include <undorts/renderer/bc7.hpp>
 #include <chrono>
 #include <deque>
 #include <exception>
@@ -264,13 +265,34 @@ struct RouteStreamer::Impl {
         });
     }
 
+    // Discard oversize levels before a decoded world model waits for the GPU.
+    // Images without a complete mip chain still use the renderer fallback.
+    static void trim_levels(formats::AceRgbaImage& image, std::uint32_t limit) {
+        if (!limit) return;
+        while ((std::max)(image.width, image.height) > limit && !image.mips.empty()) {
+            const auto w = (std::max)(image.width / 2, 1u);
+            const auto h = (std::max)(image.height / 2, 1u);
+            if (image.mips.front().size() != std::size_t(w) * h * 4) break;
+            image.width = w;
+            image.height = h;
+            image.pixels = std::move(image.mips.front());
+            image.mips.erase(image.mips.begin());
+            if (!image.bc1.empty()) image.bc1.erase(image.bc1.begin());
+            if (!image.blocks.empty()) image.blocks.erase(image.blocks.begin());
+        }
+    }
+
     void start_model_tasks() {
         while (model_tasks.size() < task_limit && !pending_models.empty()) {
             auto path = std::move(pending_models.front());
             pending_models.pop_front();
             auto key = path.key();
-            auto task = std::async(std::launch::async, [vfs = vfs, path, directories = texture_directories, variant = variant] {
-                return load_model_asset(*vfs, path, directories, nullptr, variant);
+            auto task = std::async(std::launch::async, [vfs = vfs, path, directories = texture_directories,
+                                                       variant = variant, limit = texture_size_limit()] {
+                auto asset = load_model_asset(*vfs, path, directories, nullptr, variant);
+                for (auto& texture : asset.textures)
+                    if (texture.image) trim_levels(*texture.image, limit);
+                return asset;
             });
             model_tasks.emplace(std::move(key), std::move(task));
         }

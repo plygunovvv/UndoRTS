@@ -55,6 +55,12 @@ namespace {
         texture.error = "Texture unresolved: " + texture.image_name;
         return texture;
     }
+    if (!cache) {
+        auto decoded = assets::load_texture_image(vfs, *texture.source_path);
+        texture.image = std::move(decoded.image);
+        texture.error = std::move(decoded.error);
+        return texture;
+    }
     std::shared_ptr<const formats::AceDecodeResult> decoded;
     if (cache) {
         if (const auto it = cache->find(texture.source_path->key()); it != cache->end()) decoded = it->second;

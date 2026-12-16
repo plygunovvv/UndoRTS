@@ -492,8 +492,9 @@ public:
 
         sky_renderer_ = std::make_unique<renderer::SkyRenderer>(gpu.device, gpu.target_format);
         if (!sky_renderer_->ready()) sky_renderer_.reset();
-        native_sky_ = std::make_unique<renderer::NativeSky>(gpu.device, gpu.target_format);
-        if (!native_sky_->ready()) native_sky_.reset();
+        sky_device_ = gpu.device;
+        sky_format_ = gpu.target_format;
+        sky_attempted_ = false;
         lightning_ = std::make_unique<renderer::LightningRenderer>(gpu.device, gpu.target_format);
         if (!lightning_->ready()) lightning_.reset();
         // The pantographs' arcs: threads of light as lightning's.
@@ -927,6 +928,7 @@ public:
         terrain_.reset();
         sky_renderer_.reset();
         native_sky_.reset();
+        sky_device_ = nullptr;
         lightning_.reset();
         arc_threads_.reset();
         lightning_channels_.clear();
@@ -1252,6 +1254,14 @@ public:
             enclosure_ += (enclosure_seen_ - enclosure_) * (1.0f - std::exp(-1.5f * clock.elapsed));
         }
         update_lightning(clock, camera.eye(), camera.forward(), camera_position);
+        if (!renderer::native_sky()) {
+            native_sky_.reset();
+            sky_attempted_ = false;
+        } else if (!sky_attempted_ && sky_device_ && sky_state_) {
+            sky_attempted_ = true;
+            native_sky_ = std::make_unique<renderer::NativeSky>(sky_device_, sky_format_);
+            if (!native_sky_->ready()) native_sky_.reset();
+        }
         if (native_sky_ && sky_state_) {
             // UndoRTS's own sky: RTS's lighting satellite as its sun (well
             // below the horizon while RTS hides it), the eye's place, the
@@ -4120,6 +4130,9 @@ private:
     std::optional<renderer::rts::SkySimulation> sky_simulation_;
     std::optional<renderer::rts::SkyState> sky_state_;
     std::unique_ptr<renderer::SkyRenderer> sky_renderer_;
+    WGPUDevice sky_device_ = nullptr; // borrowed for the attached scene
+    WGPUTextureFormat sky_format_{};
+    bool sky_attempted_ = false;
     std::unique_ptr<renderer::NativeSky> native_sky_; // UndoRTS's own sky (renderer::native_sky())
     [[nodiscard]] bool native_sky_on() const { return native_sky_ && sky_state_ && renderer::native_sky(); }
     std::unique_ptr<renderer::RouteStreamer> streamer_;
