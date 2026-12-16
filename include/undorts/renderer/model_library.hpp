@@ -71,6 +71,7 @@ public:
     void set_making_limit(std::size_t limit) noexcept;
     // Retires every model (scene teardown).
     void clear();
+    [[nodiscard]] std::size_t revision() const noexcept;
     [[nodiscard]] ModelLibraryStats stats() const;
 
 private:

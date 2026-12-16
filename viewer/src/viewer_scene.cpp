@@ -1678,7 +1678,10 @@ public:
         picks_.resize(visible.size());
         // Each instance's model, found once a set of tiles (a model loaded
         // later is looked for until it is there; a reload keeps its slot).
-        if (model_cache_generation_ != streamer_->visible_generation() || model_cache_.size() != visible.size()) {
+        const bool rebuild = model_cache_generation_ != streamer_->visible_generation() || model_cache_.size() != visible.size();
+        const bool retry_missing = rebuild || library_revision_ != library_->revision();
+        library_revision_ = library_->revision();
+        if (rebuild) {
             model_cache_.assign(visible.size(), nullptr);
             model_cache_generation_ = streamer_->visible_generation();
         }
@@ -1686,7 +1689,7 @@ public:
             for (std::size_t k = from; k < to; ++k) {
                 const auto& instance = visible[k];
                 auto* model = model_cache_[k];
-                if (!model) model = model_cache_[k] = library_->find(instance.source_path);
+                if (!model && retry_missing && !instance.source_path.empty()) model = model_cache_[k] = library_->find(instance.source_path);
                 picks_[k] = {model, Pick::skip};
                 if (!model) continue;
                 const auto bounds = model->bounds();
@@ -3678,6 +3681,7 @@ private:
     };
     std::vector<Pick> picks_;
     std::vector<renderer::RenderModel*> model_cache_;
+    std::size_t library_revision_ = 0;
     std::uint64_t model_cache_generation_ = ~std::uint64_t{0};
     // The world's models no loaded tile around has placed for half a minute
     // leave the library (and the card), unless a train or the road traffic
@@ -3698,6 +3702,13 @@ private:
         for (const auto& path : released) {
             const auto key = path.key();
             if (trains.contains(key) || (roads_ && roads_->holds_shape(key))) continue;
+            // The camera can release a model without changing the visible tile set.
+            // Drop borrowed pointers before the library erases their owners.
+            if (let_go == 0) {
+                model_cache_.clear();
+                picks_.clear();
+                grass_blockers_generation_ = ~std::uint64_t{0};
+            }
             library_->remove(path);
             ++let_go;
         }

@@ -426,7 +426,13 @@ std::optional<core::VirtualPath> resolve_terrain_texture(const core::Vfs& vfs,
         const auto candidate = terrtex->resolve(std::string(folder) + "/" + texture);
         if (candidate && assets::exists(vfs, *candidate)) return candidate;
     }
-    return terrtex->resolve(std::string_view(texture));
+    const auto base = terrtex->resolve(std::string_view(texture));
+    if (base && assets::exists(vfs, *base)) return base;
+    if (const auto folder = route.resolve(std::string_view("TEXTURES"))) {
+        const auto alternate = folder->resolve(std::string_view(texture));
+        if (alternate && assets::exists(vfs, *alternate)) return alternate;
+    }
+    return base;
 }
 
 } // namespace undorts::renderer

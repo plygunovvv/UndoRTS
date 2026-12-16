@@ -51,6 +51,21 @@ namespace {
             break;
         }
     }
+    if (!texture.source_path && !texture.candidates.empty()) {
+        // Shared road and track textures can live outside the shape folder.
+        const auto file = std::string(texture.candidates.front().filename());
+        for (const auto* folder : {"GLOBAL/TEXTURES", "GLOBAL/SHAPES"}) {
+            const auto directory = core::VirtualPath::parse(folder);
+            if (!directory) continue;
+            const auto candidate = directory->resolve(std::string_view(file));
+            if (!candidate) continue;
+            texture.candidates.push_back(*candidate);
+            if (assets::exists(vfs, *candidate)) {
+                texture.source_path = *candidate;
+                break;
+            }
+        }
+    }
     if (!texture.source_path) {
         texture.error = "Texture unresolved: " + texture.image_name;
         return texture;

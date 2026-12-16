@@ -2861,6 +2861,11 @@ RenderModel ModelRenderer::create_model(StreamedModelAsset&& asset) {
     gpu->availability.resize(model.images.size(), TextureAvailability::missing);
     for (std::size_t i = 0; i < model.images.size() && i < asset.textures.size(); ++i) {
         gpu->availability[i] = impl_->texture_for(asset.textures[i], gpu->textures[i]);
+        if (gpu->availability[i] == TextureAvailability::missing && !asset.textures[i].image_name.empty()) {
+            static std::atomic<unsigned> reported{0};
+            if (reported.fetch_add(1) < 60)
+                std::fprintf(stderr, "Missing texture [%s] in %s\n", asset.textures[i].image_name.c_str(), asset.source_path.str().c_str());
+        }
     }
     const auto has = [](const std::vector<std::string>& list, const char* item) {
         return std::find(list.begin(), list.end(), item) != list.end();

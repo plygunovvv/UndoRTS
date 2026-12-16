@@ -34,6 +34,7 @@ struct Making {
 } // namespace
 
 struct ModelLibrary::Impl {
+    std::size_t revision = 0;
     ModelRenderer& renderer;
     std::shared_ptr<const core::Vfs> vfs;
     std::vector<core::VirtualPath> texture_directories;
@@ -169,6 +170,7 @@ struct ModelLibrary::Impl {
 
         for (auto& [key, model] : next) {
             auto [slot, inserted] = models.try_emplace(key);
+            ++revision;
             if (!inserted) unindex(slot->second);
             renderer.replace(slot->second, std::move(model));
             index(slot->second);
@@ -202,6 +204,7 @@ void ModelLibrary::remove(const core::VirtualPath& shape) {
         impl.unindex(it->second);
         impl.renderer.retire(std::move(it->second));
         impl.models.erase(it);
+        ++impl.revision;
     }
     std::erase_if(impl.uploads, [&](const StreamedModelAsset& asset) { return asset.source_path.key() == key; });
     for (auto& each : impl.making)
@@ -269,6 +272,7 @@ void ModelLibrary::update(const std::size_t uploads) {
             if (model && !it->stale && !impl.models.contains(it->key)) {
                 impl.index(model);
                 impl.models.emplace(it->key, std::move(model));
+                ++impl.revision;
             } else if (model) {
                 impl.renderer.retire(std::move(model));
             }
@@ -314,6 +318,7 @@ void ModelLibrary::update(const std::size_t uploads) {
         if (auto model = impl.renderer.create_model(std::move(asset))) {
             impl.index(model);
             impl.models.emplace(key, std::move(model));
+            ++impl.revision;
         }
     }
 }
@@ -332,9 +337,12 @@ void ModelLibrary::clear() {
     impl_->making_keys.clear();
     for (auto& [_, model] : impl_->models) impl_->renderer.retire(std::move(model));
     impl_->models.clear();
+    ++impl_->revision;
     impl_->dependents.clear();
     impl_->uploads.clear();
 }
+
+std::size_t ModelLibrary::revision() const noexcept { return impl_->revision; }
 
 ModelLibraryStats ModelLibrary::stats() const {
     auto result = impl_->statistics;
