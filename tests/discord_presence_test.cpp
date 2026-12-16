@@ -51,13 +51,13 @@ void test_command() {
     a.large_image = "logo";
     a.large_text = "UndoRTS 0.13.0";
     a.start = 1763200000;
-    a.buttons = {{"UndoRTS на GitHub", "https://github.com/noudoski-debug/UndoRTS"}, {"", "https://x"}, {"Два", "https://y"}, {"Три", "https://z"}};
+    a.buttons = {{"UndoRTS на GitHub", "https://github.com/plygunovvv/UndoRTS"}, {"", "https://x"}, {"Два", "https://y"}, {"Три", "https://z"}};
     const auto json = discord_activity_command(a, 1, 2);
     check(has(json, R"("details":"Ведёт \"ВЛ80с\"\\606\n")"), "quotes, backslashes and new lines escaped: " + json);
     check(!has(json, R"("state")"), "a text of one character is left out");
     check(has(json, R"("timestamps":{"start":1763200000})"), "the start time");
     check(has(json, R"("assets":{"large_image":"logo","large_text":"UndoRTS 0.13.0"})"), "the image and its text");
-    check(has(json, R"("buttons":[{"label":"UndoRTS на GitHub","url":"https://github.com/noudoski-debug/UndoRTS"},{"label":"Два","url":"https://y"}])"),
+    check(has(json, R"("buttons":[{"label":"UndoRTS на GitHub","url":"https://github.com/plygunovvv/UndoRTS"},{"label":"Два","url":"https://y"}])"),
           "two buttons, one without a label skipped: " + json);
     check(has(json, R"("instance":false}},"nonce":"2"})"), "the end");
 
@@ -76,7 +76,7 @@ void test_command() {
     joinable.party_size = 3;
     joinable.party_max = 32;
     joinable.join_secret = "undorts1 203.0.113.7:800";
-    joinable.buttons = {{"UndoRTS на GitHub", "https://github.com/noudoski-debug/UndoRTS"}};
+    joinable.buttons = {{"UndoRTS на GitHub", "https://github.com/plygunovvv/UndoRTS"}};
     const auto join = discord_activity_command(joinable, 1, 4);
     check(has(join, R"("party":{"id":"undorts-1a2b","size":[3,32]})") && has(join, R"("secrets":{"join":"undorts1 203.0.113.7:800"})"),
           "the party and the join secret: " + join);

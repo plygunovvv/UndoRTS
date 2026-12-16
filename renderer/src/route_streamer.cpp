@@ -97,7 +97,6 @@ struct RouteStreamer::Impl {
     bool prune_models = false;
     // visible_instances() cache and the tiles it was built from.
     mutable std::vector<StreamedInstance> visible;
-    mutable std::vector<TileKey> visible_tiles;
     mutable bool visible_stale = true;
     mutable std::uint64_t visible_generation = 0;
 
@@ -208,12 +207,12 @@ struct RouteStreamer::Impl {
 
             auto result = state.task.get();
             state.loaded = true;
+            visible_stale = true;
             if (!result.error.empty()) continue;
 
             state.instances = std::move(result.instances);
             // The tile may have been read before an origin change.
             for (auto& instance : state.instances) relocate(instance);
-            visible_stale = true;
             for (const auto& instance : state.instances) {
                 if (nearby(instance)) request_model(instance.source_path);
                 if (instance.kind == formats::WorldObjectKind::track && plain_models.erase(instance.source_path.key()) != 0) {
@@ -392,6 +391,7 @@ void RouteStreamer::update(const formats::RoutePosition& camera) {
         impl_->prune_models = true;
     }
     if (desired != impl_->desired_tiles) {
+        impl_->visible_stale = true;
         impl_->desired_tiles = std::move(desired);
         impl_->prune_models = true;
     }
@@ -500,20 +500,14 @@ std::size_t RouteStreamer::held_models() const noexcept {
 
 const std::vector<StreamedInstance>& RouteStreamer::visible_instances() const {
     auto& impl = *impl_;
-    std::vector<TileKey> tiles;
+    if (!impl.visible_stale) return impl.visible;
+    impl.visible.clear();
     for (const auto& [key, state] : impl.tiles) {
-        if (state.desired && state.loaded) tiles.push_back(key);
+        if (!state.desired || !state.loaded) continue;
+        impl.visible.insert(impl.visible.end(), state.instances.begin(), state.instances.end());
     }
-    if (impl.visible_stale || tiles != impl.visible_tiles) {
-        impl.visible.clear();
-        for (const auto& key : tiles) {
-            const auto& instances = impl.tiles.at(key).instances;
-            impl.visible.insert(impl.visible.end(), instances.begin(), instances.end());
-        }
-        impl.visible_tiles = std::move(tiles);
-        impl.visible_stale = false;
-        ++impl.visible_generation;
-    }
+    impl.visible_stale = false;
+    ++impl.visible_generation;
     return impl.visible;
 }
 

@@ -108,11 +108,12 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
             specular_factor = 0.04;
         }
 
-        let normal = normalize(input.normal);
+        // Unlit faces can carry a zero normal. Keep their light terms finite.
+        let normal = input.normal * inverseSqrt(max(dot(input.normal, input.normal), 1e-12));
         var light_colour = vec4<f32>(0.0);
         var specular = vec4<f32>(0.0);
         let extra_lights = ring_count(input.ring);
-        let inside = in_eye_room(input.world.xyz);
+        let inside = extra_lights > 0 && in_eye_room(input.world.xyz);
         for (var i = 0; i < extra_lights; i = i + 1) {
             let light = frame.rings[input.ring * 9u + u32(i)];
             // Outside the cab the eye is in: not through its walls.

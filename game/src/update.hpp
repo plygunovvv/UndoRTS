@@ -23,10 +23,10 @@
 namespace undorts::update {
 
 // Where the releases come from.
-inline constexpr std::string_view latest_release_url = "https://api.github.com/repos/noudoski-debug/UndoRTS/releases/latest";
+inline constexpr std::string_view latest_release_url = "https://api.github.com/repos/plygunovvv/UndoRTS/releases/latest";
 // The release page (no API: GitHub's API allows an address 60 asks an
 // hour, players behind one address ran out, HTTP 403; 2026-11-28).
-inline constexpr std::string_view latest_release_page = "https://github.com/noudoski-debug/UndoRTS/releases/latest";
+inline constexpr std::string_view latest_release_page = "https://github.com/plygunovvv/UndoRTS/releases/latest";
 // The archive CI makes: UndoRTS-windows-x64-<tag>.zip.
 inline constexpr std::string_view archive_prefix = "UndoRTS-windows-x64";
 

@@ -212,7 +212,7 @@ constexpr int no_train = 3;
 enum class Tab { single, network, settings, graphics, info };
 constexpr const char* tab_keys[] = {"single", "network", "settings", "graphics", "info"};
 constexpr const char* discord_invite = "https://discord.undorts.dev";
-constexpr const char* project_page = "https://github.undorts.dev";
+constexpr const char* project_page = "https://github.com/plygunovvv/UndoRTS";
 constexpr int tab_count = static_cast<int>(std::size(tab_keys));
 
 // How far the running game got in joining a server: its "status:" lines in
@@ -606,7 +606,7 @@ struct Launcher::State {
         g.hdr = false;
         g.hdr_output = false;
         g.grass = false;
-        g.texture_size = 2;
+        g.texture_size = 0;
         g.compress_textures = 0;
     }
 
@@ -2727,7 +2727,7 @@ void Launcher::State::draw_whats_new_popup() {
     if (newest != whats_new.end()) {
         ImGui::SameLine();
         if (ImGui::Button(trf("%s on GitHub: the whole list and the archive", newest->tag.c_str()).c_str(), {0.0f, button_height}))
-            open_page("https://github.undorts.dev/releases/tag/" + newest->tag);
+            open_page("https://github.com/plygunovvv/UndoRTS/releases/tag/" + newest->tag);
     }
     ImGui::EndPopup();
 }
@@ -2874,7 +2874,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
             viewer::save_graphics_settings(s.graphics, before);
             remember("backend", "opengl");
         }
-        ImGui::TextDisabled("OpenGL   /   512 px");
+        ImGui::TextDisabled("OpenGL   /   native");
     }
     ImGui::EndChild();
     if (rail) ImGui::SameLine();

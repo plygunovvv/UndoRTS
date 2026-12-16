@@ -21,7 +21,7 @@ for arg in "$@"; do
         *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
 done
-repo="${GITHUB_REPOSITORY:-noudoski-debug/UndoRTS}"
+repo="${GITHUB_REPOSITORY:-plygunovvv/UndoRTS}"
 url="https://github.com/$repo/releases/tag/$tag"
 download="https://github.com/$repo/releases/download/$tag/UndoRTS-windows-x64-$tag.zip"
 # The date of the version: its tag's commit; a version not tagged yet has

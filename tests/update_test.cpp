@@ -65,8 +65,8 @@ void releases() {
     // As GitHub answers (shortened), the body with CRLF, a Cyrillic escape
     // and a surrogate pair.
     const std::string json = R"({
-  "url": "https://api.github.com/repos/noudoski-debug/UndoRTS/releases/1",
-  "html_url": "https://github.com/noudoski-debug/UndoRTS/releases/tag/v0.5.2",
+  "url": "https://api.github.com/repos/plygunovvv/UndoRTS/releases/1",
+  "html_url": "https://github.com/plygunovvv/UndoRTS/releases/tag/v0.5.2",
   "tag_name": "v0.5.2",
   "name": "UndoRTS v0.5.2",
   "draft": false,
@@ -74,9 +74,9 @@ void releases() {
   "body": "Сборка UndoRTS.\r\n\r\n### Что нового / What's new\r\n\r\nОблака \u043e\u0442\u0431\u0440\u0430\u0441\u044b\u0432\u0430\u044e\u0442\r\nтени \ud83d\ude82 \"везде\".\r\n\r\n### Небо\r\n\r\n- пункт\r\n",
   "assets": [
     {"name": "UndoRTS-windows-x64-v0.5.2.zip.sha256", "size": 99,
-     "browser_download_url": "https://github.com/noudoski-debug/UndoRTS/releases/download/v0.5.2/UndoRTS-windows-x64-v0.5.2.zip.sha256"},
+     "browser_download_url": "https://github.com/plygunovvv/UndoRTS/releases/download/v0.5.2/UndoRTS-windows-x64-v0.5.2.zip.sha256"},
     {"name": "UndoRTS-windows-x64-v0.5.2.zip", "size": 52428800, "digest": "sha256:ABCDEF0123",
-     "browser_download_url": "https://github.com/noudoski-debug/UndoRTS/releases/download/v0.5.2/UndoRTS-windows-x64-v0.5.2.zip",
+     "browser_download_url": "https://github.com/plygunovvv/UndoRTS/releases/download/v0.5.2/UndoRTS-windows-x64-v0.5.2.zip",
      "uploader": {"login": "github-actions[bot]", "id": 41898282}, "download_count": 0, "content_type": "application/zip"}
   ]
 })";
@@ -86,7 +86,7 @@ void releases() {
     if (!release) return;
     check(release->tag == "v0.5.2", "its tag");
     check(release->title == "UndoRTS v0.5.2", "its title");
-    check(release->page == "https://github.com/noudoski-debug/UndoRTS/releases/tag/v0.5.2", "its page");
+    check(release->page == "https://github.com/plygunovvv/UndoRTS/releases/tag/v0.5.2", "its page");
     check(release->archive_name == "UndoRTS-windows-x64-v0.5.2.zip", "the archive, not the .sha256 beside it");
     check(release->archive_size == 52428800u, "the archive's size");
     check(release->sha256 == "abcdef0123", "the digest, lowercase, without sha256:");
@@ -96,9 +96,9 @@ void releases() {
     check(!parse_release(R"({"tag_name": "v0.5.2", "assets": []})", error), "no archive yet: no release to update to");
     // The release page when the API refuses (its limit, HTTP 403).
     {
-        const auto page = release_from_page(R"(<html><head><link rel="canonical" href="https://github.com/noudoski-debug/UndoRTS/releases/tag/v0.51.7"></head><a href="/noudoski-debug/UndoRTS/releases/tag/v0.40.0">old</a>)", error);
+        const auto page = release_from_page(R"(<html><head><link rel="canonical" href="https://github.com/plygunovvv/UndoRTS/releases/tag/v0.51.7"></head><a href="/plygunovvv/UndoRTS/releases/tag/v0.40.0">old</a>)", error);
         check(page && page->tag == "v0.51.7", "the page's canonical tag");
-        check(page && page->archive_url == "https://github.com/noudoski-debug/UndoRTS/releases/download/v0.51.7/UndoRTS-windows-x64-v0.51.7.zip",
+        check(page && page->archive_url == "https://github.com/plygunovvv/UndoRTS/releases/download/v0.51.7/UndoRTS-windows-x64-v0.51.7.zip",
               "the archive by CI's name");
         check(!release_from_page("<html>nothing here</html>", error), "a page without a tag");
     }
@@ -147,7 +147,7 @@ void changelog() {
     check(since.size() == 2 && since[0].tag == "v0.54.2" && since[1].tag == "v0.54.1",
           "after 0.54.0 up to 0.54.3: the released ones, newest first");
     check(changes_between(all, std::nullopt, parse_version("0.54.1")).size() == 2, "no lower bound: from the first");
-    check(changelog_url("v0.54.2") == "https://raw.githubusercontent.com/noudoski-debug/UndoRTS/v0.54.2/CHANGELOG.md", "the raw file at the tag");
+    check(changelog_url("v0.54.2") == "https://raw.githubusercontent.com/plygunovvv/UndoRTS/v0.54.2/CHANGELOG.md", "the raw file at the tag");
 }
 
 void installing(const fs::path& work) {

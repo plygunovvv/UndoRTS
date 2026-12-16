@@ -457,7 +457,7 @@ std::vector<VersionChanges> changes_between(const std::vector<VersionChanges>& a
 }
 
 std::string changelog_url(const std::string_view tag) {
-    return "https://raw.githubusercontent.com/noudoski-debug/UndoRTS/" + std::string(tag) + "/CHANGELOG.md";
+    return "https://raw.githubusercontent.com/plygunovvv/UndoRTS/" + std::string(tag) + "/CHANGELOG.md";
 }
 
 std::optional<Release> parse_release(const std::string_view json, std::string& error) {
@@ -691,7 +691,7 @@ std::optional<Release> release_from_page(const std::string_view html, std::strin
         error = "no release tag on the page";
         return std::nullopt;
     }
-    constexpr std::string_view base = "https://github.com/noudoski-debug/UndoRTS/releases";
+    constexpr std::string_view base = "https://github.com/plygunovvv/UndoRTS/releases";
     release.title = "UndoRTS " + release.tag;
     release.page = std::string(base) + "/tag/" + release.tag;
     release.archive_name = std::string(archive_prefix) + "-" + release.tag + ".zip";

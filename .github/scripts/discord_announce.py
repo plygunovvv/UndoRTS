@@ -13,7 +13,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 tag, url, download, when = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 test = '--test' in sys.argv[5:]
 unreleased = '--unreleased' in sys.argv[5:]
-logo = 'https://raw.githubusercontent.com/noudoski-debug/UndoRTS/master/resources/logo.png'
+logo = 'https://raw.githubusercontent.com/plygunovvv/UndoRTS/master/resources/logo.png'
 
 lines = open('CHANGELOG.md', encoding='utf-8').read().split('\n')
 subtitle, intro, sections, brief = '', [], [], None

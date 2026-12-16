@@ -484,6 +484,7 @@ public:
         // as the route loads).
         // The remembered setting itself: the window may not have read it yet.
         if (const auto kept = remembered("world_draw_distance")) world_draw_distance() = std::strtof(kept->c_str(), nullptr);
+        traffic_generation_ = ~std::uint64_t{0};
         streamer_ = std::make_unique<renderer::RouteStreamer>(content_.vfs(), route_, origin_, draw_distance_now() > 1900.0f ? tile_radius + 1 : tile_radius);
         streamer_->update(origin_);
         library_ = std::make_unique<renderer::ModelLibrary>(gpu.models, content_.vfs(), streamer_->texture_directories());
@@ -1308,6 +1309,18 @@ public:
         streamer_->poll();
         for (auto& asset : streamer_->take_ready_models()) library_->add(std::move(asset));
         let_go_world_models();
+        // Crossings and road traffic consume only two placement kinds. Rebuild
+        // their list on tile changes, edits and origin shifts, not every frame.
+        const auto& world_objects = streamer_->visible_instances();
+        if (traffic_generation_ != streamer_->visible_generation()) {
+            traffic_objects_.clear();
+            for (const auto& object : world_objects) {
+                if (object.kind == formats::WorldObjectKind::car_spawner ||
+                    object.kind == formats::WorldObjectKind::level_crossing)
+                    traffic_objects_.push_back(object);
+            }
+            traffic_generation_ = streamer_->visible_generation();
+        }
 
         // GPU uploads stay on the render thread; one model per frame keeps the
         // frame time bounded while a tile fills in. Hot-reload batches are
@@ -1394,7 +1407,7 @@ public:
         }
         if (crossings_) {
             const auto trains = train_ ? train_->trains() : std::vector<const simulation::Train*>{};
-            crossings_->update(clock.elapsed, streamer_->visible_instances(), trains, camera.eye(), audio_, outside_gain,
+            crossings_->update(clock.elapsed, traffic_objects_, trains, camera.eye(), audio_, outside_gain,
                                train_ ? &train_->speed_limits() : nullptr);
         }
         // UNDORTS_TEST_RETARDERS=<%> (automated runs): every retarder's
@@ -1419,7 +1432,7 @@ public:
                 retarder_sounds_->update(clock.elapsed, *retarders, trains, origin_, camera.eye(), audio_, outside_gain);
             }
         }
-        if (roads_ && effects_.traffic) roads_->update(clock.elapsed, streamer_->visible_instances(), crossings_.get(), *library_);
+        if (roads_ && effects_.traffic) roads_->update(clock.elapsed, traffic_objects_, crossings_.get(), *library_);
         if (cargo_ && train_) cargo_->update(clock.elapsed, streamer_->visible_instances(), *library_, *train_, camera.eye(), audio_, outside_gain);
         if (precipitation_ || smoke_) {
             // The light on a surface facing up, as RTS's prec / smoke shaders take it.
@@ -3681,6 +3694,8 @@ private:
     };
     std::vector<Pick> picks_;
     std::vector<renderer::RenderModel*> model_cache_;
+    std::vector<renderer::StreamedInstance> traffic_objects_;
+    std::uint64_t traffic_generation_ = ~std::uint64_t{0};
     std::size_t library_revision_ = 0;
     std::uint64_t model_cache_generation_ = ~std::uint64_t{0};
     // The world's models no loaded tile around has placed for half a minute

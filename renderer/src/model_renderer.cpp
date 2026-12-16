@@ -1969,7 +1969,13 @@ std::shared_ptr<const GpuTexture> ModelRenderer::Impl::upload_at(const core::Vir
     };
     // An UndoRTS ACE of blocks (DXT3, DXT5, BC4, BC5, BC7: formats/ace_file.hpp):
     // its levels as they are.
-    if (!image.blocks.empty() && bc_textures) {
+    // For legacy GL drivers use decoded colour levels for world textures.
+    // Preserve native blocks for rolling stock and block-only assets.
+    const auto path_key = path.key();
+    const bool decoded_world = !allow_experimental && use == MapUse::colour &&
+                               path_key.rfind("trains/", 0) != 0 &&
+                               image.pixels.size() == std::size_t(image.width) * image.height * 4;
+    if (!image.blocks.empty() && bc_textures && !decoded_world) {
         const auto format = image.block_format;
         const WGPUTextureFormat gpu = format == BlockFormat::bc1   ? WGPUTextureFormat_BC1RGBAUnorm
                                       : format == BlockFormat::bc2 ? WGPUTextureFormat_BC2RGBAUnorm
@@ -1989,7 +1995,6 @@ std::shared_ptr<const GpuTexture> ModelRenderer::Impl::upload_at(const core::Vir
     }
     // A train's DXT1 without its blocks' squares, kept in BC7 (renderer/bc7.hpp;
     // the Graphics panel's choice, UndoRTS's own).
-    const auto path_key = path.key();
     if (!texture->texture.ok() && !short_of_memory && !image.bc1.empty() && bc_textures && smooth_train_textures()
         && path_key.rfind("trains/trainset/", 0) == 0) {
         const auto started = std::chrono::steady_clock::now();
@@ -2007,7 +2012,7 @@ std::shared_ptr<const GpuTexture> ModelRenderer::Impl::upload_at(const core::Vir
         }
     }
     // A DXT1 ACE as its blocks (8x less than RGBA8, RTS's own way), else RGBA8.
-    if (!texture->texture.ok() && !short_of_memory && !image.bc1.empty() && bc_textures) {
+    if (!texture->texture.ok() && !short_of_memory && !image.bc1.empty() && bc_textures && !decoded_world) {
         texture->texture = upload_bc1_texture(device, image.width, image.height, image.bc1, std::string(path.filename()));
         if (texture->texture.ok()) {
             for (const auto& level : image.bc1) texture->bytes += level.size();
