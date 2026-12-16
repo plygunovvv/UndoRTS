@@ -29,6 +29,8 @@ inline Profile& profile() { static Profile p; return p; }
 // Cab IDs differ across rolling stock. Match the UTF-8 labels, including
 // the short БФ labels on the ЭП20. Leave unknown switches untouched.
 inline Action identify(std::string_view hint) {
+    while (!hint.empty() && hint.back() == ' ') hint.remove_suffix(1);
+    while (!hint.empty() && hint.front() == ' ') hint.remove_prefix(1);
     const auto has = [&](std::string_view s) { return hint.find(s) != hint.npos; };
     if (has("ифон") || has("ТИФОН") || hint == "Horn") return horn;
     if (has("висток") || has("СВИСТОК") || hint == "Whistle") return whistle;
@@ -37,7 +39,8 @@ inline Action identify(std::string_view hint) {
         if (has("прав") || has("Прав") || has("ПРАВ")) return right;
     }
     if (hint == "Песок" || hint == "Песочница" || hint == "Sand") return sand;
-    if (hint == "РБ" || hint == "Рукоятка бдительности") return vigilance;
+    if (hint == "РБ" || hint == "Рукоятка бдительности" || hint == "Бдительность" ||
+        hint == "Кнопка бдительности" || hint == "Бдительность АЛСН") return vigilance;
     return count;
 }
 } // namespace undorts::viewer::cab_keys

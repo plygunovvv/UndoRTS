@@ -113,6 +113,7 @@ Gamepad* gamepad = nullptr;
 bool gamepad_on = true;
 std::string gamepad_found;
 [[nodiscard]] bool key_down(GLFWwindow* window, const int key) {
+    if (!key) return false;
     return glfwGetKey(window, key) == GLFW_PRESS || (gamepad && gamepad->holds_key(key));
 }
 
@@ -3281,7 +3282,7 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     const bool journal = pressed(GLFW_KEY_F11, input.journal_key_down) && (shift || !bindings.used("F11"));
     const auto assigned = [&](cab_keys::Action action, int fallback) {
         const auto& name = bindings.actions[action].key;
-        if (name == "F11") return int(GLFW_KEY_F11);
+        if (name == "F11") return shift ? 0 : int(GLFW_KEY_F11);
         if (name == "Space") return int(GLFW_KEY_SPACE);
         return name.size() == 1 ? int(name.front()) : fallback;
     };
@@ -3457,9 +3458,9 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
         .independent_more = pressed(GLFW_KEY_PERIOD, input.train_keys_down[7]),
         .independent_less = pressed(GLFW_KEY_COMMA, input.train_keys_down[8]),
         .toggle_ep = pressed(GLFW_KEY_K, input.train_keys_down[9]),
-        .horn = down(assigned(cab_keys::horn, GLFW_KEY_SPACE)) && !journal,
-        .sander = down(assigned(cab_keys::sand, GLFW_KEY_X)) && !journal,
-        .bell = pressed(assigned(cab_keys::whistle, GLFW_KEY_B), input.train_keys_down[10]) && !journal,
+        .horn = down(assigned(cab_keys::horn, GLFW_KEY_SPACE)),
+        .sander = down(assigned(cab_keys::sand, GLFW_KEY_X)),
+        .bell = pressed(assigned(cab_keys::whistle, GLFW_KEY_B), input.train_keys_down[10]),
         .pantographs = pressed(GLFW_KEY_P, input.train_keys_down[11]),
         .doors_left = pressed(GLFW_KEY_Y, input.train_keys_down[12]),
         .doors_right = pressed(GLFW_KEY_U, input.train_keys_down[13]),

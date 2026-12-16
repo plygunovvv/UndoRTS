@@ -8039,7 +8039,7 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
             for (const auto& b : native_bindings_) {
                 if (b.key != key.key || b.shift != key.shift || b.ctrl != key.ctrl) continue;
                 const auto* spec = cab ? cab->description().find_switch(b.id) : nullptr;
-                if (spec && !binding_reaches(cab->description(), *spec, key_eye)) continue;
+                if (spec && !binding_reaches(cab->description(), *spec, b.direction, key_eye)) continue;
                 native_operate(b.id, b.direction);
             }
         }

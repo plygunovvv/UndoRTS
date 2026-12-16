@@ -342,7 +342,7 @@ struct CabAssignment {
     int direction;
 };
 std::vector<CabAssignment> cab_assignments(const formats::CabDescription& cab);
-bool binding_reaches(const formats::CabDescription& cab, const formats::CabSwitch& control,
+bool binding_reaches(const formats::CabDescription& cab, const formats::CabSwitch& control, int direction,
                      const std::optional<glm::vec3>& eye);
 
 } // namespace undorts::viewer
