@@ -242,8 +242,51 @@ using viewer::menu::begin_form;
 using viewer::menu::form_row;
 using viewer::menu::hint;
 using viewer::menu::MenuStyle;
-using viewer::menu::panel_flags;
 using viewer::menu::warning;
+
+// Soft light behind the smoked panels. No framebuffer copy or blur pass.
+void launch_backdrop(ImDrawList* dl, ImVec2 size) {
+    dl->AddRectFilledMultiColor({0,0}, size, IM_COL32(23,40,59,255), IM_COL32(6,10,19,255),
+                                IM_COL32(19,15,28,255), IM_COL32(4,8,13,255));
+    const auto light = [dl](ImVec2 center, float radius, ImU32 tint) {
+        for (int i = 20; i > 0; --i)
+            dl->AddCircleFilled(center, radius * i / 20.f, tint, 48);
+    };
+    light({size.x*.16f,-size.y*.08f},size.x*.49f,IM_COL32(99,177,229,10));
+    light({size.x*.90f,size.y*.67f},size.x*.40f,IM_COL32(120,98,187,9));
+    // Parallel light trails converge at the right edge.
+    for (int i=0;i<3;++i) {
+        const float y = size.y*(.80f+i*.12f);
+        const ImVec2 a{0,y}, b{size.x*.48f,y}, c{size.x*.60f,size.y*.16f}, d{size.x,size.y*(.14f+i*.025f)};
+        for (float w : {44.f,22.f,10.f,4.f})
+            dl->AddBezierCubic(a,b,c,d,IM_COL32(139,201,255,9),w,32);
+    }
+}
+
+bool glass_panel(const char* id, ImVec2 extent) {
+    const auto a = ImGui::GetCursorScreenPos();
+    const auto avail = ImGui::GetContentRegionAvail();
+    const ImVec2 b{a.x+(extent.x>0?extent.x:avail.x),a.y+(extent.y>0?extent.y:avail.y)};
+    auto* dl = ImGui::GetWindowDrawList();
+    constexpr float r=17.f;
+    dl->AddRectFilled({a.x,a.y+4},{b.x,b.y+4},IM_COL32(0,0,0,54),r);
+    dl->AddRectFilled(a,b,IM_COL32(8,13,21,166),r);
+    // Fade the reflection over the rounded surface, including its corner arcs.
+    const int first = dl->VtxBuffer.Size;
+    dl->AddRectFilled(a,b,IM_COL32_WHITE,r);
+    for (int i=first;i<dl->VtxBuffer.Size;++i) {
+        auto& v=dl->VtxBuffer[i];
+        const float t=(v.pos.y-a.y)/(std::max)(1.f,b.y-a.y);
+        v.col=IM_COL32(211,231,255,static_cast<int>(23.f-20.f*t));
+    }
+    dl->AddRect(a,b,IM_COL32(218,237,255,52),r);
+    dl->AddLine({a.x+r,a.y+1},{b.x-r,a.y+1},IM_COL32(255,255,255,68));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg,ImVec4{0,0,0,0});
+    const bool visible=ImGui::BeginChild(id,extent,ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::PopStyleColor();
+    return visible;
+}
+
 #endif
 
 } // namespace
@@ -1292,7 +1335,7 @@ void Launcher::State::draw_tabs() {
 // trip on the right.
 void Launcher::State::draw_single(const float height) {
     if (!vfs) {
-        if (ImGui::BeginChild("##single_empty", {0.0f, height}, panel_flags)) {
+        if (glass_panel("##single_empty", {0.0f, height})) {
             ImGui::TextWrapped("%s", tr("The routes and consists are read from the RTS folder: give it in Settings."));
             ImGui::Spacing();
             if (ImGui::Button(tr("Go to Settings"))) {
@@ -1307,7 +1350,7 @@ void Launcher::State::draw_single(const float height) {
     const float options_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.43f, 360.0f, 520.0f);
     const float lists_width = ImGui::GetContentRegionAvail().x - options_width - spacing;
 
-    if (ImGui::BeginChild("##lists", {lists_width, height})) {
+    if (glass_panel("##lists", {lists_width, height})) {
         constexpr auto table_flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchSame;
         if (ImGui::BeginTable("##choice", 3, table_flags, ImGui::GetContentRegionAvail())) {
             const auto route_header = std::string(tr("Route")) + "  " + std::to_string(routes.size()) + "###route";
@@ -1364,7 +1407,7 @@ void Launcher::State::draw_single(const float height) {
     ImGui::EndChild();
     ImGui::SameLine();
 
-    if (ImGui::BeginChild("##trip_panel", {options_width, height}, panel_flags)) {
+    if (glass_panel("##trip_panel", {options_width, height})) {
         const float label_width = std::clamp(options_width * 0.48f, 190.0f, 240.0f);
         ImGui::SeparatorText(tr("Trip"));
         const auto* scenario = chosen_activity();
@@ -1494,7 +1537,7 @@ void Launcher::State::draw_network(const float height) {
     const float host_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.43f, 360.0f, 520.0f);
     const float join_width = ImGui::GetContentRegionAvail().x - host_width - spacing;
 
-    if (ImGui::BeginChild("##join", {join_width, height}, panel_flags)) {
+    if (glass_panel("##join", {join_width, height})) {
         const float label_width = std::clamp(join_width * 0.30f, 170.0f, 240.0f);
         ImGui::SeparatorText(tr("Join a server"));
         if (begin_form("##join_form", label_width)) {
@@ -1562,7 +1605,7 @@ void Launcher::State::draw_network(const float height) {
     ImGui::EndChild();
     ImGui::SameLine();
 
-    if (ImGui::BeginChild("##host", {host_width, height}, panel_flags)) {
+    if (glass_panel("##host", {host_width, height})) {
         ImGui::SeparatorText(tr("Own server"));
         hint(tr("UndoRTS's server opens a window of its own: there the route, season, weather, time and the dispatcher password are set, "
                 "then it is the dispatcher's console on the route's map. UndoRTS and RTS (rts1.exe) players join it."));
@@ -1599,7 +1642,7 @@ void Launcher::State::draw_settings(const float height) {
     const float half = (ImGui::GetContentRegionAvail().x - spacing) * 0.5f;
     const float label_width = std::clamp(half * 0.38f, 170.0f, 260.0f);
 
-    if (ImGui::BeginChild("##settings_game", {half, height}, panel_flags)) {
+    if (glass_panel("##settings_game", {half, height})) {
         ImGui::SeparatorText(tr("Game"));
         if (begin_form("##game_form", label_width)) {
             form_row(tr("RTS folder"));
@@ -1780,7 +1823,7 @@ void Launcher::State::draw_settings(const float height) {
     ImGui::EndChild();
     ImGui::SameLine();
 
-    if (ImGui::BeginChild("##settings_files", {0.0f, height}, panel_flags)) {
+    if (glass_panel("##settings_files", {0.0f, height})) {
 #ifdef _WIN32
         // The settings and the game's log (undorts.log, for a bug report).
         ImGui::SeparatorText(tr("Settings and log"));
@@ -1917,7 +1960,7 @@ void Launcher::State::draw_graphics(const float height) {
     const auto before = graphics;
     auto& g = graphics;
     auto& e = g.effects;
-    if (ImGui::BeginChild("##graphics", {0.0f, height}, panel_flags)) {
+    if (glass_panel("##graphics", {0.0f, height})) {
         const float label_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.30f, 220.0f, 360.0f);
 
         ImGui::SeparatorText(tr("Preset"));
@@ -2342,7 +2385,7 @@ void open_page(const std::string& url);
 // The version, the project's Discord and GitHub, then the simulator's keys
 // and mouse (the game's panel has the same in its Controls tab).
 void Launcher::State::draw_info(const float height) {
-    if (ImGui::BeginChild("##info", {0.0f, height}, panel_flags)) {
+    if (glass_panel("##info", {0.0f, height})) {
         ImGui::TextUnformatted(core::version_text().c_str());
         if (ImGui::Button(tr("What's new: the list of changes"))) open_whats_new_all();
         if (!whats_new_error.empty()) {
@@ -2919,8 +2962,8 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     const MenuStyle style;
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4{0.012f,0.013f,0.018f,1});
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4{0.12f,0.13f,0.15f,0.56f});
-    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.24f,0.25f,0.29f,0.60f});
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.32f,0.34f,0.40f,0.85f});
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.84f,0.92f,1.f,0.105f});
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.80f,0.91f,1.f,0.21f});
     ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4{0.72f,0.88f,1.f,1});
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4{1, 1, 1, 0.16f});
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{1, 1, 1, 0.07f});
@@ -2936,9 +2979,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
 
 
     auto* canvas = ImGui::GetWindowDrawList();
-    const auto size = io.DisplaySize;
-    canvas->AddRectFilledMultiColor({0,0}, size, IM_COL32(32,49,71,255), IM_COL32(9,10,15,255),
-                                   IM_COL32(19,19,31,255), IM_COL32(5,6,9,255));
+    launch_backdrop(canvas, io.DisplaySize);
 
     const auto mark = ImGui::GetCursorScreenPos();
     constexpr auto ink = IM_COL32(189,232,255,255);
@@ -2961,7 +3002,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     s.draw_tabs();
     ImGui::EndChild();
     ImGui::PopStyleColor();
-    ImGui::BeginChild("##workspace", {0,0}, false);
+    ImGui::BeginChild("##workspace", {0,0}, false, ImGuiWindowFlags_NoBackground);
     if (s.tab == Tab::single || s.tab == Tab::network) {
         if (ImGui::Button("Radeon HD 7520G  /  OpenGL")) {
             const auto before = s.graphics;
@@ -2992,7 +3033,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     case Tab::bindings: {
         namespace keys = viewer::cab_keys;
         auto& p = keys::profile();
-        if (ImGui::BeginChild("##bindings", {0, middle}, panel_flags)) {
+        if (glass_panel("##bindings", {0, middle})) {
             ImGui::TextColored({0.42f,0.94f,0.83f,1}, "Общий профиль локомотивов");
             ImGui::TextWrapped("Действует со следующего запуска поездки. Используется ближайший подходящий прибор активной кабины.");
             bool start_capture = false;
