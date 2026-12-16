@@ -336,4 +336,13 @@ struct CabKey {
 };
 [[nodiscard]] CabKey parse_cab_key(std::string_view text);
 
+struct CabAssignment {
+    std::uint32_t id;
+    CabKey key;
+    int direction;
+};
+std::vector<CabAssignment> cab_assignments(const formats::CabDescription& cab);
+bool binding_reaches(const formats::CabDescription& cab, const formats::CabSwitch& control,
+                     const std::optional<glm::vec3>& eye);
+
 } // namespace undorts::viewer

@@ -59,6 +59,7 @@
 
 #include "exit_codes.hpp"
 #include "viewer_state.hpp"
+#include "cab_keys.hpp"
 #include "window_mode.hpp"
 
 namespace undorts::game {
@@ -209,8 +210,8 @@ constexpr int no_train = 3;
 // The menu's tabs, remembered by their keys.
 // info: the version, the project's links and the keys (until 2026-11-14 a
 // Controls tab of the keys alone, remembered as "controls").
-enum class Tab { single, network, settings, graphics, info };
-constexpr const char* tab_keys[] = {"single", "network", "settings", "graphics", "info"};
+enum class Tab { single, network, settings, graphics, info, bindings };
+constexpr const char* tab_keys[] = {"single", "network", "settings", "graphics", "info", "bindings"};
 constexpr const char* discord_invite = "https://discord.undorts.dev";
 constexpr const char* project_page = "https://github.com/plygunovvv/UndoRTS";
 constexpr int tab_count = static_cast<int>(std::size(tab_keys));
@@ -1171,7 +1172,7 @@ struct Launcher::State {
 // the full width for route selection and scroll the navigation horizontally.
 void Launcher::State::draw_tabs() {
     const bool rail = ImGui::GetIO().DisplaySize.x >= 1150.0f;
-    const char* labels[] = {tr("Single player"), tr("Network game"), tr("Settings"), tr("Graphics"), tr("Information")};
+    const char* labels[] = {tr("Single player"), tr("Network game"), tr("Settings"), tr("Graphics"), tr("Information"), "Клавиши"};
     select_tab = false;
     ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0.12f, 0.5f});
     for (int i = 0; i < tab_count; ++i) {
@@ -2879,7 +2880,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     ImGui::EndChild();
     if (rail) ImGui::SameLine();
     ImGui::BeginChild("##workspace", {0,0}, false);
-    const char* headings[] = {tr("Single player"), tr("Network game"), tr("Settings"), tr("Graphics"), tr("Information")};
+    const char* headings[] = {tr("Single player"), tr("Network game"), tr("Settings"), tr("Graphics"), tr("Information"), "Клавиши кабины"};
     if (auto* large = viewer::large_font()) {
         ImGui::PushFont(large);
         ImGui::TextUnformatted(headings[static_cast<int>(s.tab)]);
@@ -2903,6 +2904,71 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     case Tab::settings: s.draw_settings(middle); break;
     case Tab::graphics: s.draw_graphics(middle); break;
     case Tab::info: s.draw_info(middle); break;
+    case Tab::bindings: {
+        namespace keys = viewer::cab_keys;
+        auto& p = keys::profile();
+        if (ImGui::BeginChild("##bindings", {0, middle}, panel_flags)) {
+            ImGui::TextColored({0.42f,0.94f,0.83f,1}, "Общий профиль локомотивов");
+            ImGui::TextWrapped("Действует со следующего запуска поездки. Используется ближайший подходящий прибор активной кабины.");
+            ImGui::Spacing();
+            if (ImGui::Checkbox("Все клавиши кабины работают на расстоянии", &p.all))
+                remember("cab_remote_all", p.all ? "1" : "0");
+            ImGui::Spacing();
+            if (ImGui::BeginTable("##controls", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+                ImGui::TableSetupColumn("Действие", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+                ImGui::TableSetupColumn("Клавиша", ImGuiTableColumnFlags_WidthStretch, 1.3f);
+                ImGui::TableSetupColumn("На расстоянии", ImGuiTableColumnFlags_WidthStretch, 1.2f);
+                ImGui::TableHeadersRow();
+                for (int i = 0; i < keys::count; ++i) {
+                    ImGui::PushID(i);
+                    auto& a = p.actions[i];
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::AlignTextToFramePadding();
+                    ImGui::TextUnformatted(keys::names[i]);
+                    ImGui::TableNextColumn();
+                    ImGui::SetNextItemWidth(-1);
+                    if (ImGui::BeginCombo("##key", a.key.empty() ? "Штатная" : a.key.c_str())) {
+                        const auto choice = [&](const std::string& key) {
+                            const bool busy = !key.empty() && a.key != key && p.used(key);
+                            ImGui::BeginDisabled(busy);
+                            if (ImGui::Selectable(key.empty() ? "Штатная" : key.c_str(), key == a.key)) {
+                                a.key = key;
+                                remember(keys::prefix(i), key);
+                            }
+                            ImGui::EndDisabled();
+                        };
+                        choice(""); choice("F11"); choice("Space");
+                        for (char c : std::string("BCFGHIJKLMNOPQRTUVXYZ0123456789,.;[]/-=")) choice(std::string(1, c));
+                        ImGui::EndCombo();
+                    }
+                    ImGui::TableNextColumn();
+                    ImGui::BeginDisabled(p.all);
+                    bool remote = p.all || a.remote;
+                    if (ImGui::Checkbox("##far", &remote)) {
+                        a.remote = remote;
+                        remember(keys::prefix(i) + "_remote", remote ? "1" : "0");
+                    }
+                    ImGui::EndDisabled();
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
+            ImGui::Spacing();
+            ImGui::TextWrapped("Если назначена F11, журнал сценария открывается по Shift+F11. Буквы соответствуют английской раскладке. Штатные клавиши зависят от модели. Выбор может совпасть с командами игры.");
+            if (ImGui::Button("Вернуть штатные назначения")) {
+                p.all = false;
+                remember("cab_remote_all", "0");
+                for (int i = 0; i < keys::count; ++i) {
+                    p.actions[i] = {};
+                    remember(keys::prefix(i), "");
+                    remember(keys::prefix(i) + "_remote", "0");
+                }
+            }
+        }
+        ImGui::EndChild();
+        break;
+    }
     }
     ImGui::EndDisabled();
 

@@ -2224,14 +2224,8 @@ void TrainView::attach_native() {
     unit.train->set_module(native_car_, std::move(forward));
     native_->set_player(true);
     if (cab_) {
-        for (const auto& s : cab_->description().switches) {
-            for (std::size_t k = 0; k < s.keys.size() && k < 2; ++k) {
-                const auto key = parse_cab_key(s.keys[k]);
-                if (!key.key) continue;
-                const int direction = s.keys.size() >= 2 ? (k == 0 ? 1 : -1) : 0;
-                native_bindings_.push_back({s.id, key.key, key.shift, key.ctrl, direction});
-            }
-        }
+        for (auto [id, key, direction] : cab_assignments(cab_->description()))
+            native_bindings_.push_back({id, key.key, key.shift, key.ctrl, direction});
     }
 }
 
@@ -8045,7 +8039,7 @@ void TrainView::update(const SceneInput& given_input, ViewerCamera& camera, cons
             for (const auto& b : native_bindings_) {
                 if (b.key != key.key || b.shift != key.shift || b.ctrl != key.ctrl) continue;
                 const auto* spec = cab ? cab->description().find_switch(b.id) : nullptr;
-                if (spec && !key_reaches(*spec, key_eye)) continue;
+                if (spec && !binding_reaches(cab->description(), *spec, key_eye)) continue;
                 native_operate(b.id, b.direction);
             }
         }
