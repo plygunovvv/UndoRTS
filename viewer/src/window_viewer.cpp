@@ -5639,6 +5639,8 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         if (options.wind >= 0.0f) renderer::wind_override() = options.wind;
         frame_input.lamp_strength = effects.stats().lamp_strength;
         scene.update(renderer, camera, scene_clock, frame_input);
+        // Keep scene-origin shifts even when GL submits only the loading UI.
+        if (!scene.loading().done) loading_camera = camera;
 #ifdef UNDORTS_HAS_IMGUI
         // Old GL drivers stall when world passes compete with model uploads.
         // Stream normally, but submit only the loading UI until the scene settles.
@@ -5685,7 +5687,6 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         if (vr) camera.head_nod = camera.head_tilt = 0.0f;
 #endif
         discord.update(scene);
-        if (!scene.loading().done) loading_camera = camera;
         if (capture && options.capture_camera) {
             if (const auto car = scene.train_car_transform(options.capture_car)) {
                 const auto c = capture_pose();
