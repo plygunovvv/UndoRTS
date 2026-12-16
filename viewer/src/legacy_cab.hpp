@@ -73,7 +73,7 @@ public:
     // Cab key presses and releases (when keyboard() is on). `eye`: the
     // engineer's eye in cab coordinates, when he is in the 3-D cab
     // (key_reaches).
-    void key(const KeyEvent& event, const std::optional<glm::vec3>& eye);
+    void key(const KeyEvent& event, const std::optional<glm::vec3>& eye, bool outside = false);
     // The keys no longer reach the cab (the engineer left the car): the
     // buttons a key holds (NONFIXED) go back to their FixedState, as if let go.
     void release_keys();
@@ -343,6 +343,6 @@ struct CabAssignment {
 };
 std::vector<CabAssignment> cab_assignments(const formats::CabDescription& cab);
 bool binding_reaches(const formats::CabDescription& cab, const formats::CabSwitch& control, int direction,
-                     const std::optional<glm::vec3>& eye);
+                     const std::optional<glm::vec3>& eye, bool outside = false);
 
 } // namespace undorts::viewer

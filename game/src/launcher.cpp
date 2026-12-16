@@ -1161,6 +1161,98 @@ struct Launcher::State {
     void draw_single(float height);
     void draw_network(float height);
     void draw_settings(float height);
+    // Keep capture in the launcher so no simulated key reaches the train.
+    int editing_binding = -1;
+    std::string binding_error;
+
+    void capture_binding() {
+        namespace keys = viewer::cab_keys;
+        if (editing_binding < 0) return;
+        auto& profile = keys::profile();
+        const int index = editing_binding;
+        const auto save = [&](const std::string& key) {
+            profile.actions[index].key = key;
+            remember(keys::prefix(index), key);
+            editing_binding = -1;
+            ImGui::CloseCurrentPopup();
+        };
+        ImGui::SetNextWindowSize({470, 0}, ImGuiCond_Always);
+        if (!ImGui::BeginPopupModal("Назначить клавишу", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+        ImGui::TextColored({0.42f,0.94f,0.83f,1}, "%s", keys::names[index]);
+        ImGui::TextWrapped("Нажмите клавишу. Можно добавить Ctrl или Shift. Esc отменяет ввод.");
+        const auto& io = ImGui::GetIO();
+        if (!ImGui::IsWindowAppearing()) {
+            for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_GamepadStart; ++k) {
+                const auto key = static_cast<ImGuiKey>(k);
+                if (!ImGui::IsKeyPressed(key, false)) continue;
+                if (key == ImGuiKey_Escape) {
+                    editing_binding = -1;
+                    ImGui::CloseCurrentPopup();
+                    break;
+                }
+                if (key >= ImGuiKey_LeftCtrl && key <= ImGuiKey_RightSuper) continue;
+                std::string base;
+                if (key >= ImGuiKey_A && key <= ImGuiKey_Z) base = char('A' + key - ImGuiKey_A);
+                if (key >= ImGuiKey_0 && key <= ImGuiKey_9) base = char('0' + key - ImGuiKey_0);
+                if (key >= ImGuiKey_Keypad0 && key <= ImGuiKey_Keypad9) base = "Num" + std::to_string(key - ImGuiKey_Keypad0);
+                switch (key) {
+                case ImGuiKey_Space: base = "Space"; break;
+                case ImGuiKey_F11: base = "F11"; break;
+                case ImGuiKey_Comma: base = ","; break;
+                case ImGuiKey_Period: base = "."; break;
+                case ImGuiKey_Slash: base = "/"; break;
+                case ImGuiKey_Backslash: base = "\\"; break;
+                case ImGuiKey_Semicolon: base = ";"; break;
+                case ImGuiKey_Apostrophe: base = "'"; break;
+                case ImGuiKey_LeftBracket: base = "["; break;
+                case ImGuiKey_RightBracket: base = "]"; break;
+                default: break;
+                }
+                if (io.KeyAlt || io.KeySuper) {
+                    binding_error = "Используйте Ctrl или Shift вместо Alt и Win.";
+                    break;
+                }
+                if (base.empty() || (base == "F11" && (io.KeyCtrl || io.KeyShift))) {
+                    binding_error = std::string(ImGui::GetKeyName(key)) + " — занято игрой или не поддерживается";
+                    break;
+                }
+                if (!io.KeyCtrl && (base == "W" || base == "A" || base == "S" || base == "D" || base == "E")) {
+                    binding_error = base + " — ходьба или взаимодействие. Попробуйте Ctrl+" + base;
+                    break;
+                }
+                if (base.starts_with("Num") && !io.KeyCtrl && !io.KeyShift) {
+                    binding_error = base + " — занято КЛУБ. Используйте Shift+" + base;
+                    break;
+                }
+                const std::string name = (io.KeyCtrl ? std::string("Ctrl+") : "") + (io.KeyShift ? "Shift+" : "") + base;
+                binding_error.clear();
+                if (name == "V" || name == "T" || name == "L" || name == "K" || name == "P" ||
+                    name == "[" || name == "]" || name == "." || name == "," || name == "Ctrl+0") {
+                    binding_error = name + " — уже занято командой игры. Выберите другое сочетание.";
+                    break;
+                }
+                for (int j = 0; j < keys::count; ++j) {
+                    if (j == index) continue;
+                    const auto& assigned = profile.actions[j].key;
+                    if (name == assigned || (assigned.empty() && keys::standard(j) == name)) {
+                        binding_error = name + " — уже занято: " + keys::names[j];
+                        break;
+                    }
+                }
+                if (binding_error.empty()) save(name);
+                break;
+            }
+        }
+        if (!binding_error.empty()) ImGui::TextColored({1,0.66f,0.36f,1}, "%s", binding_error.c_str());
+        ImGui::Spacing();
+        if (ImGui::Button("Штатная клавиша") && editing_binding >= 0) save("");
+        ImGui::SameLine();
+        if (ImGui::Button("Отмена")) {
+            editing_binding = -1;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
     void draw_graphics(float height);
     void draw_info(float height);
     void draw_bar(float button_width, float button_height, float status_height);
@@ -2910,6 +3002,10 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
         if (ImGui::BeginChild("##bindings", {0, middle}, panel_flags)) {
             ImGui::TextColored({0.42f,0.94f,0.83f,1}, "Общий профиль локомотивов");
             ImGui::TextWrapped("Действует со следующего запуска поездки. Используется ближайший подходящий прибор активной кабины.");
+            bool start_capture = false;
+            if (ImGui::Checkbox("Управление с улицы", &p.outside))
+                remember("cab_keys_outside", p.outside ? "1" : "0");
+            ImGui::TextWrapped("С улицы работают назначенные команды и команды с отметкой «На расстоянии». Нажмите кнопку в столбце «Клавиша», затем нужную клавишу.");
             ImGui::Spacing();
             if (ImGui::Checkbox("Все клавиши кабины работают на расстоянии", &p.all))
                 remember("cab_remote_all", p.all ? "1" : "0");
@@ -2927,20 +3023,10 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
                     ImGui::AlignTextToFramePadding();
                     ImGui::TextUnformatted(keys::names[i]);
                     ImGui::TableNextColumn();
-                    ImGui::SetNextItemWidth(-1);
-                    if (ImGui::BeginCombo("##key", a.key.empty() ? "Штатная" : a.key.c_str())) {
-                        const auto choice = [&](const std::string& key) {
-                            const bool busy = !key.empty() && a.key != key && p.used(key);
-                            ImGui::BeginDisabled(busy);
-                            if (ImGui::Selectable(key.empty() ? "Штатная" : key.c_str(), key == a.key)) {
-                                a.key = key;
-                                remember(keys::prefix(i), key);
-                            }
-                            ImGui::EndDisabled();
-                        };
-                        choice(""); choice("F11"); choice("Space");
-                        for (char c : std::string("BCFGHIJKLMNOPQRTUVXYZ0123456789,.;[]/-=")) choice(std::string(1, c));
-                        ImGui::EndCombo();
+                    if (ImGui::Button(a.key.empty() ? "Штатная" : a.key.c_str(), {-1, 0})) {
+                        s.editing_binding = i;
+                        s.binding_error.clear();
+                        start_capture = true;
                     }
                     ImGui::TableNextColumn();
                     ImGui::BeginDisabled(p.all);
@@ -2954,6 +3040,8 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
                 }
                 ImGui::EndTable();
             }
+            if (start_capture) ImGui::OpenPopup("Назначить клавишу");
+            s.capture_binding();
             ImGui::Spacing();
             ImGui::TextWrapped("Если назначена F11, журнал сценария открывается по Shift+F11. Буквы соответствуют английской раскладке. Штатные клавиши зависят от модели. Выбор может совпасть с командами игры.");
             if (ImGui::Button("Вернуть штатные назначения")) {

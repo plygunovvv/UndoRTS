@@ -69,6 +69,7 @@
 #include <undorts/renderer/weather_particles.hpp>
 #include "key_layout.hpp"
 #include "cab_keys.hpp"
+#include "legacy_cab.hpp"
 #include "mouse_look.hpp"
 #include "ui_fonts.hpp"
 #include "ui_slider.hpp"
@@ -3282,9 +3283,9 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
     const bool journal = pressed(GLFW_KEY_F11, input.journal_key_down) && (shift || !bindings.used("F11"));
     const auto assigned = [&](cab_keys::Action action, int fallback) {
         const auto& name = bindings.actions[action].key;
-        if (name == "F11") return shift ? 0 : int(GLFW_KEY_F11);
-        if (name == "Space") return int(GLFW_KEY_SPACE);
-        return name.size() == 1 ? int(name.front()) : fallback;
+        if (name.empty()) return fallback;
+        const auto binding = parse_cab_key(name);
+        return binding.shift == shift && binding.ctrl == ctrl && !alt ? binding.key : 0;
     };
     const bool f4 = pressed(GLFW_KEY_F4, input.drive_key_down);
     const bool f7 = pressed(GLFW_KEY_F7, input.track_control_key_down);
@@ -3462,8 +3463,8 @@ void update_camera_from_keyboard(GLFWwindow* window, CameraInput& input, const f
         .sander = down(assigned(cab_keys::sand, GLFW_KEY_X)),
         .bell = pressed(assigned(cab_keys::whistle, GLFW_KEY_B), input.train_keys_down[10]),
         .pantographs = pressed(GLFW_KEY_P, input.train_keys_down[11]),
-        .doors_left = pressed(GLFW_KEY_Y, input.train_keys_down[12]),
-        .doors_right = pressed(GLFW_KEY_U, input.train_keys_down[13]),
+        .doors_left = pressed(assigned(cab_keys::door_left, GLFW_KEY_Y), input.train_keys_down[12]),
+        .doors_right = pressed(assigned(cab_keys::door_right, GLFW_KEY_U), input.train_keys_down[13]),
         .toggle_track_control = f7 && ctrl && alt,
         .place_names = f7 && !ctrl && !alt,
         .car_info = f5 && !ctrl,
