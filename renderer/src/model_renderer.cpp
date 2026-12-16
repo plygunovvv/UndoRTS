@@ -2026,7 +2026,7 @@ std::shared_ptr<const GpuTexture> ModelRenderer::Impl::upload_at(const core::Vir
     // Graphics panel's choice, UndoRTS's own).
     const auto compression = texture_compression();
     if (!texture->texture.ok() && !short_of_memory && image.bc1.empty() && image.blocks.empty() && bc_textures
-        && compression != TextureCompression::off
+        && !decoded_world && compression != TextureCompression::off
         && image.width >= 8 && image.height >= 8 && image.width % 4 == 0 && image.height % 4 == 0) {
         const auto format = use == MapUse::normal ? BlockFormat::bc5 : use == MapUse::height ? BlockFormat::bc4 : BlockFormat::bc7;
         const auto started = std::chrono::steady_clock::now();

@@ -98,6 +98,11 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
                        || draw.light_material == -16;
 
     var color = vec4<f32>(0.0);
+    // An opaque pipeline writes RGB even at zero alpha. Don't write the
+    // initial black colour into holes in foliage or track cutouts.
+    if (alpha_shader && texel.w <= 0.0 && !alpha_test && !blended) {
+        discard;
+    }
     if (texel.w > 0.0 || !alpha_shader) {
         var specular_factor = 0.1;
         if (draw.light_material == -6) { // LoShine

@@ -606,7 +606,7 @@ struct Launcher::State {
         g.hdr = false;
         g.hdr_output = false;
         g.grass = false;
-        g.texture_size = 0;
+        g.texture_size = 1; // 1024, keeps the EP20 within shared GPU memory
         g.compress_textures = 0;
     }
 
