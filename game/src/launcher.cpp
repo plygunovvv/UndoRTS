@@ -338,7 +338,8 @@ struct Launcher::State {
     int route = -1, consist = -1, path = -1; // -1 path: the route's first
     std::array<char, 128> filter{};
     int minutes = 12 * 60;
-    int season = 1, weather = 0, start = 0; // start: running, on, cold
+    int season = 1, weather = 0, start = 0; // running, ready, cold, legacy on
+    int start_cab = 0; // 0 auto, -1 last, positive ordinal
     int spawn = 0;                          // spawn_names
     std::vector<std::string> situations;    // saved for the chosen route (the game's Train window)
     int situation = -1;                     // -1: none
@@ -538,7 +539,8 @@ struct Launcher::State {
         minutes = std::clamp(remembered_int("launcher_time", 12 * 60), 0, 24 * 60 - 1);
         season = std::clamp(remembered_int("launcher_season", 1), 0, 3);
         weather = std::clamp(remembered_int("launcher_weather", 0), 0, 3);
-        start = std::clamp(remembered_int("launcher_start", 0), 0, 2);
+        start_cab = std::clamp(remembered_int("launcher_start_cab", 0), -1, 999);
+        start = std::clamp(remembered_int("launcher_start", 0), 0, 3);
         sound = remembered_int("launcher_sound", 1) != 0;
         chocks = remembered_int("launcher_chocks", 0) != 0;
         vr = remembered_int("launcher_vr", 0) != 0;
@@ -611,6 +613,7 @@ struct Launcher::State {
         remember("launcher_time", std::to_string(minutes));
         remember("launcher_season", std::to_string(season));
         remember("launcher_weather", std::to_string(weather));
+        remember("launcher_start_cab", std::to_string(start_cab));
         remember("launcher_start", std::to_string(start));
         remember("launcher_sound", sound ? "1" : "0");
         remember("launcher_chocks", chocks ? "1" : "0");
@@ -675,6 +678,9 @@ struct Launcher::State {
 
     static void mobile_profile(viewer::GraphicsSettings& g) {
         viewer::apply_graphics_preset(g, viewer::GraphicsPreset::low);
+        g.experimental = false;
+        g.screen_supersampling = false;
+        g.reshade_depth = false;
         g.effects.shadows = false;
         g.world_draw_distance = 500.0f;
         g.grass_density = 0.25f;
@@ -923,7 +929,10 @@ struct Launcher::State {
                 char time[16];
                 std::snprintf(time, sizeof time, "%02d:%02d", minutes / 60, minutes % 60);
                 args.insert(args.end(), {"--time", time, "--season", season_keys[season], "--weather", weather_keys[weather]});
-                if (start == 1) args.insert(args.end(), {"--start", "on"});
+                if (spawn != no_train && start_cab != 0 && situation < 0)
+                    args.insert(args.end(), {"--start-cab", start_cab < 0 ? "last" : std::to_string(start_cab)});
+                if (start == 1) args.insert(args.end(), {"--start", "ready"});
+                if (start == 3) args.insert(args.end(), {"--start", "on"});
                 if (start == 2) args.insert(args.end(), {"--start", "cold"});
                 if (chocks) args.push_back("--chocks");
             }
@@ -1518,10 +1527,25 @@ void Launcher::State::draw_single(const float height) {
             for (int i = 0; i < 4; ++i) weathers[i] = tr(weather_names[i]);
             form_row(tr("Weather"));
             ImGui::Combo("##weather", &weather, weathers, 4);
-            const char* starts[3];
+            const char* starts[4];
             for (int i = 0; i < 3; ++i) starts[i] = tr(start_names[i]);
+            starts[3] = "Включён (старый режим RTS)";
             form_row(tr("Train start"));
-            ImGui::Combo("##start", &start, starts, 3);
+            ImGui::Combo("##start", &start, starts, 4);
+            form_row("Кабина управления");
+            ImGui::BeginDisabled(spawn == no_train || situation >= 0);
+            int choice = start_cab < 0 ? 2 : start_cab == 0 ? 0 : start_cab == 1 ? 1 : start_cab == 2 ? 3 : 4;
+            const char* cabs[] = {"Авто", "Первая", "Последняя", "Вторая", "По номеру"};
+            if (ImGui::Combo("##drivecab", &choice, cabs, 5)) {
+                constexpr int values[] = {0, 1, -1, 2, 3};
+                start_cab = values[choice];
+            }
+            if (choice == 4) {
+                ImGui::InputInt("##cabnumber", &start_cab);
+                start_cab = std::clamp(start_cab, 1, 999);
+            }
+            hint("Счёт от головы состава, только секции с кабиной. Для посадки выбери старт в кабине.");
+            ImGui::EndDisabled();
             form_row(tr("Chocks"));
             ImGui::Checkbox(tr("at the front and rear##chocks"), &chocks);
             if (chocks) {
@@ -1998,9 +2022,9 @@ void Launcher::State::draw_graphics(const float height) {
         const float label_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.30f, 220.0f, 360.0f);
 
         ImGui::SeparatorText(tr("Preset"));
-        if (ImGui::Button("Radeon HD 7520G   /   FPS +")) mobile_profile(g);
+        if (ImGui::Button("Слабый ПК")) mobile_profile(g);
         ImGui::SameLine();
-        ImGui::TextDisabled("600 м   /   без теней");
+        ImGui::TextDisabled("500 м   /   без теней");
         const auto preset = viewer::matching_graphics_preset(g);
         for (int i = 0; i < viewer::graphics_preset_count; ++i) {
             const auto which = static_cast<viewer::GraphicsPreset>(i);
@@ -3041,11 +3065,10 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     ImGui::PopStyleColor();
     ImGui::BeginChild("##workspace", {0,0}, false, ImGuiWindowFlags_NoBackground);
     if (s.tab == Tab::single || s.tab == Tab::network) {
-        if (ImGui::Button("Radeon HD 7520G  /  OpenGL")) {
+        if (ImGui::Button("Слабый ПК##quick")) {
             const auto before = s.graphics;
             State::mobile_profile(s.graphics);
             viewer::save_graphics_settings(s.graphics, before);
-            remember("backend", "opengl");
         }
         ImGui::SameLine();
         ImGui::TextDisabled("F10   Помощник в кабине");

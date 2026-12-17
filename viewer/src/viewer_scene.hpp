@@ -561,6 +561,7 @@ struct SceneContent {
     // Route scenes: where the player starts (--spawn): 0 as before (the
     // camera at the route start), 1 the cab, 2 beside the cab car, 3 above
     // the train.
+    int start_cab = 0;
     int start_view = 0;
     // Route scenes: every train on the UndoRTS realistic air (--realistic-air,
     // the Train window's "Realistic air (UndoRTS)" from the start).

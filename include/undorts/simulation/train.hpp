@@ -754,6 +754,8 @@ public:
     // Each car's ends on the track, coupler to coupler (`front` towards the
     // train front): the whole car, where placements() gives its bogies.
     [[nodiscard]] std::vector<CarPlacement> car_ends() const;
+    [[nodiscard]] std::optional<TrackTraveller> car_centre(std::size_t index) const;
+
     // A traveller at the centre of each car, facing the train front; empty
     // while the train is not on the track.
     [[nodiscard]] std::vector<TrackTraveller> car_centres() const;

@@ -55,7 +55,7 @@ public:
     // consist change).
     [[nodiscard]] static std::unique_ptr<LegacyCab> attach(const core::Vfs& vfs, const std::vector<LegacyCarRef>& cars,
                                                            simulation::Train& train, std::string& status, int start_state = -1,
-                                                           const core::VirtualPath* route = nullptr, bool fresh = false);
+                                                           const core::VirtualPath* route = nullptr, bool fresh = false, std::size_t preferred = SIZE_MAX);
 
     // Before train.step(): one round trip with the host. Sound triggers per
     // car are added to `triggers` (exterior SMS), messages to the log.

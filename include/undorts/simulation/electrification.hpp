@@ -196,6 +196,10 @@ private:
     }
     std::vector<std::vector<std::uint32_t>> active_;           // per section, per source (Active flags)
     std::vector<LineBurn> burns_;
+    // Reused for one connected high-voltage group at a time.
+    std::vector<LinePoint> group_points_;
+    std::vector<float> group_heat_;
+    std::vector<bool> group_burnt_;
     std::map<std::uint64_t, SubstationLoad> loads_;            // substation << 32 | phase
 };
 

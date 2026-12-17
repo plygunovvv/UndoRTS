@@ -76,7 +76,7 @@ std::vector<LegacyCar> legacy_cars(const std::vector<LegacyCarRef>& cars) {
 
 std::unique_ptr<LegacyDriver> LegacyDriver::attach(const core::Vfs& vfs, const std::vector<LegacyCarRef>& cars,
                                                    simulation::Train& train, std::string& status, const int start_state,
-                                                   const core::VirtualPath* route, const bool fresh) {
+                                                   const core::VirtualPath* route, const bool fresh, const std::size_t preferred) {
     status.clear();
     bool any = false;
     for (const auto& c : cars)
@@ -93,7 +93,7 @@ std::unique_ptr<LegacyDriver> LegacyDriver::attach(const core::Vfs& vfs, const s
     for (std::size_t i = 0; i < cars.size(); ++i) {
         if (!consist->has_dll(i)) continue;
         train.set_module(i, consist->controller(i));
-        if (player == SIZE_MAX) player = i;
+        if (player == SIZE_MAX || i == preferred) player = i;
     }
     // A train just made takes its air from Init, as in RTS.
     const bool entered = fresh ? enter_new_train(*consist, player, train, true, start_state)

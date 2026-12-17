@@ -368,6 +368,7 @@ public:
     [[nodiscard]] const simulation::SpeedLimits& speed_limits() const noexcept { return *limits_; }
     // The DLLs' start state for the next loaded consist: -1 running (the
     // default), 0 cold, 1 on (an activity's TrainState, docs/train-dll.md).
+    void set_start_cab(int n) noexcept { start_cab_ = n; }
     void set_start_state(int state) noexcept { start_state_ = state; }
     // The next loaded consist on chocks under its first and last wheels
     // when it puts none of its own (PlaceDrag): it does not roll off down a
@@ -1464,10 +1465,12 @@ private:
     std::unique_ptr<simulation::Dispatcher> dispatcher_;
     std::unique_ptr<simulation::SpeedLimits> limits_;
     std::unique_ptr<simulation::Electrification> electrification_;
+    int start_cab_ = 0;
     int start_state_ = -1;
     bool start_chocks_ = false;
     simulation::LineSupply line_;   // the driven train's, last step
     bool line_engines_ = false;     // the driven train has electric engines
+    std::vector<std::uint8_t> line_pantographs_;
     // The ALSN's frequency on the track under the player's cab (Hz, 0
     // unknown): the last live line's (25 AC, 50 DC), kept over a wire
     // without voltage (a neutral section) or none; 50 off electrified routes.

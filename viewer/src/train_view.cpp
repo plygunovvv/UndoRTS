@@ -1993,7 +1993,7 @@ void TrainView::attach_legacy() {
     // A train put down cold, on or running starts so (Track control);
     // cold, its pantographs stay down.
     const int start = unit.start_state.value_or(start_state_);
-    if (unit.start_state) pantographs_down_ = *unit.start_state == 0;
+    if (fresh_train_ || unit.start_state) pantographs_down_ = start == 0;
     // A train just made and started cold: its main reservoirs empty (a DLL's
     // Init may fill them; testers, 2026-11-16: the cold ЭД4М had 8.5 atm).
     if (fresh_train_ && start == 0) {
@@ -2004,7 +2004,19 @@ void TrainView::attach_legacy() {
                               .control = c.control, .main_reservoir = 0.0f});
         }
     }
-    legacy_ = LegacyCab::attach(*vfs_, cars, *unit.train, legacy_status_, start, &route_, std::exchange(fresh_train_, false));
+    std::size_t preferred = SIZE_MAX;
+    const int requested = std::exchange(start_cab_, 0);
+    if (requested && fresh_train_) {
+        int ordinal = 0;
+        for (std::size_t i = 0; i < unit.cars.size(); ++i) {
+            const auto& def = unit.cars[i].definition;
+            if (!def || !def->engine || def->engine->cabin.empty()) continue;
+            ++ordinal;
+            if (requested == -1 || requested == ordinal) preferred = i;
+        }
+    }
+    legacy_ = LegacyCab::attach(*vfs_, cars, *unit.train, legacy_status_, start, &route_,
+                                std::exchange(fresh_train_, false), preferred);
     // A new host: the driven train alone (the parts cut off before went with
     // the old one; their controllers turn inert).
     for (auto& each : units_) {
@@ -2027,7 +2039,18 @@ void TrainView::attach_legacy() {
         }
         if (more && !reconsist_host()) std::cerr << tr("locomotive DLLs: the player's other trains not taken in") << std::endl;
     }
-    attach_cab(legacy_ ? legacy_->player() : SIZE_MAX);
+    attach_cab(legacy_ ? legacy_->player() : preferred);
+    if (!legacy_ && preferred != SIZE_MAX) {
+        if (!cab_) attach_cab(SIZE_MAX);
+        else if (driver_) {
+            for (std::size_t i = 0; i < unit.train->cars().size(); ++i) unit.train->set_module(i, nullptr);
+            driver_ = simulation::attach_keyboard_driver(*unit.train, preferred);
+        }
+    }
+    if (requested && (preferred == SIZE_MAX || cab_car_ != preferred)) {
+        message_ = "Выбранная кабина недоступна. Используется штатная секция.";
+        std::cerr << message_ << std::endl;
+    }
     if (!legacy_status_.empty()) {
         message_ = tr("locomotive DLLs: ") + legacy_status_;
         std::cerr << tr("locomotive DLLs: ") << legacy_status_ << std::endl;
@@ -11945,16 +11968,19 @@ void TrainView::feed_line() {
         auto& unit = units_[u];
         if (!unit.train->placed()) continue;
         const auto& states = unit.train->cars();
-        std::vector<std::uint8_t> raised(states.size(), 0);
+        auto& raised = line_pantographs_;
+        raised.clear();
         bool electric = false;
         for (std::size_t i = 0; i < unit.cars.size() && i < states.size(); ++i) {
             const auto& car = unit.cars[i];
             const auto* engine = car.definition && car.definition->engine ? &*car.definition->engine : nullptr;
             if (!engine || engine->kind != formats::EngineKind::electric) continue;
+            if (!electric) raised.resize(states.size(), 0);
             electric = true;
             raised[i] = pantographs_up(u, i);
         }
-        const auto line = electrification_->apply(*unit.train, raised, simulation::train_step);
+        const auto line = electric ? electrification_->apply(*unit.train, raised, simulation::train_step)
+                                   : simulation::LineSupply{};
         if (u == 0) {
             line_ = line;
             line_engines_ = electric;

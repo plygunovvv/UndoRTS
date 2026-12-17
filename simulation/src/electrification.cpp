@@ -269,14 +269,14 @@ LinePoint Electrification::at(const std::uint32_t node, const double offset, con
 
 LineSupply Electrification::apply(Train& train, const std::vector<std::uint8_t>& pantographs, const double dt) {
     const auto& cars = train.cars();
-    const auto centres = train.car_centres();
     const std::size_t n = cars.size();
     const auto step = static_cast<float>(dt);
     LineSupply highest;
-    std::vector<bool> done(n, false);
-    std::vector<LinePoint> points(n);
+    auto& points = group_points_;
+    auto& heat = group_heat_;
+    auto& burnt = group_burnt_;
     for (std::size_t i = 0; i < n; ++i) {
-        if (!electric(cars[i]) || done[i]) continue;
+        if (!electric(cars[i])) continue;
         // The group joined by the HV bus (RTS 0x4F9FB4 sets each engine's
         // +436 / +440 so): back while this car's front and the next car's
         // rear end are connected, and on likewise.
@@ -286,8 +286,11 @@ LineSupply Electrification::apply(Train& train, const std::vector<std::uint8_t>&
         LineSupply line;
         float power = 0.0f;
         unsigned raised_total = 0;
-        std::vector<float> heat(hi - lo + 1, 0.0f);
-        std::vector<bool> burnt(hi - lo + 1, false);
+        // The entire connected interval is handled by the two passes below.
+        i = hi;
+        points.assign(hi - lo + 1, LinePoint{});
+        heat.resize(hi - lo + 1);
+        burnt.resize(hi - lo + 1);
         for (std::size_t k = lo; k <= hi; ++k) {
             if (!electric(cars[k])) continue;
             const auto& car = cars[k];
@@ -310,21 +313,22 @@ LineSupply Electrification::apply(Train& train, const std::vector<std::uint8_t>&
             burnt[k - lo] = b;
             // As 0x503CE4: a pantograph burnt at the start of the step gives
             // no line this step even if it has just cooled.
-            if (!mask || car.line_burnt || k >= centres.size()) continue;
-            const auto& traveller = centres[k];
-            points[k] = at(traveller.node(), traveller.offset(), traveller.pose(), &engine);
+            if (!mask || car.line_burnt) continue;
+            const auto centre = train.car_centre(k);
+            if (!centre) continue;
+            const auto& traveller = *centre;
+            points[k - lo] = at(traveller.node(), traveller.offset(), traveller.pose(), &engine);
             raised_total += raised_count(mask);
-            if (points[k].supply.voltage != 0.0f) {
+            if (points[k - lo].supply.voltage != 0.0f) {
                 // As 0x503CE4: the highest voltage, the frequency of the last one found.
-                line.voltage = (std::max)(line.voltage, points[k].supply.voltage);
-                line.frequency = points[k].supply.frequency;
+                line.voltage = (std::max)(line.voltage, points[k - lo].supply.voltage);
+                line.frequency = points[k - lo].supply.frequency;
             }
         }
         if (line.voltage > highest.voltage) highest = line;
         const float current_total = line.voltage > 0.0f ? power / line.voltage : 0.0f;
         for (std::size_t k = lo; k <= hi; ++k) {
             if (!electric(cars[k])) continue;
-            done[k] = true;
             const auto& engine = *cars[k].definition->engine;
             train.set_line_supply(k, line.voltage, line.frequency);
             float h = heat[k - lo];
@@ -339,8 +343,8 @@ LineSupply Electrification::apply(Train& train, const std::vector<std::uint8_t>&
                 bool burns = false;
                 if (limit <= 0.0f) {
                     burns = engine.max_line_current > 0.0f && per > engine.max_line_current;
-                } else if (points[k].burn_q > 0.0f) {
-                    h += per / points[k].burn_q * step;
+                } else if (points[k - lo].burn_q > 0.0f) {
+                    h += per / points[k - lo].burn_q * step;
                     burns = h >= limit;
                 }
                 if (burns) {
@@ -352,7 +356,7 @@ LineSupply Electrification::apply(Train& train, const std::vector<std::uint8_t>&
             train.set_line_load(k, b ? 0.0f : current, h, b);
             // The substation feeding it takes the group's power by this
             // engine's share of the pantographs (0x5B6030).
-            const auto& point = points[k];
+            const auto& point = points[k - lo];
             if (!b && own && raised_total && point.section >= 0 && point.source >= 0 && step > 0.0f) {
                 const auto& section = data_.database.sections[static_cast<std::size_t>(point.section)];
                 const auto& source = section.sources[static_cast<std::size_t>(point.source)];

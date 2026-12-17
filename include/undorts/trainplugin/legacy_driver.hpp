@@ -41,7 +41,7 @@ public:
     // player's engine's); else the train keeps its own.
     [[nodiscard]] static std::unique_ptr<LegacyDriver> attach(const core::Vfs& vfs, const std::vector<LegacyCarRef>& cars,
                                                               simulation::Train& train, std::string& status, int start_state = -1,
-                                                              const core::VirtualPath* route = nullptr, bool fresh = false);
+                                                              const core::VirtualPath* route = nullptr, bool fresh = false, std::size_t preferred = SIZE_MAX);
 
     // Before the trains step: one round trip with the host. Several trains:
     // the player's first, then the parts cut off from it (as the last

@@ -82,8 +82,8 @@ CabKey parse_cab_key(std::string_view text) {
 
 std::unique_ptr<LegacyCab> LegacyCab::attach(const core::Vfs& vfs, const std::vector<LegacyCarRef>& cars,
                                              simulation::Train& train, std::string& status, const int start_state,
-                                             const core::VirtualPath* route, const bool fresh) {
-    auto driver = trainplugin::LegacyDriver::attach(vfs, cars, train, status, start_state, route, fresh);
+                                             const core::VirtualPath* route, const bool fresh, const std::size_t preferred) {
+    auto driver = trainplugin::LegacyDriver::attach(vfs, cars, train, status, start_state, route, fresh, preferred);
     if (!driver) return nullptr;
     std::unique_ptr<LegacyCab> cab(new LegacyCab());
     cab->driver_ = std::move(driver);

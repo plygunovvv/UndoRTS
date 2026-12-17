@@ -1,3 +1,4 @@
+#include <charconv>
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -373,6 +374,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
     int start_state = -1;
     bool start_chocks = false; // --chocks: the player's train on chocks when its consist has none
     std::filesystem::path situation; // --situation
+    int start_cab = 0;
     int start_view = 0;              // --spawn
     bool realistic_air = false;      // --realistic-air
     std::string save_situation;      // --save-situation
@@ -408,10 +410,21 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
             consist = std::string(flags[++i]);
         } else if (flags[i] == "--path" && has_value) {
             train_path = flags[++i];
+        } else if (flags[i] == "--start-cab" && has_value) {
+            const std::string_view value = flags[++i];
+            if (value == "last") start_cab = -1;
+            else {
+                const auto end = value.data() + value.size();
+                const auto parsed = std::from_chars(value.data(), end, start_cab);
+                if (parsed.ec != std::errc{} || parsed.ptr != end || start_cab < 1 || start_cab > 999) {
+                    std::cerr << "--start-cab: 1..999 or last\n";
+                    return exit_code::content_failed;
+                }
+            }
         } else if (flags[i] == "--start" && has_value) {
             // The DLLs' start state, as an activity's TrainState.
             const auto& value = flags[++i];
-            start_state = value == "cold" ? 0 : value == "on" ? 1 : -1;
+            start_state = value == "cold" ? 0 : value == "on" ? 1 : value == "ready" ? 3 : -1;
         } else if (flags[i] == "--chocks") {
             start_chocks = true;
         } else if (flags[i] == "--activity" && has_value) {
@@ -1029,7 +1042,7 @@ int run_window(std::string_view mode, std::string_view path, const std::vector<s
 
     const undorts::viewer::SceneContent content{
         .vfs = vfs, .watching = watching, .consist = consist, .path = train_path, .track_control = track_control,
-        .start_state = start_state, .start_chocks = start_chocks, .situation = situation, .start_view = start_view, .realistic_air = realistic_air,
+        .start_state = start_state, .start_chocks = start_chocks, .situation = situation, .start_cab = start_cab, .start_view = start_view, .realistic_air = realistic_air,
         .save_situation = save_situation, .root = target->root, .snapshot = snapshot, .connection = connection,
         .server_address = mp_connect,
         .early = std::move(early), .console = mp_console, .activity = activity, .activity_folder = activity_folder,

@@ -115,22 +115,30 @@ StationRoutes StationRoutes::build(const simulation::TrackNetwork& network, cons
         point_of.emplace(std::pair{lower(out.points_[i].data->station), lower(out.points_[i].data->name)}, i);
     }
     // Junctions by their place.
-    std::vector<std::pair<std::uint32_t, simulation::TrackPoint>> junctions;
+    using Tile = std::pair<std::int64_t, std::int64_t>;
+    std::map<Tile, std::vector<std::pair<std::uint32_t, simulation::TrackPoint>>> junctions;
     for (std::uint32_t n = 1; n < network.node_count(); ++n) {
         const auto* node = network.node(n);
         if (!node || node->kind != formats::TrackNodeKind::junction) continue;
-        if (const auto at = network.node_position(n)) junctions.emplace_back(n, *at);
+        if (const auto at = network.node_position(n)) junctions[{at->tile_x, at->tile_z}].emplace_back(n, *at);
     }
     const auto junction_at = [&](const formats::RoutePosition& position) -> std::optional<std::uint32_t> {
         const auto target = track_point(position);
         std::optional<std::uint32_t> best;
         double nearest = place_reach;
-        for (const auto& [n, at] : junctions) {
-            if (std::abs(at.tile_x - target.tile_x) > 1 || std::abs(at.tile_z - target.tile_z) > 1) continue;
-            const double d = simulation::distance(at, target);
-            if (d <= nearest) {
-                nearest = d;
-                best = n;
+        const Tile tile{target.tile_x, target.tile_z};
+        for (int dx = -1; dx <= 1; ++dx) {
+            for (int dz = -1; dz <= 1; ++dz) {
+                const auto it = junctions.find({tile.first + dx, tile.second + dz});
+                if (it == junctions.end()) continue;
+                for (const auto& [n, at] : it->second) {
+                    const double d = simulation::distance(at, target);
+                    // Preserve the original ascending node scan on ties.
+                    if (d < nearest || (d == nearest && (!best || n > *best))) {
+                        nearest = d;
+                        best = n;
+                    }
+                }
             }
         }
         return best;

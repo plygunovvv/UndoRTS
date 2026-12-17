@@ -1321,6 +1321,13 @@ std::vector<CarPlacement> Train::car_ends() const {
     return result;
 }
 
+std::optional<TrackTraveller> Train::car_centre(std::size_t index) const {
+    if (!impl_->tail || index >= cars_.size()) return std::nullopt;
+    TrackTraveller centre = *impl_->tail;
+    centre.move(length_of(cars_.back()) * 0.5 + cars_[index].offset);
+    return centre;
+}
+
 std::vector<TrackTraveller> Train::car_centres() const {
     std::vector<TrackTraveller> result;
     if (!impl_->tail || cars_.empty()) return result;
