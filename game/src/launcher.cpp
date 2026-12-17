@@ -28,6 +28,9 @@
 
 #ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
+#include "menu_background.hpp"
+#include <undorts/formats/png_file.hpp>
+#include <undorts/renderer/webgpu_texture.hpp>
 #endif
 
 #include <undorts/core/core.hpp>
@@ -244,23 +247,52 @@ using viewer::menu::hint;
 using viewer::menu::MenuStyle;
 using viewer::menu::warning;
 
-// Soft light behind the smoked panels. No framebuffer copy or blur pass.
-void launch_backdrop(ImDrawList* dl, ImVec2 size) {
-    dl->AddRectFilledMultiColor({0,0}, size, IM_COL32(23,40,59,255), IM_COL32(6,10,19,255),
-                                IM_COL32(19,15,28,255), IM_COL32(4,8,13,255));
-    const auto light = [dl](ImVec2 center, float radius, ImU32 tint) {
-        for (int i = 20; i > 0; --i)
-            dl->AddCircleFilled(center, radius * i / 20.f, tint, 48);
+namespace bg = viewer::menu_background;
+
+void load_background(const fs::path& dir) {
+    if (!bg::device || bg::attempted) return;
+    bg::attempted = true;
+    auto decoded = formats::decode_png_path(dir / "rail.png");
+    if (!decoded.ok()) return;
+    auto& img = *decoded.image;
+    if (!img.width || !img.height) return;
+    bg::aspect = float(img.width) / float(img.height);
+    auto upload = [](const formats::PngImage& src) -> WGPUTextureView {
+        auto result = renderer::upload_rgba8_texture(bg::device,
+            {.width=src.width,.height=src.height,.pixels=&src.pixels}, "menu-background");
+        return result.ok() ? wgpuTextureCreateView(result.texture.get(), nullptr) : nullptr;
     };
-    light({size.x*.16f,-size.y*.08f},size.x*.49f,IM_COL32(99,177,229,10));
-    light({size.x*.90f,size.y*.67f},size.x*.40f,IM_COL32(120,98,187,9));
-    // Parallel light trails converge at the right edge.
-    for (int i=0;i<3;++i) {
-        const float y = size.y*(.80f+i*.12f);
-        const ImVec2 a{0,y}, b{size.x*.48f,y}, c{size.x*.60f,size.y*.16f}, d{size.x,size.y*(.14f+i*.025f)};
-        for (float w : {44.f,22.f,10.f,4.f})
-            dl->AddBezierCubic(a,b,c,d,IM_COL32(139,201,255,9),w,32);
+    bg::photo = upload(img);
+    // Area average before linear upsampling. No per-frame filtering pass.
+    constexpr unsigned step = 20;
+    formats::PngImage small;
+    small.width = (img.width+step-1)/step;
+    small.height = (img.height+step-1)/step;
+    for (unsigned y=0;y<img.height;y+=step) {
+        for (unsigned x=0;x<img.width;x+=step) {
+            unsigned sum[3]{}, count=0;
+            for (unsigned j=y;j<(std::min)(y+step,img.height);++j)
+                for (unsigned i=x;i<(std::min)(x+step,img.width);++i) {
+                    for (unsigned c=0;c<3;++c) sum[c]+=img.pixels[4*(j*img.width+i)+c];
+                    ++count;
+                }
+            for (auto v:sum) small.pixels.push_back(static_cast<std::uint8_t>(v/count));
+            small.pixels.push_back(255);
+        }
     }
+    bg::frost = upload(small);
+}
+
+void wallpaper(ImDrawList* dl, WGPUTextureView view, ImVec2 a, ImVec2 b, float radius) {
+    if (!view) return;
+    const auto size = ImGui::GetIO().DisplaySize;
+    const float h = (std::max)(size.y,size.x/bg::aspect);
+    if (h<=0) return;
+    const auto uv = [&](ImVec2 p) {
+        return ImVec2{.5f+(p.x-size.x*.5f)/(h*bg::aspect),.5f+(p.y-size.y*.5f)/h};
+    };
+    dl->AddImageRounded(static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(view)),
+                        a,b,uv(a),uv(b),IM_COL32_WHITE,radius);
 }
 
 bool glass_panel(const char* id, ImVec2 extent) {
@@ -270,13 +302,15 @@ bool glass_panel(const char* id, ImVec2 extent) {
     auto* dl = ImGui::GetWindowDrawList();
     constexpr float r=17.f;
     dl->AddRectFilled({a.x,a.y+4},{b.x,b.y+4},IM_COL32(0,0,0,54),r);
-    dl->AddRectFilled(a,b,IM_COL32(8,13,21,166),r);
+    wallpaper(dl,bg::frost,a,b,r);
+    dl->AddRectFilled(a,b,IM_COL32(4,8,15,144),r);
     // Fade the reflection over the rounded surface, including its corner arcs.
     const int first = dl->VtxBuffer.Size;
     dl->AddRectFilled(a,b,IM_COL32_WHITE,r);
     for (int i=first;i<dl->VtxBuffer.Size;++i) {
         auto& v=dl->VtxBuffer[i];
         const float t=(v.pos.y-a.y)/(std::max)(1.f,b.y-a.y);
+        if (!(v.col & IM_COL32_A_MASK)) continue;
         v.col=IM_COL32(211,231,255,static_cast<int>(23.f-20.f*t));
     }
     dl->AddRect(a,b,IM_COL32(218,237,255,52),r);
@@ -2979,7 +3013,10 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
 
 
     auto* canvas = ImGui::GetWindowDrawList();
-    launch_backdrop(canvas, io.DisplaySize);
+    load_background(s.exe_dir);
+    wallpaper(canvas,bg::photo,{0,0},io.DisplaySize,0);
+    canvas->AddRectFilledMultiColor({0,0},io.DisplaySize,IM_COL32(3,6,12,168),IM_COL32(6,8,14,92),
+                                   IM_COL32(2,5,10,165),IM_COL32(2,5,10,195));
 
     const auto mark = ImGui::GetCursorScreenPos();
     constexpr auto ink = IM_COL32(189,232,255,255);

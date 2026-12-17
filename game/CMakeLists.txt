@@ -26,6 +26,8 @@ if(TARGET undorts_viewer_core)
     undorts_configure_target(undorts_game)
     undorts_add_icon(undorts_game)
     target_link_libraries(undorts_game PRIVATE undorts_viewer_core undorts_update)
+    add_custom_command(TARGET undorts_game POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/rail.png" "$<TARGET_FILE_DIR:undorts_game>/rail.png" VERBATIM)
     undorts_copy_wgpu_runtime(undorts_game)
     undorts_copy_streamline(undorts_game)
     # The game next to the menu, so that a build folder starts as is.

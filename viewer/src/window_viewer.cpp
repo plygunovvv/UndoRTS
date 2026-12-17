@@ -72,6 +72,9 @@
 #include "legacy_cab.hpp"
 #include "mouse_look.hpp"
 #include "ui_fonts.hpp"
+#ifdef UNDORTS_HAS_IMGUI
+#include "menu_background.hpp"
+#endif
 #include "ui_slider.hpp"
 #include "ui_text.hpp"
 #include "log_console.hpp"
@@ -1203,11 +1206,13 @@ public:
         info.DepthStencilFormat = own_pass ? WGPUTextureFormat_Undefined : renderer::depth_format;
         info.PipelineMultisampleState.count = own_pass ? 1u : renderer::render_sample_count();
         initialized_ = ImGui_ImplWGPU_Init(&info);
+        if (initialized_ && menu) menu_background::device = device;
     }
 
     ~DebugOverlay() {
         if (picture_.view) wgpuTextureViewRelease(picture_.view);
         if (initialized_) ImGui_ImplWGPU_Shutdown();
+        menu_background::clear();
         ImGui_ImplGlfw_Shutdown();
         ImGui::DestroyContext();
     }
