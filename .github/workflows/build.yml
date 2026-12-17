@@ -117,10 +117,24 @@ jobs:
           cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache -DUNDORTS_ENABLE_WGPU=ON "-DUNDORTS_WGPU_ROOT=$env:GITHUB_WORKSPACE/wgpu-native" "-DUNDORTS_DXC_ROOT=$env:GITHUB_WORKSPACE/dxc" "-DUNDORTS_STREAMLINE_ROOT=$env:GITHUB_WORKSPACE/streamline" "-DUNDORTS_BUILD_LABEL=$label"
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        id: cached_build
+        timeout-minutes: 12
+        continue-on-error: true
+        run: cmake --build build --config Release --parallel 3
+
+      - name: Retry unfinished targets without compiler cache
+        if: steps.cached_build.outcome == 'failure' && !cancelled()
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          cmake -S . -B build -DCMAKE_C_COMPILER_LAUNCHER= -DCMAKE_CXX_COMPILER_LAUNCHER=
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel 2 --verbose
 
       - name: Compiler cache
-        if: always()
+        if: steps.cached_build.outcome == 'success'
+        timeout-minutes: 1
+        continue-on-error: true
         run: sccache --show-stats
 
       - name: Test
