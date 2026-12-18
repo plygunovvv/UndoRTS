@@ -184,6 +184,7 @@ std::optional<TrackPoint> TrackNetwork::node_position(const std::uint32_t index)
 
 std::optional<TrackNetwork::Location> TrackNetwork::locate(const TrackPoint& target, const double max_distance,
                                                            const double step) const {
+    if (!(step > 0.0) || !std::isfinite(step) || max_distance < 0.0) return std::nullopt;
     std::optional<Location> best;
     const auto consider = [&](const std::uint32_t node, const double offset) {
         const auto p = point(node, offset);
@@ -193,10 +194,15 @@ std::optional<TrackNetwork::Location> TrackNetwork::locate(const TrackPoint& tar
     };
     for (const auto& node : nodes_) {
         if (node.kind != formats::TrackNodeKind::vector || node.sections.empty()) continue;
-        // Skip nodes whose start is far beyond their length (cheap tile cull).
-        const auto start = point(node.index, 0.0);
-        if (!start || distance(*start, target) > node.length + max_distance) continue;
-        for (double offset = 0.0; offset < node.length; offset += step) consider(node.index, offset);
+        // Avoid a binary search and trigonometry per node for each station point.
+        // At offset zero point() uses the last of any coincident section starts.
+        const auto* first = &node.sections.front();
+        while (first != &node.sections.back() && first[1].start == 0.0) ++first;
+        if (distance(section_start(*first->placement), target) > node.length + max_distance) continue;
+        for (double offset = 0.0; offset < node.length; offset += step) {
+            consider(node.index, offset);
+            if (best && best->distance == 0.0) return best;
+        }
         consider(node.index, node.length);
     }
     if (!best) return best;

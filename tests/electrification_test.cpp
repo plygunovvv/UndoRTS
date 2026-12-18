@@ -152,6 +152,24 @@ void test_line() {
         "WorksOnLineVoltages ( 2 LineVoltage ( 19000 30000 50 50 ) LineVoltage ( 2400 4000 0 0 ) )"));
     const auto bare = formats::parse_wagon(engine_text(""));
 
+    {
+        // Imported sections need not be numbered densely.
+        auto data = route(true, true, true);
+        constexpr std::uint32_t id = 0xffffffffu;
+        data.database.sections.at(1).id = id;
+        data.database.nodes.at(0).electricity.at(2).section = id;
+        Electrification sparse(std::move(data), *network);
+        const auto where = point_at(*network, 1500.0);
+        const auto stretches = sparse.stretches(1);
+        check(stretches.size() == 3 && stretches.back().section == 1, "sparse section ID on the map");
+        sparse.set_current_source(1, 1);
+        check(sparse.at(1, 1500.0, where, nullptr).source == 1, "local DC override");
+        sparse.set_section_source(id, -2);
+        check(sparse.at(1, 1500.0, where, nullptr).state == LineState::dead, "remote disconnect of a sparse section");
+        sparse.set_section_source(id, -1);
+        check(sparse.at(1, 1500.0, where, nullptr).source == 0, "restore the file's AC source, not a local override");
+    }
+
     Electrification line(route(true, true, true), *network);
     check(line.mode() == Electrification::Mode::sections, "sections mode with an .electrodb");
     const auto a = line.at(1, 100.0, point_at(*network, 100.0), &*dc.engine);
@@ -320,6 +338,7 @@ void test_load() {
         auto text = engine_text("WorksOnLineVoltages ( 1 LineVoltage ( 2500 4000 0 0 ) ) HVBus ( 1 1 )");
         const auto bus = formats::parse_wagon(text);
         simulation::Train train({{.definition = &bus}, {.definition = &bus}});
+        check(!train.car_centre(0), "unplaced train has no car centres");
         std::string error;
         check(train.place(*network, 1, 300.0, true, &error), "placed: " + error);
         check((train.cars()[0].cables & simulation::cable_hv_rear) && (train.cars()[1].cables & simulation::cable_hv_front),
@@ -329,6 +348,13 @@ void test_load() {
         train.set_car_flags(0, simulation::Train::CarFlags::cables, simulation::cable_hv_rear, false);
         line.apply(train, {1, 0});
         check(train.cars()[1].line_voltage == 0.0f && train.cars()[0].line_voltage > 3000.0f, "without it each section has its own");
+        line.apply(train, {0, 1});
+        check(train.cars()[0].line_voltage == 0.0f && train.cars()[1].line_voltage > 3000.0f, "power moves to the isolated rear section");
+        const auto centres = train.car_centres();
+        const auto rear = train.car_centre(1);
+        check(rear && centres.size() == 2 && rear->node() == centres[1].node() && rear->offset() == centres[1].offset(),
+              "single car centre agrees with all centres");
+        check(!train.car_centre(2), "missing car has no centre");
         auto cut = train.uncouple(1, true, false);
         check(cut && cut->cars().front().cables == 0 && (train.cars().back().cables & simulation::cable_sme_rear) == 0,
               "uncoupling parts the cables");

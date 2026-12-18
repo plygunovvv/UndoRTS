@@ -89,12 +89,21 @@ std::unique_ptr<LegacyDriver> LegacyDriver::attach(const core::Vfs& vfs, const s
         status = error;
         return nullptr;
     }
-    std::size_t player = SIZE_MAX;
+    std::size_t player = SIZE_MAX, first_cab = SIZE_MAX;
     for (std::size_t i = 0; i < cars.size(); ++i) {
         if (!consist->has_dll(i)) continue;
-        train.set_module(i, consist->controller(i));
-        if (player == SIZE_MAX || i == preferred) player = i;
+        if (player == SIZE_MAX) player = i;
+        const auto* def = cars[i].definition;
+        if (first_cab == SIZE_MAX && def && def->engine && !def->engine->cabin.empty()) first_cab = i;
     }
+    if (player == SIZE_MAX) {
+        status = "No locomotive DLL available.\n" + consist->take_messages();
+        return nullptr;
+    }
+    // A booster with a DLL can precede the first driving cab. Retain the
+    // first DLL as a fallback for trains with no cab models at all.
+    if (first_cab != SIZE_MAX) player = first_cab;
+    if (preferred < cars.size() && consist->has_dll(preferred)) player = preferred;
     // A train just made takes its air from Init, as in RTS.
     const bool entered = fresh ? enter_new_train(*consist, player, train, true, start_state)
                                : consist->enter(player, train, true, start_state);
@@ -102,6 +111,10 @@ std::unique_ptr<LegacyDriver> LegacyDriver::attach(const core::Vfs& vfs, const s
         status = "enter: " + consist->error() + "\n" + consist->take_messages();
         return nullptr;
     }
+    // Do not discard the keyboard controllers until the DLL has accepted
+    // the cab. Its controllers become inert when the consist is destroyed.
+    for (std::size_t i = 0; i < cars.size(); ++i)
+        if (consist->has_dll(i)) train.set_module(i, consist->controller(i));
     for (const auto& m : consist->modules()) {
         if (m.status < 0) status += "refused: " + utf16_to_utf8(m.path) + "\n";
     }

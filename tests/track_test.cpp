@@ -128,6 +128,8 @@ void test_formats() {
 }
 
 void test_geometry() {
+    check(simulation::distance({.tile_x = -2147483647}, {.tile_x = 2147483647}) == 4294967294.0 * simulation::tile_size,
+          "tile difference must not overflow a signed integer");
     const auto library = formats::parse_track_sections(sections_text);
     formats::TrackVectorSection placement{.x = 10.0f, .z = 20.0f, .heading = 0.0f};
 
@@ -164,6 +166,10 @@ std::string switch_layout() {
 
 void test_junctions() {
     auto net = network(switch_layout());
+    const auto target = net->point(3, 42.0).value();
+    check(!net->locate(target, 3.0, 0.0) && !net->locate(target, 3.0, -1.0), "reject non-advancing search steps");
+    const auto location = net->locate(target, 3.0, 1.0);
+    check(location && location->node == 3 && near(location->offset, 42.0), "locate the exact branch");
     auto* state = net->junction(20);
     check(state && state->selected == 0 && state->main_route == 0, "junction starts at MainRoute");
     check(net->junction_for_object(0, 0, 55) == 20u, "junction found by its world object");

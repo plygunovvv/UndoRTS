@@ -53,8 +53,8 @@ TrackPoint evaluate_section(const formats::TrackVectorSection& placement,
 }
 
 double distance(const TrackPoint& a, const TrackPoint& b) {
-    const double dx = (b.tile_x - a.tile_x) * tile_size + (b.x - a.x);
-    const double dz = (b.tile_z - a.tile_z) * tile_size + (b.z - a.z);
+    const double dx = (static_cast<double>(b.tile_x) - a.tile_x) * tile_size + (b.x - a.x);
+    const double dz = (static_cast<double>(b.tile_z) - a.tile_z) * tile_size + (b.z - a.z);
     const double dy = b.y - a.y;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }

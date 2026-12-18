@@ -5,6 +5,7 @@
 #include <memory>
 #include <utility>
 #include <span>
+#include <unordered_map>
 #include <vector>
 
 #include <undorts/core/vfs.hpp>
@@ -178,10 +179,10 @@ private:
     const TrackNetwork* network_ = nullptr;
     Mode mode_ = Mode::none;
     std::vector<const formats::NodeElectrification*> nodes_;  // by TDB node index
-    std::vector<int> section_by_id_;                           // electrosection id -> index
+    // File IDs are sparse uint32 values, not array offsets.
+    std::unordered_map<std::uint32_t, std::size_t> section_by_id_;
+    std::unordered_map<std::uint32_t, std::size_t> substation_by_id_;
     std::vector<int> current_;                                 // per section
-    std::vector<int> file_current_;                            // per section, as the route file has it
-    std::vector<std::vector<std::uint32_t>> file_active_;      // per section, per source
     struct SubstationState {
         bool off = false;
         float voltage = -1.0f; // < 0: the file's

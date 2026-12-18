@@ -29,6 +29,7 @@
 #ifdef UNDORTS_HAS_IMGUI
 #include <imgui.h>
 #include "menu_background.hpp"
+#include "launcher_icons.hpp"
 #include <undorts/formats/png_file.hpp>
 #include <undorts/renderer/webgpu_texture.hpp>
 #endif
@@ -252,22 +253,29 @@ namespace bg = viewer::menu_background;
 void load_background(const fs::path& dir) {
     if (!bg::device || bg::attempted) return;
     bg::attempted = true;
-    auto decoded = formats::decode_png_path(dir / "rail.png");
-    if (!decoded.ok()) return;
-    auto& img = *decoded.image;
-    if (!img.width || !img.height) return;
-    bg::aspect = float(img.width) / float(img.height);
     auto upload = [](const formats::PngImage& src) -> WGPUTextureView {
         auto result = renderer::upload_rgba8_texture(bg::device,
             {.width=src.width,.height=src.height,.pixels=&src.pixels}, "menu-background");
         return result.ok() ? wgpuTextureCreateView(result.texture.get(), nullptr) : nullptr;
     };
+    formats::PngImage atlas;
+    atlas.width = glyph::side * glyph::count;
+    atlas.height = glyph::side;
+    atlas.pixels.reserve(atlas.width * atlas.height * 4);
+    for (auto alpha : glyph::alpha) atlas.pixels.insert(atlas.pixels.end(), {255,255,255,alpha});
+    bg::icons = upload(atlas);
+    auto decoded = formats::decode_png_path(dir / "rail.png");
+    if (!decoded.ok()) return;
+    auto& img = *decoded.image;
+    if (!img.width || !img.height) return;
+    bg::aspect = float(img.width) / float(img.height);
     bg::photo = upload(img);
     // Area average before linear upsampling. No per-frame filtering pass.
     constexpr unsigned step = 20;
     formats::PngImage small;
     small.width = (img.width+step-1)/step;
     small.height = (img.height+step-1)/step;
+    small.pixels.reserve(small.width * small.height * 4);
     for (unsigned y=0;y<img.height;y+=step) {
         for (unsigned x=0;x<img.width;x+=step) {
             unsigned sum[3]{}, count=0;
@@ -295,26 +303,40 @@ void wallpaper(ImDrawList* dl, WGPUTextureView view, ImVec2 a, ImVec2 b, float r
                         a,b,uv(a),uv(b),IM_COL32_WHITE,radius);
 }
 
+void symbol(int icon, ImVec2 a, float size, ImU32 colour = IM_COL32_WHITE) {
+    if (!bg::icons) return;
+    const float u = 1.f / glyph::count;
+    ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(bg::icons)),
+        a, {a.x+size,a.y+size}, {icon*u,0}, {(icon+1)*u,1}, colour);
+}
+
+// Sample the same area of the prefiltered wallpaper under every pane.
+// Keep the specular edge in the mesh, without a screen-space blur pass.
+void glass_surface(ImVec2 a, ImVec2 b, float r) {
+    auto* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled({a.x,a.y+5},{b.x,b.y+5},IM_COL32(0,0,0,62),r);
+    wallpaper(dl,bg::frost,a,b,r);
+    dl->AddRectFilled(a,b,IM_COL32(9,11,17,173),r);
+    const int first = dl->VtxBuffer.Size;
+    dl->AddRectFilled(a,b,IM_COL32_WHITE,r);
+    const int rim = dl->VtxBuffer.Size;
+    dl->AddRect(a,b,IM_COL32_WHITE,r,0,1.5f);
+    for (int i=first;i<dl->VtxBuffer.Size;++i) {
+        auto& v=dl->VtxBuffer[i];
+        const float y=(v.pos.y-a.y)/(std::max)(1.f,b.y-a.y);
+        const float x=(v.pos.x-a.x)/(std::max)(1.f,b.x-a.x);
+        const float light=(1-x)*(1-y)+0.48f*x*y;
+        const int alpha=static_cast<int>((i<rim ? 3+28*light : 26+138*light)*
+            ((v.col & IM_COL32_A_MASK)>>IM_COL32_A_SHIFT)/255.f);
+        v.col=IM_COL32(240,246,255,alpha);
+    }
+}
+
 bool glass_panel(const char* id, ImVec2 extent) {
     const auto a = ImGui::GetCursorScreenPos();
     const auto avail = ImGui::GetContentRegionAvail();
     const ImVec2 b{a.x+(extent.x>0?extent.x:avail.x),a.y+(extent.y>0?extent.y:avail.y)};
-    auto* dl = ImGui::GetWindowDrawList();
-    constexpr float r=17.f;
-    dl->AddRectFilled({a.x,a.y+4},{b.x,b.y+4},IM_COL32(0,0,0,54),r);
-    wallpaper(dl,bg::frost,a,b,r);
-    dl->AddRectFilled(a,b,IM_COL32(4,8,15,144),r);
-    // Fade the reflection over the rounded surface, including its corner arcs.
-    const int first = dl->VtxBuffer.Size;
-    dl->AddRectFilled(a,b,IM_COL32_WHITE,r);
-    for (int i=first;i<dl->VtxBuffer.Size;++i) {
-        auto& v=dl->VtxBuffer[i];
-        const float t=(v.pos.y-a.y)/(std::max)(1.f,b.y-a.y);
-        if (!(v.col & IM_COL32_A_MASK)) continue;
-        v.col=IM_COL32(211,231,255,static_cast<int>(23.f-20.f*t));
-    }
-    dl->AddRect(a,b,IM_COL32(218,237,255,52),r);
-    dl->AddLine({a.x+r,a.y+1},{b.x-r,a.y+1},IM_COL32(255,255,255,68));
+    glass_surface(a,b,21.f);
     ImGui::PushStyleColor(ImGuiCol_ChildBg,ImVec4{0,0,0,0});
     const bool visible=ImGui::BeginChild(id,extent,ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::PopStyleColor();
@@ -337,6 +359,10 @@ struct Launcher::State {
     std::vector<formats::TrainPath> paths;
     int route = -1, consist = -1, path = -1; // -1 path: the route's first
     std::array<char, 128> filter{};
+    int catalogue = 0;
+    bool trip_options = false, hosting = false, file_settings = false;
+    bool refresh_filter = true;
+    std::vector<int> matches;
     int minutes = 12 * 60;
     int season = 1, weather = 0, start = 0; // running, ready, cold, legacy on
     int start_cab = 0; // 0 auto, -1 last, positive ordinal
@@ -692,12 +718,16 @@ struct Launcher::State {
         g.grass = false;
         g.texture_size = 1; // 1024, keeps the EP20 within shared GPU memory
         g.compress_textures = 0;
+        g.smooth_train_textures = false;
+        g.effects.temporal_aa = false;
+        g.effects.bloom = false;
     }
 
     void scan() {
         routes.clear();
         route_names.clear();
         consists.clear();
+        refresh_filter = true;
         paths.clear();
         route = consist = path = -1;
         vfs.reset();
@@ -730,7 +760,7 @@ struct Launcher::State {
             }
         }
         const auto by_name = [](const std::string& a, const std::string& b) { return core::fold_case(a) < core::fold_case(b); };
-        std::sort(routes.begin(), routes.end(), by_name);
+        // VFS entries are ordered. Keep route_names aligned with their folders.
         std::sort(consists.begin(), consists.end(), by_name);
         consist_search.clear();
         for (const auto& name : consists) consist_search.push_back(viewer::search_form(name));
@@ -1346,37 +1376,44 @@ struct Launcher::State {
 };
 
 #ifdef UNDORTS_HAS_IMGUI
-// Wide windows use a persistent navigation rail. On smaller screens keep
-// the full width for route selection and scroll the navigation horizontally.
 void Launcher::State::draw_tabs() {
-
     const char* labels[] = {tr("Single player"), tr("Network game"), tr("Settings"), tr("Graphics"), tr("Information"), "Клавиши"};
+    const bool wide = ImGui::GetContentRegionAvail().x > 145 || !bg::icons;
     select_tab = false;
-    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, {0.5f, 0.5f});
-    for (int i = 0; i < tab_count; ++i) {
-        if (i) ImGui::SameLine();
+    auto* dl=ImGui::GetWindowDrawList();
+    for (int i : {0,1,3,5,2,4}) {
+        if (i==3) { ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing(); }
         const auto which = static_cast<Tab>(i);
         const bool chosen = tab == which;
         ImGui::PushID(i);
-        ImGui::PushStyleColor(ImGuiCol_Button, chosen ? ImVec4{0.17f,0.29f,0.43f,0.95f} : ImVec4{1,1,1,0.035f});
-        if (ImGui::Button(labels[i], {ImGui::CalcTextSize(labels[i]).x + 26, 38.0f})) {
+        const auto a=ImGui::GetCursorScreenPos();
+        const float w=ImGui::GetContentRegionAvail().x;
+        ImGui::PushStyleColor(ImGuiCol_Button, chosen ? ImVec4{1,1,1,.17f} : ImVec4{0,0,0,0});
+        if (ImGui::Button("##nav", {w,44})) {
             tab = which;
             remember("launcher_tab", tab_keys[i]);
         }
-        if (chosen) {
-            auto pos = ImGui::GetItemRectMin();
-            ImGui::GetWindowDrawList()->AddRectFilled({pos.x+3,pos.y+9}, {pos.x+6,ImGui::GetItemRectMax().y-9},
-                                                       IM_COL32(185,224,255,255), 2);
-        }
         ImGui::PopStyleColor();
+        if (chosen) dl->AddRect(a,{a.x+w,a.y+44},IM_COL32(255,255,255,63),13);
+        const auto tint = chosen ? IM_COL32(255,212,159,255) : IM_COL32(217,222,230,255);
+        symbol(i,{a.x+(wide?12:(w-21)*.5f),a.y+11},21,tint);
+        if (wide) dl->AddText({a.x+(bg::icons?42:8),a.y+(44-ImGui::GetFontSize())*.5f},tint,labels[i]);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",labels[i]);
         ImGui::PopID();
     }
-    ImGui::PopStyleVar();
 }
 
 // Single player: route, consist (with its search) and path on the left, the
 // trip on the right.
-void Launcher::State::draw_single(const float height) {
+static void choose_pane(bool& second, const char* left, const char* right, float& height) {
+    const float w=(ImGui::GetContentRegionAvail().x-ImGui::GetStyle().ItemSpacing.x)*.5f;
+    if (ImGui::RadioButton(left,!second)) second=false;
+    ImGui::SameLine(w);
+    if (ImGui::RadioButton(right,second)) second=true;
+    height-=ImGui::GetFrameHeightWithSpacing();
+}
+
+void Launcher::State::draw_single(float height) {
     if (!vfs) {
         if (glass_panel("##single_empty", {0.0f, height})) {
             ImGui::TextWrapped("%s", tr("The routes and consists are read from the RTS folder: give it in Settings."));
@@ -1390,68 +1427,91 @@ void Launcher::State::draw_single(const float height) {
         return;
     }
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float options_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.43f, 360.0f, 520.0f);
-    const float lists_width = ImGui::GetContentRegionAvail().x - options_width - spacing;
+    const float width = ImGui::GetContentRegionAvail().x;
+    const bool stacked = width < 735;
+    const float options_width = stacked ? width : std::clamp(width*.46f,380.f,520.f);
+    const float lists_width = stacked ? width : width-options_width-spacing;
 
-    if (glass_panel("##lists", {lists_width, height})) {
-        constexpr auto table_flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchSame;
-        if (ImGui::BeginTable("##choice", 3, table_flags, ImGui::GetContentRegionAvail())) {
-            const auto route_header = std::string(tr("Route")) + "  " + std::to_string(routes.size()) + "###route";
-            const auto consist_header = std::string(tr("Consist")) + "  " + std::to_string(consists.size()) + "###consist";
-            const auto path_header = std::string(tr("Train path")) + "  " + std::to_string(paths.size()) + "###path";
-            ImGui::TableSetupColumn(route_header.c_str());
-            ImGui::TableSetupColumn(consist_header.c_str());
-            ImGui::TableSetupColumn(path_header.c_str());
-            ImGui::TableHeadersRow();
-            ImGui::TableNextRow();
-
-            ImGui::TableNextColumn();
-            if (ImGui::BeginListBox("##routes", {-FLT_MIN, -FLT_MIN})) {
-                for (std::size_t i = 0; i < routes.size(); ++i) {
-                    const auto label = route_names[i] + "##route" + std::to_string(i);
-                    if (ImGui::Selectable(label.c_str(), route == static_cast<int>(i)) && route != static_cast<int>(i)) {
-                        route = static_cast<int>(i);
-                        load_paths();
+    if (stacked) choose_pane(trip_options, "Выбор", "Параметры поездки", height);
+    if (!stacked || !trip_options) {
+        if (glass_panel("##lists", {lists_width, height})) {
+            if (!consist_used()) catalogue=0;
+            const char* labels[] = {tr("Route"),tr("Consist"),tr("Train path")};
+            const int icons[] = {glyph::map,glyph::train,glyph::route};
+            const float w=(ImGui::GetContentRegionAvail().x-2*spacing)/3;
+            for (int k=0;k<3;++k) {
+                if (k) ImGui::SameLine();
+                ImGui::BeginDisabled(k && !consist_used());
+                const bool active=k==catalogue;
+                const auto a=ImGui::GetCursorScreenPos();
+                ImGui::PushID(k);
+                ImGui::PushStyleColor(ImGuiCol_Button,active?ImVec4{1,.82f,.61f,.19f}:ImVec4{1,1,1,.046f});
+                if (ImGui::Button("##pick",{w,45})) catalogue=k;
+                ImGui::PopStyleColor();
+                const auto colour=ImGui::GetColorU32(active?ImVec4{1,.84f,.67f,1}:ImVec4{.88f,.9f,.95f,1});
+                const float tw=ImGui::CalcTextSize(labels[k]).x;
+                const bool fit=tw+36<w;
+                const float x=a.x+(w-(fit?tw+26:18))*.5f;
+                symbol(icons[k],{x,a.y+13},18,colour);
+                if (fit || !bg::icons) ImGui::GetWindowDrawList()->AddText({fit?x+26:a.x+4,a.y+(45-ImGui::GetFontSize())*.5f},colour,labels[k]);
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s",labels[k]);
+                ImGui::PopID();
+                ImGui::EndDisabled();
+            }
+            if (catalogue==1) {
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                if (ImGui::InputTextWithHint("##filter",tr("search"),filter.data(),filter.size())) refresh_filter=true;
+                if (refresh_filter) {
+                    matches.clear();
+                    const auto wanted=viewer::search_form(filter.data());
+                    for (std::size_t i=0;i<consist_search.size();++i)
+                        if (wanted.empty() || consist_search[i].find(wanted)!=std::string::npos) matches.push_back(static_cast<int>(i));
+                    refresh_filter=false;
+                }
+            }
+            const int count=static_cast<int>(catalogue==0?routes.size():catalogue==1?matches.size():paths.size()+1);
+            ImGui::PushID(catalogue);
+            if (ImGui::BeginChild("##catalogue", {0,0}, false, ImGuiWindowFlags_NoBackground)) {
+                if (!count) ImGui::TextDisabled("%s",tr("none"));
+                const float row=ImGui::GetTextLineHeight()+14;
+                ImGuiListClipper clip;
+                clip.Begin(count,row+ImGui::GetStyle().ItemSpacing.y);
+                while (clip.Step()) for (int i=clip.DisplayStart;i<clip.DisplayEnd;++i) {
+                    const int idx=catalogue==0?i:catalogue==1?matches[i]:i-1;
+                    const bool selected=idx==(catalogue==0?route:catalogue==1?consist:path);
+                    const char* name=catalogue==0?route_names[idx].c_str():catalogue==1?consists[idx].c_str():
+                        idx<0?tr("(the route's first path)"):(paths[idx].name.empty()?paths[idx].file:paths[idx].name).c_str();
+                    ImGui::PushID(i);
+                    const auto a=ImGui::GetCursorScreenPos();
+                    const float end=a.x+ImGui::GetContentRegionAvail().x;
+                    if (ImGui::Selectable("##item",selected,0,{0,row})) {
+                        if (catalogue==0 && route!=idx) { route=idx; load_paths(); }
+                        else if (catalogue==1) consist=idx;
+                        else if (catalogue==2) path=idx;
                     }
+                    auto* dl=ImGui::GetWindowDrawList();
+                    if (selected) dl->AddCircleFilled({a.x+9,a.y+row*.5f},3.5f,IM_COL32(255,207,147,255));
+                    dl->PushClipRect(a,{end,a.y+row},true);
+                    dl->AddText({a.x+22,a.y+7},ImGui::GetColorU32(ImGuiCol_Text),name);
+                    dl->PopClipRect();
+                    if (ImGui::IsItemHovered()) {
+                        if (catalogue==2 && idx>=0 && !paths[idx].start.empty())
+                            ImGui::SetTooltip("%s\n%s -> %s",name,paths[idx].start.c_str(),paths[idx].end.c_str());
+                        else if (ImGui::CalcTextSize(name).x>end-a.x-22) ImGui::SetTooltip("%s",name);
+                    }
+                    ImGui::PopID();
                 }
-                ImGui::EndListBox();
             }
-
-            ImGui::TableNextColumn();
-            ImGui::BeginDisabled(!consist_used());
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            ImGui::InputTextWithHint("##filter", tr("search"), filter.data(), filter.size());
-            const auto wanted = viewer::search_form(filter.data());
-            if (ImGui::BeginListBox("##consists", {-FLT_MIN, -FLT_MIN})) {
-                for (std::size_t i = 0; i < consists.size(); ++i) {
-                    if (!wanted.empty() && i < consist_search.size() && consist_search[i].find(wanted) == std::string::npos) continue;
-                    if (ImGui::Selectable(consists[i].c_str(), consist == static_cast<int>(i))) consist = static_cast<int>(i);
-                }
-                ImGui::EndListBox();
-            }
-
-            ImGui::TableNextColumn();
-            ImGui::BeginDisabled(!consist_used());
-            if (ImGui::BeginListBox("##paths", {-FLT_MIN, -FLT_MIN})) {
-                if (ImGui::Selectable(tr("(the route's first path)"), path < 0)) path = -1;
-                for (std::size_t i = 0; i < paths.size(); ++i) {
-                    const auto& p = paths[i];
-                    const auto label = (p.name.empty() ? p.file : p.name) + "##" + p.file;
-                    if (ImGui::Selectable(label.c_str(), path == static_cast<int>(i))) path = static_cast<int>(i);
-                    if (ImGui::IsItemHovered() && !p.start.empty()) ImGui::SetTooltip("%s -> %s (%s)", p.start.c_str(), p.end.c_str(), p.file.c_str());
-                }
-                ImGui::EndListBox();
-            }
-            ImGui::EndDisabled();
-            ImGui::EndDisabled();
-            ImGui::EndTable();
+            ImGui::EndChild();
+            ImGui::PopID();
         }
+        ImGui::EndChild();
+        if (stacked) return;
+        ImGui::SameLine();
     }
-    ImGui::EndChild();
-    ImGui::SameLine();
 
     if (glass_panel("##trip_panel", {options_width, height})) {
-        const float label_width = std::clamp(options_width * 0.48f, 190.0f, 240.0f);
+        const float label_width = std::clamp(options_width * 0.39f, 138.0f, 210.0f);
         ImGui::SeparatorText(tr("Trip"));
         const auto* scenario = chosen_activity();
         if (begin_form("##saved_game_form", label_width)) {
@@ -1590,78 +1650,83 @@ void Launcher::State::draw_single(const float height) {
 }
 
 // Network play: joining a server on the left; an own server on the right.
-void Launcher::State::draw_network(const float height) {
+void Launcher::State::draw_network(float height) {
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float host_width = std::clamp(ImGui::GetContentRegionAvail().x * 0.43f, 360.0f, 520.0f);
-    const float join_width = ImGui::GetContentRegionAvail().x - host_width - spacing;
+    const bool stacked = ImGui::GetContentRegionAvail().x < 770;
+    const float host_width = stacked ? ImGui::GetContentRegionAvail().x : std::clamp(ImGui::GetContentRegionAvail().x * 0.43f, 360.0f, 520.0f);
+    const float join_width = stacked ? host_width : ImGui::GetContentRegionAvail().x - host_width - spacing;
 
-    if (glass_panel("##join", {join_width, height})) {
-        const float label_width = std::clamp(join_width * 0.30f, 170.0f, 240.0f);
-        ImGui::SeparatorText(tr("Join a server"));
-        if (begin_form("##join_form", label_width)) {
-            form_row(tr("Server address"));
-            ImGui::InputTextWithHint("##address", "127.0.0.1:800", address.data(), address.size());
-            form_row(tr("Nick"));
-            ImGui::InputText("##nick", nick.data(), nick.size());
-            if (console_role_shown) {
-                const char* roles[2];
-                for (int i = 0; i < 2; ++i) roles[i] = tr(net_role_names[i]);
-                form_row(tr("Join as"));
-                ImGui::Combo("##net_role", &net_role, roles, 2);
+    if (stacked) choose_pane(hosting, "Подключение", "Свой сервер", height);
+    if (!stacked || !hosting) {
+        if (glass_panel("##join", {join_width, height})) {
+            const float label_width = std::clamp(join_width * 0.30f, 170.0f, 240.0f);
+            ImGui::SeparatorText(tr("Join a server"));
+            if (begin_form("##join_form", label_width)) {
+                form_row(tr("Server address"));
+                ImGui::InputTextWithHint("##address", "127.0.0.1:800", address.data(), address.size());
+                form_row(tr("Nick"));
+                ImGui::InputText("##nick", nick.data(), nick.size());
+                if (console_role_shown) {
+                    const char* roles[2];
+                    for (int i = 0; i < 2; ++i) roles[i] = tr(net_role_names[i]);
+                    form_row(tr("Join as"));
+                    ImGui::Combo("##net_role", &net_role, roles, 2);
+                }
+                if (net_role == net_role_dispatcher) {
+                    form_row(tr("Dispatcher password"));
+                    ImGui::InputText("##password", password.data(), password.size(), ImGuiInputTextFlags_Password);
+                }
+                if (net_role != net_role_dispatcher) {
+                    const char* spawns[2];
+                    for (int i = 0; i < 2; ++i) spawns[i] = tr(net_spawn_names[i]);
+                    form_row(tr("Start at"));
+                    ImGui::Combo("##net_spawn", &net_spawn, spawns, 2);
+                    form_row(tr("Without a train"));
+                    ImGui::Checkbox(tr("Go in without a train (to look round, to help a driver)##no_train"), &net_no_train);
+                }
+                ImGui::EndTable();
             }
             if (net_role == net_role_dispatcher) {
-                form_row(tr("Dispatcher password"));
-                ImGui::InputText("##password", password.data(), password.size(), ImGuiInputTextFlags_Password);
+                hint(tr("The dispatcher's console of an UndoRTS server: the route's map and the console's window (trains, players, station routes, signals, time). "
+                        "On the server's own computer no password is needed; from another one the dispatcher password set in the server's window."));
+            } else {
+                hint(net_spawn == net_spawn_cab ? tr("When the dispatcher assigns your train, you sit at its desk.")
+                                                : tr("When the dispatcher assigns your train, the camera follows it from above."));
+                hint(net_no_train ? tr("You go into the world at once, without a train: the dispatcher may give you one later, a driver may take you as his helper.")
+                                  : tr("As in RTS, the game waits until the dispatcher gives you a train."));
             }
-            if (net_role != net_role_dispatcher) {
-                const char* spawns[2];
-                for (int i = 0; i < 2; ++i) spawns[i] = tr(net_spawn_names[i]);
-                form_row(tr("Start at"));
-                ImGui::Combo("##net_spawn", &net_spawn, spawns, 2);
-                form_row(tr("Without a train"));
-                ImGui::Checkbox(tr("Go in without a train (to look round, to help a driver)##no_train"), &net_no_train);
+            hint(tr("The port is 800 when none is given. The nick is how the other players and the dispatcher see you."));
+            const auto length = characters(nick_text());
+            if (length == 0) {
+                warning(tr("Give a nick: 1 to 15 characters."));
+            } else if (length > nick_limit) {
+                warning(trf("The nick has %zu characters: RTS takes 15 at most.", length).c_str());
             }
-            ImGui::EndTable();
-        }
-        if (net_role == net_role_dispatcher) {
-            hint(tr("The dispatcher's console of an UndoRTS server: the route's map and the console's window (trains, players, station routes, signals, time). "
-                    "On the server's own computer no password is needed; from another one the dispatcher password set in the server's window."));
-        } else {
-            hint(net_spawn == net_spawn_cab ? tr("When the dispatcher assigns your train, you sit at its desk.")
-                                            : tr("When the dispatcher assigns your train, the camera follows it from above."));
-            hint(net_no_train ? tr("You go into the world at once, without a train: the dispatcher may give you one later, a driver may take you as his helper.")
-                              : tr("As in RTS, the game waits until the dispatcher gives you a train."));
-        }
-        hint(tr("The port is 800 when none is given. The nick is how the other players and the dispatcher see you."));
-        const auto length = characters(nick_text());
-        if (length == 0) {
-            warning(tr("Give a nick: 1 to 15 characters."));
-        } else if (length > nick_limit) {
-            warning(trf("The nick has %zu characters: RTS takes 15 at most.", length).c_str());
-        }
-        if (!vfs) warning(tr("Give the RTS folder in Settings: the server's route is opened from it."));
-        ImGui::Spacing();
-        ImGui::SeparatorText(tr("Servers joined before"));
-        if (servers.empty()) {
-            disabled_note(tr("none yet"));
-        } else {
-            const auto rows = static_cast<float>((std::min)(servers.size(), servers_kept));
-            const float box = rows * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().FramePadding.y * 2.0f;
-            if (ImGui::BeginListBox("##servers", {-FLT_MIN, box})) {
-                const auto current = address_text();
-                for (const auto& server : servers) {
-                    if (ImGui::Selectable(server.c_str(), server == current)) set_text(address, server);
+            if (!vfs) warning(tr("Give the RTS folder in Settings: the server's route is opened from it."));
+            ImGui::Spacing();
+            ImGui::SeparatorText(tr("Servers joined before"));
+            if (servers.empty()) {
+                disabled_note(tr("none yet"));
+            } else {
+                const auto rows = static_cast<float>((std::min)(servers.size(), servers_kept));
+                const float box = rows * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().FramePadding.y * 2.0f;
+                if (ImGui::BeginListBox("##servers", {-FLT_MIN, box})) {
+                    const auto current = address_text();
+                    for (const auto& server : servers) {
+                        if (ImGui::Selectable(server.c_str(), server == current)) set_text(address, server);
+                    }
+                    ImGui::EndListBox();
                 }
-                ImGui::EndListBox();
             }
+            ImGui::Spacing();
+            ImGui::SeparatorText(tr("In the game"));
+            hint(tr("The server gives the route, the season, the weather and the time. Your train is assigned by the dispatcher on the console; until then the game waits, and this menu says so."));
+            hint(tr("An RTS server (rts_server.exe) takes UndoRTS and RTS (rts1.exe) players together."));
         }
-        ImGui::Spacing();
-        ImGui::SeparatorText(tr("In the game"));
-        hint(tr("The server gives the route, the season, the weather and the time. Your train is assigned by the dispatcher on the console; until then the game waits, and this menu says so."));
-        hint(tr("An RTS server (rts_server.exe) takes UndoRTS and RTS (rts1.exe) players together."));
+        ImGui::EndChild();
+        if (stacked) return;
+        ImGui::SameLine();
     }
-    ImGui::EndChild();
-    ImGui::SameLine();
 
     if (glass_panel("##host", {host_width, height})) {
         ImGui::SeparatorText(tr("Own server"));
@@ -1695,191 +1760,196 @@ void Launcher::State::draw_network(const float height) {
 
 // Settings: the game (RTS folder, language, keys) and the sound on the left,
 // the graphics on the right.
-void Launcher::State::draw_settings(const float height) {
+void Launcher::State::draw_settings(float height) {
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
-    const float half = (ImGui::GetContentRegionAvail().x - spacing) * 0.5f;
+    const bool stacked=ImGui::GetContentRegionAvail().x<830;
+    const float half = stacked ? ImGui::GetContentRegionAvail().x : (ImGui::GetContentRegionAvail().x - spacing) * 0.5f;
     const float label_width = std::clamp(half * 0.38f, 170.0f, 260.0f);
 
-    if (glass_panel("##settings_game", {half, height})) {
-        ImGui::SeparatorText(tr("Game"));
-        if (begin_form("##game_form", label_width)) {
-            form_row(tr("RTS folder"));
-            const char* read = tr("Read");
-            const char* browse = tr("Browse...");
-            const char* registry = tr("From the registry");
-            const float pad = ImGui::GetStyle().FramePadding.x * 2.0f + 24.0f;
-            const float read_width = ImGui::CalcTextSize(read).x + pad;
-            const float browse_width = ImGui::CalcTextSize(browse).x + pad;
-            const float registry_width = ImGui::CalcTextSize(registry).x + pad;
-            // A narrow column (a small window): the buttons under the field,
-            // not cut off at its edge (testers 2026-11-30).
-            const float buttons = read_width + browse_width + registry_width + spacing * 3.0f;
-            const bool narrow = ImGui::GetContentRegionAvail().x < buttons + 160.0f;
-            ImGui::SetNextItemWidth(narrow ? -FLT_MIN : -buttons);
-            const bool entered = ImGui::InputText("##root", root_text.data(), root_text.size(), ImGuiInputTextFlags_EnterReturnsTrue);
-            if (!narrow) ImGui::SameLine();
-            // The next button on this line when it fits, else on the next.
-            const auto beside = [&](const float width) {
-                const float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
-                if (ImGui::GetItemRectMax().x + spacing + width <= right) ImGui::SameLine();
-            };
-            bool chosen = false;
-            if (ImGui::Button(browse, {browse_width, 0.0f})) {
-                // The system's folder picker, from the folder given (or the one above it).
-                fs::path from = from_utf8(std::string(root_text.data()));
-                std::error_code error;
-                if (!from.empty() && !fs::is_directory(from, error)) from = from.parent_path();
-                if (const auto folder = viewer::open_folder_dialog(from, from_utf8(tr("Choose the RTS folder (the one with ROUTES and TRAINS)")).wstring())) {
-                    set_root(*folder);
-                    chosen = true;
+    if (stacked) choose_pane(file_settings, "Игра", "Файлы", height);
+    if (!stacked || !file_settings) {
+        if (glass_panel("##settings_game", {half, height})) {
+            ImGui::SeparatorText(tr("Game"));
+            if (begin_form("##game_form", label_width)) {
+                form_row(tr("RTS folder"));
+                const char* read = tr("Read");
+                const char* browse = tr("Browse...");
+                const char* registry = tr("From the registry");
+                const float pad = ImGui::GetStyle().FramePadding.x * 2.0f + 24.0f;
+                const float read_width = ImGui::CalcTextSize(read).x + pad;
+                const float browse_width = ImGui::CalcTextSize(browse).x + pad;
+                const float registry_width = ImGui::CalcTextSize(registry).x + pad;
+                // A narrow column (a small window): the buttons under the field,
+                // not cut off at its edge (testers 2026-11-30).
+                const float buttons = read_width + browse_width + registry_width + spacing * 3.0f;
+                const bool narrow = ImGui::GetContentRegionAvail().x < buttons + 160.0f;
+                ImGui::SetNextItemWidth(narrow ? -FLT_MIN : -buttons);
+                const bool entered = ImGui::InputText("##root", root_text.data(), root_text.size(), ImGuiInputTextFlags_EnterReturnsTrue);
+                if (!narrow) ImGui::SameLine();
+                // The next button on this line when it fits, else on the next.
+                const auto beside = [&](const float width) {
+                    const float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+                    if (ImGui::GetItemRectMax().x + spacing + width <= right) ImGui::SameLine();
+                };
+                bool chosen = false;
+                if (ImGui::Button(browse, {browse_width, 0.0f})) {
+                    // The system's folder picker, from the folder given (or the one above it).
+                    fs::path from = from_utf8(std::string(root_text.data()));
+                    std::error_code error;
+                    if (!from.empty() && !fs::is_directory(from, error)) from = from.parent_path();
+                    if (const auto folder = viewer::open_folder_dialog(from, from_utf8(tr("Choose the RTS folder (the one with ROUTES and TRAINS)")).wstring())) {
+                        set_root(*folder);
+                        chosen = true;
+                    }
                 }
-            }
-            beside(registry_width);
-            if (ImGui::Button(registry, {registry_width, 0.0f})) {
-                // RTS's own key (MSTS's before it): where the installers put it.
-                const auto folder = core::registered_installation();
-                registry_missing = !folder;
-                if (folder) {
-                    set_root(*folder);
-                    chosen = true;
+                beside(registry_width);
+                if (ImGui::Button(registry, {registry_width, 0.0f})) {
+                    // RTS's own key (MSTS's before it): where the installers put it.
+                    const auto folder = core::registered_installation();
+                    registry_missing = !folder;
+                    if (folder) {
+                        set_root(*folder);
+                        chosen = true;
+                    }
                 }
-            }
-            beside(read_width);
-            if (ImGui::Button(read, {read_width, 0.0f}) || entered || chosen) {
-                set_root(from_utf8(std::string(root_text.data())));
-                scan();
-                if (is_installation(root)) {
-                    remember("root", utf8(root));
-                    registry_missing = false;
+                beside(read_width);
+                if (ImGui::Button(read, {read_width, 0.0f}) || entered || chosen) {
+                    set_root(from_utf8(std::string(root_text.data())));
+                    scan();
+                    if (is_installation(root)) {
+                        remember("root", utf8(root));
+                        registry_missing = false;
+                    }
                 }
+                int language = viewer::ui_language() == viewer::UiLanguage::russian ? 0 : 1;
+                const char* languages[] = {"Русский", "English"};
+                form_row("Язык / Language");
+                if (ImGui::Combo("##language", &language, languages, 2)) {
+                    viewer::set_ui_language(language == 0 ? viewer::UiLanguage::russian : viewer::UiLanguage::english);
+                    remember("language", language == 0 ? "ru" : "en");
+                }
+                int layout = viewer::key_layout() == viewer::KeyLayout::rts ? 0 : 1;
+                const char* layouts[] = {tr("RTS (Num0 / Num1)"), tr("UndoRTS (no numeric keypad)")};
+                form_row(tr("Keys"));
+                if (ImGui::Combo("##keys", &layout, layouts, 2)) {
+                    viewer::set_key_layout(layout == 0 ? viewer::KeyLayout::rts : viewer::KeyLayout::undorts);
+                    remember("key_layout", layout == 0 ? "rts" : "undorts");
+                }
+                form_row(tr("Key hints at the bottom of the screen"));
+                bool hints = viewer::key_hints();
+                if (ImGui::Checkbox("##key_hints", &hints)) {
+                    viewer::set_key_hints(hints);
+                    remember("key_hints", hints ? "1" : "0");
+                }
+                form_row(tr("Mouse sensitivity"));
+                float sensitivity = viewer::mouse_sensitivity();
+                ImGui::SetNextItemWidth(220.0f);
+                if (viewer::slider_with_input("##mouse_sensitivity", &sensitivity, viewer::min_mouse_sensitivity, viewer::max_mouse_sensitivity, "%.2f", "%.2f")) {
+                    viewer::set_mouse_sensitivity(sensitivity);
+                    remember("mouse_sensitivity", std::to_string(viewer::mouse_sensitivity()));
+                }
+                form_row(tr("Mouse smoothing, ms"));
+                float smooth = viewer::mouse_smoothing();
+                ImGui::SetNextItemWidth(220.0f);
+                if (viewer::slider_with_input("##mouse_smoothing", &smooth, 0.0f, viewer::max_mouse_smoothing, "%.0f", "%.0f")) {
+                    viewer::set_mouse_smoothing(smooth);
+                    remember("mouse_smoothing_ms", std::to_string(viewer::mouse_smoothing()));
+                }
+                disabled_note(tr("(0: the view turns at once with the mouse; more: smoother, a little behind it)"));
+                form_row(tr("Mouse lock (the wheel's click)"));
+                bool lock = viewer::mouse_lock();
+                if (ImGui::Checkbox("##mouse_lock", &lock)) {
+                    viewer::set_mouse_lock(lock);
+                    remember("mouse_lock", lock ? "1" : "0");
+                }
+                disabled_note(tr("(the view always turns with the mouse, the cursor hidden; a dot in the middle clicks the cab's controls; while the panel (Esc) is shown the cursor is free)"));
+                form_row(tr("Head motion in the cab"));
+                float head = viewer::head_motion();
+                ImGui::SetNextItemWidth(220.0f);
+                if (viewer::slider_with_input("##head_motion", &head, 0.0f, viewer::max_head_motion, "%.2f", "%.2f")) {
+                    viewer::set_head_motion(head);
+                    remember("head_motion", std::to_string(viewer::head_motion()));
+                }
+                disabled_note(tr("(the head nods with speeding up, braking and rail joints and leans in curves; 0: as RTS, the cab only sways)"));
+                ImGui::EndTable();
             }
-            int language = viewer::ui_language() == viewer::UiLanguage::russian ? 0 : 1;
-            const char* languages[] = {"Русский", "English"};
-            form_row("Язык / Language");
-            if (ImGui::Combo("##language", &language, languages, 2)) {
-                viewer::set_ui_language(language == 0 ? viewer::UiLanguage::russian : viewer::UiLanguage::english);
-                remember("language", language == 0 ? "ru" : "en");
+            if (vfs) {
+                hint(trf("Found: %zu routes, %zu consists.", routes.size(), consists.size()).c_str());
+            } else {
+                warning(tr("There is no ROUTES folder here: give the RTS folder."));
             }
-            int layout = viewer::key_layout() == viewer::KeyLayout::rts ? 0 : 1;
-            const char* layouts[] = {tr("RTS (Num0 / Num1)"), tr("UndoRTS (no numeric keypad)")};
-            form_row(tr("Keys"));
-            if (ImGui::Combo("##keys", &layout, layouts, 2)) {
-                viewer::set_key_layout(layout == 0 ? viewer::KeyLayout::rts : viewer::KeyLayout::undorts);
-                remember("key_layout", layout == 0 ? "rts" : "undorts");
+            if (registry_missing) warning(tr("Windows's registry names no RTS folder with ROUTES (Microsoft Games\\Train Simulator\\1.0, Path)."));
+    #ifdef _WIN32
+            // The game sets MVer at its start where its rights let it; without
+            // them, here, with the ones Windows asks for.
+            if (!mver) mver = core::registry_mver();
+            if (*mver == false) {
+                warning(tr("RTS's registry key has no MVer = 1: without it traction motors trip on some trains."));
+                if (ImGui::Button(tr("Set MVer = 1 (Windows asks for an administrator's rights)"))) {
+                    set_mver_elevated();
+                    mver = core::registry_mver();
+                    mver_failed = *mver != true;
+                }
+                if (mver_failed) warning(tr("MVer was not set (the rights not given?)."));
             }
-            form_row(tr("Key hints at the bottom of the screen"));
-            bool hints = viewer::key_hints();
-            if (ImGui::Checkbox("##key_hints", &hints)) {
-                viewer::set_key_hints(hints);
-                remember("key_hints", hints ? "1" : "0");
+    #endif
+            ImGui::Spacing();
+            ImGui::SeparatorText(tr("Sound"));
+            if (begin_form("##sound_form", label_width)) {
+                form_row(tr("Sound"));
+                ImGui::Checkbox("##sound", &sound);
+                form_row(tr("Overall sound volume"));
+                ImGui::BeginDisabled(!sound);
+                viewer::slider_with_input("##volume", &volume, 0.0f, 1.0f, "%.2f", "%.2f");
+                // The mixer (remembered at once; the game takes it at its start).
+                for (const auto& channel : viewer::mixer_channels()) {
+                    form_row(tr(channel.label));
+                    viewer::mixer_slider(channel, nullptr, 0.0f);
+                }
+                form_row(tr("Sound in the background (minimised or behind another window)"));
+                int quiet = static_cast<int>(viewer::background_sound());
+                const char* choices[] = {tr("plays as in front"), tr("quieter"), tr("silent")};
+                ImGui::SetNextItemWidth(220.0f);
+                if (ImGui::Combo("##background_sound", &quiet, choices, 3)) {
+                    viewer::set_background_sound(static_cast<viewer::BackgroundSound>(quiet));
+                    remember("background_sound", viewer::background_sound_key(viewer::background_sound()));
+                }
+                form_row(tr("Own sounds"));
+                ImGui::BeginGroup();
+                viewer::draw_sound_extras();
+                ImGui::EndGroup();
+                ImGui::EndDisabled();
+                form_row(tr("Rail joints"));
+                int joints = viewer::rail_joint_layout() == simulation::RailJointLayout::rts ? 1 : 0;
+                const char* joint_layouts[] = {"UndoRTS", "RTS"};
+                ImGui::SetNextItemWidth(220.0f);
+                if (ImGui::Combo("##rail_joints", &joints, joint_layouts, 2)) {
+                    viewer::set_rail_joint_layout(joints == 1 ? simulation::RailJointLayout::rts : simulation::RailJointLayout::undorts);
+                    remember("rail_joints", joints == 1 ? "rts" : "undorts");
+                }
+                disabled_note(joints == 1 ? tr("(as RTS: a joint every 50 m; on stretches over 2 km four joints 12.5 m apart every 600 m)")
+                                                      : tr("(25 m rails; on stretches of 1 km or more between switches welded strings of about 800 m with 3 or 4 joints 12.5 m apart between them)"));
+                form_row(tr("Body motion"));
+                int bodies = viewer::body_motion_model() == simulation::BodyMotionModel::rts ? 1 : 0;
+                const char* body_models[] = {"UndoRTS", "RTS"};
+                ImGui::SetNextItemWidth(220.0f);
+                if (ImGui::Combo("##body_motion", &bodies, body_models, 2)) {
+                    viewer::set_body_motion_model(bodies == 1 ? simulation::BodyMotionModel::rts : simulation::BodyMotionModel::undorts);
+                    remember("body_motion", bodies == 1 ? "rts" : "undorts");
+                }
+                disabled_note(bodies == 1 ? tr("(as RTS: one swing that grows with the speed, sideways, up and down)")
+                                                      : tr("(each body on its own springs over its bogies: the track's errors under each bogie, rail joints and switches, hunting, curves; bounce, pitch, sway, yaw and roll)"));
+                ImGui::EndTable();
             }
-            form_row(tr("Mouse sensitivity"));
-            float sensitivity = viewer::mouse_sensitivity();
-            ImGui::SetNextItemWidth(220.0f);
-            if (viewer::slider_with_input("##mouse_sensitivity", &sensitivity, viewer::min_mouse_sensitivity, viewer::max_mouse_sensitivity, "%.2f", "%.2f")) {
-                viewer::set_mouse_sensitivity(sensitivity);
-                remember("mouse_sensitivity", std::to_string(viewer::mouse_sensitivity()));
-            }
-            form_row(tr("Mouse smoothing, ms"));
-            float smooth = viewer::mouse_smoothing();
-            ImGui::SetNextItemWidth(220.0f);
-            if (viewer::slider_with_input("##mouse_smoothing", &smooth, 0.0f, viewer::max_mouse_smoothing, "%.0f", "%.0f")) {
-                viewer::set_mouse_smoothing(smooth);
-                remember("mouse_smoothing_ms", std::to_string(viewer::mouse_smoothing()));
-            }
-            disabled_note(tr("(0: the view turns at once with the mouse; more: smoother, a little behind it)"));
-            form_row(tr("Mouse lock (the wheel's click)"));
-            bool lock = viewer::mouse_lock();
-            if (ImGui::Checkbox("##mouse_lock", &lock)) {
-                viewer::set_mouse_lock(lock);
-                remember("mouse_lock", lock ? "1" : "0");
-            }
-            disabled_note(tr("(the view always turns with the mouse, the cursor hidden; a dot in the middle clicks the cab's controls; while the panel (Esc) is shown the cursor is free)"));
-            form_row(tr("Head motion in the cab"));
-            float head = viewer::head_motion();
-            ImGui::SetNextItemWidth(220.0f);
-            if (viewer::slider_with_input("##head_motion", &head, 0.0f, viewer::max_head_motion, "%.2f", "%.2f")) {
-                viewer::set_head_motion(head);
-                remember("head_motion", std::to_string(viewer::head_motion()));
-            }
-            disabled_note(tr("(the head nods with speeding up, braking and rail joints and leans in curves; 0: as RTS, the cab only sways)"));
-            ImGui::EndTable();
+            // The brakes: the game's Train window's section (brake_settings_ui.hpp).
+            ImGui::Spacing();
+            ImGui::SeparatorText(tr("Brakes"));
+            viewer::draw_brake_settings(brakes, nullptr, label_width);
         }
-        if (vfs) {
-            hint(trf("Found: %zu routes, %zu consists.", routes.size(), consists.size()).c_str());
-        } else {
-            warning(tr("There is no ROUTES folder here: give the RTS folder."));
-        }
-        if (registry_missing) warning(tr("Windows's registry names no RTS folder with ROUTES (Microsoft Games\\Train Simulator\\1.0, Path)."));
-#ifdef _WIN32
-        // The game sets MVer at its start where its rights let it; without
-        // them, here, with the ones Windows asks for.
-        if (!mver) mver = core::registry_mver();
-        if (*mver == false) {
-            warning(tr("RTS's registry key has no MVer = 1: without it traction motors trip on some trains."));
-            if (ImGui::Button(tr("Set MVer = 1 (Windows asks for an administrator's rights)"))) {
-                set_mver_elevated();
-                mver = core::registry_mver();
-                mver_failed = *mver != true;
-            }
-            if (mver_failed) warning(tr("MVer was not set (the rights not given?)."));
-        }
-#endif
-        ImGui::Spacing();
-        ImGui::SeparatorText(tr("Sound"));
-        if (begin_form("##sound_form", label_width)) {
-            form_row(tr("Sound"));
-            ImGui::Checkbox("##sound", &sound);
-            form_row(tr("Overall sound volume"));
-            ImGui::BeginDisabled(!sound);
-            viewer::slider_with_input("##volume", &volume, 0.0f, 1.0f, "%.2f", "%.2f");
-            // The mixer (remembered at once; the game takes it at its start).
-            for (const auto& channel : viewer::mixer_channels()) {
-                form_row(tr(channel.label));
-                viewer::mixer_slider(channel, nullptr, 0.0f);
-            }
-            form_row(tr("Sound in the background (minimised or behind another window)"));
-            int quiet = static_cast<int>(viewer::background_sound());
-            const char* choices[] = {tr("plays as in front"), tr("quieter"), tr("silent")};
-            ImGui::SetNextItemWidth(220.0f);
-            if (ImGui::Combo("##background_sound", &quiet, choices, 3)) {
-                viewer::set_background_sound(static_cast<viewer::BackgroundSound>(quiet));
-                remember("background_sound", viewer::background_sound_key(viewer::background_sound()));
-            }
-            form_row(tr("Own sounds"));
-            ImGui::BeginGroup();
-            viewer::draw_sound_extras();
-            ImGui::EndGroup();
-            ImGui::EndDisabled();
-            form_row(tr("Rail joints"));
-            int joints = viewer::rail_joint_layout() == simulation::RailJointLayout::rts ? 1 : 0;
-            const char* joint_layouts[] = {"UndoRTS", "RTS"};
-            ImGui::SetNextItemWidth(220.0f);
-            if (ImGui::Combo("##rail_joints", &joints, joint_layouts, 2)) {
-                viewer::set_rail_joint_layout(joints == 1 ? simulation::RailJointLayout::rts : simulation::RailJointLayout::undorts);
-                remember("rail_joints", joints == 1 ? "rts" : "undorts");
-            }
-            disabled_note(joints == 1 ? tr("(as RTS: a joint every 50 m; on stretches over 2 km four joints 12.5 m apart every 600 m)")
-                                                  : tr("(25 m rails; on stretches of 1 km or more between switches welded strings of about 800 m with 3 or 4 joints 12.5 m apart between them)"));
-            form_row(tr("Body motion"));
-            int bodies = viewer::body_motion_model() == simulation::BodyMotionModel::rts ? 1 : 0;
-            const char* body_models[] = {"UndoRTS", "RTS"};
-            ImGui::SetNextItemWidth(220.0f);
-            if (ImGui::Combo("##body_motion", &bodies, body_models, 2)) {
-                viewer::set_body_motion_model(bodies == 1 ? simulation::BodyMotionModel::rts : simulation::BodyMotionModel::undorts);
-                remember("body_motion", bodies == 1 ? "rts" : "undorts");
-            }
-            disabled_note(bodies == 1 ? tr("(as RTS: one swing that grows with the speed, sideways, up and down)")
-                                                  : tr("(each body on its own springs over its bogies: the track's errors under each bogie, rail joints and switches, hunting, curves; bounce, pitch, sway, yaw and roll)"));
-            ImGui::EndTable();
-        }
-        // The brakes: the game's Train window's section (brake_settings_ui.hpp).
-        ImGui::Spacing();
-        ImGui::SeparatorText(tr("Brakes"));
-        viewer::draw_brake_settings(brakes, nullptr, label_width);
+        ImGui::EndChild();
+        if (stacked) return;
+        ImGui::SameLine();
     }
-    ImGui::EndChild();
-    ImGui::SameLine();
 
     if (glass_panel("##settings_files", {0.0f, height})) {
 #ifdef _WIN32
@@ -2511,12 +2581,17 @@ void Launcher::State::draw_bar(const float button_width, const float button_heig
     } else {
         const bool busy = running();
         ImGui::BeginDisabled(busy || !ready_for(tab));
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{0.12f, 0.34f, 0.56f, 1.0f});
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{0.17f, 0.43f, 0.69f, 1.0f});
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{0.10f, 0.26f, 0.43f, 1.0f});
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{1,.82f,.61f,1});
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4{1,.89f,.74f,1});
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4{.94f,.7f,.46f,1});
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{.095f,.075f,.055f,1});
         const char* label = busy ? tr("The game is running") : tab == Tab::network ? tr("Connect") : tr("Start");
         if (ImGui::Button(label, {button_width, button_height})) launch(tab);
-        ImGui::PopStyleColor(3);
+        if (!busy && ImGui::CalcTextSize(label).x+70<button_width) {
+            const auto pos=ImGui::GetItemRectMin();
+            symbol(glyph::play,{pos.x+15,pos.y+(button_height-18)*.5f},18,IM_COL32(43,31,20,255));
+        }
+        ImGui::PopStyleColor(4);
         ImGui::EndDisabled();
     }
     if (large) ImGui::PopFont();
@@ -3025,7 +3100,12 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4{0.72f,0.88f,1.f,1});
     ImGui::PushStyleColor(ImGuiCol_Border, ImVec4{1, 1, 1, 0.16f});
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{1, 1, 1, 0.07f});
-    ImGui::PushStyleColor(ImGuiCol_Header, ImVec4{0.44f, 0.65f, 0.82f, 0.28f});
+    ImGui::PushStyleColor(ImGuiCol_Header, ImVec4{1,.79f,.54f,.16f});
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4{1,.88f,.74f,.22f});
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4{1,.82f,.62f,.32f});
+    ImGui::PushStyleColor(ImGuiCol_TextDisabled, ImVec4{.71f,.73f,.78f,1});
+    ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4{1,1,1,.14f});
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab, ImVec4{1,.8f,.59f,1});
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 16.0f);
     ImGui::SetNextWindowPos({0.0f, 0.0f});
@@ -3042,41 +3122,63 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     canvas->AddRectFilledMultiColor({0,0},io.DisplaySize,IM_COL32(3,6,12,168),IM_COL32(6,8,14,92),
                                    IM_COL32(2,5,10,165),IM_COL32(2,5,10,195));
 
-    const auto mark = ImGui::GetCursorScreenPos();
-    constexpr auto ink = IM_COL32(189,232,255,255);
-    canvas->AddRect({mark.x+5,mark.y+4},{mark.x+31,mark.y+28},ink,6,0,2);
-    canvas->AddLine({mark.x+6,mark.y+17},{mark.x+30,mark.y+17},ink,2);
-    for (float x : {12.f,24.f}) {
-        canvas->AddCircleFilled({mark.x+x,mark.y+22},2,ink);
-        canvas->AddLine({mark.x+x,mark.y+28},{mark.x+2*x-18,mark.y+34},ink,2);
+    const float rail = io.DisplaySize.x >= 1260 || !bg::icons ? 221.f : 68.f;
+    const auto origin = ImGui::GetCursorScreenPos();
+    glass_surface(origin,{origin.x+rail,origin.y+ImGui::GetContentRegionAvail().y},23);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,{9,14});
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,13.f);
+    ImGui::BeginChild("##navigation",{rail,0},ImGuiChildFlags_AlwaysUseWindowPadding,ImGuiWindowFlags_NoBackground);
+    const auto brand=ImGui::GetCursorScreenPos();
+    symbol(glyph::train,{brand.x+9,brand.y+4},31,IM_COL32(255,215,167,255));
+    if (rail>100) {
+        auto* logo=viewer::large_font();
+        if (logo) ImGui::PushFont(logo);
+        ImGui::GetWindowDrawList()->AddText({brand.x+49,brand.y+(40-ImGui::GetFontSize())*.5f},IM_COL32_WHITE,"UndoRTS");
+        if (logo) ImGui::PopFont();
     }
-    ImGui::Dummy({38,36});
-    ImGui::SameLine();
-    auto* title = viewer::title_font();
-    if (title) ImGui::PushFont(title);
-    ImGui::TextUnformatted("UndoRTS");
-    if (title) ImGui::PopFont();
-    const float brand_end = ImGui::GetItemRectMax().x + 30.0f;
-    if (io.DisplaySize.x - brand_end > 865.f) ImGui::SameLine(brand_end);
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4{0,0,0,0});
-    ImGui::BeginChild("##navigation", {0,56}, false, ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::Dummy({1,54});
     s.draw_tabs();
     ImGui::EndChild();
-    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+    ImGui::SameLine(0,16);
     ImGui::BeginChild("##workspace", {0,0}, false, ImGuiWindowFlags_NoBackground);
-    if (s.tab == Tab::single || s.tab == Tab::network) {
-        if (ImGui::Button("Слабый ПК##quick")) {
-            const auto before = s.graphics;
+    const bool quick=s.tab==Tab::single || s.tab==Tab::network;
+    const char* headings[]={tr("Single player"),tr("Network game"),tr("Settings"),tr("Graphics"),tr("Information"),"Клавиши"};
+    const char* heading=headings[static_cast<int>(s.tab)];
+    if (s.tab==Tab::single && s.vfs && s.route>=0 && s.route<static_cast<int>(s.route_names.size()))
+        heading=s.route_names[s.route].c_str();
+    const auto head=ImGui::GetCursorScreenPos();
+    const float available=ImGui::GetContentRegionAvail().x;
+    const float header=io.DisplaySize.y>670 ? 82.f : 54.f;
+    auto* title=viewer::title_font();
+    if (title) ImGui::PushFont(title);
+    auto* dl=ImGui::GetWindowDrawList();
+    const float right=head.x+available-(quick?162:0);
+    dl->PushClipRect(head,{(std::max)(head.x,right),head.y+header},true);
+    dl->AddText({head.x+4,head.y+(header-ImGui::GetFontSize())*.5f},IM_COL32_WHITE,heading);
+    dl->PopClipRect();
+    if (title) ImGui::PopFont();
+    if (quick) {
+        ImGui::SetCursorScreenPos({head.x+available-154,head.y+(header-38)*.5f});
+        ImGui::BeginDisabled(s.running());
+        if (ImGui::Button("    Слабый ПК##quick",{154,38})) {
+            const auto before=s.graphics;
             State::mobile_profile(s.graphics);
-            viewer::save_graphics_settings(s.graphics, before);
+            viewer::save_graphics_settings(s.graphics,before);
+            s.status="Применён профиль для слабого ПК. Дальность 500 м, тени и сглаживание выключены.";
         }
-        ImGui::SameLine();
-        ImGui::TextDisabled("F10   Помощник в кабине");
+        const auto btn=ImGui::GetItemRectMin();
+        symbol(glyph::bolt,{btn.x+11,btn.y+10},18,IM_COL32(255,214,158,255));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("500 м, без теней и сглаживания. Разрешение экрана сохранится.");
+        ImGui::EndDisabled();
     }
+    ImGui::SetCursorScreenPos(head);
+    ImGui::Dummy({1,header});
 
     // The bottom keeps its height (the separator with its spacing, on a game
     // tab the button, a status line or two); the tab's panels take the rest.
-    constexpr float button_width = 240.0f, button_height = 46.0f;
+    const float button_width = std::clamp(available*.23f,166.f,246.f);
+    constexpr float button_height = 48.0f;
     const bool game_tab = s.tab == Tab::single || s.tab == Tab::network;
     const auto& style_now = ImGui::GetStyle();
     const float status_height = s.status.empty() ? 0.0f : ImGui::GetTextLineHeightWithSpacing() * 2.0f;
@@ -3094,7 +3196,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
         namespace keys = viewer::cab_keys;
         auto& p = keys::profile();
         if (glass_panel("##bindings", {0, middle})) {
-            ImGui::TextColored({0.42f,0.94f,0.83f,1}, "Общий профиль локомотивов");
+            ImGui::SeparatorText("Общий профиль локомотивов");
             ImGui::TextWrapped("Действует со следующего запуска поездки. Используется ближайший подходящий прибор активной кабины.");
             bool start_capture = false;
             if (ImGui::Checkbox("Управление с улицы", &p.outside))
@@ -3139,6 +3241,8 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
             ImGui::Spacing();
             ImGui::TextWrapped("Если назначена F11, журнал сценария открывается по Shift+F11. Буквы соответствуют английской раскладке. Штатные клавиши зависят от модели. Выбор может совпасть с командами игры.");
             if (ImGui::Button("Вернуть штатные назначения")) {
+                p.outside = true;
+                remember("cab_keys_outside", "1");
                 p.all = false;
                 remember("cab_remote_all", "0");
                 for (int i = 0; i < keys::count; ++i) {
@@ -3157,7 +3261,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     s.draw_update_popup();
     s.draw_whats_new_popup();
 
-    ImGui::Separator();
+    ImGui::Spacing();
     if (game_tab) s.draw_bar(button_width, button_height, status_height);
     if (!s.status.empty()) {
         const bool failed = s.net_step == NetStep::failed;
@@ -3168,7 +3272,7 @@ void Launcher::draw_overlay(const viewer::ViewerCamera&) const {
     ImGui::EndChild();
     ImGui::End();
     ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor(8);
+    ImGui::PopStyleColor(13);
 #endif
 }
 

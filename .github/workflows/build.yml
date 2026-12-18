@@ -145,6 +145,7 @@ jobs:
         run: |
           $out = "UndoRTS-windows-x64"
           New-Item -ItemType Directory -Force "$out/tools" | Out-Null
+          Copy-Item game/launcher-icons-LICENSE.txt $out
           Copy-Item build/game/Release/rail.png, build/game/Release/undorts_game.exe, build/game/Release/undorts-updater.exe, build/viewer/Release/undorts_viewer.exe, build/viewer/Release/wgpu_native.dll, build/viewer/Release/dxcompiler.dll, build/viewer/Release/dxil.dll, build/viewer/Release/undorts-dllhost32.exe, build/viewer/Release/undorts-dllhost64.exe, build/server/Release/undorts-server.exe $out
           # VR (the OpenXR loader) and DLSS (Streamline's DLLs), beside the game.
           Copy-Item build/viewer/Release/openxr_loader.dll, build/viewer/Release/sl.interposer.dll, build/viewer/Release/sl.common.dll, build/viewer/Release/sl.dlss.dll, build/viewer/Release/nvngx_dlss.dll $out

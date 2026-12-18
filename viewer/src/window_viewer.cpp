@@ -4375,15 +4375,16 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     // dazzled, 2026-11-20). `stage`: English, for tr().
     const std::string startup_title = scene.loading().title;
     const std::string startup_picture = scene.loading().picture;
+    // A null stage presents the already-built launcher UI on its own.
     const auto startup_frame = [&](const char* stage, const SceneLoading* progress = nullptr) {
-        glfwPollEvents();
+        if (stage) glfwPollEvents();
         int width = 0, height = 0;
         glfwGetFramebufferSize(window.get(), &width, &height);
         if (width <= 0 || height <= 0) return;
         surface.resize(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height));
         const auto texture = surface.acquire();
         if (!texture) return;
-        overlay.build_startup(startup_title, startup_picture, scene.vfs(), stage, progress);
+        if (stage) overlay.build_startup(startup_title, startup_picture, scene.vfs(), stage, progress);
         const auto view = wgpuTextureCreateView(texture, nullptr);
         const auto encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
         constexpr glm::vec4 dark{22.0f / 255.0f, 24.0f / 255.0f, 29.0f / 255.0f, 1.0f};
@@ -5016,7 +5017,10 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
         update_cursor_capture(window.get(), input);
         center_locked_cursor(window.get(), input);
         panel.mouse_locked = input.locked;
-        glfwPollEvents();
+        // Keep processing game exit, Discord invites and downloads in the background.
+        // Window events wake the menu immediately, including focus changes.
+        if (options.menu && !capture && background) glfwWaitEventsTimeout(0.25);
+        else glfwPollEvents();
         input.skip_motion = false;
         const double now = glfwGetTime();
         pad_frame(window.get(), game_pad, input, now);
@@ -5764,6 +5768,12 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
             panel.save_status = save_view(options.identity, scene, scene.origin(), camera, clock, renderer.shading_path());
         }
         surface.set_vsync(panel.vsync);
+        // No world, lighting, depth export or post processing behind an opaque
+        // full-window launcher. Captures retain the normal readback path.
+        if (options.menu && !capture && !options.editor && !options.vr) {
+            if (!glfwGetWindowAttrib(window.get(), GLFW_ICONIFIED)) startup_frame(nullptr);
+            continue;
+        }
 #endif
         stage_clock.mark(FrameStage::panel, stages);
 

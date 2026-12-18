@@ -2229,19 +2229,38 @@ void TerrainRenderer::render(const WGPURenderPassEncoder pass,
         const auto tile_offset = impl.tile_offset(key);
         const auto offset = static_cast<std::uint32_t>(index++ * draw_uniform_stride);
         own_tiles = own_tiles || tile.own;
-        if (tile.own) continue;
-        wgpuRenderPassEncoderSetBindGroup(pass, 1, impl.frame_binding, 1, &offset);
-        wgpuRenderPassEncoderSetVertexBuffer(pass, 0, tile.vertices, 0, WGPU_WHOLE_SIZE);
-        wgpuRenderPassEncoderSetIndexBuffer(pass, tile.indices, WGPUIndexFormat_Uint32, 0, WGPU_WHOLE_SIZE);
+        if (tile.own || tile.patches.empty()) continue;
+        // Only bind geometry for tiles that actually contribute to the frame.
+        // Adjacent ranges may share a draw, but never cross a light ring or
+        // a material boundary. Keep index order and holes from culling intact.
+        WGPUBindGroup bound = nullptr;
+        std::uint32_t run_first = 0, run_count = 0, run_ring = 0;
+        const auto flush = [&] {
+            if (run_count) wgpuRenderPassEncoderDrawIndexed(pass, run_count, 1, run_first, 0, run_ring);
+            run_count = 0;
+        };
         for (const auto& patch : tile.patches) {
-            if (!frustum.intersects_sphere(tile_offset + glm::vec3{patch.center[0], patch.center[1], patch.center[2]}, patch.radius)) continue;
+            const auto centre = tile_offset + glm::vec3{patch.center[0], patch.center[1], patch.center[2]};
+            if (!patch.index_count || !frustum.intersects_sphere(centre, patch.radius)) continue;
             const auto material = impl.material(patch);
             if (!material) continue;
-            wgpuRenderPassEncoderSetBindGroup(pass, 0, material, 0, nullptr);
             // The patch's ring of further lights (RTS 0x4A2AD4) as the first instance.
-            const auto ring = rings.ring_for(tile_offset + glm::vec3{patch.center[0], patch.center[1], patch.center[2]}, patch.radius);
-            wgpuRenderPassEncoderDrawIndexed(pass, patch.index_count, 1, patch.first_index, 0, ring);
+            const auto ring = rings.ring_for(centre, patch.radius);
+            if (bound != material || ring != run_ring || run_first + run_count != patch.first_index) {
+                flush();
+                if (!bound) {
+                    wgpuRenderPassEncoderSetBindGroup(pass, 1, impl.frame_binding, 1, &offset);
+                    wgpuRenderPassEncoderSetVertexBuffer(pass, 0, tile.vertices, 0, WGPU_WHOLE_SIZE);
+                    wgpuRenderPassEncoderSetIndexBuffer(pass, tile.indices, WGPUIndexFormat_Uint32, 0, WGPU_WHOLE_SIZE);
+                }
+                if (bound != material) wgpuRenderPassEncoderSetBindGroup(pass, 0, material, 0, nullptr);
+                bound = material;
+                run_first = patch.first_index;
+                run_ring = ring;
+            }
+            run_count += patch.index_count;
         }
+        flush();
     }
 
     // The own tiles by CDLOD: a draw a node's part under one MSTS patch (its

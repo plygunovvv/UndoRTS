@@ -29,13 +29,17 @@ Electrification::Electrification(formats::RouteElectrification data, const Track
         mode_ = Mode::by_engine;
     }
     const auto& sections = data_.database.sections;
+    section_by_id_.reserve(sections.size());
+    const auto& substations = data_.types.substations;
+    substation_by_id_.reserve(substations.size());
+    for (std::size_t i = 0; i < substations.size(); ++i)
+        substation_by_id_.emplace(substations[i].id, i); // first definition wins
     current_.resize(sections.size());
     active_.resize(sections.size());
     for (std::size_t i = 0; i < sections.size(); ++i) {
         current_[i] = sections[i].current_source;
         for (const auto& source : sections[i].sources) active_[i].push_back(source.active);
-        if (sections[i].id >= section_by_id_.size()) section_by_id_.resize(sections[i].id + 1, -1);
-        section_by_id_[sections[i].id] = static_cast<int>(i);
+        section_by_id_[sections[i].id] = i;
     }
     for (const auto& node : data_.database.nodes) {
         // RTS keeps only vector nodes (0x490A14).
@@ -52,9 +56,8 @@ std::unique_ptr<Electrification> Electrification::load(const core::Vfs& vfs, con
 }
 
 const formats::ElectricSubstation* Electrification::substation(const std::uint32_t id) const {
-    for (const auto& s : data_.types.substations)
-        if (s.id == id) return &s;
-    return nullptr;
+    const auto it = substation_by_id_.find(id);
+    return it == substation_by_id_.end() ? nullptr : &data_.types.substations[it->second];
 }
 
 const formats::ElectricSupplyType* Electrification::type_of(const formats::ElectroPowerSource& source) const {
@@ -90,8 +93,8 @@ float Electrification::source_voltage(const formats::ElectroPowerSource& source,
                                          : source.feeder                ? &*source.feeder
                                                                         : nullptr;
     if (voltage != 0.0f && from && type && type->voltage_drop != 0.0f) {
-        const double dx = (where.tile_x - from->tile_x) * 2048.0 + where.x - from->x;
-        const double dz = (where.tile_z - from->tile_z) * 2048.0 + where.z - from->z;
+        const double dx = (static_cast<double>(where.tile_x) - from->tile_x) * 2048.0 + where.x - from->x;
+        const double dz = (static_cast<double>(where.tile_z) - from->tile_z) * 2048.0 + where.z - from->z;
         const double km = std::sqrt(dx * dx + dz * dz) * 0.001;
         voltage = (std::max)(0.0f, voltage - static_cast<float>(km) * type->voltage_drop);
     }
@@ -184,10 +187,10 @@ LinePoint Electrification::at(const std::uint32_t node, const double offset, con
             }
         }
     }
-    if (!piece || piece->section == 0 || piece->section >= section_by_id_.size() || section_by_id_[piece->section] < 0) {
-        return out;
-    }
-    const auto index = static_cast<std::size_t>(section_by_id_[piece->section]);
+    if (!piece || piece->section == 0) return out;
+    const auto found = section_by_id_.find(piece->section);
+    if (found == section_by_id_.end()) return out;
+    const auto index = found->second;
     out.section = static_cast<int>(index);
     const auto& section = data_.database.sections[index];
     const auto& sources = section.sources;
@@ -401,17 +404,18 @@ void Electrification::set_phase_voltages(const std::uint32_t id, std::vector<flo
 }
 
 void Electrification::set_section_source(const std::uint32_t section_id, const int source) {
-    if (section_id >= section_by_id_.size() || section_by_id_[section_id] < 0) return;
-    const auto index = static_cast<std::size_t>(section_by_id_[section_id]);
-    if (file_current_.empty()) {
-        file_current_ = current_;
-        file_active_ = active_;
-    }
+    const auto found = section_by_id_.find(section_id);
+    if (found == section_by_id_.end()) return;
+    const auto index = found->second;
     if (source >= 0) {
         set_current_source(index, source);
     } else if (source == -1) {
-        current_[index] = file_current_[index]; // its own, as the route file has it
-        active_[index] = file_active_[index];
+        // A dispatcher may already have changed the source before the first
+        // network update. Restore the immutable route definition directly.
+        const auto& original = data_.database.sections[index];
+        current_[index] = original.current_source;
+        for (std::size_t k = 0; k < original.sources.size(); ++k)
+            active_[index][k] = original.sources[k].active;
     } else {
         current_[index] = -1; // "отключено": every source out
         for (auto& flags : active_[index]) flags = 0;
@@ -475,10 +479,11 @@ std::vector<Electrification::Stretch> Electrification::stretches(const std::uint
         Stretch s{cuts[i], cuts[i + 1]};
         if (wire_at(*data, middle)) {
             s.state = LineState::dead;
-            if (const auto* piece = piece_at(*data, middle);
-                piece && piece->section != 0 && piece->section < section_by_id_.size() && section_by_id_[piece->section] >= 0) {
-                s.section = section_by_id_[piece->section];
-                s.state = LineState::live;
+            if (const auto* piece = piece_at(*data, middle); piece && piece->section != 0) {
+                if (const auto found = section_by_id_.find(piece->section); found != section_by_id_.end()) {
+                    s.section = static_cast<int>(found->second);
+                    s.state = LineState::live;
+                }
             }
         }
         if (!out.empty() && out.back().state == s.state && out.back().section == s.section) {

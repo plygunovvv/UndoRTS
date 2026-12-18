@@ -98,6 +98,7 @@ void LegacyCab::bind_keys(const std::size_t car) {
     if (!sd) return;
     for (auto [id, key, direction] : cab_assignments(*sd))
         bindings_.push_back({id, key.key, key.shift, key.ctrl, direction});
+#ifdef UNDORTS_HAS_GLFW
     // The КЛУБ's buttons on the numeric keypad (key_layout.hpp,
     // klub_numpad): its cab's KLUB_B*ID switches there.
     const auto* definition = driver_ ? driver_->consist().car_definition(car) : nullptr;
@@ -120,6 +121,7 @@ void LegacyCab::bind_keys(const std::size_t car) {
             }
         }
     }
+#endif
 }
 
 bool LegacyCab::reconsist(const core::Vfs& vfs, const std::vector<std::vector<LegacyCarRef>>& trains,
@@ -534,7 +536,8 @@ bool key_reaches(const formats::CabSwitch& control, const std::optional<glm::vec
 
 static cab_keys::Action switch_action(const formats::CabSwitch& s, int direction) {
     const auto action = cab_keys::identify(s.hint);
-    if (action != cab_keys::horn || s.hint.find("висток") == std::string::npos) return action;
+    if (action != cab_keys::horn ||
+        (s.hint.find("висток") == std::string::npos && s.hint.find("СВИСТОК") == std::string::npos)) return action;
     // Combined lever. Both orders of B and Space occur in installed cabs.
     if (!direction || s.keys.size() < 2) return cab_keys::count;
     const auto key = lower(s.keys[direction > 0 ? 0 : 1]);
@@ -594,7 +597,18 @@ bool binding_reaches(const formats::CabDescription& cab, const formats::CabSwitc
     };
     const float here = distance(control);
     for (const auto& s : cab.switches) {
-        if (s.id == control.id || (!custom && s.keys != control.keys) || switch_action(s, direction) != action) continue;
+        if (s.id == control.id) continue;
+        // The same command can have a dedicated button on one desk and a
+        // combined lever on the other, or two levers with opposite orders.
+        // Stock controls with separate keys must remain independent.
+        const auto competes = [&](int side) {
+            if (switch_action(s, side) != action) return false;
+            if (custom) return true;
+            const std::size_t ours = direction < 0 ? 1 : 0, theirs = side < 0 ? 1 : 0;
+            return ours < control.keys.size() && theirs < s.keys.size() &&
+                   lower(control.keys[ours]) == lower(s.keys[theirs]);
+        };
+        if (!competes(1) && !competes(-1)) continue;
         if (!remote && !key_reaches(s, eye)) continue;
         const float d = distance(s);
         if (d < here || (d == here && s.id < control.id)) return false;

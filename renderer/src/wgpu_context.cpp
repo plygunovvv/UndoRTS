@@ -10,12 +10,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <atomic>
 #include <filesystem>
 #include <string>
 #include <thread>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -31,21 +33,32 @@ namespace {
 struct AdapterRequest {
     WGPUAdapter adapter = nullptr;
     WGPURequestAdapterStatus status = WGPURequestAdapterStatus_Unknown;
-    bool complete = false;
+    std::atomic<bool> complete{false};
+    ~AdapterRequest() { if (adapter) wgpuAdapterRelease(adapter); }
 };
 
 struct DeviceRequest {
     WGPUDevice device = nullptr;
     WGPURequestDeviceStatus status = WGPURequestDeviceStatus_Unknown;
-    bool complete = false;
+    std::atomic<bool> complete{false};
+    ~DeviceRequest() { if (device) wgpuDeviceRelease(device); }
 };
+
+// A timeout does not cancel a WebGPU request. Keep the result alive through
+// the callback, including callbacks dispatched as the instance is dropped.
+// The waiter only takes the handle on success; a late result releases itself.
+template <typename Request>
+std::shared_ptr<Request> take_request(void* userdata) {
+    std::unique_ptr<std::shared_ptr<Request>> holder(static_cast<std::shared_ptr<Request>*>(userdata));
+    return std::move(*holder);
+}
 
 void on_adapter(const WGPURequestAdapterStatus status, const WGPUAdapter adapter, WGPUStringView,
                 void* userdata, void*) {
-    auto& request = *static_cast<AdapterRequest*>(userdata);
-    request.status = status;
-    request.adapter = adapter;
-    request.complete = true;
+    const auto request = take_request<AdapterRequest>(userdata);
+    request->status = status;
+    request->adapter = adapter;
+    request->complete = true;
 }
 
 // The errors of the calls made on this thread (GpuErrorCheck), those for
@@ -102,10 +115,10 @@ void on_device_lost(WGPUDevice const*, const WGPUDeviceLostReason reason, const 
 
 void on_device(const WGPURequestDeviceStatus status, const WGPUDevice device, WGPUStringView,
                void* userdata, void*) {
-    auto& request = *static_cast<DeviceRequest*>(userdata);
-    request.status = status;
-    request.device = device;
-    request.complete = true;
+    const auto request = take_request<DeviceRequest>(userdata);
+    request->status = status;
+    request->device = device;
+    request->complete = true;
 }
 
 template <typename Request>
@@ -114,7 +127,7 @@ template <typename Request>
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (!request.complete && std::chrono::steady_clock::now() < deadline) {
         wgpuInstanceProcessEvents(instance);
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        if (!request.complete) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     return request.complete;
 }
@@ -446,7 +459,6 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
             context.adapter_ = named;
         }
 
-        AdapterRequest adapter_request;
         const WGPURequestAdapterOptions adapter_options{
             .nextInChain = nullptr,
             .featureLevel = WGPUFeatureLevel_Core,
@@ -455,29 +467,20 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
             .backendType = adapter_backend(single),
             .compatibleSurface = nullptr,
         };
-        const WGPURequestAdapterCallbackInfo adapter_callback{
-            .nextInChain = nullptr,
-            .mode = WGPUCallbackMode_AllowProcessEvents,
-            .callback = on_adapter,
-            .userdata1 = &adapter_request,
-            .userdata2 = nullptr,
-        };
         if (!named) {
+            const auto adapter_request = std::make_shared<AdapterRequest>();
+            const WGPURequestAdapterCallbackInfo adapter_callback{
+                .mode = WGPUCallbackMode_AllowProcessEvents,
+                .callback = on_adapter,
+                .userdata1 = new std::shared_ptr<AdapterRequest>(adapter_request),
+            };
             wgpuInstanceRequestAdapter(context.instance_, &adapter_options, adapter_callback);
-            if (!wait_for_request(context.instance_, adapter_request)
-                || adapter_request.status != WGPURequestAdapterStatus_Success || !adapter_request.adapter)
+            if (!wait_for_request(context.instance_, *adapter_request)
+                || adapter_request->status != WGPURequestAdapterStatus_Success || !adapter_request->adapter)
                 return {.error = "WebGPU adapter request failed or timed out."};
-            context.adapter_ = adapter_request.adapter;
+            context.adapter_ = std::exchange(adapter_request->adapter, nullptr);
         }
 
-        DeviceRequest device_request;
-        const WGPURequestDeviceCallbackInfo device_callback{
-            .nextInChain = nullptr,
-            .mode = WGPUCallbackMode_AllowProcessEvents,
-            .callback = on_device,
-            .userdata1 = &device_request,
-            .userdata2 = nullptr,
-        };
         // Optional features: timestamp queries (GPU frame time in the
         // viewer), a first instance in indirect draws (the model renderer's
         // multi-draw calls), BC compressed textures (DXT1 ACE as they are),
@@ -514,11 +517,17 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
             .deviceLostCallbackInfo = {.mode = WGPUCallbackMode_AllowSpontaneous, .callback = on_device_lost},
             .uncapturedErrorCallbackInfo = {.callback = on_uncaptured_error},
         };
+        const auto device_request = std::make_shared<DeviceRequest>();
+        const WGPURequestDeviceCallbackInfo device_callback{
+            .mode = WGPUCallbackMode_AllowProcessEvents,
+            .callback = on_device,
+            .userdata1 = new std::shared_ptr<DeviceRequest>(device_request),
+        };
         wgpuAdapterRequestDevice(context.adapter_, &device_descriptor, device_callback);
-        if (!wait_for_request(context.instance_, device_request)
-            || device_request.status != WGPURequestDeviceStatus_Success || !device_request.device)
+        if (!wait_for_request(context.instance_, *device_request)
+            || device_request->status != WGPURequestDeviceStatus_Success || !device_request->device)
             return {.error = "WebGPU device request failed or timed out."};
-        context.device_ = device_request.device;
+        context.device_ = std::exchange(device_request->device, nullptr);
 #ifdef UNDORTS_HAS_RAY_QUERY
         ray_queries() = wgpuDeviceHasFeature(context.device_, static_cast<WGPUFeatureName>(WGPUNativeFeature_RayQuery));
 #endif

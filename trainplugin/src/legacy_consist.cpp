@@ -1756,17 +1756,23 @@ bool enter_new_train(LegacyConsist& consist, const std::size_t car, simulation::
     // The main reservoirs the train had: an engine whose DLL Init does not
     // run here (not in the player's group, no DLL) keeps its own (else a
     // ВЛ80Т section standing apart started with 0, 2026-11-13).
-    std::vector<float> reservoirs(count);
+    if (car >= count) return false;
+    std::vector<simulation::Train::Air> original(count);
     for (std::size_t i = 0; i < count; ++i) {
-        reservoirs[i] = train.cars()[i].main_reservoir;
+        const auto& c = train.cars()[i];
+        original[i] = {.pipe = c.pipe, .charging_pipe = c.charging_pipe, .cylinder = c.cylinder,
+                       .auxiliary = c.auxiliary, .control = c.control, .main_reservoir = c.main_reservoir};
         train.set_air(i, {});
     }
-    if (!consist.enter(car, train, running, state)) {
-        for (std::size_t i = 0; i < count; ++i) train.set_air(i, {.main_reservoir = reservoirs[i]});
-        return false;
-    }
+    const bool entered = consist.enter(car, train, running, state);
     const auto& air = consist.entered_air();
-    if (car >= air.size() || air.size() != count) return true;
+    if (!entered || air.size() != count) {
+        // A failed Init or missing air update must not empty the train's
+        // brake pipes and cylinders, including on the keyboard fallback.
+        for (std::size_t i = 0; i < count; ++i) train.set_air(i, original[i]);
+        if (entered) consist.set_cold_start(state == 0);
+        return entered;
+    }
     const auto& from = air[car];
     // Started cold (TrainState 0) the main reservoirs are as Init left them,
     // empty unless a DLL fills them: UndoRTS put 8.5 back where Init left 0
@@ -1793,7 +1799,7 @@ bool enter_new_train(LegacyConsist& consist, const std::size_t car, simulation::
                           .cylinder = empty ? 0.0f : from.cylinder,
                           .auxiliary = empty ? 0.0f : charged(from.auxiliary),
                           .control = empty ? 0.0f : charged(from.control),
-                          .main_reservoir = cold || air[i].main_reservoir > 0.0f ? air[i].main_reservoir : reservoirs[i]});
+                          .main_reservoir = cold || air[i].main_reservoir > 0.0f ? air[i].main_reservoir : original[i].main_reservoir});
     }
     // UNDORTS_TEST_MR=<atm> (automated runs): the engines' main reservoirs
     // started at that, to see the compressors cut in.
