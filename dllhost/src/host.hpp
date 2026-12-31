@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -136,11 +137,22 @@ struct CarMirror {
     std::vector<float> var;
     std::vector<abi::EngineParam> params;
     std::vector<float> engine_voltage, engine_current, engine_force;
+    // What the game takes of its engine as its own Run left it this step,
+    // before the next car's (Host::run_car); none outside a step.
+    std::optional<EngineOutput> ran;
     std::vector<abi::Locomotive*> slaves;
     std::vector<abi::AuxLibrary> aux;
     // The displays' variables its DLLs set (undorts_ts.h): each one's last
     // value, sent every step (CarOutput::display_variables).
     std::vector<DisplayVariable> display_variables;
+    // A drawing its DLL is making (UndoRTS_CanvasBegin .. End), those it
+    // finished this step (CarOutput::display_canvases).
+    std::optional<DisplayCanvas> canvas_open;
+    std::vector<DisplayCanvas> canvases_done;
+    // The player's clicks on its displays' buttons this step, the next one
+    // UndoRTS_NextDisplayEvent gives first.
+    std::vector<DisplayEventInput> display_events;
+    std::size_t display_event_next = 0;
     std::vector<AuxMirror> aux_info;
     abi::AuxLibStack aux_stack{};
 
@@ -211,8 +223,19 @@ public:
     // UndoRTS's extension of ts.h (include/undorts/dllhost/undorts_ts.h): a
     // display's variable, by the DLL's Locomotive (or its library's
     // AuxLibrary, or its Cabin); 1 taken, 0 not.
+    // `kind` a DisplayVariable's (display_text ...), `index` a list's item
+    // (-1 none) and `field` its field.
     int set_display_variable(const void* object, int scope, std::string display, std::string variable, std::string text,
-                             double number, bool is_number);
+                             double number, std::uint8_t kind, std::int32_t index = -1, std::string field = {});
+    // A drawing on a display (UndoRTS_CanvasBegin, UndoRTS_CanvasCommand,
+    // UndoRTS_CanvasEnd); 1 taken, 0 not.
+    int canvas_begin(const void* object, int scope, std::string display);
+    int canvas_command(const void* object, int op, const float* values, int count, const char* utf8);
+    int canvas_end(const void* object);
+    // The next click on a display's button of the DLL's car (or, scope 1,
+    // of its train's): 1 and the event, 0 none left this step.
+    int next_display_event(const void* object, int scope, std::string& display, std::string& event, std::string& value, double& number,
+                           int& car);
     void* loco_object(const Module* caller, const abi::Locomotive* loco, int code, int index, int sub);
     void* loco_object_by_name(const Module* caller, const abi::Locomotive* loco, int code, const wchar_t* name, int sub);
     void* cab_object(const Module* caller, const abi::Cabin* cab, int code, int index, int sub);

@@ -169,6 +169,10 @@ public:
     // (past the end: last); a place in its own subtree, or another scene's
     // object, refused (false).
     bool set_parent(Object& object, Object* parent, std::size_t index = static_cast<std::size_t>(-1));
+    // Children of `parent` (null: the roots) put at these indices, given in
+    // their order; the others keep theirs around them. False: they were
+    // there already.
+    bool arrange(Object* parent, std::span<const std::pair<std::size_t, Object*>> at);
 
     [[nodiscard]] Object* find(ObjectId id) const noexcept;
     [[nodiscard]] std::span<Object* const> roots() const noexcept { return roots_; }
@@ -204,7 +208,8 @@ void set_world_pose(Object& object, const Pose& pose);
 // (register_scene_components; a plugin's own), no static initialisation.
 class Registry {
 public:
-    using Make = std::unique_ptr<Component> (*)();
+    // A function, or a closure (a mod's component class: its description).
+    using Make = std::function<std::unique_ptr<Component>()>;
 
     template <typename T>
     void add() {

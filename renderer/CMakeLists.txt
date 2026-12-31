@@ -19,12 +19,17 @@ add_library(undorts_renderer STATIC
     src/lightning.cpp
     src/depth_export.cpp
     src/frustum.cpp
+    src/sphere_cull.cpp
     src/model_assets.cpp
     src/model_materials.cpp
+    src/night_glow.cpp
     src/transfer_shape.cpp
     src/car_box_shape.cpp
     src/cargo_shape.cpp
     src/dynamic_track_shape.cpp
+    src/catenary_shape.cpp
+    src/structure_shape.cpp
+    src/structure_surfaces.cpp
     src/forest_shape.cpp
     src/forest_clearance.cpp
     src/grass_blockers.cpp
@@ -47,7 +52,9 @@ add_library(undorts_renderer STATIC
     src/terrain_cdlod.cpp
     src/terrain_renderer.cpp
     src/terrain_grass.cpp
-    src/shader_code.cpp)
+    src/thin_wires.cpp
+    src/shader_code.cpp
+    src/shader_loops.cpp)
 undorts_configure_target(undorts_renderer)
 
 # The WGSL under shaders/ built into the program (src/shader_code.hpp):
@@ -65,7 +72,7 @@ target_sources(undorts_renderer PRIVATE "${UNDORTS_SHADER_INC}")
 target_include_directories(undorts_renderer PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 # Public renderer headers expose formats types (ShapeModel, RoutePosition).
 target_link_libraries(undorts_renderer PUBLIC undorts_core undorts_formats glm::glm)
-target_link_libraries(undorts_renderer PUBLIC undorts_assets)
+target_link_libraries(undorts_renderer PUBLIC undorts_assets undorts_runtime)
 target_link_libraries(undorts_renderer PRIVATE undorts_mikktspace undorts_text)
 
 if(UNDORTS_ENABLE_WGPU)
@@ -91,8 +98,17 @@ if(UNDORTS_ENABLE_WGPU)
         set_target_properties(undorts_wgpu_native PROPERTIES IMPORTED_LOCATION "${UNDORTS_WGPU_LIBRARY}")
     endif()
 
-    target_sources(undorts_renderer PRIVATE src/wgpu_context.cpp src/wgpu_texture.cpp)
+    target_sources(undorts_renderer PRIVATE src/wgpu_context.cpp src/wgpu_texture.cpp src/gpu_ledger.cpp src/gpu_work.cpp)
     target_include_directories(undorts_renderer PUBLIC "${UNDORTS_WGPU_INCLUDE_DIR}")
+    # Who holds the video memory (gpu_ledger.hpp): every C++ source of the
+    # renderer and of what is built on it makes and lets go of buffers and
+    # textures through the ledger's wrappers.
+    set(undorts_ledger_hooks "${PROJECT_SOURCE_DIR}/include/undorts/renderer/gpu_ledger_hooks.hpp")
+    if(MSVC)
+        target_compile_options(undorts_renderer PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/FI${undorts_ledger_hooks}>")
+    else()
+        target_compile_options(undorts_renderer PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${undorts_ledger_hooks}>")
+    endif()
     target_compile_definitions(undorts_renderer PUBLIC UNDORTS_HAS_WGPU=1)
     target_link_libraries(undorts_renderer PUBLIC undorts_wgpu_native)
     # VR (docs/vr.md): with UndoRTS's wgpu-native (third_party/wgpu-native).

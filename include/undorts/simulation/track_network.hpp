@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -12,6 +13,7 @@
 #include <undorts/core/vfs.hpp>
 #include <undorts/formats/track_database.hpp>
 #include <undorts/formats/track_sections.hpp>
+#include <undorts/simulation/diamonds.hpp>
 #include <undorts/simulation/rail_joints.hpp>
 #include <undorts/simulation/retarders.hpp>
 #include <undorts/simulation/track_geometry.hpp>
@@ -54,11 +56,40 @@ struct JunctionState {
     std::uint32_t selected{};     // branch index (out pin)
     std::uint32_t main_route{};   // TrackShape MainRoute; the rest position
     bool occupied = false;
+    // The trains on it (Train::id, ascending): its head came onto it and its
+    // tail has not let it go. A train letting it go leaves it occupied, and
+    // the switch where it lies, while another is still on it (a train
+    // following another within ClearanceDist, 2026-12-14). A stop-gap until
+    // the native signalling builds the occupancy from where the trains
+    // stand (OccupancyBuilder, native-signalling-implementation.md).
+    std::vector<std::uint64_t> occupants;
     // Owners holding the junction, oldest first, with the branch each wants.
     std::vector<std::pair<std::uint64_t, std::uint32_t>> reservations;
     // Tails that passed the junction in the facing direction and keep it
-    // occupied for `ClearanceDist` more metres: owner -> metres left.
+    // occupied for `ClearanceDist` more metres: owner -> the metres it was
+    // held for (the train counts them down itself, Train::advance_clearance,
+    // and releases the junction when they run out).
     std::map<std::uint64_t, double> clearance;
+};
+
+// A train's change of a junction from its step (docs/net-protocol-v2.md,
+// "State ownership" 6: the infrastructure is never written from the trains'
+// steps). step_physics has every train queue these while the trains step
+// and applies them after the last one (apply_junction_writes); a move made
+// outside the step (placing, coupling) applies its own at once.
+struct JunctionWrite {
+    enum class Kind : std::uint8_t {
+        release,        // its tail left the junction (release_junction)
+        drop_clearance, // its lead came back over the junction: its tail's hold dropped
+        occupy,         // its lead is on the junction
+        run_through,    // its lead trailed through the junction set against: pushed over to `branch`
+        hold_clearance, // its tail passed the junction facing: held for `metres` more
+    };
+    Kind kind{};
+    std::uint32_t junction{};
+    std::uint32_t branch{};
+    std::uint64_t owner{}; // the train (Train::id)
+    double metres{};
 };
 
 struct NetworkIssue {
@@ -112,8 +143,14 @@ public:
     void cancel_reservation(std::uint32_t node, std::uint64_t owner);
     // A train's tail has left the junction (RTS 0x48C85C): free it, drop the
     // owner's reservation and clearance, and set the switch to the next
-    // reservation's branch or to MainRoute.
+    // reservation's branch or to MainRoute. While another train is still on
+    // it (JunctionState::occupants) it stays occupied and the switch stays.
     void release_junction(std::uint32_t node, std::uint64_t owner);
+    // Trains no longer on the track: their marks on the junctions
+    // (occupants, holds) dropped; `on_track` the ids of those that are,
+    // ascending. A junction left with nobody keeps its occupied flag as it
+    // was (as before the occupants; a release frees it).
+    void keep_occupants(const std::vector<std::uint64_t>& on_track);
     // The network game's track (the server's and its clients'): a switch
     // stays where it was set until someone sets it again; a release (back
     // to MainRoute or the next reservation) or a run-through (thrown to the
@@ -136,6 +173,12 @@ public:
         bool run_through = false;
     };
     void want_switch(std::uint32_t node, std::uint32_t branch, std::uint64_t owner, bool run_through = false);
+    // One train's junction write (JunctionWrite), at once.
+    void apply(const JunctionWrite& write);
+    // The trains' own step (step_physics) runs: a junction written then is
+    // a mistake (the trains queue theirs), counted (a test's check: none).
+    void set_trains_stepping(bool on) noexcept { trains_stepping_ = on; }
+    [[nodiscard]] std::uint64_t writes_while_trains_step() const noexcept { return stray_writes_; }
     [[nodiscard]] std::vector<WantedSwitch> take_wanted_switches() { return std::exchange(wanted_, {}); }
     // The junction whose switch shape is world object `uid` on tile (x, z).
     [[nodiscard]] std::optional<std::uint32_t> junction_for_object(std::int32_t tile_x, std::int32_t tile_z,
@@ -147,7 +190,8 @@ public:
     [[nodiscard]] std::optional<TrackPoint> node_position(std::uint32_t node) const;
 
     // Nearest point of any vector node to `target` within `max_distance`
-    // metres (sampled every `step` metres, then refined). RTS (0x47E364)
+    // metres (each node sampled every `step` metres and refined round its
+    // nearest sample, then the nodes compared). RTS (0x47E364)
     // instead takes the first 5 m sample within tolerance + 2.6 m, in node
     // order.
     struct Location {
@@ -155,6 +199,9 @@ public:
         double offset{};
         double distance{};
     };
+    // Every vector node within `max_distance` of `target`, each at its
+    // nearest place, in node order.
+    [[nodiscard]] std::vector<Location> locate_all(const TrackPoint& target, double max_distance, double step = 2.0) const;
     [[nodiscard]] std::optional<Location> locate(const TrackPoint& target, double max_distance, double step = 2.0) const;
 
     // Measured, not enforced: real routes are hand-built and have gaps.
@@ -165,6 +212,12 @@ public:
     [[nodiscard]] const RailJoints& rail_joints() const noexcept { return rail_joints_; }
     void set_rail_joint_layout(RailJointLayout layout);
 
+    // The diamond crossings (diamonds.hpp), found once on the first call
+    // with the default options: two tracks crossing at grade with no switch.
+    // Over one only one train may go: the interlocking, the server's routes
+    // and the paths' reservations all take them from here.
+    [[nodiscard]] const std::vector<Diamond>& diamonds() const;
+
     // The route's track retarders (retarders.hpp; none on most routes): the
     // trains on this track feel them (Train::step), the dispatcher's map
     // shows and sets them.
@@ -173,7 +226,12 @@ public:
     [[nodiscard]] const Retarders* retarders() const noexcept { return retarders_.get(); }
 
 private:
+    void note_write() noexcept {
+        if (trains_stepping_) ++stray_writes_;
+    }
     bool switches_stay_ = false;
+    bool trains_stepping_ = false;
+    std::uint64_t stray_writes_ = 0;
     std::vector<WantedSwitch> wanted_;
     formats::TrackDatabase database_;
     formats::TrackSectionLibrary sections_;
@@ -183,6 +241,20 @@ private:
     std::vector<NetworkIssue> issues_;
     RailJoints rail_joints_;
     std::unique_ptr<Retarders> retarders_;
+    mutable std::once_flag diamonds_once_;
+    mutable std::vector<Diamond> diamonds_;
+    std::vector<JunctionState*> junction_at_; // by node index: its state in junctions_ (null: no junction)
 };
+
+// The junction writes the trains queued in one step, applied in an order
+// that does not depend on the order they stepped in: first every release
+// and dropped hold, then every occupation, run-through and new hold, each
+// pass by the trains' ids, a train's own writes in the order it made them
+// (a junction one train left and another entered in the same step ends
+// occupied, whichever stepped first).
+void apply_junction_writes(TrackNetwork& network, std::vector<JunctionWrite> writes);
+// The same two passes over writes the caller has put in its order already
+// (step_physics: by the trains' islands), kept within each pass.
+void apply_junction_writes_in_order(TrackNetwork& network, std::vector<JunctionWrite> writes);
 
 } // namespace undorts::simulation

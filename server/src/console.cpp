@@ -5,6 +5,7 @@
 #include <ctime>
 #include <random>
 #include <charconv>
+#include <cmath>
 #include <cstdlib>
 #include <cstdio>
 #include <filesystem>
@@ -15,6 +16,8 @@
 
 #include <undorts/core/core.hpp>
 #include <undorts/core/virtual_path.hpp>
+#include <undorts/ui/cargo_text.hpp>
+#include <undorts/ui/station_route_text.hpp>
 #include <undorts/ui/text.hpp>
 #include <undorts/formats/signal_config.hpp>
 #include <undorts/net/placement.hpp>
@@ -70,12 +73,18 @@ constexpr const char* help_text =
     "  way <train> ahead|back|auto   standing: it goes head first or backs away from its head, or head first\n"
     "  remove <train>                 delete a train\n"
     "  weather [clear|snow|rain|storm|dynamic [seed]]  the weather while the game runs (UndoRTS players)\n"
+    "  precipitation [weather|drizzle|rain|downpour|blizzard|<0.1..3>]  how hard the rain and snow fall (UndoRTS players)\n"
+    "  wind [env | <m/s> [<from: degrees or n ne e se s sw w nw>]]  the wind near the ground: the route's or set (UndoRTS players)\n"
     "  placement save <name>          every train on the track saved (its cars, place, number, name, kind, state, chocks)\n"
     "  placement load <name> [add]    the saved trains put back, with those of the placements it includes (the ones on the track removed first, unless add)\n"
     "  placement list | delete <name> the placements saved; get [name] one's file (none: the trains now); clear: every train removed\n"
     "  placement include|exclude <name> <other>  another placement put with it, or no more\n"
     "  move <train> <node> <offset> <0|1>  a standing train put again there (its front, facing along the node with 1)\n"
     "  chocks <train> none|head|tail|both  chocks under a standing train's ends (it is put again)\n"
+    "  resetstate <train> cold|on|running  its kept state dropped (air, devices, DLLs' memory): its next driver gets it\n"
+    "                                 cold, switched on or running; number and place kept; not a player's (take it back first)\n"
+    "  category <train> passenger|freight|other|auto  the speed limits it obeys, set by hand; auto: by its number\n"
+    "                                 (2001-2998 freight, 301-698 and 6001-6998 passenger), else by its cars\n"
     "  lift <train>                   take a train off the track, kept with its state (its player's, its cargo) to be put again\n"
     "  lifted                         the trains lifted off the track: key, number, name, cars, whose, when and by whom\n"
     "  lifted put <key> [<node> <offset> <0|1>]  a lifted train put again: where it stood, or there; its player gets it back\n"
@@ -101,6 +110,10 @@ constexpr const char* help_text =
     "                                 at a station of two kinds of current the section's kind\n"
     "  industry [reset]               what each player loaded and unloaded at the pickups, the loaded cars his trains moved,\n"
     "                                 their tonne-km, by cargo; reset: count anew (the old ones kept in a file)\n"
+    "  destination [<train>]          where the cars go to be loaded and unloaded: the route's places by number, or a train's\n"
+    "                                 cars and the places that suit them\n"
+    "  destination <train> [car <n>] <place>|none|auto  send the train's cars (or one, from 1) to a place by its number,\n"
+    "                                 nowhere, or where the server chooses\n"
     "  retarders [text]               the hump's track retarders: each one's points, setting (%) and force (kN); text: those\n"
     "                                 whose name has it\n"
     "  retarder <id> <point|all> <percent>  set a track retarder's point (or all its points): 0 % its least force,\n"
@@ -114,6 +127,7 @@ constexpr const char* help_text =
     "                                 the track it ends on free of other trains\n"
     "  route <train> shunt <signal> [signal...]   a shunting order: onto cars there, 5 m short of them\n"
     "  route <train> invite <signal> [signal...]  a reception by the invitation signal onto an occupied track\n"
+    "                                 (refused past a train signal that has no white lamp for it)\n"
     "  route <train> cancel           free the route's junctions\n"
     "  route from [shunt|invite] <start> <signal> [signal...]  a route without a train from a signal: the first\n"
     "                                 train onto it takes it\n"
@@ -144,8 +158,14 @@ constexpr const char* help_text =
     "  owner <train> <nick> [off]     make a player one more owner of a train (at its controls with its engineer), or not\n"
     "  kick <nick>                    drop a player\n"
     "  admit on|off                   take new players or not\n"
+    "  oldversions on|off             let in UndoRTS and the АРМ older than this server or not (those who log in from now on)\n"
     "  fastpos on|off                 UndoRTS players send their trains' motion 10 times a second, or as RTS every 1.5 s\n"
+    "  lean on|off                    the server's sending without what repeats unchanged (on from the start); off: as before 2026-12-25\n"
     "  serverruns on|off              the server runs the trains it gives UndoRTS players (experimental), or their clients\n"
+    "  physair on|off                 the trains the server runs: the pneumatics of parts (not ready, for checks), or the realistic air\n"
+    "  derail on|off                  cars of the trains the server runs come off the rails (on by default), or never\n"
+    "  threads [<n>|auto]             how many threads step the trains the server runs (1 by default; auto: the cores less one)\n"
+    "  ticks [reset]                  how long the steps of the trains the server runs take\n"
     "  udppos on|off                  experimental: that motion by UDP where it gets through, else TCP\n"
     "  chat <text>                    a line in the UndoRTS players' and dispatchers' chat, from the server\n"
     "  voice on|off                   the voice between UndoRTS players and dispatchers (on by default)\n"
@@ -172,6 +192,9 @@ constexpr const char* help_text_ru =
     "  way <train> ahead|back|auto   стоящий поезд едет головой вперёд или назад, от головы, или головой вперёд\n"
     "  remove <train>                 удалить поезд\n"
     "  weather [clear|snow|rain|storm|dynamic [seed]]  погода, пока идёт игра (у игроков UndoRTS)\n"
+    "  precipitation [weather|drizzle|rain|downpour|blizzard|<0.1..3>]  сила дождя и снега (у игроков UndoRTS)\n"
+    "  wind [env | <м/с> [<откуда: градусы или n ne e se s sw w nw>]]  ветер у земли: по маршруту или заданный\n"
+    "                                 (у игроков UndoRTS)\n"
     "  placement save <name>          сохранить все поезда на путях (вагоны, место, номер, название, тип, состояние,\n"
     "                                 тормозные башмаки)\n"
     "  placement load <name> [add]    вернуть сохранённые поезда вместе с поездами включённых в неё расстановок\n"
@@ -181,6 +204,12 @@ constexpr const char* help_text_ru =
     "  placement include|exclude <name> <other>  включить в расстановку другую или убрать её оттуда\n"
     "  move <train> <node> <offset> <0|1>  переставить стоящий поезд туда (его голову; с 1 — по направлению узла)\n"
     "  chocks <train> none|head|tail|both  тормозные башмаки под концами стоящего поезда (он ставится заново)\n"
+    "  resetstate <train> cold|on|running  сбросить сохранённое состояние поезда (воздух, аппараты, память DLL):\n"
+    "                                 следующий машинист получит его холодным, включённым или на ходу; номер и место\n"
+    "                                 те же; не у игрока (сначала забрать)\n"
+    "  category <train> passenger|freight|other|auto  категория поезда (какие ограничения скорости он соблюдает)\n"
+    "                                 вручную; auto — по номеру (2001–2998 грузовой, 301–698 и 6001–6998\n"
+    "                                 пассажирский), иначе по вагонам\n"
     "  lift <train>                   снять поезд с путей, сохранив состояние (игрока, груз), чтобы поставить снова\n"
     "  lifted                         снятые с путей поезда: ключ, номер, название, вагоны, чей, когда и кем снят\n"
     "  lifted put <key> [<node> <offset> <0|1>]  поставить снятый поезд: где стоял или туда; игрок получает его обратно\n"
@@ -209,6 +238,10 @@ constexpr const char* help_text_ru =
     "  industry [reset]               сколько каждый игрок погрузил и выгрузил на пунктах погрузки, сколько гружёных\n"
     "                                 вагонов перевезли его поезда и их тонно-километры, по грузам; reset: считать\n"
     "                                 заново (прежнее остаётся в файле)\n"
+    "  destination [<train>]          куда идут вагоны на погрузку и выгрузку: места маршрута по номерам или вагоны поезда\n"
+    "                                 и места, которые им подходят\n"
+    "  destination <train> [car <n>] <place>|none|auto  послать вагоны поезда (или один, с 1) на место по его номеру,\n"
+    "                                 никуда или куда выберет сервер\n"
     "  retarders [text]               вагонные замедлители горки: точки каждого, ступень (%) и сила (кН); text: те,\n"
     "                                 в названии которых он есть\n"
     "  retarder <id> <point|all> <percent>  задать ступень точки замедлителя (или всех его точек): 0 % — наименьшая\n"
@@ -222,6 +255,7 @@ constexpr const char* help_text_ru =
     "                                 путь, на котором он кончается, свободен от других поездов\n"
     "  route <train> shunt <signal> [signal...]   маневровый: на вагоны там, за 5 м до них\n"
     "  route <train> invite <signal> [signal...]  приём по пригласительному на занятый путь\n"
+    "                                 (отказ, если на пути поездной светофор без белого огня)\n"
     "  route <train> cancel           освободить стрелки маршрута\n"
     "  route from [shunt|invite] <start> <signal> [signal...]  маршрут без поезда от светофора: его берёт\n"
     "                                 первый поезд, вошедший на него\n"
@@ -255,9 +289,18 @@ constexpr const char* help_text_ru =
     "                                 или снять\n"
     "  kick <nick>                    отключить игрока\n"
     "  admit on|off                   принимать новых игроков или нет\n"
+    "  oldversions on|off             пускать UndoRTS и АРМ старее сервера или нет (для тех, кто входит с этой минуты)\n"
     "  fastpos on|off                 игроки UndoRTS шлют движение своих поездов 10 раз в секунду или, как в RTS, раз в 1,5 с\n"
+    "  lean on|off                    отправка сервера без повторов неизменного (включена с запуска); off — как до 2026-12-25\n"
     "  serverruns on|off              поезда, которые сервер выдаёт игрокам UndoRTS, ведёт сервер (экспериментально)\n"
     "                                 или их клиенты\n"
+    "  physair on|off                 поезда, которые ведёт сервер: пневматика из деталей (не готова, для проверки)\n"
+    "                                 или реалистичный воздух\n"
+    "  derail on|off                  вагоны поездов, которые ведёт сервер, сходят с рельсов (по умолчанию)\n"
+    "                                 или не сходят никогда\n"
+    "  threads [<n>|auto]             на скольких потоках идёт шаг поездов, которые ведёт сервер (по умолчанию 1;\n"
+    "                                 auto: ядра без одного)\n"
+    "  ticks [reset]                  сколько времени занимают шаги поездов, которые ведёт сервер\n"
     "  udppos on|off                  экспериментально: это движение по UDP, где он проходит, иначе по TCP\n"
     "  chat <текст>                   строка в чате игроков UndoRTS и диспетчеров от имени сервера\n"
     "  voice on|off                   голосовая связь игроков UndoRTS и диспетчеров (по умолчанию включена)\n"
@@ -272,26 +315,21 @@ std::string time_text(const double seconds) {
 
 } // namespace
 
-namespace {
-
-// The cars made a train, its subtype from them: passenger cars make it
-// "Пассажирский", else freight cars "Грузовой", else "Прочий".
 NewTrain made_train(ConsistTrain made, const std::uint32_t number) {
     bool passenger = false, freight = false;
     for (const auto& car : made.cars) {
-        passenger = passenger || car.definition->kind == formats::WagonKind::passenger;
+        passenger = passenger || formats::carries_passengers(*car.definition);
         freight = freight || car.definition->kind == formats::WagonKind::freight;
     }
     NewTrain train;
     train.cars = std::move(made.cars);
     train.records = std::move(made.records);
+    train.cargo = std::move(made.cargo);
     train.top_speed = made.top_speed;
     train.number = number;
-    train.subtype = passenger ? 1 : freight ? 2 : 0;
+    train.subtype = category_by_number(number).value_or(category_by_cars(passenger, freight));
     return train;
 }
-
-} // namespace
 
 std::optional<NewTrain> train_at(ServerRoute& route, const std::string_view consist, const simulation::TrackLocation& front,
                                  const std::uint32_t number, std::string& error) {
@@ -408,8 +446,8 @@ std::string generate_placement(GameServer& server, ServerRoute& route, const Gen
         for (const auto& s : electro->stretches(p.node)) {
             if (middle < s.from || middle > s.to) continue;
             if (s.state != simulation::LineState::live) return std::nullopt;
-            if (const auto* type = electro->supply_type(static_cast<std::size_t>(s.section)))
-                return simulation::LineSupply{type->voltage, type->frequency};
+            // The current it carries (a piece a route switched its own).
+            if (s.type) return simulation::LineSupply{s.type->voltage, s.type->frequency};
             return std::nullopt;
         }
         return std::nullopt;
@@ -544,6 +582,18 @@ std::string place_cars(GameServer& server, ServerRoute& route, const net::Consol
         entry.cold = car.cold;
         entry.place_drag = car.chocks;
         if (car.handbrake >= 0.0f) entry.handbrake = car.handbrake;
+        // Its consist's cargo (2026-12-25; a console of revision 5): the
+        // server makes the car's load of it as of a consist of its own
+        // (ServerRoute::cars, docs/cargo.md "Loaded from the start").
+        for (const auto& f : car.freight) {
+            entry.freight.push_back({.position = f.position,
+                                     .placed = f.placed,
+                                     .mass = f.mass,
+                                     .volume = f.volume,
+                                     .cargo_type = f.cargo_type,
+                                     .cargo_object = f.cargo_object,
+                                     .area = f.area});
+        }
         entries.push_back(std::move(entry));
     }
     const auto number = place.number ? place.number : server.free_number();
@@ -576,6 +626,26 @@ std::string place_cars(GameServer& server, ServerRoute& route, const net::Consol
     // The cars' lasting numbers a placement kept (add_train gives new ones
     // where another car has them).
     for (std::size_t i = 0; i < train->records.size() && i < place.cars.size(); ++i) train->records[i].lasting = place.cars[i].lasting;
+    // What the placement kept set for a car alone (its "data" line).
+    for (std::size_t i = 0; i < train->records.size() && i < place.cars.size(); ++i) {
+        if (place.cars[i].data.empty()) continue;
+        train->data.resize(train->records.size());
+        train->data[i] = place.cars[i].data;
+    }
+    // Where the placement kept a car going (its "destination" line).
+    for (std::size_t i = 0; i < train->records.size() && i < place.cars.size(); ++i) {
+        if (place.cars[i].destination.empty()) continue;
+        train->destinations.resize(train->records.size());
+        train->destinations[i] = place.cars[i].destination;
+    }
+    // The loads a placement kept for a car: as they were saved, whatever its
+    // consist said (a car emptied since stays empty: such a place names no
+    // consist's cargo).
+    for (std::size_t i = 0; i < train->records.size() && i < place.cars.size(); ++i) {
+        if (place.cars[i].cargo.empty()) continue;
+        train->cargo.resize(train->records.size());
+        train->cargo[i] = place.cars[i].cargo;
+    }
     train->name = place.name;
     train->kind = place.kind <= 3 ? place.kind : 0;
     train->state = place.state <= 2 ? place.state : 0;
@@ -606,6 +676,8 @@ net::PlacementTrain placement_of(const StandingTrain& t) {
         p.cars.push_back({.flags = car.flags & 0x303u, .handbrake = car.handbrake, .file = car.file, .id = car.lasting});
         // Its loads (2026-12-12): a train put again, saved or lifted keeps them.
         if (i < t.cargo.size()) p.cars.back().cargo = t.cargo[i];
+        if (i < t.data.size()) p.cars.back().data = t.data[i];
+        if (i < t.destinations.size()) p.cars.back().destination = t.destinations[i];
     }
     p.owner = net::to_utf8(t.owner);
     p.own_state = t.own_state;
@@ -615,11 +687,10 @@ net::PlacementTrain placement_of(const StandingTrain& t) {
 // A placement's train on the track again: its owner waited for, its state kept.
 std::string place_back(GameServer& server, ServerRoute& route, const net::PlacementTrain& t, std::uint32_t* placed) {
     std::uint32_t id = 0;
+    // Its cars' loads go with the place (ConsoleCar::cargo), in the train's
+    // record from the first.
     auto answer = place_cars(server, route, net::place_of(t), &id);
     if (id != 0) {
-        std::vector<net::Bytes> cargo;
-        for (const auto& car : t.cars) cargo.push_back(car.cargo);
-        if (std::any_of(cargo.begin(), cargo.end(), [](const net::Bytes& b) { return !b.empty(); })) server.set_train_cargo(id, cargo);
         if (!t.own_state.empty()) server.set_train_state(id, t.own_state);
         if (!t.owner.empty()) server.give_when_back(id, net::from_utf8(t.owner));
     }
@@ -645,9 +716,11 @@ std::uint8_t train_chocks(const GameServer& server, const std::uint32_t train) {
 
 std::string replace_train(GameServer& server, ServerRoute& route, const std::uint32_t train, const std::optional<simulation::TrackLocation>& at,
                           const std::optional<std::uint8_t> chocks, std::uint32_t* placed) {
+    std::optional<std::uint16_t> by_hand; // a category set by hand goes with it (testers 2026-12-21)
     for (const auto& t : server.trains()) {
         if (t.id == train && !t.owner.empty())
             return std::string(tr("error: ")) + trf("train %u is %s's: take it back first", static_cast<unsigned>(train), t.owner.c_str());
+        if (t.id == train && t.category_by_hand) by_hand = t.subtype;
     }
     const auto standing = server.standing_trains();
     const auto it = std::find_if(standing.begin(), standing.end(), [&](const StandingTrain& t) { return t.id == train; });
@@ -675,7 +748,39 @@ std::string replace_train(GameServer& server, ServerRoute& route, const std::uin
         return answer + (back ? trf(" (left where it was: now train %u)", static_cast<unsigned>(back)) : std::string(tr(" (left where it was)")));
     }
     if (placed) *placed = id;
+    if (by_hand) (void)server.set_category(id, by_hand, error);
     return trf("train %u put again: now train %u", static_cast<unsigned>(train), static_cast<unsigned>(id));
+}
+
+std::string reset_train_state(GameServer& server, ServerRoute& route, const std::uint32_t train, const std::uint8_t state,
+                              std::uint32_t* placed) {
+    static constexpr const char* states[] = {"cold, everything off", "switched on, standing", "running"};
+    if (state > 2) return std::string(tr("error: ")) + tr("the state is cold, on or running");
+    const auto all = server.trains();
+    const auto it = std::find_if(all.begin(), all.end(), [&](const TrainSummary& t) { return t.id == train; });
+    if (it == all.end()) return std::string(tr("error: ")) + trf("no train %u", static_cast<unsigned>(train));
+    std::string error;
+    if (!server.reset_state(train, state, error)) return std::string(tr("error: ")) + error;
+    if (placed) *placed = train;
+    if (!it->by_server)
+        return trf("train %u: its kept state dropped; its next driver gets it %s (its number and place stay)", static_cast<unsigned>(train),
+                   tr(states[state]));
+    // A train the server runs: its run (its physics, its DLLs' memory) made
+    // anew, the train put again where it stands, then run by the server
+    // again with its players back at its controls.
+    const auto at_controls = it->owners;
+    std::uint32_t id = 0;
+    const auto answer = replace_train(server, route, train, std::nullopt, std::nullopt, &id);
+    if (is_error_answer(answer)) return answer;
+    if (placed) *placed = id;
+    std::string line = trf("train %u: its kept state dropped, it starts anew %s; the server runs it again as train %u", static_cast<unsigned>(train),
+                           tr(states[state]), static_cast<unsigned>(id));
+    if (!server.run_by_server(id, true, error, true)) return line + "; " + std::string(tr("error: ")) + error;
+    for (std::size_t i = 0; i < at_controls.size(); ++i) {
+        const bool done = i == 0 ? server.assign(id, at_controls[i], error) : server.add_owner(id, at_controls[i], true, error);
+        if (!done) line += "; " + at_controls[i] + ": " + error;
+    }
+    return line;
 }
 
 namespace {
@@ -1028,6 +1133,73 @@ std::string industry_text(const GameServer& server) {
     return out.str();
 }
 
+// "destination …": where the cars go to be worked (docs/server.md).
+static std::string destination_command(GameServer& server, const std::vector<std::string>& words) {
+    using industry::Action;
+    std::ostringstream out;
+    const auto places = server.work_places();
+    if (places.empty()) return tr("the route has no places where cars are loaded or unloaded");
+    const auto with_purpose = [](std::string text, const std::string& purpose) { return purpose.empty() ? text : text + " (" + purpose + ")"; };
+    if (words.size() < 2) {
+        for (const auto& p : places) {
+            out << "  " << p.number << ' ' << with_purpose(ui::work_place_text(p.name, p.tracks), p.purpose) << ": "
+                << (p.loads && p.unloads ? tr("loads and unloads") : p.loads ? tr("loads") : tr("unloads"));
+            if (p.going != 0) out << "; " << trf("cars going: %u", static_cast<unsigned>(p.going));
+            out << '\n';
+        }
+        return out.str();
+    }
+    const auto train = number_of(words[1]);
+    if (!train) return "usage: destination [<train> [car <n>] [<place>|none|auto]]";
+    std::size_t at = 2;
+    std::optional<std::uint32_t> car;
+    if (words.size() > 3 && lower(words[2]) == "car") {
+        const auto n = number_of(words[3]);
+        if (!n || *n == 0) return "usage: destination <train> car <n> <place>|none|auto";
+        car = *n - 1;
+        at = 4;
+    }
+    const auto trains = server.trains();
+    const auto its = std::find_if(trains.begin(), trains.end(), [&](const TrainSummary& t) { return t.id == *train; });
+    if (its == trains.end()) return std::string(tr("error: ")) + trf("no train %u", static_cast<unsigned>(*train));
+    if (car && *car >= its->cars)
+        return std::string(tr("error: ")) + trf("train %u has no car %u", static_cast<unsigned>(*train), static_cast<unsigned>(*car + 1));
+    const auto suiting = server.places_for_cars(*train, car);
+    if (words.size() <= at) {
+        const auto going = server.cars_going(*train, car);
+        for (const auto& g : going)
+            out << "  " << ui::cars_destination_text(static_cast<int>(g.action), g.name, g.tracks) << ": " << trf("cars: %u", static_cast<unsigned>(g.cars))
+                << (g.by_hand ? tr(", by hand") : "") << '\n';
+        if (going.empty()) out << "  " << tr("no destination") << '\n';
+        if (!suiting.empty()) out << tr("the places that suit:") << '\n';
+        for (const auto& p : suiting) {
+            out << "  " << p.number << ' ' << with_purpose(ui::cars_destination_text(static_cast<int>(p.action), p.name, p.tracks), p.purpose)
+                << trf(", %.1f km", p.distance / 1000.0) << ", " << trf("cars: %u", static_cast<unsigned>(p.cars))
+                << (p.fit == industry::Fit::other ? tr(", named for another cargo") : "") << '\n';
+        }
+        return out.str();
+    }
+    const auto what = lower(words[at]);
+    GameServer::DestinationOrder order{.car = car};
+    if (what == "none") {
+        order.what = GameServer::DestinationOrder::What::nowhere;
+    } else if (what == "auto") {
+        order.what = GameServer::DestinationOrder::What::by_itself;
+    } else {
+        const auto number = number_of(what);
+        const auto named = std::find_if(places.begin(), places.end(), [&](const RoutePlace& p) { return number && p.number == *number; });
+        if (named == places.end()) return std::string(tr("error: ")) + trf("no place \"%s\" on the route", words[at].c_str());
+        // What the cars need there; one that does neither: told so by the order.
+        const auto it = std::find_if(suiting.begin(), suiting.end(), [&](const PlaceForCars& p) { return p.number == *number; });
+        order.place = named->key;
+        order.action = it != suiting.end() ? it->action : named->loads ? Action::load : Action::unload;
+    }
+    std::string error;
+    const auto done_to = server.order_destination(*train, order, tr("the server's console"), error);
+    if (done_to == 0) return std::string(tr("error: ")) + error;
+    return trf("train %u: the destination changed, cars: %u", static_cast<unsigned>(*train), static_cast<unsigned>(done_to));
+}
+
 void keep_previous_autosave(ServerRoute& route) {
     std::error_code error;
     const auto last = placement_file(route, autosave_name);
@@ -1140,6 +1312,57 @@ std::optional<std::uint8_t> parse_weather(const std::string_view text) {
     if (t == "2" || t == "rain") return 2;
     if (t == "3" || t == "storm") return 3;
     return std::nullopt;
+}
+
+std::optional<std::pair<std::uint8_t, float>> parse_precipitation(const std::string_view text) {
+    const auto t = lower(text);
+    if (t == "weather" || t == "0") return std::pair{std::uint8_t{0}, 1.0f};
+    if (t == "drizzle") return std::pair{std::uint8_t{1}, 1.0f};
+    if (t == "rain") return std::pair{std::uint8_t{2}, 1.0f};
+    if (t == "downpour") return std::pair{std::uint8_t{3}, 1.0f};
+    if (t == "blizzard") return std::pair{std::uint8_t{5}, 1.0f};
+    std::string number(t);
+    std::replace(number.begin(), number.end(), ',', '.');
+    char* end = nullptr;
+    const float amount = std::strtof(number.c_str(), &end);
+    if (number.empty() || end != number.c_str() + number.size() || !(amount >= 0.1f && amount <= 3.0f)) return std::nullopt;
+    return std::pair{std::uint8_t{4}, amount};
+}
+
+std::optional<float> parse_bearing(const std::string_view text) {
+    static constexpr const char* latin[] = {"n", "ne", "e", "se", "s", "sw", "w", "nw"};
+    static constexpr const char* cyrillic[] = {"с", "св", "в", "юв", "ю", "юз", "з", "сз"};
+    const auto t = lower(text);
+    for (int i = 0; i < 8; ++i) {
+        if (t == latin[i] || t == lower(cyrillic[i])) return 45.0f * static_cast<float>(i);
+    }
+    std::string number(t);
+    std::replace(number.begin(), number.end(), ',', '.');
+    char* end = nullptr;
+    const float degrees = std::strtof(number.c_str(), &end);
+    if (number.empty() || end != number.c_str() + number.size() || !std::isfinite(degrees)) return std::nullopt;
+    return std::fmod(std::fmod(degrees, 360.0f) + 360.0f, 360.0f);
+}
+
+std::string weather_strength_text(const net::UndoRTSWeatherEffects& effects) {
+    // The players' names of the strengths (their "Rain and snow strength").
+    static constexpr const char* names[] = {"as the weather", "drizzle", "rain##strength", "downpour", "my own##strength", "blizzard"};
+    if (effects.strength == 4) return trf("own, %.2f", effects.amount);
+    std::string text = tr(names[effects.strength < 6 ? effects.strength : 0]);
+    if (const auto id = text.find("##"); id != std::string::npos) text.resize(id);
+    return text;
+}
+
+std::string wind_text(const net::UndoRTSWeatherEffects& effects) {
+    if (!effects.wind) return tr("the route's environment's");
+    if (effects.wind_speed < 0.5f) return tr("calm");
+    // Where it blows from, of eight points.
+    static constexpr const char* points[] = {"northerly (from the north)", "north-easterly (from the north-east)", "easterly (from the east)",
+                                             "south-easterly (from the south-east)", "southerly (from the south)",
+                                             "south-westerly (from the south-west)", "westerly (from the west)",
+                                             "north-westerly (from the north-west)"};
+    const int point = static_cast<int>(std::lround(effects.wind_from / 45.0f)) % 8;
+    return trf("%s, %.0f m/s (from %.0f°)", tr(points[point < 0 ? point + 8 : point]), effects.wind_speed, effects.wind_from);
 }
 
 std::u16string game_description(const std::string_view route_id, const std::uint8_t season) {
@@ -1522,6 +1745,33 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
         if (!train || !mask) return "usage: chocks <train> none|head|tail|both";
         return replace_train(server, route, *train, std::nullopt, mask);
     }
+    // A train's kept state dropped, started anew as chosen (testers
+    // 2026-12-21): "resetstate", not "reset" ("industry reset" is another).
+    if (command == "resetstate") {
+        const auto train = number_of(arg(1));
+        const auto which = lower(arg(2));
+        const std::optional<std::uint8_t> state = which == "cold"      ? std::optional<std::uint8_t>{0}
+                                                : which == "on"      ? std::optional<std::uint8_t>{1}
+                                                : which == "running" ? std::optional<std::uint8_t>{2}
+                                                                     : std::nullopt;
+        if (!train || !state) return "usage: resetstate <train> cold|on|running";
+        return reset_train_state(server, route, *train, *state);
+    }
+    // Its category, the speed limits it obeys (testers 2026-12-21): set by
+    // hand, or "auto": by its number and cars again.
+    if (command == "category") {
+        const auto train = number_of(arg(1));
+        const auto which = lower(arg(2));
+        const bool automatic = which == "auto";
+        const std::optional<std::uint16_t> subtype = which == "passenger" ? std::optional<std::uint16_t>{1}
+                                                   : which == "freight" ? std::optional<std::uint16_t>{2}
+                                                   : which == "other"   ? std::optional<std::uint16_t>{0}
+                                                                        : std::nullopt;
+        if (!train || (!subtype && !automatic)) return "usage: category <train> passenger|freight|other|auto";
+        return done(server.set_category(*train, subtype, error),
+                    automatic ? trf("train %u: category by its number and cars", static_cast<unsigned>(*train))
+                              : trf("train %u: category %s (set by hand)", static_cast<unsigned>(*train), tr(which.c_str())));
+    }
     // The train form: its number, its name and its notes (one line here;
     // the console's form takes several).
     if (command == "number") {
@@ -1602,6 +1852,39 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
         w.weather = *kind;
         server.set_weather(w);
         return trf("weather: %s", tr(names[*kind]));
+    }
+    // How hard the rain and snow fall, and the wind near the ground: the
+    // server's for every UndoRTS player (undorts_weather_effects).
+    if (command == "precipitation") {
+        auto e = server.weather_effects();
+        if (words.size() < 2) return trf("rain and snow strength: %s", weather_strength_text(e).c_str());
+        const auto chosen = parse_precipitation(arg(1));
+        if (!chosen) return "usage: precipitation [weather|drizzle|rain|downpour|blizzard|<0.1..3>]";
+        e.strength = chosen->first;
+        if (e.strength == 4) e.amount = chosen->second;
+        server.set_weather_effects(e);
+        return trf("rain and snow strength: %s", weather_strength_text(server.weather_effects()).c_str());
+    }
+    if (command == "wind") {
+        auto e = server.weather_effects();
+        if (words.size() < 2) return trf("wind: %s", wind_text(e).c_str());
+        const auto first = lower(arg(1));
+        if (first == "env" || first == "environment" || first == "route") {
+            e.wind = 0;
+        } else {
+            std::string number(first);
+            std::replace(number.begin(), number.end(), ',', '.');
+            char* end = nullptr;
+            const float speed = std::strtof(number.c_str(), &end);
+            const auto from = words.size() > 2 ? parse_bearing(arg(2)) : std::optional<float>(e.wind_from);
+            if (number.empty() || end != number.c_str() + number.size() || !(speed >= 0.0f && speed <= 40.0f) || !from)
+                return "usage: wind [env | <0..40 m/s> [<from: degrees or n ne e se s sw w nw>]]";
+            e.wind = 1;
+            e.wind_speed = speed;
+            e.wind_from = *from;
+        }
+        server.set_weather_effects(e);
+        return trf("wind: %s", wind_text(server.weather_effects()).c_str());
     }
     if (command == "generate") {
         // generate [count] [any|passenger|freight|engines] [mass A-B] [length A-B] [at <text>] [nodepots] [anyline] [seed N]
@@ -1715,6 +1998,7 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
         if (lower(std::string(arg(1))) == "reset") return reset_industry(server, route);
         return industry_text(server);
     }
+    if (command == "destination") return destination_command(server, words);
     if (command == "retarders") {
         const auto* retarders = route.network().retarders();
         if (!retarders) return tr("the route has no track retarders (.objectindex)");
@@ -1807,6 +2091,7 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
             const auto start = named.front();
             named.erase(named.begin());
             std::string result;
+            const GameServer::RouteOrigin origin(server, tr("the server's console"));
             const auto number = server.set_free_route(start, named, kind, result);
             return number ? result : std::string(tr("error: ")) + result;
         }
@@ -1855,6 +2140,7 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
             stops.push_back(std::move(items));
         }
         std::string result;
+        const GameServer::RouteOrigin origin(server, tr("the server's console"));
         const bool ok = server.set_route(*train, stops, result, kind);
         return ok ? result : std::string(tr("error: ")) + result;
     }
@@ -1888,8 +2174,17 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
             }
             if (r.data->flags & route_flag::main_track) out << tr(" (main track)");
             if (c.distance > 50.0) out << trf(", in %d m", static_cast<int>(c.distance));
+            if (const auto* leg = routes.leg_of(r, c.reverse))
+                if (const auto by = server.route_stands(train, *leg); by != GameServer::StandsBy::nobody) out << ", " << ui::standing_route_words(static_cast<unsigned>(by));
             out << '\n';
         }
+        // Those that stand set one after another ahead of it, as `segment` takes them.
+        std::string standing;
+        for (const auto& s : server.standing_chain(train, *from).routes) {
+            const auto& r = routes.routes()[s.route];
+            standing += (standing.empty() ? "" : ", ") + std::to_string(r.data->id) + (s.reverse ? " back" : "") + " (" + r.data->station + ": " + r.data->name + ")";
+        }
+        if (!standing.empty()) out << trf("set already one after another: %s", standing.c_str()) << '\n';
         out << (from->after ? trf("from the end of segment %u", static_cast<unsigned>(*from->after)) : std::string(tr("from the train")))
             << (back ? tr(", back") : "") << (from->rear_first ? tr(" (rear first: segment ... rear)") : "") << '\n';
         return out.str();
@@ -2072,7 +2367,9 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
         }
         if (words.size() < 3) return server.signal_report(item);
         const auto what = lower(arg(2));
-        const auto action = [&](const GameServer::SignalAction a) { return done(server.control_signal(item, a, error), server.signal_report(item)); };
+        // Done first, then told (two arguments of one call have no order: the answer was the state before it).
+        const auto report = [&](const bool ok) { return done(ok, server.signal_report(item)); };
+        const auto action = [&](const GameServer::SignalAction a) { return report(server.control_signal(item, a, error)); };
         if (what == "open") return action(GameServer::SignalAction::open);
         if (what == "auto" || what == "automatic") return action(GameServer::SignalAction::automatic);
         if (what == "close") return action(GameServer::SignalAction::close);
@@ -2083,7 +2380,7 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
             if (!n || *n > 7) return std::string(tr("error: ")) + trf("unknown aspect %s", std::string(arg(2)).c_str());
             aspect = static_cast<formats::SignalAspect>(*n);
         }
-        return done(server.set_signal(item, aspect, error), server.signal_report(item));
+        return report(server.set_signal(item, aspect, error));
     }
     if (command == "helper") {
         if (words.size() < 3) return "usage: helper <nick> <train|off>";
@@ -2113,17 +2410,59 @@ static std::string run_command_unchecked(GameServer& server, ServerRoute& route,
         server.set_admit(w == "on");
         return w == "on" ? tr("new players are taken") : tr("no new players");
     }
+    if (command == "oldversions") {
+        const auto w = lower(arg(1));
+        if (w != "on" && w != "off") return std::string("usage: oldversions on|off (now ") + (server.oldest_program().empty() ? "on" : "off") + ")";
+        server.set_oldest_program(w == "on" ? std::string() : std::string(core::version()));
+        return w == "on" ? std::string(tr("versions: UndoRTS and the АРМ older than the server are let in"))
+                         : trf("versions: UndoRTS and the АРМ from %s on are let in", server.oldest_program().c_str());
+    }
     if (command == "serverruns") {
         const auto w = arg(1);
         if (w != "on" && w != "off") return std::string("usage: serverruns on|off (now ") + (server.server_runs_trains() ? "on" : "off") + ")";
         server.set_server_runs_trains(w == "on");
         return w == "on" ? tr("the server runs the trains it gives out: on") : tr("the server runs the trains it gives out: off");
     }
+    if (command == "physair") {
+        const auto w = lower(arg(1));
+        if (w != "on" && w != "off") return std::string("usage: physair on|off (now ") + (server.physical_air() ? "on" : "off") + ")";
+        server.set_physical_air(w == "on");
+        return w == "on" ? tr("the pneumatics of parts in the server's trains: on") : tr("the pneumatics of parts in the server's trains: off");
+    }
+    if (command == "derail") {
+        const auto w = lower(arg(1));
+        if (w != "on" && w != "off") return std::string("usage: derail on|off (now ") + (server.derailment() ? "on" : "off") + ")";
+        server.set_derailment(w == "on");
+        return w == "on" ? tr("derailment in the server's trains: on") : tr("derailment in the server's trains: off");
+    }
+    if (command == "threads") {
+        const auto w = lower(arg(1));
+        if (!w.empty()) {
+            const auto given = w == "auto" ? std::optional<std::uint32_t>(0) : number_of(w);
+            if (!given || (w != "auto" && (*given < 1 || *given > 64))) return "usage: threads [<1..64>|auto]";
+            server.set_tick_threads(*given);
+        }
+        const unsigned now = server.tick_threads();
+        return now > 1 ? trf("the trains the server runs step on %u threads", now) : tr("the trains the server runs step on one thread");
+    }
+    if (command == "ticks") {
+        const auto t = server.tick_times(lower(arg(1)) == "reset");
+        if (t.steps == 0) return tr("the server has stepped no train yet");
+        return trf("%llu steps, %zu trains, %u threads: %.3f ms a step, the longest %.3f ms (DLLs %.3f ms: told %.3f, exchanges %.3f; the world %.3f ms); late ticks: %llu",
+                   static_cast<unsigned long long>(t.steps), t.trains, t.threads, t.mean_ms, t.worst_ms, t.dlls_ms, t.feed_ms, t.exchange_ms,
+                   t.world_ms, static_cast<unsigned long long>(t.late));
+    }
     if (command == "fastpos") {
         const auto w = lower(arg(1));
         if (w != "on" && w != "off") return std::string("usage: fastpos on|off (now ") + (server.fast_positions() ? "on" : "off") + ")";
         server.set_fast_positions(w == "on");
         return w == "on" ? tr("fast positions on") : tr("fast positions off");
+    }
+    if (command == "lean") {
+        const auto w = lower(arg(1));
+        if (w != "on" && w != "off") return std::string("usage: lean on|off (now ") + (server.lean_sending() ? "on" : "off") + ")";
+        server.set_lean_sending(w == "on");
+        return w == "on" ? tr("lean sending on") : tr("lean sending off");
     }
     if (command == "chat") {
         if (words.size() < 2) return "usage: chat <text>";

@@ -247,8 +247,9 @@ UndoRTS отдаёт ReShade глубину сцены. Она нужна эфф
    DirectX 12, на OpenGL режим недоступен.
 2. Установите ReShade на `undorts_viewer.exe`: это сама игра,
    `undorts_game.exe` — только меню. В установщике выберите тот же API,
-   что в игре. «Автоматически» обычно означает Vulkan; посмотреть можно в
-   панели «UndoRTS», рядом с «Графический API».
+   что в игре. «Автоматически» обычно означает Vulkan (на встроенной
+   графике Intel — DirectX 12); посмотреть можно в панели «UndoRTS», рядом
+   с «Графический API».
 3. В ReShade откройте «Edit global preprocessor definitions» и задайте:
 
    | Параметр | Значение | Зачем |
@@ -288,7 +289,7 @@ UndoRTS отдаёт ReShade глубину сцены. Она нужна эфф
 
 ## Сборка из исходников
 
-Нужны Visual Studio 2022 с C++, CMake 3.24+, Git и SDK wgpu-native. Шаги
+Нужны Visual Studio 2022 с C++, CMake 3.24+, Rust stable x64 MSVC, Git и SDK wgpu-native. Шаги
 описаны в [README](README.md#сборка). После сборки стартовое меню лежит в
 `build\game\Release\undorts_game.exe`. Оно само находит вьювер в
 `build\viewer\Release`.

@@ -1,0 +1,4 @@
+add_executable(undorts_industry_check src/main.cpp)
+set_target_properties(undorts_industry_check PROPERTIES OUTPUT_NAME undorts-industry-check)
+undorts_configure_target(undorts_industry_check)
+target_link_libraries(undorts_industry_check PRIVATE undorts_industry undorts_simulation undorts_assets undorts_formats undorts_core)

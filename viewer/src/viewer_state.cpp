@@ -6,11 +6,13 @@
 #include <undorts/core/user_data.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -79,6 +81,12 @@ void move_in_older_files(const fs::path& to) {
 
 [[nodiscard]] fs::path state_file() { return user_data_directory() / "viewer_state.ini"; }
 
+// freeze_remembered(): what was remembered since, this run's alone.
+std::atomic<bool> frozen{false};
+std::mutex frozen_mutex;
+std::map<std::string, std::string> frozen_values;
+std::atomic<std::uint64_t> remembered_times{0};
+
 [[nodiscard]] std::map<std::string, std::string> read_state() {
     std::map<std::string, std::string> values;
     std::ifstream input(state_file(), std::ios::binary);
@@ -89,7 +97,22 @@ void move_in_older_files(const fs::path& to) {
         if (equals == std::string::npos) continue;
         values[line.substr(0, equals)] = line.substr(equals + 1);
     }
+    if (frozen) {
+        const std::lock_guard lock(frozen_mutex);
+        for (const auto& [key, value] : frozen_values) values[key] = value;
+    }
     return values;
+}
+
+// The whole file written, or while frozen kept in memory.
+void write_state(const std::map<std::string, std::string>& values) {
+    if (frozen) {
+        const std::lock_guard lock(frozen_mutex);
+        for (const auto& [key, value] : values) frozen_values[key] = value;
+        return;
+    }
+    std::ofstream output(state_file(), std::ios::binary | std::ios::trunc);
+    for (const auto& [name, text] : values) output << name << '=' << text << '\n';
 }
 
 } // namespace
@@ -109,15 +132,28 @@ std::optional<std::string> remembered(const std::string_view key) {
 void remember(const std::string_view key, const std::string_view value) {
     auto values = read_state();
     values[std::string(key)] = std::string(value);
-    std::ofstream output(state_file(), std::ios::binary | std::ios::trunc);
-    for (const auto& [name, text] : values) output << name << '=' << text << '\n';
+    write_state(values);
+    ++remembered_times;
 }
+
+std::uint64_t remembered_revision() noexcept { return remembered_times; }
+
+void freeze_remembered() noexcept { frozen = true; }
+
+bool remembered_frozen() noexcept { return frozen; }
 
 namespace {
 int capture_panel_tab = -1;
 } // namespace
 
 void set_capture_panel(const int tab) noexcept { capture_panel_tab = tab; }
+
+namespace {
+bool capture_car_info_on = false;
+} // namespace
+
+void set_capture_car_info(const bool on) noexcept { capture_car_info_on = on; }
+bool capture_car_info() noexcept { return capture_car_info_on; }
 
 namespace {
 std::optional<bool> developer_mode_value;
@@ -140,6 +176,7 @@ constexpr std::pair<const char*, bool SoundExtras::*> sound_extra_keys[] = {
     {"sound_rain_inside", &SoundExtras::rain_inside}, {"sound_doppler", &SoundExtras::doppler},
     {"sound_echo", &SoundExtras::echo},               {"sound_brake_squeal", &SoundExtras::brake_squeal},
     {"sound_pantograph_arcs", &SoundExtras::pantograph_arcs}, {"sound_track_retarders", &SoundExtras::track_retarders},
+    {"sound_coupler_jerks", &SoundExtras::coupler_jerks},
 };
 } // namespace
 
@@ -147,6 +184,7 @@ const SoundExtras& sound_extras() {
     if (!sound_extras_value) {
         SoundExtras extras;
         for (const auto& [key, member] : sound_extra_keys) extras.*member = remembered(key).value_or("1") != "0";
+        extras.savpe_speaker = std::clamp(std::atoi(remembered("sound_savpe_speaker").value_or("1").c_str()), 0, 2);
         sound_extras_value = extras;
     }
     return *sound_extras_value;
@@ -157,6 +195,7 @@ void set_sound_extras(const SoundExtras& extras) {
     sound_extras_value = extras;
     for (const auto& [key, member] : sound_extra_keys)
         if (before.*member != extras.*member) remember(key, extras.*member ? "1" : "0");
+    if (before.savpe_speaker != extras.savpe_speaker) remember("sound_savpe_speaker", std::to_string(extras.savpe_speaker));
 }
 
 void apply_settings_defaults() {
@@ -173,8 +212,7 @@ void apply_settings_defaults() {
             old->second = std::to_string(std::clamp(pressing, 50, 150));
         }
         values[std::string(pressing_mark)] = "1";
-        std::ofstream output(state_file(), std::ios::binary | std::ios::trunc);
-        for (const auto& [name, text] : values) output << name << '=' << text << '\n';
+        write_state(values);
         return;
     }
     values[std::string(pressing_mark)] = "1";
@@ -187,8 +225,7 @@ void apply_settings_defaults() {
     };
     for (const auto& [key, value] : settings) values[key] = value;
     values[std::string(mark)] = "1";
-    std::ofstream output(state_file(), std::ios::binary | std::ios::trunc);
-    for (const auto& [name, text] : values) output << name << '=' << text << '\n';
+    write_state(values);
 }
 
 std::filesystem::path remembered_folder(const std::string_view key) {

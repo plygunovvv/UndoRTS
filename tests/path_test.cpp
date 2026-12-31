@@ -12,6 +12,7 @@
 #include <undorts/formats/track_sections.hpp>
 #include <undorts/formats/train_path.hpp>
 #include <undorts/simulation/auto_driver.hpp>
+#include <undorts/simulation/diamonds.hpp>
 #include <undorts/simulation/dispatcher.hpp>
 #include <undorts/simulation/speed_limits.hpp>
 #include <undorts/simulation/traffic.hpp>
@@ -86,17 +87,22 @@ std::string pin(const int node, const int direction) {
 // end 10 - [1: 1000 m] - junction 20 (z 1000) - main [2] / loop [3] (400 m)
 // - junction 21 (z 1400) - [4: 1000 m, a 40 km/h post at 200 m for
 // eastbound trains] - end 11.
-std::unique_ptr<TrackNetwork> station() {
+// `resume`: a second post on node 4, the 40's end at 600 m (for the
+// КЛУБ's limit at the front, SpeedLimit::at_head).
+// `extra`: more nodes (TrackNodes then `count` of them).
+std::unique_ptr<TrackNetwork> station(const bool resume = false, const std::string& extra = {}, const int count = 21) {
     const std::string nodes =
         vector_node(1, 10, 0, 0, pin(10, 1) + pin(20, 1)) + junction_node(20, pin(1, 0) + pin(2, 1) + pin(3, 1), 55, 1000)
         + vector_node(2, 4, 0, 1000, pin(20, 0) + pin(21, 0)) + vector_node(3, 4, 5, 1000, pin(20, 0) + pin(21, 0))
         + junction_node(21, pin(4, 1) + pin(2, 0) + pin(3, 0), 56, 1400)
-        + vector_node(4, 10, 0, 1400, pin(21, 1) + pin(11, 1), "TrItemRefs ( 1 TrItemRef ( 0 ) ) ")
+        + vector_node(4, 10, 0, 1400, pin(21, 1) + pin(11, 1),
+                      resume ? "TrItemRefs ( 2 TrItemRef ( 0 ) TrItemRef ( 1 ) ) " : "TrItemRefs ( 1 TrItemRef ( 0 ) ) ")
         + end_node(10, pin(1, 1)) + end_node(11, pin(4, 0));
-    const std::string items = "SpeedPostItem ( TrItemId ( 0 ) TrItemSData ( 200 00000006 ) "
-                              "SpeedpostTrItemData ( 642 40 1.5708 ) )\n";
-    const std::string tdb = "SIMISA@@@@@@@@@@JINX0T0t______\nTrackDB ( Serial ( 1 ) TrackNodes ( 21\n" + nodes
-        + ") TrItemTable ( 1\n" + items + ") )\n";
+    std::string items = "SpeedPostItem ( TrItemId ( 0 ) TrItemSData ( 200 00000006 ) "
+                        "SpeedpostTrItemData ( 642 40 1.5708 ) )\n";
+    if (resume) items += "SpeedPostItem ( TrItemId ( 1 ) TrItemSData ( 600 00000006 ) SpeedpostTrItemData ( 643 1.5708 ) )\n";
+    const std::string tdb = "SIMISA@@@@@@@@@@JINX0T0t______\nTrackDB ( Serial ( 1 ) TrackNodes ( " + std::to_string(count) + "\n" + nodes + extra
+        + ") TrItemTable ( " + (resume ? "2" : "1") + "\n" + items + ") )\n";
     auto sections = formats::parse_track_sections(sections_text);
     auto db = formats::parse_track_database(tdb);
     check(sections.ok() && db.ok(), "synthetic station parses: " + db.error);
@@ -164,6 +170,75 @@ void test_routes(const TrackNetwork& net) {
     }
 }
 
+// Points to pass marked on a map in any order (testers 2026-12-27, Киевский
+// ход: a point past Нара marked first, then a side track of Нара: no way, or
+// 390 km through the loop at the route's far end and back). The station of
+// station() with a loop to turn round on at its far end:
+// end 10 - [1: 1000 m] - 20 - main [2] / side [3] (400 m) - 21 - [4: 1000 m] - 22 - loop [5: 2000 m] back to 22.
+void test_marked_points() {
+    const std::string nodes =
+        vector_node(1, 10, 0, 0, pin(10, 1) + pin(20, 1)) + junction_node(20, pin(1, 0) + pin(2, 1) + pin(3, 1), 55, 1000)
+        + vector_node(2, 4, 0, 1000, pin(20, 0) + pin(21, 0)) + vector_node(3, 4, 5, 1000, pin(20, 0) + pin(21, 0))
+        + junction_node(21, pin(4, 1) + pin(2, 0) + pin(3, 0), 56, 1400) + vector_node(4, 10, 0, 1400, pin(21, 1) + pin(22, 1))
+        + junction_node(22, pin(4, 0) + pin(5, 1) + pin(5, 0), 57, 2400) + vector_node(5, 20, 0, 2400, pin(22, 0) + pin(22, 0))
+        + end_node(10, pin(1, 1));
+    const std::string tdb = "SIMISA@@@@@@@@@@JINX0T0t______\nTrackDB ( Serial ( 1 ) TrackNodes ( 22\n" + nodes + ") TrItemTable ( 0\n) )\n";
+    auto sections = formats::parse_track_sections(sections_text);
+    auto db = formats::parse_track_database(tdb);
+    check(sections.ok() && db.ok(), "the station with a loop parses: " + db.error);
+    const TrackNetwork net(std::move(db), std::move(sections));
+    const auto via = PlanPointKind::via, end = PlanPointKind::end;
+    const auto length = [](const simulation::TrainRoute& route) { return route.ok() && route.legs.size() == 1 ? route.legs.front().length() : -1.0; };
+
+    // Past the station, then on its side track, then the end: marked backwards.
+    PathPlan plan{.name = "marked", .start = {1, 100.0, true}, .points = {point(via, 4, 500.0), point(via, 3, 200.0), point(end, 4, 900.0)}};
+    check(!simulation::build_route(net, plan).ok(), "in the order marked no way leads there");
+    const auto ordered = simulation::order_points(net, plan);
+    const auto route = simulation::build_route(net, ordered);
+    check(near(length(route), 900.0 + 400.0 + 900.0), "in the way's own order: 2200 m through the side track: " + route.error);
+    check(ordered.points.size() == 3 && ordered.points[0].node == 3 && ordered.points[1].node == 4 && ordered.points[2].kind == end,
+          "the side track first, then the point past the station");
+    if (route.ok())
+        check(simulation::passing_numbers(route.legs.front(), {{4, 500.0}, {3, 200.0}, {2, 100.0}}) == std::vector<std::size_t>{2, 1, 3},
+              "the marks numbered as the way passes them, one off it last");
+    check(simulation::passing_numbers({}, {{4, 500.0}, {3, 200.0}}) == std::vector<std::size_t>{1, 2}, "with no way: as marked");
+
+    // The end on the loop, a point before it: the nearest way to the point
+    // comes round the loop's other end, past the place the end is at.
+    PathPlan loop{.name = "loop", .start = {4, 100.0, true}, .points = {point(via, 5, 1500.0), point(end, 5, 1900.0)}};
+    check(length(simulation::build_route(net, loop)) < 0.0, "the nearest way to the point leads on no farther");
+    check(near(length(simulation::build_route(net, simulation::order_points(net, loop))), 900.0 + 1900.0), "passed the other way: 2800 m");
+
+    // Back through the loop: the points on the way there and on the way back
+    // stay as marked, the same place twice too.
+    PathPlan back{.name = "back", .start = {4, 100.0, true}, .points = {point(via, 5, 1000.0), point(via, 3, 200.0), point(end, 1, 500.0)}};
+    const auto returned = simulation::order_points(net, back);
+    check(returned.points.size() == 3 && returned.points[0].node == 5 && returned.points[1].node == 3, "round the loop, then the side track on the way back");
+    check(near(length(simulation::build_route(net, returned)), 900.0 + 2000.0 + 1000.0 + 400.0 + 500.0), "4800 m round the loop and back");
+
+    // Chosen branches and tracks to avoid hold; nothing found: the plan as it was.
+    auto main_only = plan;
+    for (auto& p : main_only.points) p.branches = {{20, 0}};
+    check(simulation::order_points(net, main_only).points[0].node == 4, "a branch chosen away from the point: no order, the plan as it was");
+    auto shut = plan;
+    for (auto& p : shut.points) p.avoid = {1, 2, 3};
+    check(length(simulation::build_route(net, simulation::order_points(net, shut))) > 0.0, "a point on a track to avoid is still passed");
+    shut.points[1].node = 2;
+    check(simulation::order_points(net, shut).points[0].node == 2, "and the other track with it");
+
+    // A plan with a wait keeps its order: it is a train's path, not marks.
+    auto wait = plan;
+    wait.points[0].kind = PlanPointKind::wait;
+    check(simulation::order_points(net, wait).points[0].node == 4, "a path with a wait is left alone");
+    // As many points as are put in order, marked from the far end, and one more.
+    PathPlan many{.name = "many", .start = {1, 100.0, true}};
+    for (std::size_t i = 0; i < simulation::most_ordered_points; ++i) many.points.push_back(point(via, 4, 900.0 - 50.0 * static_cast<double>(i)));
+    many.points.push_back(point(end, 4, 950.0));
+    check(near(length(simulation::build_route(net, simulation::order_points(net, many))), 900.0 + 400.0 + 950.0), "ten points marked backwards");
+    many.points.insert(many.points.begin(), point(via, 4, 925.0));
+    check(near(simulation::order_points(net, many).points.front().offset, 925.0), "eleven: the plan as it was");
+}
+
 const std::string car_common = R"(
     Size ( 3m 4m 20m )
     WheelRadius ( 0.6m )
@@ -223,8 +298,23 @@ void test_reservations() {
     check(j21->reservations.size() == 1 && j21->selected == 1, "A reserves junction 21 trailing from the loop");
     const auto* pa = dispatcher.progress(a.id());
     check(pa && pa->on_route && near(pa->head, 100.0, 0.5) && near(pa->tail, 40.0, 1.0), "A is found on its path");
-    check(dispatcher.authority_ahead(a.id()) && near(*dispatcher.authority_ahead(a.id()), 1600.0, 1.0),
-          "A's way is reserved to its end");
+    // Node 4 runs on to a buffer stop: a path ending on it holds the stub
+    // to the buffer (500 m beyond its end point).
+    check(dispatcher.authority_ahead(a.id()) && near(*dispatcher.authority_ahead(a.id()), 2100.0, 1.0),
+          "A's way is reserved to its end and on along the stub to the buffer stop");
+    {
+        // Ending between two junctions (the main track): no more than the path.
+        auto other = station();
+        simulation::Train c(stock.cars());
+        check(c.place(*other, 1, 300.0, true, &error), "train C placed: " + error);
+        simulation::Dispatcher alone(*other);
+        PathPlan main{.name = "M", .start = {1, 200.0, true}, .points = {point(PlanPointKind::end, 2, 200.0, {{20, 0}})}};
+        alone.assign(c.id(), main, simulation::build_route(*other, main));
+        const std::vector<const simulation::Train*> only{&c};
+        alone.update(only);
+        check(alone.authority_ahead(c.id()) && near(*alone.authority_ahead(c.id()), 900.0, 1.0),
+              "a path ending between junctions is reserved to its end only: " + std::to_string(alone.authority_ahead(c.id()).value_or(-1.0)));
+    }
     check(!net->throw_junction(20, 0, b.id()), "a reserved junction cannot be thrown by hand");
 
     dispatcher.assign(b.id(), west, west_route);
@@ -276,6 +366,320 @@ void test_reservations() {
     check(contacts == 0, "the trains never touch");
     check(pa->finished && pb->finished, "both trains reach their ends");
     check(!a.derailed() && !b.derailed(), "nobody derails");
+}
+
+// A path begun a metre or two ahead of the train (Track control's "Place
+// start point here", testers 2026-12-18): the train is on it, short of its
+// start, and its junctions are set from the first.
+// The station with a second line across node 1 with no junction: a diamond
+// (docs/native-signalling-implementation.md, "Diamonds"). Node 22, three
+// 100 m sections at 0.2 rad (11.5 degrees) to node 1, `height` m up,
+// crosses node 1's centre line at its 500 m and its own 200 m; junction 23
+// at its end leads to nodes 24 and 25. Both lines are joined to the rest of
+// the track, so neither is an island.
+std::unique_ptr<TrackNetwork> crossing_station(const double height) {
+    const double h = 0.2;
+    const double sx = std::sin(h), sz = std::cos(h);
+    const double x0 = -200.0 * sx, z0 = 500.0 - 200.0 * sz;
+    const double x3 = x0 + 300.0 * sx, z3 = z0 + 300.0 * sz;
+    const auto run = [&](const int count, const double x, const double z, const double heading) {
+        std::string text;
+        for (int i = 0; i < count; ++i)
+            text += "1 0 0 0 0 1 1 00 0 0 " + std::to_string(x + 100.0 * i * std::sin(heading)) + " " + std::to_string(height) + " "
+                + std::to_string(z + 100.0 * i * std::cos(heading)) + " 0 " + std::to_string(heading) + " 0 ";
+        return text;
+    };
+    const auto vector = [&](const int index, const int count, const double x, const double z, const double heading, const std::string& pins) {
+        return "TrackNode ( " + std::to_string(index) + " TrVectorNode ( TrVectorSections ( " + std::to_string(count) + " "
+            + run(count, x, z, heading) + ") ) TrPins ( 1 1 " + pins + ") )\n";
+    };
+    const std::string extra = vector(22, 3, x0, z0, h, pin(26, 1) + pin(23, 1))
+        + "TrackNode ( 23 TrJunctionNode ( 0 7 0 ) UiD ( 0 0 57 0 0 0 " + std::to_string(x3) + " " + std::to_string(height) + " "
+        + std::to_string(z3) + " 0 0 0 ) TrPins ( 1 2 " + pin(22, 0) + pin(24, 1) + pin(25, 1) + ") )\n"
+        + vector(24, 1, x3, z3, h, pin(23, 1) + pin(27, 1)) + vector(25, 1, x3, z3, h + 0.15, pin(23, 1) + pin(28, 1))
+        + end_node(26, pin(22, 1)) + end_node(27, pin(24, 0)) + end_node(28, pin(25, 0));
+    return station(false, extra, 28);
+}
+
+void test_diamonds() {
+    // Found by the geometry, its spans as the fouling rule gives them: 4.1 / sin 0.2 = 20.7 m either way.
+    {
+        const auto net = crossing_station(0.0);
+        const auto found = simulation::find_diamonds(*net);
+        check(found.diamonds.size() == 1 && found.flyovers.empty(), "two tracks crossing at grade are one diamond");
+        if (found.diamonds.size() == 1) {
+            const auto& d = found.diamonds.front();
+            check(d.side[0].node == 1 && d.side[1].node == 22 && d.crossing && !d.items, "the diamond is of nodes 1 and 22, by the geometry");
+            check(near(d.side[0].at, 500.0, 0.5) && near(d.side[1].at, 200.0, 0.5), "it lies at node 1's 500 m and node 22's 200 m");
+            check(near(d.angle_deg, 11.46, 0.1) && near(d.height_m, 0.0, 0.01), "at 11.5 degrees, one level");
+            const double half = 4.1 / std::sin(0.2);
+            check(near(d.side[0].from, 500.0 - half, 0.5) && near(d.side[0].to, 500.0 + half, 0.5), "node 1's span: 4.1 / sin θ either way");
+            check(near(d.side[1].from, 200.0 - half, 0.5) && near(d.side[1].to, 200.0 + half, 0.5), "node 22's span the same");
+            check(&net->diamonds() != nullptr && net->diamonds().size() == 1, "the network keeps what it found");
+            check(simulation::diamonds_on(net->diamonds(), 1, 400.0, 482.0).size() == 1 &&
+                      simulation::diamonds_on(net->diamonds(), 1, 300.0, 470.0).empty(),
+                  "a way onto the span meets it, one short of it does not");
+        }
+    }
+    // The same line 6 m up: a flyover, not a diamond.
+    {
+        const auto net = crossing_station(6.0);
+        const auto found = simulation::find_diamonds(*net);
+        check(found.diamonds.empty() && found.flyovers.size() == 1, "a track 6 m above another is a flyover, not a diamond");
+        check(net->diamonds().empty(), "the network has no diamond under a flyover");
+    }
+    // The dispatcher: a path over one track waits short of the span while the other is held or under a train.
+    {
+        auto net = crossing_station(0.0);
+        Stock stock;
+        simulation::Train a(stock.cars());
+        simulation::Train b(stock.cars());
+        simulation::Train c(stock.cars());
+        std::string error;
+        check(a.place(*net, 1, 300.0, true, &error), "train A placed by the diamond: " + error);
+        check(b.place(*net, 22, 100.0, true, &error), "train B placed on the crossing line: " + error);
+        simulation::Dispatcher dispatcher(*net);
+        PathPlan along{.name = "A", .start = {1, 200.0, true}, .points = {point(PlanPointKind::end, 1, 900.0)}};
+        PathPlan across{.name = "B", .start = {22, 90.0, true}, .points = {point(PlanPointKind::end, 22, 290.0)}};
+        auto along_route = simulation::build_route(*net, along);
+        auto across_route = simulation::build_route(*net, across);
+        check(along_route.ok() && across_route.ok(), "both paths build");
+        dispatcher.assign(a.id(), along, along_route);
+        std::vector<const simulation::Train*> trains{&a, &b};
+        dispatcher.update(trains);
+        dispatcher.assign(b.id(), across, across_route);
+        dispatcher.update(trains);
+        dispatcher.update(trains);
+        const double half = 4.1 / std::sin(0.2);
+        const auto* pa = dispatcher.progress(a.id());
+        const auto* pb = dispatcher.progress(b.id());
+        check(pa && near(pa->authority, 700.0, 1.0), "A, first, keeps its way over the diamond");
+        check(pb && near(pb->authority, 200.0 - half - 90.0, 0.6) && pb->blocked_by == a.id(),
+              "B's way stops short of the diamond's span: A's way holds the other track");
+        // A past the crossing: B goes on.
+        check(a.place(*net, 1, 600.0, true, &error), "train A moved past the diamond: " + error);
+        dispatcher.update(trains);
+        check(pb && near(pb->authority, 200.0, 1.0) && pb->blocked_by == 0, "with A past it, B's way runs over the diamond");
+        // A train with no path standing on the other track holds it too.
+        dispatcher.clear(a.id());
+        check(c.place(*net, 1, 515.0, true, &error), "train C placed on the diamond: " + error);
+        trains = {&b, &c};
+        dispatcher.update(trains);
+        check(pb && near(pb->authority, 200.0 - half - 90.0, 0.6) && pb->blocked_by == c.id(), "a train standing on the other track stops B short of it");
+        trains = {&b};
+        dispatcher.update(trains);
+        check(pb && near(pb->authority, 200.0, 1.0), "with it gone B goes on");
+    }
+}
+
+void test_start_ahead() {
+    auto net = station();
+    Stock stock;
+    simulation::Train a(stock.cars());
+    std::string error;
+    check(a.place(*net, 1, 300.0, true, &error), "train placed: " + error);
+    simulation::Dispatcher dispatcher(*net);
+    PathPlan east{.name = "A", .start = {1, 302.0, true}, .points = {point(PlanPointKind::end, 4, 500.0, {{20, 1}})}};
+    auto route = simulation::build_route(*net, east);
+    check(route.ok(), "the route builds");
+    dispatcher.assign(a.id(), east, route);
+    const std::vector<const simulation::Train*> trains{&a};
+    dispatcher.update(trains);
+    const auto* p = dispatcher.progress(a.id());
+    check(p && p->on_route && p->front_leads && near(p->head, -2.0, 0.5), "2 m short of the path's start: on it, head -2 m");
+    check(net->junction(20)->selected == 1 && net->junction(20)->reservations.size() == 1, "the first junction is set for the path");
+    // Too far short of it: not its path yet.
+    simulation::Dispatcher later_dispatcher(*net);
+    PathPlan later{.name = "B", .start = {1, 500.0, true}, .points = {point(PlanPointKind::end, 4, 500.0, {{20, 0}})}};
+    auto later_route = simulation::build_route(*net, later);
+    later_dispatcher.assign(a.id(), later, later_route);
+    later_dispatcher.update(trains);
+    check(later_dispatcher.progress(a.id()) && !later_dispatcher.progress(a.id())->on_route, "200 m short of the start: not on the path");
+}
+
+// A place just past a switch belongs to the branch it lies on, where the two
+// branches are centimetres apart. Compared by samples every 2 m, the branch
+// whose sample fell nearer took it, and a path from there "does not connect"
+// (2026-12-25, looking for why a scenario's traffic train had that error).
+void test_places_past_a_switch() {
+    // The loop leaves the junction 0.2 m beside the main track, its samples
+    // 1 m out of step with the main track's.
+    const std::string nodes = vector_node(1, 10, 0, 0, pin(10, 1) + pin(20, 1)) + junction_node(20, pin(1, 0) + pin(2, 1) + pin(3, 1), 55, 1000)
+        + vector_node(2, 4, 0, 1000, pin(20, 0) + pin(11, 1)) + vector_node(3, 4, 0.2, 999, pin(20, 0) + pin(12, 1))
+        + end_node(10, pin(1, 1)) + end_node(11, pin(2, 0)) + end_node(12, pin(3, 0));
+    const std::string tdb = "SIMISA@@@@@@@@@@JINX0T0t______\nTrackDB ( Serial ( 1 ) TrackNodes ( 20\n" + nodes + ") )\n";
+    TrackNetwork net(formats::parse_track_database(tdb), formats::parse_track_sections(sections_text));
+    int wrong = 0;
+    for (const std::uint32_t node : {2u, 3u}) {
+        for (double offset = 2.0; offset < 40.0; offset += 0.7) {
+            const auto place = net.point(node, offset);
+            const auto found = place ? net.locate(*place, 10.0) : std::nullopt;
+            if (!found || found->node != node || !near(found->offset, offset, 0.01)) ++wrong;
+        }
+    }
+    check(wrong == 0, "places past a switch are found on their own branch: " + std::to_string(wrong) + " are not");
+    // A path from such a place, as a .pat gives it.
+    std::string error;
+    for (const std::uint32_t node : {2u, 3u}) {
+        const PathPlan plan{.name = "out", .start = {node, 7.0, false}, .points = {point(PlanPointKind::end, 1, 300.0)}};
+        const auto route = simulation::build_route(net, plan);
+        const auto pat = formats::parse_train_path(formats::write_train_path(simulation::path_from_route(net, plan, route)));
+        const auto again = simulation::plan_from_path(net, pat, &error);
+        check(again && again->start.node == node, "a path from 7 m past the switch, branch track " + std::to_string(node) + ": " + error);
+    }
+}
+
+// A .pat made for another version of the route: junctions put in, moved or
+// taken out since (testers 2026-12-25: "no junction at path point 21", and
+// the player and a third of the scenario's traffic had no way). It is laid
+// over the places of its points.
+void test_older_paths(const TrackNetwork& net) {
+    PathPlan plan{.name = "old", .start = {1, 100.0, true}, .points = {point(PlanPointKind::end, 4, 500.0, {{20, 1}})}};
+    const auto pat = simulation::path_from_route(net, plan, simulation::build_route(net, plan));
+    check(pat.nodes.size() == 4 && pat.points[1].junction() && pat.points[2].junction(), "the path lists both junctions");
+    if (pat.nodes.size() != 4) return;
+    std::string error;
+    const auto laid = [&](const formats::TrainPath& path, const std::string& what) {
+        error.clear();
+        const auto read = simulation::plan_from_path(net, path, &error);
+        check(read.has_value(), what + ": it resolves, " + error);
+        auto route = read ? simulation::build_route(net, *read) : simulation::TrainRoute{};
+        check(!read || (route.ok() && read->start.forward && route.legs.size() == 1 && route.legs.front().junctions.size() == 2
+                        && near(route.legs.front().length(), 1800.0, 0.5)),
+              what + ": over both junctions to the end, " + route.error);
+        return route;
+    };
+    check(laid(pat, "as written").places == 0, "a path that fits is taken as written");
+
+    auto older = pat;
+    older.nodes[1].next = 3; // past junction 21, put in since
+    auto route = laid(older, "a junction it does not list");
+    check(route.places == 1 && route.missed == 0, "a junction it does not list: its one place passed");
+
+    auto moved = pat;
+    moved.points[1].position.z -= 40.0F; // junction 20 was 40 m nearer
+    route = laid(moved, "a junction moved");
+    check(route.places == 2 && route.missed == 0, "a junction moved: both places passed");
+
+    // A point on the loop between the two: the loop, though the main track
+    // is the junction's main route.
+    auto loop = moved;
+    loop.points.push_back({loop.points[1].position, 1, 0});
+    loop.points.back().position.x = 5.0F;
+    loop.points.back().position.z += 240.0F;
+    loop.nodes.push_back({.next = 2, .next_siding = formats::PathNode::invalid, .point = 4});
+    loop.nodes[1].next = 4;
+    route = laid(loop, "a point on the loop");
+    check(route.places == 3 && route.missed == 0 && route.legs.size() == 1 && route.legs.front().junctions.front().branch == 1,
+          "a point on the loop: the way takes the loop");
+
+    auto elsewhere = pat;
+    for (const int i : {1, 2}) elsewhere.points[i].position.x += 100.0F;
+    error.clear();
+    check(!simulation::plan_from_path(net, elsewhere, &error) && error.find("no junction at path point 1") != std::string::npos
+              && error.find("2 of its 2 places") != std::string::npos,
+          "a path whose places lie on no track is refused: " + error);
+}
+
+// Where a leg ends at a reverse point (testers 2026-12-25: after coupling in
+// a scenario the exit signal never opened): the cars an engine is sent for may
+// stand short of the point, over it or past it.
+void test_reverse_points() {
+    Stock stock;
+    std::string error;
+    const auto stand = [](simulation::Dispatcher& dispatcher, const simulation::Train& train, const double seconds) {
+        const std::vector<const simulation::Train*> trains{&train};
+        for (int i = 0; i * simulation::train_step < seconds; ++i) dispatcher.update(trains);
+    };
+    const auto text = [](const simulation::RouteProgress* p) {
+        return p ? std::string(p->on_route ? "on" : "off") + " its path, leg " + std::to_string(p->leg) + ", head " + std::to_string(p->head)
+                       + (p->front_leads ? ", front leads" : ", rear leads")
+                 : std::string("no path");
+    };
+    // The train at 240..300 m of node 1, the path from `start` to the
+    // reverse point and back to 50 m.
+    const auto back = [](const double start, const double reverse) {
+        return PathPlan{.name = "R", .start = {1, start, true}, .points = {point(PlanPointKind::reverse, 1, reverse), point(PlanPointKind::end, 1, 50.0)}};
+    };
+    {
+        auto net = station();
+        simulation::Train a(stock.cars());
+        check(a.place(*net, 1, 300.0, true, &error), "train placed: " + error);
+        simulation::Dispatcher dispatcher(*net);
+        const auto plan = back(200.0, 280.0);
+        dispatcher.assign(a.id(), plan, simulation::build_route(*net, plan));
+        const auto* p = dispatcher.progress(a.id());
+        stand(dispatcher, a, 0.1);
+        check(p->on_route && p->leg == 0 && p->front_leads && near(p->head, 100.0, 1.0) && near(p->tail, 40.0, 1.0),
+              "the reverse point under the train: its front leads still, 20 m past the point: " + text(p));
+        check(dispatcher.authority_ahead(a.id()) && *dispatcher.authority_ahead(a.id()) < 0.01, "nothing is reserved ahead of it past the point");
+        stand(dispatcher, a, 1.5);
+        check(p->on_route && p->leg == 1 && !p->front_leads && near(p->head, 40.0, 1.0), "standing over the reverse point it goes on to the way back: " + text(p));
+    }
+    {
+        // A path's end under the train: arrived, not a train turned round.
+        auto net = station();
+        simulation::Train a(stock.cars());
+        check(a.place(*net, 1, 300.0, true, &error), "train placed: " + error);
+        simulation::Dispatcher dispatcher(*net);
+        const PathPlan plan{.name = "E", .start = {1, 200.0, true}, .points = {point(PlanPointKind::end, 1, 280.0)}};
+        dispatcher.assign(a.id(), plan, simulation::build_route(*net, plan));
+        stand(dispatcher, a, 1.5);
+        const auto* p = dispatcher.progress(a.id());
+        check(p->on_route && p->front_leads && p->finished, "the path's end under the train: it has arrived: " + text(p));
+    }
+    for (const bool player : {true, false}) {
+        // The reverse point 600 m ahead on the track the whole train is on:
+        // taken by a player's service (activity.pdf, "Пути сервисов"),
+        // traffic runs up to it.
+        auto net = station();
+        simulation::Train a(stock.cars());
+        check(a.place(*net, 1, 300.0, true, &error), "train placed: " + error);
+        simulation::Dispatcher dispatcher(*net);
+        const auto plan = back(200.0, 900.0);
+        dispatcher.assign(a.id(), plan, simulation::build_route(*net, plan));
+        dispatcher.set_player_service(a.id(), player);
+        stand(dispatcher, a, 1.5);
+        const auto* p = dispatcher.progress(a.id());
+        if (player)
+            check(p->on_route && p->leg == 1 && !p->front_leads && near(p->head, 660.0, 1.0), "a player's train takes the reverse point of its track: " + text(p));
+        else
+            check(p->on_route && p->leg == 0 && p->front_leads && near(p->head, 100.0, 1.0), "a traffic train runs up to the reverse point: " + text(p));
+    }
+    {
+        // The whole train beyond the reverse point, 100 m from it.
+        auto net = station();
+        simulation::Train a(stock.cars());
+        check(a.place(*net, 1, 300.0, true, &error), "train placed: " + error);
+        simulation::Dispatcher dispatcher(*net);
+        const auto plan = back(100.0, 140.0);
+        dispatcher.assign(a.id(), plan, simulation::build_route(*net, plan));
+        dispatcher.set_player_service(a.id(), true);
+        stand(dispatcher, a, 1.5);
+        const auto* p = dispatcher.progress(a.id());
+        check(p->on_route && p->leg == 1 && !p->front_leads && near(p->head, -100.0, 1.0), "wholly beyond the reverse point: on its way back: " + text(p));
+    }
+    {
+        // Through the reverse point's track without a stop there, standing
+        // beyond the next junction: the point is taken, the way back begins
+        // once the train is on that track again.
+        auto net = station();
+        simulation::Train a(stock.cars());
+        check(a.place(*net, 1, 300.0, true, &error), "train placed: " + error);
+        simulation::Dispatcher dispatcher(*net);
+        const auto plan = back(200.0, 900.0);
+        dispatcher.assign(a.id(), plan, simulation::build_route(*net, plan));
+        dispatcher.set_player_service(a.id(), true);
+        stand(dispatcher, a, 0.1);
+        const auto* p = dispatcher.progress(a.id());
+        check(p->leg == 0, "not taken before the train stands: " + text(p));
+        check(a.place(*net, 2, 300.0, true, &error), "train placed beyond the junction: " + error);
+        stand(dispatcher, a, 1.5);
+        check(!p->on_route && p->leg == 1, "standing beyond the junction: the reverse point passed is taken: " + text(p));
+        check(a.place(*net, 1, 990.0, true, &error), "train placed back: " + error);
+        stand(dispatcher, a, 0.1);
+        check(p->on_route && p->leg == 1 && !p->front_leads && near(p->head, -30.0, 1.0), "back on the track: on its way back: " + text(p));
+    }
 }
 
 // Traffic after RTS (docs/traffic.md): one body on its path, RTS's
@@ -385,6 +789,7 @@ void test_traffic() {
         dispatcher.update(trains);
         const auto* p = dispatcher.progress(a.id());
         check(p && p->blocked_point == 7u && std::abs(p->authority - 600.0) < 1e-6, "the way ends at the block point");
+        check(dispatcher.reserved_to_block(a.id(), 7) && !dispatcher.reached_block(a.id(), 7), "its way is reserved up to it, it is not there yet");
         check(net->junction(20)->reservations.empty(), "no junction past the block point is reserved");
         float wait = -1.0f;
         const auto run = [&](const double seconds) {
@@ -400,9 +805,33 @@ void test_traffic() {
         std::cerr << "  held at " << p->head << " (the point at 600)\n";
         check(a.speed() == 0.0 && p->head < 600.0 - simulation::traffic_stop_margin + 0.5 && p->head > 600.0 - simulation::traffic_stop_margin - 5.0,
               "it stands 10 m short of the block point");
+        check(dispatcher.reached_block(a.id(), 7), "there it has reached it");
         dispatcher.enable_block(7, false);
         run(300.0);
         check(p->finished, "released, it runs to its end");
+
+        // A point of other trains on its way, which it releases when it
+        // comes to it (ReleaseOnReach, ReleaseOnApproach): it does not hold
+        // the train, and it is reached while the train is over it.
+        {
+            auto net3 = station();
+            simulation::Dispatcher watching(*net3);
+            simulation::Train w(stock.cars());
+            check(w.place(*net3, 1, 300.0, true, &error), "watching train placed: " + error);
+            watching.assign(w.id(), east, simulation::build_route(*net3, east));
+            watching.set_blocks(w.id(), {{.key = 11, .leg = 0, .distance = 600.0, .holds = false}});
+            const std::vector<const simulation::Train*> only_w{&w};
+            watching.update(only_w);
+            const auto* way = watching.progress(w.id());
+            check(way && way->authority > 600.0 && !way->blocked_point && watching.block_enabled(11), "another train's point does not hold it");
+            check(!watching.reached_block(w.id(), 11) && watching.reserved_to_block(w.id(), 11), "300 m away: reserved up to it, not reached");
+            check(w.place(*net3, 1, 810.0, true, &error), "watching train at the point: " + error);
+            watching.update(only_w);
+            check(watching.reached_block(w.id(), 11), "over it: reached");
+            check(w.place(*net3, 1, 950.0, true, &error), "watching train past the point: " + error);
+            watching.update(only_w);
+            check(!watching.reached_block(w.id(), 11), "past it: no longer");
+        }
 
         // Enabled again while the way runs past it: a train within its
         // distance of no return goes on, one farther is held.
@@ -587,6 +1016,33 @@ void test_speed_limits() {
           "a passenger train: passenger posts and those for all");
     check(!obeys(0x20, C::freight) && obeys(0x40, C::freight) && obeys(0x80, C::freight), "a freight train: freight posts and those for all");
     check(!obeys(0x60, C::passenger) && !obeys(0x60, C::freight), "a post marked both passenger and freight: only \"Прочий\" (as RTS)");
+
+    // The limit at the front (testers 2026-12-20, a 2ЭС6 of 1000 m): past
+    // the 40's end with the rear still in it, the train's limit (`current`)
+    // waits for the rear; the КЛУБ's (`at_head`) is the route's at once, the
+    // КЛУБ holding it for the entered length itself.
+    auto line = station(true);
+    const simulation::SpeedLimits posts(*line, 25.0f);
+    check(posts.posts().size() == 2, "the 40 and its end on node 4");
+    Stock stock;
+    const auto at = [&](const double front) {
+        simulation::Train t(stock.cars());
+        std::string error;
+        check(t.place(*line, 4, front, true, &error), "a train placed on node 4: " + error);
+        return posts.evaluate(t, C::passenger);
+    };
+    const auto kmh = [](const float v) { return v * 3.6f; };
+    simulation::Train probe(stock.cars());
+    const double half = probe.length() / 2.0;
+    check(probe.length() > 10.0 && probe.length() < 380.0, "the test train is shorter than the 40");
+    const auto inside = at(400.0);
+    const auto leaving = at(600.0 + half);
+    const auto out = at(600.0 + probe.length() + 50.0);
+    check(near(kmh(inside.current), 40.0, 1e-2) && near(kmh(inside.at_head), 40.0, 1e-2), "inside the 40: 40 for the train and the КЛУБ");
+    check(near(kmh(leaving.current), 40.0, 1e-2) && near(leaving.at_head, 25.0, 1e-3),
+          "the front past the 40's end, the rear in it: 40 for the train, the route's at the front (" + std::to_string(kmh(leaving.current)) + " / "
+              + std::to_string(kmh(leaving.at_head)) + ")");
+    check(near(out.current, 25.0, 1e-3) && near(out.at_head, 25.0, 1e-3), "the whole train past it: the route's for both");
 }
 
 } // namespace
@@ -594,11 +1050,17 @@ void test_speed_limits() {
 int main() {
     auto net = station();
     test_routes(*net);
+    test_older_paths(*net);
+    test_marked_points();
     test_reservations();
+    test_start_ahead();
+    test_places_past_a_switch();
+    test_reverse_points();
     test_traffic();
     test_speed_limits();
     test_static();
     test_layout_preview();
+    test_diamonds();
     if (failures == 0) std::cout << "path tests passed\n";
     return failures == 0 ? 0 : 1;
 }

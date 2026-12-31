@@ -44,23 +44,7 @@ AuxLibraries (
 | `SAUT_` | 16 | САУТ |
 | `RC_`, `TSKBM_`, `PB_` | 8, 6, 5 | radio, ТСКБМ, others |
 
-**Code** (IDA, 2026-11-18): 77 functions of its own, about 140 KB of x86.
-
-| Function | Size, bytes | Role |
-|---|---|---|
-| `_Run` | 64 000 | everything per step |
-| `updateKLUB` | 28 000 | the КЛУБ |
-| `SwitchKLUB` | 5 500 | the КЛУБ |
-| `sub_411458` | 11 000 | PROBABLY the recorder |
-| `sub_4033D0` | 10 000 | PROBABLY the recorder |
-| `sub_40F3F0` | 5 000 | PROBABLY the recorder |
-| `_Init` | 3 000 | start |
-| `_ALSN` | 2 500 | signals and limits |
-| `_CanSwitch`, `_Switched` | small | the cab's switches |
-
 ## How a train's DLL and Brakes.dll talk
-
-CONFIRMED where an address is given.
 
 1. **The same objects, one after the other.**
    - RTS runs the locomotive's `Run`, then Brakes.dll's (`AuxCall` order
@@ -71,7 +55,7 @@ CONFIRMED where an address is given.
      builds), `BrakeSystemsEngaged` `+104`, `ALSNOn` `+106`.
    - Brakes.dll writes last, so it wins.
 2. **Its own memory, by name.**
-   - ed9m.dll (`sub_405BD8` → `sub_403804`) calls
+   - ed9m.dll calls
      `RTSGetLocoObjectByName(loco, 22, L"BRAKES")`. Object 22 is an
      auxiliary library.
    - Through its `AuxLibrary::var`, it sets bits in Brakes.dll's variables
@@ -119,9 +103,8 @@ rest:
 - They read its bits back to cut traction: 1 the ЭПК tripped, 2 the 418,
   8 САУТ's braking. That is why the ЭД9М will not make its circuit
   without the ЭПК and the КЛУБ.
-- What it writes of `Engine`, its functions by system, its parameters and
-  sound triggers are mapped there; `_Run`'s brakes inside are left for
-  step 2.
+- What it writes of `Engine`, its parameters and sound triggers are
+  listed there.
 
 ## The way: an UndoRTS "BRAKES" in the host
 
@@ -156,21 +139,19 @@ UndoRTS around a running Brakes.dll, as now, is what this replaces.
   take them too.
   - With UndoRTS's brakes it picks the coefficients: the rates, the
     pressures, the times.
-  - "As Brakes.dll" takes them from `docs/reverse/brakes-dll.md` §10.
+  - "As Brakes.dll" takes the installed library's, as runs show them.
   - "UndoRTS" takes the real devices' where the books or testers' videos
     differ, each difference listed for the user to decide.
   - Brakes.dll's own numbers cannot change without changing its code.
 
 ## Steps
 
-0. **The rest of the reverse** (`docs/reverse/brakes-dll.md`): `_Run` cut
-   into its systems, its `var` mapped, every `Engine` field it writes,
-   every switch parameter, every sound trigger. Also, from the other
-   MaDaDev DLLs (search for `BRAKES` in each), where they reach into it.
-   Notes describe behaviour and interfaces; no MaDaDev code goes into the
+0. **Its interface** (`docs/reverse/brakes-dll.md`): its `var` as the
+   other DLLs use it, the `Engine` fields it writes, its switch
+   parameters and sound triggers, and where the other DLLs reach into it.
+   Notes describe behaviour and interfaces; no code of it goes into the
    repo.
-1. **Golden runs** (done 2026-11-18, `docs/reverse/brakes-dll.md` §9:
-   `--record`, `tests/data/golden/`, `tools/reverse/golden_report.py`).
+1. **Golden runs** (done 2026-11-18: `--record`, `tests/data/golden/`, `tools/reverse/golden_report.py`).
    - Scripted drives through `undorts-train-check --dll ... --script` with
      Brakes.dll (`tests/data/*.script`, as `ep20_cabs`).
    - Each run records its `var`, `Engine`'s outputs, sounds and the
@@ -182,7 +163,7 @@ UndoRTS around a running Brakes.dll, as now, is what this replaces.
    - In "UndoRTS brakes" mode Brakes.dll still runs for the КЛУБ and the
      rest, and its brake outputs are not used.
    - First on the ЭД9М and the ЭП20, whose cabs differ most.
-   - 2.1 (done): `_Run`'s brakes read (`docs/reverse/brakes-dll.md` §10).
+   - 2.1 (done): what its brakes do, set down.
    - 2.2 (done): the devices as `simulation/cab_brakes.hpp`
      (`step_cab_brakes`, `tests/cab_brakes_test.cpp`): the 395 and 130,
      the 254, 224 and 4ВК, the cocks, the ЭПТ's commands, the gauges and
@@ -204,8 +185,9 @@ UndoRTS around a running Brakes.dll, as now, is what this replaces.
      golden runs). In III the УР follows the realistic pipe down as the
      ЭПТ's reservoirs refill from it (the book: the УР follows the pipe
      in III). In VI Brakes.dll applies the ЭПТ only once the pipe is under
-     0.1 atm; UndoRTS's devices not at all (the pneumatic emergency brakes
-     fully).
+     0.1 atm; UndoRTS's devices until 2026-12-17 not at all, since then
+     from the start, as the 395's controller does (testers: in VI the ЭПТ
+     added nothing to the pneumatic emergency).
    - 2.5 (done): the two settings in the Train window; a car with a
      `BR_334ID`, `BR_292CUSTOM` or a parameter not known keeps Brakes.dll.
    - Left for testers: the ЭД9М and the ЭП20 in the game with
@@ -221,8 +203,7 @@ UndoRTS around a running Brakes.dll, as now, is what this replaces.
    (2026-11-19): first the КЛУБ as Brakes.dll has it, the real КЛУБ-У's
    features (the ЭК by track numbers, the ALSN's frequency, the shunting
    codes) later as UndoRTS's settings.
-   - 3.1 (done): `_ALSN`, `updateKLUB`, `SwitchKLUB` and the КЛУБ's parts
-     of `_Run` and `Switched` read: docs/reverse/brakes-dll.md §11. Brakes.dll
+   - 3.1 (done): what its КЛУБ does, set down. Brakes.dll
      keeps no map and no track numbers: a number entered only switches the
      "ЭК" mode on, and the КЛУБ follows what RTS's ALSN gives along the
      set path. UndoRTS needs none either.
@@ -310,7 +291,15 @@ scenarios run with Brakes.dll and with UndoRTS side by side
    direction now follows `BR_FLIPCABS`. Against the golden runs
    (`ed9m_brakes`, `ep20_brakes`, `--brakes undorts`): the same sounds
    phase by phase; the times differ by the air (in VI the realistic pipe is
-   empty in under a second). In VI UndoRTS's ЭПТ does nothing.
+   empty in under a second). In VI UndoRTS's ЭПТ did nothing until
+   2026-12-17; since then it applies, its 134 with it (docs/train.md,
+   "UndoRTS's cab brakes over Brakes.dll"). Since 2026-12-21 the ЭПТ's
+   apply and release sounds go by the air in the driven car's cylinder,
+   not by its command alone: a train with no air is silent (testers: the
+   ЭР9Т from cold, the cocks and the 367 shut, sounded them; RTS's does
+   not). Since 2026-12-23 by its ЭВР's working chamber where it has one:
+   the cylinder let off by the ОТ button no longer silences them (testers,
+   the ЭП2К).
 2. **ТСКБМ** (done 2026-11-20): with "КЛУБ: UndoRTS" ТСКБМ is UndoRTS's
    too, part of the КЛУБ's step: its timer for the screens and the train's
    DLLs, its display and lamps (`TSKBM_DISP`, `PIT`, `L1` .. `L3`, L2's
@@ -369,7 +358,7 @@ scenarios run with Brakes.dll and with UndoRTS side by side
    modes read it (on Kuban: 1338 km at Albashi, moving 0.46 .. 0.55 km in
    500 m by the posts' spacing). The `RC_*` parameters are the
    RTSCONNECTOR library's (MaDaDev's link to its programs): nothing to take
-   over there; that library stays as it is.
+   over there; UndoRTS does not load that library (since v0.74.3).
 6. **The cars Brakes.dll keeps whole** (the list made 2026-11-20, over the
    installation's 2517 `.eng` with Brakes.dll in 52 families):
    - Taken now: the cars with `BR_KID` and the ВЛ82м's `BR_OTID` take
@@ -383,8 +372,8 @@ scenarios run with Brakes.dll and with UndoRTS side by side
      the custom 292 (`BR_292CUSTOM`: 170) no longer keeps Brakes.dll: on
      UndoRTS's air the engine's distributor is a real one. Their trains have
      no КЛУБ, so Brakes.dll is still loaded for its vigilance, ЭПК and ALSN;
-     the Train window says that it then keeps the train under 40 km/h out of
-     MDD Launcher.
+     the Train window says that it then may limit the train by its own
+     rules.
    - 2026-11-30: the 334's handle as Brakes.dll reads it. The index above
      runs from V; the handle's state (the ЭР9П's cabs: 0 I, IIA, II, III,
      IV, 5 V, `BR_FLIPCABS 1`) is turned by `BR_FLIPCABS` as the 395's and
@@ -431,7 +420,12 @@ scenarios run with Brakes.dll and with UndoRTS side by side
        (`CarOutput::run_aspect`, the host's protocol 25): the ВК's 2, which
        the recorder writes into the cab's aspect for the rest of its step
        as Brakes.dll does, came back as the track's code, and past the
-       delay that "better" code took the ВК off.
+       delay that "better" code took the ВК off;
+     - 2026-12-18 (testers: the white marker `T_Always_W` on crossovers and
+       dead ends left the next signal's aspect in the cab): a DISTANCE head
+       at RESTRICTING before the first train signal ahead of the leading
+       cab gives Б before the delay, as Brakes.dll's `_ALSN` and UndoRTS's
+       КЛУБ (`distance_white`) do.
      Test `undorts.content.recorder_vk_white` (Brakes.dll's) and `_own`, on
      one script.
    - 2026-11-24, the rest of the recorders (`simulation/recorder.hpp`):
@@ -485,8 +479,8 @@ scenarios run with Brakes.dll and with UndoRTS side by side
      394») has no controller (Крылов 1983, §24, pp. 98–103; §25, pp.
      108–110): its Va only lowers the УР at 0.03 atm/s, its V, IV and III
      work the pipe alone. And in a cab with a КПТ (`BR_KPTID`) the handle
-     commands none of it, the КПТ does, as in Brakes.dll
-     (`docs/reverse/brakes-dll.md` §10). The buttons, the КПТ and the
+     commands none of it, the КПТ does, as in Brakes.dll.
+     The buttons, the КПТ and the
      train's DLL still command the ЭПТ; the lamps and the voltmeter and
      ammeter then show what it is commanded. Testers: the ЭП2Д's 394 in Va
      with the ЭПТ on filled every cylinder to 3.8 in 6 s (in RTS it does
@@ -522,11 +516,15 @@ scenarios run with Brakes.dll and with UndoRTS side by side
    ЭД9М's КЛУБ, modes, ТСКБМ, САУТ; the 2ЭС6, ЭП20, ЭП2К, ЭП1); tests
    `undorts.content.klub_ed9m_no_brakes_dll`, `klub_ep20_no_brakes_dll`. A
    multiple unit's other cars (the ЭД9М's motor and trailer cars, no КЛУБ)
-   keep Brakes.dll. Not yet without it: the speed recorder's cabs (their
-   ALSN delay), the 334 / 292 / ППТ, the КПД-3, УКБМ, МУ; the 367's lock
-   while moving and the cassette's state; the cab's aspect as the train's
-   DLL reads it (UndoRTS's КЛУБ keeps its own); a saved game without it
-   not checked.
+   keep Brakes.dll. Since 2026-12-23 the 367's lock is UndoRTS's there
+   too: its key does not turn with more than 0.2 atm in the pipe or another
+   cab's key in, not on an engine with a separating cock
+   (`trainplugin::brake_lock_refuses`, docs/train.md; testers: the ВЛ10's
+   key turned with the pipe charged). Not yet without it: the speed
+   recorder's cabs (their ALSN delay), the 334 / 292 / ППТ, the КПД-3,
+   УКБМ, МУ; the cassette's state; the cab's aspect as the train's DLL
+   reads it (UndoRTS's КЛУБ keeps its own); a saved game without it not
+   checked.
 
 In a network game the modules run in `simulation`, so the server can run
 them later as it does the air.
@@ -667,8 +665,8 @@ read from the block's own entries only.
 ## The real КЛУБ-У against Brakes.dll's (step 3.5)
 
 What the testers, drivers of real КЛУБ-У, told (the Discord thread,
-2026-11-18 .. 19) against what Brakes.dll's КЛУБ does
-(docs/reverse/brakes-dll.md §11), and so UndoRTS's (step 3 repeats it).
+2026-11-18 .. 19) against what Brakes.dll's КЛУБ does,
+and so UndoRTS's (step 3 repeats it).
 Their recordings (the approach to a signal, К282) are not posted yet.
 
 | The real КЛУБ-У (testers) | Brakes.dll's (and UndoRTS's) |
@@ -684,12 +682,18 @@ Their recordings (the approach to a signal, К282) are not posted yet.
 | The ALSN's frequency: no codes off the section's | "50ГЦ" / "25ГЦ" shown by the line's current (DC / AC); no frequency logic |
 | The shunting mode: the signal ahead keeps giving КЖ (the testers' wish) | the shunting mode (МП on Б) shows Б at 60, whatever the codes |
 | The shunting mode gives 60 whatever the track's limits, with a track entered too | САУТ went on braking to the ЭК's limits (the switches ahead); UndoRTS's since 2026-12-05: 60 for САУТ too, no target shown |
-| Switched on before a prohibiting train signal: КЖ; before a shunting signal: Б. КЖ to a train come in the train order to a train signal (route, exit) at stop, kept when that signal opens on shunting | КЖ at once, whatever stands ahead. UndoRTS's since 2026-12-05: with a shunting signal (its shunting head alone) nearer than the train signal a КЖ is Б unless the train came in the train order (`KlubState::train_order`: З or Ж in the train mode since the КЛУБ was switched on; off with the power and in the shunting mode). Switched off, the КЛУБ forgets the codes taken (Brakes.dll's showed К after a КЖ) |
+| Switched on before a prohibiting train signal: КЖ; before a shunting signal: Б. КЖ to a train come in the train order to a train signal (route, exit) at stop, kept when that signal opens on shunting | КЖ at once, whatever stands ahead. UndoRTS's since 2026-12-05: with a shunting signal (its shunting head alone) nearer than the train signal a КЖ is Б unless the train came in the train order (`KlubState::train_order`: З or Ж in the train mode since the КЛУБ was switched on; off with the power and in the shunting mode). Since 2026-12-25 a shunting signal is told by its lamps (`simulation::shunting_signal`: a white lens with a blue or a red one, no yellow, no green, the white never at CLEAR, which a covering signal's is), whatever its heads' function: the routes' blue and white ones are INFO or DISTANCE, the red and white ones NORMAL, none SHUNTING, so before that the rule never came into play on a route. Switched off, the КЛУБ forgets the codes taken (Brakes.dll's showed К after a КЖ) |
 | The МП key on З or Ж: the shunting mode, no Б needed first | on Б only. UndoRTS's since 2026-12-05: on Б, Ж and З, standing |
 | The КЛУБ block's подтяг, отпр, ОС and К20 keys work as the САУТ block's | `KLUB_BSPID`, `KLUB_BSOID`, `KLUB_BSKID` as САУТ's подтяг, отпр, К20; its ОС did nothing. UndoRTS's since 2026-12-05: all four (`KLUB_BSCID` the ОС) |
 | The acceleration with its sign, + speeding up the way the cab faces | UndoRTS's showed it towards the train's front: after a cab change speeding up read "-" (fixed 2026-12-05) |
 | К on the cab signal only once the train passes the signal (even on a white shunting aspect), or on the КЛУБ at a change of the codes' frequency | К as soon as the signal that gave КЖ opens without codes (a shunting aspect), before the train passes it. UndoRTS's since 2026-12-02 (`KlubState::kzh_distance`): that signal keeps giving КЖ until the train is past it (`klub_kzh_until_passed()`, off in the shadow against Brakes.dll), since 2026-12-13 also opened white on its train head (code Б: the dispatcher's shunting order sets RESTRICTING there), standing or running; no frequency logic |
-| К282 | not in Brakes.dll |
+| К282: on Ж the driver tells the КЛУБ the signal after the yellow one is open, no stop curve to it | not in Brakes.dll. UndoRTS's since 2026-12-21 (`KlubState::k282`, docs/train.md) |
+| The КЛУБ does not see past its target: on Ж the signal beyond the yellow one is closed for it, whatever it shows | Brakes.dll brakes to the yellow alone. UndoRTS's since 2026-12-21 in the ЭК mode (`KlubState::stop_beyond`; 2026-12-17 to 2026-12-21 it looked at that signal's real aspect) |
+| Б after Ж: a stop curve to the signal ahead, open or not; without the ЭК 60, 20 towards the block's end, as at КЖ. К280 or the КЛУБ keypad's ОТПР lifts it; the САУТ block's ОТПР is САУТ's alone | Б's 40 (its start speed). UndoRTS's since 2026-12-21 (`KlubState::after_yellow`, `KlubState::k280`, `KlubKey::departure`) |
+| КЖ without the ЭК, the train stood: 0 until the signal opens or a track number is entered | 60, 20 towards the block's end. UndoRTS's since 2026-12-21 (`KlubState::kzh_stand`) |
+| The target speed by a signal only once its code is received: a yellow ahead gives no 60 before the Ж | the target is the signal's at once, only the aspect waits for `ALSN_DELAY`. UndoRTS's since 2026-12-28 (`KlubState::accepted_speed`, docs/train.md) |
+| The track's sign (ПР, НП) entered wrong: the signal the other way of the entered track (Н3 for an even train onto 3) till the КЛУБ puts the sign right, 5-7 s | the sign changes nothing. UndoRTS's since 2026-12-28 (`ElectronicMap::other_way`, "The track entered" below) |
+| The ЭПК's whistle started by an overspeed ends by itself once the speed is not above the permitted one, no РБ | only the РБ ends it, and not while over. UndoRTS's since 2026-12-28 (`KlubState::overspeed_request`, docs/train.md) |
 | К799: on white only once the speed on white is entered and confirmed | on white at once, at the speed before, while the speed is entered |
 
 UndoRTS's КЛУБ does К799 the real КЛУБ-У's way (2026-11-19, the
@@ -698,14 +702,20 @@ Brakes.dll's. The shadow sets only the entry against Brakes.dll's from К799
 until its screen redraws after the speed is entered.
 
 The testers' rules of 2026-12-05 (no КЖ before a shunting signal, the МП on З and
-Ж, the shunting mode's 60 for САУТ) are UndoRTS's under one switch,
-`klub_real_rules()`; the shadow against Brakes.dll's golden runs turns it
-off.
+Ж, the shunting mode's 60 for САУТ) and of 2026-12-17 (a tone when the
+permitted speed shown rises, the КЛУБ-У's and the БЛОК's; Brakes.dll's
+beeps only at a rising limit taken; docs/train.md) and of 2026-12-21 (the
+signal beyond the yellow one closed, К282, Б after Ж, К280 and ОТПР, КЖ
+without the ЭК at a stand) and of 2026-12-28 (a signal's speed with its
+code, the overspeed's whistle over by itself, the target while the
+track's sign is wrong) are UndoRTS's under one
+switch, `klub_real_rules()`; the shadow against Brakes.dll's golden runs
+turns it off.
 
 So the real КЛУБ-У's map (a target by the track number) and the ALSN's
 frequency are UndoRTS's to add later as settings (the developer's choice,
 2026-11-19). Open with the testers: the frequency of a section; the
-shunting mode (how it comes on, its speed, vigilance, the way out); К282.
+shunting mode (how it comes on, its speed, vigilance, the way out).
 
 ### UndoRTS's electronic map (ЭК), first version
 
@@ -770,7 +780,8 @@ Brakes.dll's way above.
   (a side track's way out made the throat a "line" of its number: with 6
   entered at Деревянковка the distance stood at 548 m), along MainRoute
   from each end up to the next station's track, 40 km at most (not on
-  where a side track joins: its number stops there; a node led onto by two
+  where a side track joins: its number stops there; nor through another
+  station's or a block post's switches, below; a node led onto by two
   numbers, a single line, gets none). The front on one of another number
   than the entered, not in a station with the entered track nor left off
   its way, takes the entered one's next train signal abreast (within
@@ -781,7 +792,58 @@ Brakes.dll's way above.
   it, straight on, added). Kuban, 2 km out before Албаши on track 1 with 2 entered: track
   2's ALSO block signals one after another over 4 km, a back-facing head
   (`T_Head_YGR_Back`) among them left out. With no such track abreast (a
-  side track's number on the line) as before: on along MainRoute.
+  side track's number on the line) as before: on along MainRoute; but
+  see "A stretch without the entered track" below.
+  A single line (along most of its node no other line track within
+  25 m, whatever its number) is run both ways: there the target is the
+  next signal facing the train, whatever way most of its signals face
+  (2026-12-23, testers: Chernyshevsk's Сырниково — Озёрная, one track
+  numbered 2, four even block signals to three odd ones; an odd train
+  with 2 entered was shown the even ones with their backs to it).
+  **The numbers by the line** (2026-12-23, testers' requests on
+  Chernyshevsk): a single line is 1, whatever its stations' main tracks
+  are named (the КЛУБ-У's line track on a single line; a station's
+  approach beside it with no block signal too); a double line's track
+  whose block signals, named by digits alone ("9", "12"; not "5-1" or
+  "7I"), are four fifths or more of one parity is that parity's, odd 1
+  and even 2 (Базарово — Промышленная: its odd track, block signals 9 ..
+  1, led out of Базарово's 2, had been 2, and 1 entered took the even
+  track's signals); else its main track's as above. These go before a
+  main track's number where two ways reach a node. A track no station's
+  way reaches along MainRoute (Б/п 1453 км — Агрогородок: the odd track
+  is joined at both ends by a switch's other branch) takes its number
+  from such block signals, two or more, all one way and of one parity;
+  without it the even track beside had been taken as a single line, and
+  1 or 2 entered both gave the odd one's signals. The line numbers
+  conflicting between two stations on a single line are gone with it
+  (Chernyshevsk 7 nodes, Novokuznetsk 2, Pavlovsk 1, Stepy 3).
+  **A stretch without the entered track** (2026-12-25, testers'
+  request on Chernyshevsk's Агрогородок — Лесной Посёлок: with 2 entered
+  the ЭК led along the single line as with 1): a main track's number the
+  stretch has not (2 on a single line, whose track is 1) follows the rule
+  the side tracks' numbers have (3 on a single or a double line). The ЭК
+  leads up to the first signal past its own track's at the station left,
+  is "без ЭК" from it (the mode described under "Без ЭК", nothing of its
+  own), and leads again once the next station's entry is the next signal,
+  that is from the last signal before it. So an even train with 2: the
+  post's Ч, 4, "без ЭК", from block signal 2 on Ч of Лесной Посёлок, Ч2,
+  10, "без ЭК". The first signal past its own: past the station's last
+  one too, the ЭК being on in the stations as before (Зеленогорск's ЧМ2
+  then Ч1: past Ч1); at a station without the track (Рзд. Карабулак has 1
+  and 3) past the exit it leads by, at a block post past its entry. A
+  post between two such stretches stays "без ЭК". 2 entered in the
+  middle of such a stretch: "без ЭК" at once; entered again (or after
+  another number) short of the first signal past its own: the ЭК up to it.
+  Such a stretch is a single line whose train signals face both ways in
+  like numbers (`ElectronicMap::one_track_line`): a track of a double line
+  whose other one is farther off than 25 m or has no number is not taken
+  for one, the ЭК as before there. The line's own number entered on it
+  late (testers 2026-12-28, Совхозная — Рзд. 17 км: 2 left entered, "без
+  ЭК", then 1): the ЭК at once. It was "без ЭК" up to the last signal
+  before the next station, whose track 1 is a side one: the number was
+  looked for there, with a side track's rule, not on the line under the
+  train. A side track's number entered on the
+  line with no station within 10 km was given the ЭК; now "без ЭК" too.
 - **The track entered** (2026-11-21, the testers' request): П, the number,
   ВВОД, then the screen's "ПРИЗН. ПРАВ." (1 the right track, "ПР"; 0 the
   wrong one, "НП"), ВВОД. The number, and the ЭК's target and distance
@@ -800,18 +862,171 @@ Brakes.dll's way above.
   map's: at each station with the routes' table by the route the train
   runs (Ч… even, Н… odd), so it changes where the line's numbering does
   (Бахметьево-1 → Бахметьево-2); none known yet, the sign as entered.
-  The ЭК does not take the sign yet.
+  While the sign is wrong as entered the ЭК's target is the track's signal
+  for the trains the other way, its back to the train, with its name and
+  metres (testers 2026-12-28, as the real КЛУБ-У's;
+  `ElectronicMap::other_way`): in a station the one at the track's start
+  (Внуково, an even train coming onto 3, 3ПР: Н3, then 3НП and Ч3), on
+  the line the nearest one ahead along the map's way (a single line's
+  block signals, an entry), up to the start of the entered track at the
+  next station with it; another track's signals are none of its. None
+  ahead (the train past it already, a station without the number), or
+  "без ЭК": the target as ever. Only the target changes: the code is the
+  rails', so Б after Ж has its stop curve to the nearer signal and may
+  end in the ЭПК's trip, as on the real one. The map's own state, К1,
+  the track left, К282 and К280 outlast it. A sign turned wrong by
+  itself (the line's numbering changes under way) is not the driver's
+  mistake: the target as ever (`klub_sign_back`). Not with Brakes.dll's
+  rules. The number is shown with its sign
+  also "без ЭК", a number the map has nothing for too (testers
+  2026-12-13: it was shown bare); 0, no track, stays bare.
 - **The next object line** (2026-11-21, the testers: checking the ЭК they
-  could not see which signal it took): the Train window's "КЛУБ:
-  platforms, crossings and limits in the next object line", off by
+  could not see which signal it took): the Train window's "КЛУБ's object
+  line: platforms, crossings, switches and limits", off by
   default (remembered as `klub_objects`). Off, the line (objects 21, 22,
   the distance 20) always shows the target signal; on, as Brakes.dll's: a
   platform, a crossing or a limit within 500 m in its place
-  (`KlubScreenInputs::objects_line`). Later, perhaps, the entered track's
-  objects.
+  (`KlubScreenInputs::objects_line`). With the ЭК's map (testers
+  2026-12-28) the objects are those along the entered track's way
+  (`ElectronicMap::way`, `way_objects`), whatever way the train's own
+  switches lie, and for any number (Brakes.dll's line shows them at odd
+  numbers alone); before, those on the train's way. The switches of that
+  way are shown too ("СТРЕЛКА", no number: the route's data have none),
+  only short of the target signal: past a station's exit its throat would
+  take the line for good. "Без ЭК" there are none: the КЛУБ has no place
+  on the map. With the map off, or no way of it found, as before. The
+  station's name (line 27), САУТ's points and the DLLs' own lists stay
+  the train's way's.
+- **A route's ЭК corrections** (2026-12-23, the testers' request: where a
+  route's station tracks are named otherwise than the real КЛУБ's map
+  numbers them, a file of corrections, not a rule for one route in the
+  code): `GLOBAL/UNDORTS/EK/<route folder>.json5`, from any layer (a
+  route's pack, a mod; UndoRTS's own `undorts-ek.zip`, from
+  `packs/ek`, the first being Chernyshevsk_RTS's, from the testers'
+  notes). A station listed leads a number entered along the tracks
+  given, by their names in the route database, instead of its tracks of
+  that number: those tracks are the entered one's for the routes, the
+  parks and the signals abreast; a number it does not list, the other
+  stations and the lines as without the file. `codes`: a number entered
+  standing for another on the line and at the stations not listing it
+  (101 for 1: a station's own track 1 where 1 leads along another), all
+  over the route; a number of 1 to 98 is a track's and is not taken as a
+  code.
+
+  ```json5
+  {
+    codes: { "101": 1, "102": 2 },
+    stations: {
+      "Базарово": { "1": "2", "2": "1" },
+      "Нижневолжск": { "1": ["2С", "2АВ", "4АВ", "4Б", "4", "4А"] },
+    },
+  }
+  ```
+
+  Chernyshevsk_RTS: Бахметьево-1 1 along 3, 2 along 4; Базарово 1 along
+  2, 2 along 1; Промышленная 1 along 2 and 2А, 2 along 1 and 1А;
+  Боголюбово 1 along 2, 2А, 2Б; Сырниково 1 along 5; Озёрная 1 along 2;
+  Лесной Посёлок 1 along 2ч, 2н; Чернышевск past НМ1–4 1 along 4, 2
+  along 3; Нижневолжск 1 by Н, НМ2С, НМ2В, НМIVВ, НМ4В, НМ4Б, НМ4, Н4А, 2
+  by Н, НМ1С, НМ1В, НМIIIВ, НМ3В, НМ3Б, НМ3, Н3А; 101 and 102 the
+  station's own 1 and 2. The tracks the file names that are not on the
+  map, and a malformed file, are noted in the log; the КЛУБ takes 101 to
+  127 as other numbers. The corrections mostly follow the stations'
+  «Главный путь» routes (the route database's flag 1). The test
+  (`electronic_map_test`) stands a train on Базарово's 2, Нижневолжск's
+  2С and Промышленная's 2А with 1, 2 and 101 entered;
+  `undorts-path-check … --ek-drive <track> --ek-file <file>` drives a
+  route's paths with a file not yet installed.
+- **A line's own number** (2026-12-28, the testers' request: the main
+  tracks of a line's stations change between 1 and 2, and the number had
+  to be entered again at each): the corrections file's `lines`. `number`
+  entered (1 to 127 but 99) stands on that line for its stretches' track
+  `track` (1 or 2); `stations` are the line's stations in a row, as they
+  lie on the route.
+
+  ```json5
+  {
+    lines: [
+      { number: 11, track: 1, stations: ["Совхозная", "Рзд. 17 км", "Казарка"] },
+    ],
+    stations: {
+      "Рзд. 17 км": { "11": "2" },
+      "Казарка": { "11": "2" },
+    },
+  }
+  ```
+
+  A station of the line whose main track is another lists it for the
+  number in `stations`; one that does not leads the number along its
+  tracks of `track`. The line is the stretches between the list's
+  neighbouring stations, both ways, and the stations themselves on the
+  way to the next one: at a fork the ЭК leads along the line and not to
+  the `main` of `branches` (К1 works as ever). Off the line the number is
+  a track's as any other: at an end station, heading out of the line, the
+  ЭК goes up to the first signal past its exit, then "без ЭК" until a
+  stretch's track is entered. The line changes nothing for the same
+  number at the route's other stations, so 1 to 98 may be taken here too.
+  Noted in the log: stations that are no neighbours on the route (with
+  the neighbours' names), and a station of the line with a track of that
+  number not listed in `stations` (the line's number does not reach it).
+  The test (`electronic_map_test`) drives the line Бахметьево-2 —
+  Тимасовская (Chernyshevsk_RTS) with 11 and with a code of the whole
+  route, 111, for the same targets, out of the line and onto it, and at
+  Данилово (Pavlovsk_RTS) a line through a fork.
+- **К1 at a fork** (2026-12-23, the testers' request, as the real
+  КЛУБ-У's): a station whose lines lead to more than one neighbouring
+  station is listed in the corrections file's `branches`, by the
+  neighbours' names in the route database: `main`, the line the ЭК
+  takes by default (one name, or one for each side), `others`, the
+  branches, `reach`, how far past the exit К1 is taken (metres, 1000 if
+  not given).
+
+  ```json5
+  {
+    branches: {
+      "Данилово": { main: "Краснодарская", others: ["Новоданилово"], reach: 1000 },
+    },
+  }
+  ```
+
+  The ЭК (by the station routes' table) leaves such a station only by
+  the routes whose line leads to the neighbour chosen: the main one
+  until К1 is entered, not the line by its number or the shortest route
+  as elsewhere (Pavlovsk's Данилово, even trains with 1 entered: both
+  lines are line track 1, and the ЭК took Новоданилово whatever way the
+  train went). К (command mode), 1, ВВОД switches it to the next of the
+  others its lines lead to that way, and round to the main one again;
+  the ЭК's way is planned again at once (the train may already be on
+  the main line's route in the throat). Taken while the ЭК is on, at
+  the station or within `reach` past the exit signal of its route out
+  (the last of the station's track signals along it); past that, "без
+  ЭК", at a station not listed, and out by its side with one line it is
+  not taken. The screen shows nothing of it (whether the real КЛУБ-У
+  does is not known): the log says "КЛУБ ЭК: К1 принята, ЭК ведёт на …"
+  or why not. Past the station's routes the ЭК follows the line the
+  train runs on, as before; the choice is forgotten once the train
+  runs on another station's routes. Back from a branch nothing is needed: the
+  station's routes from the branch lead on to its other side as they
+  always did. A route's neighbour is found along the line from the
+  route's end, every branch of the way followed up to the first other
+  station met (its end at the line, its entry signal or a track of it);
+  `undorts-path-check … --station-routes <station>` lists them ("toward")
+  for a route's file, and `--ek-drive … --ek-k1 <m>` enters К1 at those
+  metres of a path driven. Names not on the map, or that none of the
+  station's lines lead to, are noted in the log; a malformed entry (an
+  unknown key, no `main`) leaves the file not taken, as the other
+  sections. The test (`electronic_map_test`) drives Данилово with a
+  test-only fork (reach 200 m): К1 three times on track 1 (Новоданилово,
+  Краснодарская, Новоданилово), Ч16 past Ч1 for the branch, not taken
+  300 m past Ч1, out the other way or "без ЭК". In `packs/ek`:
+  Chernyshevsk_RTS's triangle (testers 2026-12-28): Бахметьево-1, main
+  Базарово, К1 to Бахметьево-2 (before, with 1 entered, the ЭК took the
+  line to Бахметьево-2 by itself); Бахметьево-2, main Базарово, К1 to
+  Бахметьево-1; Базарово, main Бахметьево-1, К1 to Бахметьево-2.
 - **"Без ЭК":** no number, 99 (the instructions' way into it), a number no
   station of the route has; the entry signal of a station without the
-  entered track passed; or, a track other than the main ones (1, 2)
+  entered track passed; a main track's number on a stretch without that
+  track (2026-12-25, above); or, a track other than the main ones (1, 2)
   entered, past the first signal on past its own along its way
   (2026-11-21, the testers): past its route signal НМ3 the exit Н1 after
   the crossover, past its exit Н3 the first block signal. The train on
@@ -846,6 +1061,14 @@ Brakes.dll's way above.
   That length is the entered car count in conventional 14 m cars
   (условные полувагоны) for every train, with ЭПТ or without; until
   2026-12-13 25 m a car with ЭПТ (24 on the screen's ДИСТ.).
+  The route's limits the КЛУБ gets are those at the head
+  (`SpeedLimit::at_head`), the switches' and the speed posts' alike: it
+  holds a rise for the entered length itself. Until 2026-12-20 it got the
+  train's limit, which already waits for the rear to pass the post, and
+  then held it the entered length again (testers: a 2ЭС6 of 40 cars,
+  about 1000 m, 72 entered, held its limits far past the posts). The
+  game's own limit (the screen, the auto driver) and the DLLs' (`Route`)
+  still wait for the rear.
   The route's data give a switch no speed of its own; it is taken from
   its shape's side branch (tsection.dat, `switch_speed`): radius under
   600 m 43, from 600 m 83 (1/18), from 1100 m 123 (1/22): each + 3 km/h,
@@ -915,8 +1138,11 @@ Brakes.dll's way above.
     run backwards only where none starts there. Park by park: onto a track
     of the entered number (the nearest park's, whose routes go on from its
     end); without one, the default, even trains (a route named Ч…) onto
-    track 2, odd (Н…) onto 1, and from that park's 2 / 1 where its track has
-    none; out of the last park onto the line by the route that keeps the
+    track 2, odd (Н…) onto 1; where its track has no route there, its own
+    «Главный путь» onto another track (testers 2026-12-25: out of
+    Новокузнецк-Пассажирский's 5 only onto 3м; past Ч5 the ЭК showed Ч2М of
+    track 2 beside and "без ЭК" at once, now ЧМ3), and with none such from
+    that park's 2 / 1; out of the last park onto the line by the route that keeps the
     train's parity, onto the main track, not onto the wrong one (with 1 or
     2 entered onto the line track of that number first). Numbers 1 and 2
     go on to the line; another stops past the route out of its last park.
@@ -925,7 +1151,8 @@ Brakes.dll's way above.
     (the one entered past its first signal); else ahead, the switches as
     they lie, to the first route's start.
   - **With and without ЭК:** 1 and 2 always with ЭК (on the line before a
-    station as before). Another number: "без ЭК" up to the signal before
+    station as before), but on a stretch without that track (testers
+    2026-12-25, above). Another number: "без ЭК" up to the signal before
     the one that leads onto the track (its route signal or the entry: with
     12 from the line at Краснодар-1, from ЧМII on, ЧМ12 next), with ЭК up
     to the first signal past the track's own (past ЧМ12 the next one; past
@@ -933,7 +1160,18 @@ Brakes.dll's way above.
     next signal). Standing on a track of the number: with ЭК at once.
   - **A number entered on the way** (rule 14) is planned from the start of
     the route the train is on: 12 entered past ЧМI with 1 gives ЧМ12 at
-    once.
+    once. In the throat that is the route out of the train's own track,
+    also after the chain was planned from another track beside it (below):
+    out of Малохитовка's 4, 2 entered past Ч4, then 1 gives line 1's «1»,
+    not ЧII. On a station track a number entered after another gives what
+    it gives entered first (testers 2026-12-25): on Прокопьевск's 3, after
+    6 (Ч6), 3 and 7 gave "без ЭК" and 1 and 2 Ч6 again, planned from track
+    6. `undorts-path-check … --ek-order` enters every number after every
+    other one, and again after it, on each station track: over six routes
+    (without the entries again) 116,070 cases of 1.41
+    million had another answer, now 8,538, nearly all at big stations
+    (Сухиничи-Главные, Успенская) where the number before already told the
+    train's direction.
   - **Another track of the station entered** (testers 2026-12-05): the
     train on a track of another number, its park having a track of the
     entered number, is taken to stand on that track abreast of itself,
@@ -944,8 +1182,13 @@ Brakes.dll's way above.
     leads onto the track. At Немцово, on 2 at ЧМ2: 4 gives ЧМ4, 1 gives
     ЧМ1, not "без ЭК" or ЧМ2. At Дачная, on 5 anywhere: 6 gives Ч6, then
     ПЧ past Ч6 abreast (it stands 46 m short of Ч5), not "без ЭК" or Ч5.
-    In the throat past the track's signal the routes from the train's own
-    track (rule 14).
+    In the throat past its own track's signal (testers 2026-12-13,
+    `throat_instead`): while the entered track's own signal is still ahead
+    abreast, the train is taken to run on that track too. Out of Uspensk's
+    Малохитовка's 4, 2 entered past Ч4 gives ЧII, which stands beside some
+    75 m on, then line 2's block signal (that one was shown at once). That
+    signal behind, or the route the train is on leading onto a track of
+    the number: the routes from the train's own track (rule 14).
   - **A main track's number entered, the train on the other line track**
     (testers 2026-12-08): the ЭК knows the entered track, not where the
     train runs. Come in from the line on the other line track, the chain
@@ -972,7 +1215,20 @@ Brakes.dll's way above.
     entered in the КЛУБ no longer wipes the map's state: it starts
     afresh keeping the route the train is on and its direction, so a
     number entered on the way (rule 14) is planned in the game as in
-    the tests.
+    the tests. The entered track's routes are taken up again with it
+    (`EkState::LeftExit::chain`, testers 2026-12-28): the target was the
+    next signal along the train's own track. Kievskij_hod's Внуково, an
+    odd train on 1 at НI, abreast past Н3 (it stands 70 m short of НI): 3
+    gave the block signal «5», 3 entered twice or after another number
+    НI. That signal never passed, the train gone another way: the number
+    is looked for as any other one.
+  - **The track's own exit** (testers 2026-12-23): the first signal of
+    the route out at the track's end or past it. A route out laid from
+    the track's other end runs along all of it and has the track's
+    route signal first: Chernyshevsk's Рзд. Карабулак, «Н3 => Н
+    Анисовая» from the start of 3 with НМ3 in its middle, an odd train
+    out of 3 with 3 entered was "без ЭК" right past Н3; now the block
+    signal 5, "без ЭК" past it.
   - **A signal's name** in the КЛУБ line as the route names it ("8",
     "8-I", "2II", "НД"): nothing added (testers 2026-12-09: a block
     signal of a double-track line without its line track in the route
@@ -1015,13 +1271,42 @@ Brakes.dll's way above.
     б/п 343 км, an even train with 1 entered: ЧД, then Ч1 along 1 (was:
     Ч2, the route along 2 taken, the one along 1 ending at a wrong
     track's signal).
+  - **Another station's switches stop a line's number** (testers
+    2026-12-13, Uspensk): a number carried along MainRoute from a
+    station's main track stops where it would run on through the
+    switches of another station's routes (their ways from the entry to a
+    track and from a track out) or a block post's (a station of no
+    numbered tracks whose routes all run from the line to the line).
+    Uspensk's Пост 890 км joins the single line from Песчаная Балка to
+    Федосово's double one: track II had Федосово's 2 and, through the
+    post's switch, Песчаная Балка's 1, so none (with 1 entered the ЭК
+    took II's signals, with 2 "без ЭК"); now the single line keeps
+    Песчаная Балка's 1, I and II Федосово's 1 and 2. Kievskij_hod's
+    Солнечная's 2 no longer runs on through Внуково's throat either. The
+    test goes over every route of the installation: no line node gets
+    two numbers through a third station's switches. Left as they are and
+    only listed: two tracks of one station meeting in its throat
+    (Малохитовка 1/2, Ильичёвск-II, Таганрог-II); a single line straight
+    between two stations whose main tracks there are 1 and 2 is 1 since
+    2026-12-23 (above).
+  - **The wrong track's block signals with their backs, on the routes
+    too** (testers 2026-12-13, Uspensk): past the last route of the chain
+    planned, on a line track the train runs against the way of (its
+    signals' way known), that way's block signals with their backs to
+    the train, then the next station's entry facing it, as on the line;
+    the train itself on such a track, its routes left behind, the same
+    (`ElectronicMap::against_line`). Out of Малохитовка's 4 with 1
+    entered on the way out, the ЭК showed Федосово's ЧД 3.3 km on up to
+    the route's end and line 1's «1» only then; on the wrong track 1
+    itself ЧД all the way. Now «1» at once. No station's signal with its
+    back to the train.
   - The way's signals are the chain's, its limits the switches its routes
     take off the straight (43 km/h, as above), then 1.5 km on along
     MainRoute; with 1 or 2 entered no switch limits at all (testers
     2026-12-08: the ЭК takes the train straight on along that main
     track). Stations without the table, and a train on none of its
     routes, as before.
-- Not yet: crossings, К280 / К282, manual tables for stations the database names
+- Not yet: manual tables for stations the database names
   otherwise. The log says each change (`КЛУБ ЭК, track 3: target НМ3 in
   1234 m`, `… без ЭК`).
 - Tests: `tests/electronic_map_test.cpp` (Kuban, content: Albashi's tracks
@@ -1037,10 +1322,29 @@ Brakes.dll's way above.
   along 5 with 6, and with 5 then 7; Казарка: on 2 with 3 entered in 5 m
   and 0.25 m steps, the signals passed as the game gives them; Рзд.
   Ейский: out of 3 with 3, then 1 and 3 again on the routes out and
-  past them; Novokuznetsk's б/п 343 км: an even train along 1 with 1
+  past them; Рзд. Карабулак: out of 3 with 3, 5 past Н3; the line
+  numbers of Базарово — Промышленная (1, 2), Б/п 1453 км — Агрогородок
+  (1, 2) and Лесной Посёлок — Б/п 1453 км (1, single); the stretches
+  without the entered track: an even train from Б/п 1453 км through Лесной
+  Посёлок toward Озёрная with 2 and with 1, 2 entered again and entered on
+  the way, Озёрная's entry with 2, Промышленная — Базарово with 3, and
+  Лесной Посёлок with the corrections, 1 and 2; Novokuznetsk's б/п 343 км: an even train along 1 with 1
   entered and along 2 with 2, on to Зеньково along 2 with 1 (ЧД), the
-  …УКСПС units on their heads),
-  `tests/klub_test.cpp` (`test_electronic_map`).
+  …УКСПС units on their heads; Прокопьевск: every number after every other
+  one, standing on every track; Новокузнецк-Пассажирский: out of 5 onto 3м
+  with 5, and with 3 entered past Ч5; Kievskij_hod's Внуково: on 1 at НI
+  every number twice and again after every other one, 3 left there
+  entered at other stations, the objects of 3's way, an even train onto 3
+  with 3ПР (Н3 for 6 s, then Ч3) and on the line before it; the single
+  line from Пост 890 км to Песчаная Балка with 1ПР; Uspensk's Пост 890 км: II, I and the single
+  line numbered 2, 1, 1; out of Малохитовка's 4 onto line 2 and onto the
+  wrong track 1 with 1 entered on the way: «1» with its back, and with 2
+  entered past Ч4: ЧII beside, then «2», in steps of 5 m and 0.25 m; every
+  route: no line number through a third station's switches),
+  `tests/klub_test.cpp` (`test_electronic_map`,
+  `test_stretch_without_the_track`, `test_objects_by_the_map`,
+  `test_signal_speed_with_its_code`, `test_overspeed_whistle_ends`,
+  `test_sign_wrong_target`).
 
 ## Open
 

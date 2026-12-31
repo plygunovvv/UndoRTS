@@ -190,6 +190,7 @@ int run_route(const core::Vfs& vfs, const core::VirtualPath& route, const format
         driver->throttle = driver->notches / 3;
         const simulation::Train* list[] = {&train};
         std::size_t passed = 0, at_danger = 0, steps = 0, free_runs = 0, chain_runs = 0;
+        std::size_t white_marker_steps = 0, distance_steps = 0;
         double run_ms = 0.0;
         std::string first_seen;
         for (int i = 0; i < 20 * 180; ++i) {
@@ -204,6 +205,19 @@ int run_route(const core::Vfs& vfs, const core::VirtualPath& route, const format
             ++steps;
             free_runs += signals.stats().free_runs;
             chain_runs += signals.stats().chain_runs;
+            // A DISTANCE head at RESTRICTING before the first train signal
+            // (the КЛУБ's white marker, klub.cpp): seen this step.
+            {
+                bool seen = false;
+                for (const auto& p : signals.positions(train, true)) {
+                    if (p.flags & 1u) break;
+                    if ((p.flags & 2u) && p.aspect[1] == 2) seen = true;
+                }
+                if (seen) ++white_marker_steps;
+                bool has_distance = false;
+                for (const auto& p : signals.positions(train, true)) has_distance = has_distance || (p.flags & 2u);
+                if (has_distance) ++distance_steps;
+            }
             const auto ahead = signals.ahead(train);
             if (first_seen.empty() && ahead.valid) {
                 first_seen = std::string(formats::to_string(ahead.aspect)) + " at "
@@ -220,6 +234,7 @@ int run_route(const core::Vfs& vfs, const core::VirtualPath& route, const format
             }
             if (train.speed() == 0.0 && driver->brake == simulation::DriverHandles::BrakeHandle::emergency && i > 200) break;
         }
+        std::printf("  path %s: a white marker before the train signal %zu steps, a DISTANCE head ahead %zu\n", path.file.c_str(), white_marker_steps, distance_steps);
         std::printf("  path %s: first signal %s; passed %zu (%zu at danger); %.1f km/h at the end; %.3f ms/step, "
                     "%.1f free + %.1f chain runs/step\n",
                     path.file.c_str(), first_seen.empty() ? "none" : first_seen.c_str(), passed, at_danger,
@@ -244,6 +259,7 @@ int main(int argc, char** argv) {
     std::vector<std::string> routes;
     std::string asm_reference;
     std::string dump;
+    bool list_shunting = false;
     bool run = false;
     std::string consist_name = "1,5VL10k-1654+943b";
     for (int i = 2; i < argc; ++i) {
@@ -635,6 +651,8 @@ int main(int argc, char** argv) {
             asm_reference = argv[++i];
         } else if (arg == "--dump" && i + 1 < argc) {
             dump = argv[++i];
+        } else if (arg == "--shunting") {
+            list_shunting = true;
         } else {
             routes.push_back(arg);
         }
@@ -688,6 +706,9 @@ int main(int argc, char** argv) {
         const auto tdb = formats::load_track_database(vfs, route);
         std::size_t objects = 0, heads = 0, unknown_shape = 0, missing_item = 0, not_signal_item = 0, unknown_type = 0;
         std::vector<formats::WorldObjectPlacement> placements;
+        // Those the cab's devices take for shunting signals (simulation::shunting_signal), by their heads' types.
+        std::map<std::string, std::size_t> shunting;
+        std::size_t shunting_count = 0;
         // Through the route's content: a built route's tiles are scenes.
         const auto content = assets::RouteContent::open(vfs, route);
         for (const auto& [_, tile_file] : content->world_tiles()) {
@@ -696,8 +717,9 @@ int main(int argc, char** argv) {
                 if (object.kind != formats::WorldObjectKind::signal) continue;
                 ++objects;
                 placements.push_back(object);
-                const auto* shape = config.find_shape(object.shape_file.filename().string());
+                const auto* shape = config.find_shape(core::path_text(object.shape_file.filename()));
                 if (!shape) ++unknown_shape;
+                std::vector<const formats::SignalType*> types;
                 for (const auto& unit : object.signal_units) {
                     ++heads;
                     if (unit.track_item >= tdb.items.size()) {
@@ -709,13 +731,24 @@ int main(int argc, char** argv) {
                         ++not_signal_item;
                         continue;
                     }
-                    if (!config.find_type(item.name)) ++unknown_type;
+                    const auto* type = config.find_type(item.name);
+                    if (!type) ++unknown_type;
+                    types.push_back(type);
+                }
+                if (simulation::shunting_signal(types, config)) {
+                    ++shunting_count;
+                    auto key = core::path_text(object.shape_file.filename()) + ":";
+                    for (const auto* type : types) key += " " + (type ? type->name : std::string("?"));
+                    ++shunting[key];
                 }
             }
         }
         total_heads += heads;
         std::printf("  world: %zu signals, %zu heads; %zu unknown shapes, %zu heads without a TDB item, %zu on a non-signal item, %zu of an unknown type\n",
                     objects, heads, unknown_shape, missing_item, not_signal_item, unknown_type);
+        std::printf("  shunting signals by their lamps: %zu\n", shunting_count);
+        if (list_shunting)
+            for (const auto& [what, count] : shunting) std::printf("    %zu x %s\n", count, what.c_str());
         if (errors) ++failures;
         if (!dump.empty()) {
             std::ofstream(core::utf8_path(dump), std::ios::binary) << scripts.assembly();

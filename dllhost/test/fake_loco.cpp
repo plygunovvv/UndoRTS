@@ -132,10 +132,21 @@ void __cdecl Switched(const Locomotive* loco, Engine* eng, unsigned id, unsigned
 
 void __cdecl Run(ElectricEngine* eng, ElectricLocomotive* loco, unsigned state, float time, float) {
     eng->var[2] += time;
+    // A master clears what its slaves gave the game last, as real ones do:
+    // each slave works its own out in its Run.
+    if (loco->loco_flags & 1) {
+        for (u32 i = 0; i < loco->num_slaves; ++i) {
+            auto* slave = static_cast<Locomotive*>(g_loco_object(g_dll, loco, ot_slave_loco, static_cast<int>(i), 0));
+            if (!slave || !slave->loco_a) continue;
+            slave->loco_a->force = slave->loco_a->brake_force = 0.0f;
+            if (slave->loco_a->engine_force) slave->loco_a->engine_force[0] = 0.0f;
+        }
+    }
     eng->power = static_cast<float>(g_integer(loco, 6, 0)); // RTS_TRAINDIR
     // Force along the loco's own front: throttle x 1 kN x reverser; the
     // velocity it sees is already in its own direction.
     eng->force = 1000.0f * static_cast<float>(eng->throttle_position) * static_cast<float>(eng->reverse);
+    if (eng->engine_force) eng->engine_force[0] = eng->force; // its first motor
     eng->brake_force = loco->velocity; // echo for the test
     eng->flags = loco->flags & 1u;     // the turn it is shown (Flags bit 0)
     // At 61 m/s: the cab doors' CanBeOpened (flag 4) turned round.
@@ -222,6 +233,9 @@ void __cdecl Run(ElectricEngine* eng, ElectricLocomotive* loco, unsigned state, 
     // ';' (VK_OEM_1) down, the game's gamepad's (StepRequest::pad_keys):
     // ALSNOn + 1000.
     if ((GetAsyncKeyState(0xBA) & 0x8000) != 0) eng->alsn_on += 1000;
+    // A file named from RTS's program folder, the host's current directory
+    // (LegacyHost::start): ALSNOn + 10000 when it is found.
+    if (GetFileAttributesW(L"../FAKE_LISTS/line.txt") != INVALID_FILE_ATTRIBUTES) eng->alsn_on += 10000;
     // UndoRTS's extension (undorts_ts.h): found in the host as a DLL finds
     // it, a destination for the train's boards and its own speed figure.
     static UndoRTS_TS ext{};
@@ -235,6 +249,33 @@ void __cdecl Run(ElectricEngine* eng, ElectricLocomotive* loco, unsigned state, 
         ext.SetDisplayNumber(loco, UNDORTS_DISPLAY_CAR, "cab", "Figure", static_cast<double>(eng->var[2]));
         ext.SetDisplayText(loco, UNDORTS_DISPLAY_CAR, "cab", "Figure", "replaced by the number"); // the same variable: one entry
         ext.SetDisplayNumber(loco, UNDORTS_DISPLAY_CAR, "cab", "Figure", 42.5);
+    }
+    // Version 2: a yes / no, a list of two stations, a drawing, and the
+    // player's clicks on the cab's buttons shown back on the cab.
+    if (ext.ExtensionVersion && ext.ExtensionVersion() >= 2 && ext.SetDisplayBool && ext.SetDisplayListSize && ext.CanvasBegin
+        && ext.NextDisplayEvent) {
+        ext.SetDisplayBool(loco, UNDORTS_DISPLAY_CAR, "cab", "Lit", 1);
+        ext.SetDisplayListSize(loco, UNDORTS_DISPLAY_CAR, "cab", "Stations", 2);
+        ext.SetDisplayListText(loco, UNDORTS_DISPLAY_CAR, "cab", "Stations", 0, "Name", "\xD0\x9A\xD0\xB8\xD1\x97\xD0\xB2"); // Київ
+        ext.SetDisplayListNumber(loco, UNDORTS_DISPLAY_CAR, "cab", "Stations", 1, "Km", 12.5);
+        ext.SetDisplayListSize(loco, UNDORTS_DISPLAY_CAR, "cab", "Stations", 3); // the same list: its length replaced
+        ext.CanvasBegin(loco, UNDORTS_DISPLAY_CAR, "Cab");
+        UndoRTS_SetDrawColor(&ext, loco, 255, 0, 0, 255);
+        UndoRTS_DrawRect(&ext, loco, 1.0f, 2.0f, 3.0f, 4.0f);
+        UndoRTS_SetTextPos(&ext, loco, 5.0f, 6.0f);
+        UndoRTS_DrawText(&ext, loco, "\xD0\xA1\xD1\x82\xD1\x80\xD0\xBE\xD0\xBA\xD0\xB0", 0); // Строка
+        const float half[2] = {1.0f, 2.0f};
+        ext.CanvasCommand(loco, UNDORTS_CANVAS_RECT, half, 2, 0); // refused: a rect of two numbers
+        ext.CanvasEnd(loco);
+        UndoRTS_DisplayEvent event;
+        int taken = 0;
+        while (ext.NextDisplayEvent(loco, UNDORTS_DISPLAY_CAR, &event)) {
+            ++taken;
+            ext.SetDisplayText(loco, UNDORTS_DISPLAY_CAR, "cab", "Clicked", event.event);
+            ext.SetDisplayText(loco, UNDORTS_DISPLAY_CAR, "cab", "ClickedValue", event.value);
+            ext.SetDisplayNumber(loco, UNDORTS_DISPLAY_CAR, "cab", "ClickedNumber", event.number);
+        }
+        ext.SetDisplayNumber(loco, UNDORTS_DISPLAY_CAR, "cab", "Clicks", taken);
     }
 }
 

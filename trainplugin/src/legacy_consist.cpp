@@ -22,6 +22,7 @@
 #include <undorts/simulation/driver_valve.hpp>
 #include <undorts/simulation/electrification.hpp>
 #include <undorts/simulation/klub_screen.hpp>
+#include <undorts/simulation/savpe_panel.hpp>
 #include <undorts/simulation/speed_limits.hpp>
 #include <undorts/formats/shape_binary.hpp>
 #include <undorts/formats/shape_file.hpp>
@@ -119,10 +120,11 @@ struct LegacyConsist::KlubCar {
     std::vector<SwitchState> switches;           // the cab's after the last step
     // Engine::ALSNOn: the ЭПК key last turned, of any cab (Brakes.dll's Switched).
     bool alsn_on = false;
-    float last_ur = 0.0f, last_pipe = 0.0f;      // the last step's (updateKLUB draws before the brakes)
+    float last_ur = 0.0f, last_pipe = 0.0f;      // the last step's (the КЛУБ draws before the brakes)
     float last_gauge = 0.0f;                     // the ТМ gauge's, Brakes.dll's var + 28, the last step's
     simulation::EkState ek;                      // UndoRTS's map for its entered track (LegacyWorld::electronic_map)
     std::uint32_t ek_entries = 0;                // KlubState::track_entries it is for (a new entry: afresh)
+    std::uint32_t ek_branch_entries = 0;         // KlubState::branch_entries given to the map (К1)
     // What the log last said of it: the track, the ЭК or not, the target.
     std::uint32_t ek_logged_track = 0;
     int ek_logged_mode = -1;
@@ -135,6 +137,8 @@ struct LegacyConsist::KlubCar {
     // The log: the ALSN frequency and whether its codes are lost, last said.
     std::uint32_t logged_frequency = 0;
     bool logged_codes_lost = false;
+    // The log: К282 and К280 in force, last said (testers 2026-12-21).
+    bool logged_k282 = false, logged_k280 = false;
 };
 
 namespace {
@@ -167,7 +171,7 @@ struct LegacyConsist::RecorderCar {
     std::map<std::int32_t, std::uint16_t> held_textures;  // its light's texture change
     std::map<std::pair<std::int32_t, std::uint32_t>, simulation::RecorderOutput::ScreenPart> held_parts; // its screens' parts
     // Brakes.dll not loaded: its ALSN delay (ALSN_DELAY) is UndoRTS's
-    // (docs/reverse/brakes-dll.md §11, "_Run before the КЛУБ"): a new aspect
+    // (as the installed КЛУБ has it): a new aspect
     // taken once it has stood that long; Б after КЖ shown as К.
     float alsn_delay = 0.0f;
     std::uint32_t accepted_aspect = 8, previous_aspect = 8;
@@ -176,11 +180,14 @@ struct LegacyConsist::RecorderCar {
     // is Б unless the last code was КЖ (alsn_after_kzh, var + 4 0x100000).
     bool takes_alsn = false;
     bool alsn_after_kzh = false;
+    // The train came in the train order: a З or Ж taken since the ЭПК key was
+    // turned on (KlubState::train_order, the same rule).
+    bool train_order = false;
     // What the cab shows without Brakes.dll: the accepted aspect (8: none yet).
     std::uint32_t shown_aspect = 8;
 
-    // Brakes.dll's _ALSN on the cab's aspect (docs/reverse/brakes-dll.md,
-    // "The signal"; before its Run, whatever its PB_SETUP): no code (0, 8) is
+    // Brakes.dll's _ALSN on the cab's aspect (before its Run, whatever its
+    // PB_SETUP): no code (0, 8) is
     // Б, unless the last code was КЖ, then the red stays. Without it a cab
     // with the speed recorder alone showed К and whistled where RTS shows Б
     // (a depot with no signal ahead; testers 2026-12-12).
@@ -272,6 +279,15 @@ std::uint16_t aux_event(const std::string& name) {
     if (name == "switched") return aux_switched;
     if (name == "canswitch") return aux_can_switch;
     return 0;
+}
+
+// The host runs in another folder (dll_working_folder): an installation
+// given by a relative path would not be found from there.
+std::u16string absolute_text(const std::filesystem::path& path) {
+    if (path.empty() || path.is_absolute()) return path.u16string();
+    std::error_code ec;
+    const auto full = std::filesystem::absolute(path, ec);
+    return (ec ? path : full).u16string();
 }
 
 // A DLL named in an .eng, as RTS looks for it (0x56D9C8): next to the .eng,
@@ -695,8 +711,12 @@ public:
                 .ep_on = (out.engine.systems & 2u) != 0,
                 .slow_service = true,
             };
+            // The air of parts' 395 keeps the УР by its own channels.
+            const bool of_parts = inputs.equalising >= 0.0f;
+            if (of_parts) state_.equalising = inputs.equalising;
             const float ur_before = state_.equalising;
             auto valve_out = simulation::step_valve_395(state_, position, in, static_cast<float>(dt));
+            if (of_parts) valve_out.equalising = state_.equalising = ur_before;
             // The 367 shut cuts the valve off its feed too (the main
             // reservoir's line): nothing raises its УР (testers 2026-11-23:
             // the ВЛ10's УР charged in I / II, the 367 shut).
@@ -709,7 +729,12 @@ public:
             // cock (testers: shut, the pipe charged; open, Brakes.dll's own valve
             // vented it).
             const bool connected = controls_.combined != 1 && !controls_.blocked && !controls_.separated;
-            if (connected) demands.equalising = valve_out.equalising;
+            if (connected) {
+                demands.equalising = valve_out.equalising;
+                demands.valve_395 = static_cast<int>(valve_out.handle);
+                demands.valve_395_charging = charging;
+                demands.valve_395_reservoir = state_.equalising;
+            }
             // Its gauge shows that УР all the same: until 2026-11-18 a valve
             // cut off showed the УР the DLL kept for itself (testers: after
             // an emergency, the main reservoir pipe's cock closed, the УР
@@ -793,6 +818,16 @@ private:
         controls.epk = controls.epk || epk;
         controls.wagons = wagons_;
         const auto o = outputs_.lock();
+        if (o && !o->smooth_switches.empty() && controls.independent && cab < brakes_.cabs.size()) {
+            // The player's own control desk holds the 254 between two steps.
+            const auto id = brakes_.cabs[cab].independent;
+            if (id >= 0 && static_cast<std::size_t>(id) < out.switches.size()
+                && std::find(o->smooth_switches.begin(), o->smooth_switches.end(), std::pair{car_, static_cast<std::uint32_t>(id)})
+                       != o->smooth_switches.end()) {
+                const float frame = out.switches[static_cast<std::size_t>(id)].current_frame;
+                simulation::set_independent_between(controls, brakes_.flipped ? frame : 5.0f - frame);
+            }
+        }
         // UndoRTS's САУТ braking (below): the air goes out through the
         // valve's exhaust as in V while it takes the УР down and the pipe
         // follows (testers, the 2026-11-28 event: the САУТ braked silently).
@@ -830,6 +865,7 @@ private:
             .main_reservoir = inputs.main_reservoir,
             .cylinder = inputs.cylinder,
             .independent = inputs.independent,
+            .ep_chamber = inputs.ep_chamber,
             .valve_feed = inputs.valve_feed,
             .distributor_known = inputs.realistic_air,
             .sensor418_fitted = inputs.definition && simulation::sensor418_fitted(*inputs.definition),
@@ -838,6 +874,8 @@ private:
             .other_sections_418 = inputs.other_sections_418,
             .ep_fitted = !inputs.definition || (inputs.definition->brakes.system & 2u) != 0,
             .equalising_leak = inputs.equalising_leak,
+            .equalising = inputs.equalising,
+            .epk_seated = inputs.epk_seated,
         };
         const auto numbers = air_->book_numbers ? simulation::CabBrakeNumbers::undorts() : simulation::CabBrakeNumbers::brakes_dll();
         const auto r = simulation::step_cab_brakes(brakes_state_, controls, air, numbers, static_cast<float>(dt));
@@ -848,6 +886,9 @@ private:
         }
         demands.equalising = r.equalising;
         demands.equalising_kept = r.equalising_kept;
+        demands.valve_395 = r.valve_395;
+        demands.valve_395_charging = r.valve_395_charging;
+        demands.valve_395_reservoir = r.valve_395_reservoir;
         demands.sensor418_off = !controls.sensor418;
         // UndoRTS's САУТ's service braking: the УР taken down to the charging
         // pressure less its reduction, at a service rate (0.3 atm/s), as the
@@ -860,6 +901,7 @@ private:
                 saut_ur_ = (std::max)(saut_ur_ - 0.3f * static_cast<float>(dt), target);
                 if (saut_ur_ < demands.equalising) {
                     demands.equalising = saut_ur_;
+                    demands.valve_395 = -1; // the САУТ's УР, not the handle's
                     brakes_state_.valve.equalising = (std::min)(brakes_state_.valve.equalising, saut_ur_);
                 }
             } else {
@@ -1199,6 +1241,20 @@ bool is_brakes_module(const std::string& module) {
     return m == "brakes.dll" || (m.size() > 11 && (m.ends_with("/brakes.dll") || m.ends_with("\\brakes.dll")));
 }
 
+// RTSConnector.dll: a link from the cab to an outside program (a radio and
+// screens) that never came out. It only opens a TCP server and prints its
+// state ("[MDD RTS Environment] ..."); the game needs nothing from it, so
+// it is never loaded (its car's other libraries read its stack, kept).
+bool is_connector_module(const std::string& module) {
+    const auto m = core::fold_case(module);
+    for (const char* name : {"rtsconnector.dll", "rtsconnector_64.dll"}) {
+        const std::string n = name;
+        if (m == n || (m.size() > n.size() && m.ends_with(n) && (m[m.size() - n.size() - 1] == '/' || m[m.size() - n.size() - 1] == '\\')))
+            return true;
+    }
+    return false;
+}
+
 // An AnimNode as RTS gives it to the DLL (dllhost::AnimSpec).
 dllhost::AnimSpec anim_spec(const formats::CabAnimation& a) {
     std::string flags = a.flags;
@@ -1210,7 +1266,8 @@ dllhost::AnimSpec anim_spec(const formats::CabAnimation& a) {
 }
 
 BuiltCar build_spec(const core::Vfs& vfs, const std::filesystem::path& cache_root, const LegacyCar& car,
-                    const core::VirtualPath* route, SoundTables& tables, std::string& problems, const bool without_brakes_dll) {
+                    const core::VirtualPath* route, SoundTables& tables, std::string& problems, const bool without_brakes_dll,
+                    const bool own_savpe) {
     BuiltCar out;
     CarSpec& spec = out.spec;
     spec.uid = car.uid;
@@ -1249,7 +1306,7 @@ BuiltCar build_spec(const core::Vfs& vfs, const std::filesystem::path& cache_roo
             auto path = find_module(vfs, cache_root, car.file, e.library_module);
             if (!path) path = find_module64(vfs, cache_root, car.file, e.library_module);
             if (path) {
-                spec.module = path->u16string();
+                spec.module = absolute_text(*path);
                 out.dll = true;
             } else {
                 problems += "DLL not found: " + e.library_module + " (" + d.name + ")\n";
@@ -1275,12 +1332,14 @@ BuiltCar build_spec(const core::Vfs& vfs, const std::filesystem::path& cache_roo
                 aux.stub = true;
                 out.stubbed = true;
             }
-            // UndoRTS's САВПЭ speaks in its place (TrainView's SavpeVoice).
-            if (own_savpe_choice.load() && LegacyConsist::is_savpe_module(a.module)) aux.stub = true;
+            // UndoRTS's САВПЭ speaks in its place (TrainView's SavpeVoice);
+            // a Usavp.dll that runs no САВПЭ (another cab's devices alone) is kept.
+            if (own_savpe && LegacyConsist::is_savpe_library(a)) aux.stub = true;
+            if (is_connector_module(a.module)) aux.stub = true;
             auto path = find_module(vfs, cache_root, car.file, a.module);
             if (!path) path = find_module64(vfs, cache_root, car.file, a.module);
             if (path) {
-                aux.module = path->u16string();
+                aux.module = absolute_text(*path);
                 out.aux_index.push_back(static_cast<std::int16_t>(spec.aux.size()));
                 spec.aux.push_back(std::move(aux));
             } else {
@@ -1445,7 +1504,7 @@ bool fit_car(const core::Vfs& vfs, const std::filesystem::path& cache_root, cons
             why = e.library_module;
             return false;
         }
-        built.spec.module = other->u16string();
+        built.spec.module = absolute_text(*other);
     }
     for (std::size_t k = 0; k < e.aux_libraries.size() && k < built.aux_index.size(); ++k) {
         if (built.aux_index[k] < 0) continue;
@@ -1453,7 +1512,7 @@ bool fit_car(const core::Vfs& vfs, const std::filesystem::path& cache_root, cons
         if (aux.stub || fits(aux.module)) continue;
         if (bits64) {
             if (const auto other = find_module64(vfs, cache_root, car.file, e.aux_libraries[k].module)) {
-                aux.module = other->u16string();
+                aux.module = absolute_text(*other);
                 continue;
             }
             if (!is_brakes_module(e.aux_libraries[k].module)) {
@@ -1478,6 +1537,22 @@ bool fit_car(const core::Vfs& vfs, const std::filesystem::path& cache_root, cons
 
 } // namespace
 
+std::filesystem::path dll_working_folder(const core::Vfs& vfs, const std::filesystem::path& rts_root) {
+    std::error_code ec;
+    for (const auto& source : vfs.sources()) {
+        if (source.layer != core::VfsLayer::folder || source.archive || source.mount_point.key() != "trains") continue;
+        const auto trains = std::filesystem::absolute(source.location, ec);
+        const auto root = trains.parent_path();
+        const auto program = rts_root.empty() ? rts_root : std::filesystem::absolute(rts_root, ec);
+        for (const auto& folder : {program, root / "RTS", trains}) {
+            if (!folder.empty() && std::filesystem::is_directory(folder, ec)
+                && std::filesystem::equivalent(folder.parent_path(), root, ec))
+                return folder;
+        }
+    }
+    return {};
+}
+
 std::unique_ptr<LegacyConsist> LegacyConsist::create(const core::Vfs& vfs, const std::filesystem::path& cache_root,
                                                      std::vector<LegacyCar> cars,
                                                      const std::filesystem::path& rts_root, std::string* error,
@@ -1486,9 +1561,26 @@ std::unique_ptr<LegacyConsist> LegacyConsist::create(const core::Vfs& vfs, const
     std::unique_ptr<LegacyConsist> consist(new LegacyConsist());
     const bool without_brakes_dll_next = without_brakes_dll_choice.load();
     consist->without_brakes_dll_ = without_brakes_dll_next;
-    consist->savpe_stubbed_ = own_savpe_choice.load();
+    // UndoRTS's САВПЭ in place of Usavp.dll, unless a car's Usavp.dll also
+    // runs other devices: its ИТП (testers 2026-12-15: v0.74.0 left the
+    // ЭД4М's ИТП dark) or its roller route board (PMU_*; testers
+    // 2026-12-24: the ЭР9П's rollers did not turn, its Usavp.dll not
+    // loaded). A consist with no САВПЭ (has_savpe: a Usavp.dll for other devices
+    // alone, or none) has neither: its Usavp.dll runs as installed and
+    // UndoRTS's САВПЭ is off (testers 2026-12-24: its welcome at the start
+    // in a cab without a САВПЭ).
+    const bool fitted = std::any_of(cars.begin(), cars.end(), [](const LegacyCar& c) {
+        return c.definition && c.definition->engine && has_savpe(*c.definition->engine);
+    });
+    consist->savpe_stubbed_ = own_savpe_choice.load() && fitted && std::none_of(cars.begin(), cars.end(), [](const LegacyCar& c) {
+        return c.definition && c.definition->engine && savpe_runs_other_devices(*c.definition->engine);
+    });
+    // Kept for those, UndoRTS's САВПЭ still works beside it (testers
+    // 2026-12-17: the installed one under UndoRTS shows no distance and
+    // announces nothing).
+    consist->savpe_beside_ = own_savpe_choice.load() && fitted && !consist->savpe_stubbed_;
     SetupRequest setup;
-    setup.rts_root = rts_root.u16string();
+    setup.rts_root = absolute_text(rts_root);
     setup.train_type = 1;
     bool any = false;
     std::string problems;
@@ -1499,7 +1591,7 @@ std::unique_ptr<LegacyConsist> LegacyConsist::create(const core::Vfs& vfs, const
     std::vector<BuiltCar> builts;
     builts.reserve(cars.size());
     for (std::size_t i = 0; i < cars.size(); ++i)
-        builts.push_back(build_spec(vfs, cache_root, cars[i], route, tables, problems, without_brakes_dll_next));
+        builts.push_back(build_spec(vfs, cache_root, cars[i], route, tables, problems, without_brakes_dll_next, consist->savpe_stubbed_));
     // One host for the consist: the 64-bit one when every DLL car has 64-bit
     // builds and the player prefers them or some car has nothing else.
     bool all32 = true, all64 = true;
@@ -1550,7 +1642,8 @@ std::unique_ptr<LegacyConsist> LegacyConsist::create(const core::Vfs& vfs, const
         return nullptr;
     }
     std::string why;
-    consist->host_ = LegacyHost::start(&why, host_executable.empty() ? LegacyHost::default_executable(bits64) : host_executable);
+    consist->host_ = LegacyHost::start(&why, host_executable.empty() ? LegacyHost::default_executable(bits64) : host_executable,
+                                       dll_working_folder(vfs, rts_root));
     if (!consist->host_) {
         if (error) *error = why;
         return nullptr;
@@ -1830,6 +1923,7 @@ bool LegacyConsist::step(double dt, const std::vector<const simulation::Train*>&
     request.night = world.night ? 1 : 0;
     request.keyboard = world.keyboard ? 1 : 0;
     if (world.keyboard) request.pad_keys = world.pad_keys;
+    request.display_events = world.display_events;
     if (!world.cab_windows.empty() && player_ < cars_.size()) {
         request.cab_windows_car = static_cast<std::uint32_t>(player_);
         request.cab_windows = world.cab_windows;
@@ -1988,7 +2082,8 @@ bool LegacyConsist::reconsist(const core::Vfs& vfs, std::vector<std::vector<Lega
             if (dll[i]) ++restored_;
             parked_.erase(p);
         } else {
-            auto built = build_spec(vfs, cache_root_, cars[i], route_ ? &*route_ : nullptr, tables, problems, without_brakes_dll_);
+            auto built = build_spec(vfs, cache_root_, cars[i], route_ ? &*route_ : nullptr, tables, problems, without_brakes_dll_,
+                                    savpe_stubbed_);
             // The host is the consist's: a car joining runs its DLL on it or
             // goes without.
             std::string why;
@@ -2020,6 +2115,7 @@ bool LegacyConsist::reconsist(const core::Vfs& vfs, std::vector<std::vector<Lega
     dll_ = std::move(dll);
     aux_index_ = std::move(aux);
     train_first_ = std::move(first);
+    if (outputs_) outputs_->smooth_switches.clear(); // by the cars as they were; the desk says again
     refresh_stubbed();
     request.running = !sims.empty() && sims[0] && std::abs(sims[0]->speed()) > 0.01;
     request.inputs = inputs(sims, nullptr);
@@ -2039,6 +2135,9 @@ bool LegacyConsist::reconsist(const core::Vfs& vfs, std::vector<std::vector<Lega
 
 bool LegacyConsist::operate(std::size_t car, std::uint32_t id, std::uint32_t state) {
     if (!host_ || !host_->alive()) return false;
+    // Brakes.dll's CanSwitch comes before the train DLL's: its refusal is
+    // the last word.
+    if (stub_lock_refuses(flat(0, car), id)) return false;
     bool allowed = false;
     const bool ok = host_->can_switch({static_cast<std::uint32_t>(car), id, state}, allowed);
     messages_ += host_->take_messages();
@@ -2047,8 +2146,16 @@ bool LegacyConsist::operate(std::size_t car, std::uint32_t id, std::uint32_t sta
     return ok && allowed;
 }
 
+void LegacyConsist::set_smooth_switch(const std::size_t car, const std::uint32_t id, const bool smooth) {
+    if (!outputs_) return;
+    auto& all = outputs_->smooth_switches;
+    std::erase(all, std::pair{flat(0, car), id});
+    if (smooth) all.emplace_back(flat(0, car), id);
+}
+
 bool LegacyConsist::drag(std::size_t car, std::uint32_t id, float delta, bool release) {
     if (!host_ || !host_->alive()) return false;
+    if (stub_lock_refuses(flat(0, car), id)) return false;
     bool moved = false;
     SwitchState state;
     const SwitchState before = outputs_->valid && car < outputs_->cars.size() && id < outputs_->cars[car].switches.size()
@@ -2373,7 +2480,7 @@ std::unique_ptr<simulation::CarModule> make_legacy_controller(std::weak_ptr<cons
 
 namespace {
 
-// Brakes.dll's air sounds (docs/reverse/brakes-dll.md §10): the valve's,
+// Brakes.dll's air sounds (docs/reverse/brakes-dll.md §7): the valve's,
 // the ЭПТ's, the pipe gauge's, the 4ВК's, and their 31xx forms.
 bool air_sound(const std::uint16_t code) { return (code >= 120 && code <= 137) || (code >= 3120 && code <= 3137); }
 
@@ -2486,7 +2593,7 @@ void LegacyConsist::klub_key(const std::size_t at, const std::uint32_t id) {
     if (at >= cars_.size()) return;
     const auto found = klub_.find(cars_[at].key);
     if (found == klub_.end() || !found->second || !found->second->on) return;
-    // The working cab's keys only (Brakes.dll's SwitchKLUB).
+    // The working cab's keys only (as Brakes.dll's КЛУБ takes them).
     const auto& p = found->second->parameters;
     const int cab = at < outputs_->cars.size() ? p.working_cab(outputs_->cars[at].switches) : 0;
     if (cab < 0) return;
@@ -2499,6 +2606,10 @@ void LegacyConsist::klub_key(const std::size_t at, const std::uint32_t id) {
         for (std::size_t k = 0; k < saut->size(); ++k)
             if ((*saut)[k] >= 0 && static_cast<std::uint32_t>((*saut)[k]) == id)
                 found->second->saut_keys.push_back(static_cast<simulation::SautKey>(k));
+    // The КЛУБ's own ОТПР (KLUB_BSOID) is К280 for the КЛУБ too (testers
+    // 2026-12-21); the САУТ block's (SAUT_OTPID) is САУТ's alone.
+    if (const auto otp = c.klub_saut_keys[static_cast<std::size_t>(simulation::SautKey::otp)]; otp >= 0 && static_cast<std::uint32_t>(otp) == id)
+        found->second->keys.push_back({simulation::KlubKey::departure});
 }
 
 LegacyConsist::KlubCar* LegacyConsist::klub_car(const std::size_t i) {
@@ -2559,8 +2670,8 @@ void LegacyConsist::klub_before(StepRequest& request) {
         car->on = true;
         car->resume = false;
         ++klub_working_;
-        // Brakes.dll without its КЛУБ (updateKLUB, SwitchKLUB, the ЭПК part of
-        // Run); sent every step (a reconsist builds the parameters again).
+        // Brakes.dll without its КЛУБ (its КЛУБ, its keys and its
+        // ЭПК); sent every step (a reconsist builds the parameters again).
         // Brakes.dll without its ТСКБМ and САУТ too:
         // UndoRTS's run in the КЛУБ's step.
         request.aux_parameters.push_back({index, lib, setup, static_cast<float>(car->parameters.settings.setup & ~7u)});
@@ -2581,7 +2692,7 @@ void LegacyConsist::klub_before(StepRequest& request) {
             std::memcpy(&bits, &v, sizeof bits);
             put(offset, ~0u, bits, after_run);
         };
-        // Bit 4 every step where there is a КЛУБ (updateKLUB clears and sets
+        // Bit 4 every step where there is a КЛУБ (the КЛУБ clears and sets
         // it, PB_SETUP 2); without one (a ВЛ85 with САУТ alone, PB_SETUP 1) it
         // is the train's DLL's: cleared here, the recorder took the ALSN as
         // unpowered and whistled from the start, its РБ and РБС refused
@@ -2686,34 +2797,49 @@ void LegacyConsist::klub_after(const StepRequest& request, const LegacyWorld& wo
     // from an ЭП2Д's rear cab the КЛУБ read the signals behind the driver,
     // КЖ for good).
     std::vector<simulation::KlubSignal> signals;
+    // Another train standing between the engine and a signal: the codes
+    // come from the signal's end of the block and its first wheels shunt
+    // them, none reach the engine (the real rules; testers 2026-12-17: on a
+    // track a train occupied in front of the coding signal the КЛУБ took
+    // its codes).
+    const float other = request.train_direction ? world.other_train_ahead : world.other_train_behind;
     for (const auto& g : request.train_direction ? request.alsn_ahead : request.alsn_behind) {
         simulation::KlubSignal k;
         k.distance = g.distance;
         std::memcpy(k.aspect, g.aspect, sizeof k.aspect);
         k.flags = g.flags;
+        if (other >= 0.0f && g.distance > other && simulation::klub_real_rules()) k.flags |= 0x10u;
         k.speed_limit = g.speed_limit;
+        k.unit = g.unit; // the ЭК's target found by it (KlubState::stop_beyond)
+        const auto& shunting = request.train_direction ? world.shunting_ahead : world.shunting_behind;
+        k.shunting = std::find(shunting.begin(), shunting.end(), g.distance) != shunting.end();
         signals.push_back(k);
     }
+    // The route's limit at the front: the КЛУБ holds a rise for the entered
+    // length itself (testers 2026-12-20: given the one that waits for the
+    // rear, a 2ЭС6 of 1000 m held it a train length too long).
     float limit = -1.0f;
-    for (const float v : {request.route.limit, request.signal.limit, request.event.limit})
+    for (const float v : {world.route_head_limit, request.signal.limit, request.event.limit})
         if (v >= 0.0f && (limit < 0.0f || v < limit)) limit = v;
     // The screen's track items (RTSGetTrackItems: under the train, then ahead
     // and behind outward) and the target signal's name.
     std::vector<simulation::KlubTrackItem> items;
+    const auto add_item = [&world](std::vector<simulation::KlubTrackItem>& list, const std::uint32_t index, const float distance,
+                                   const std::uint16_t pos) {
+        if (!world.tdb || index >= world.tdb->items.size()) return;
+        const auto spec = item_spec(world.tdb->items[index], world.route_speed_limit, world.limits_without_tolerance);
+        if (spec.type < 2 || spec.type > 5) return;
+        simulation::KlubTrackItem item;
+        item.type = static_cast<std::uint8_t>(spec.type);
+        item.distance = distance;
+        item.pos = pos;
+        item.name = spec.type == 3 ? spec.station : spec.name;
+        item.flags = spec.flags;
+        item.value = spec.value;
+        list.push_back(std::move(item));
+    };
     if (world.tdb) {
-        for (const auto& e : world.track_items) {
-            if (e.item >= world.tdb->items.size()) continue;
-            const auto spec = item_spec(world.tdb->items[e.item], world.route_speed_limit, world.limits_without_tolerance);
-            if (spec.type < 2 || spec.type > 5) continue;
-            simulation::KlubTrackItem item;
-            item.type = static_cast<std::uint8_t>(spec.type);
-            item.distance = e.distance;
-            item.pos = e.pos;
-            item.name = spec.type == 3 ? spec.station : spec.name;
-            item.flags = spec.flags;
-            item.value = spec.value;
-            items.push_back(std::move(item));
-        }
+        for (const auto& e : world.track_items) add_item(items, e.item, e.distance, e.pos);
         std::stable_sort(items.begin(), items.end(), [](const auto& a, const auto& b) {
             const int ra = (a.pos & 4) ? 0 : 1, rb = (b.pos & 4) ? 0 : 1;
             return ra != rb ? ra < rb : a.distance < b.distance;
@@ -2892,6 +3018,13 @@ void LegacyConsist::klub_after(const StepRequest& request, const LegacyWorld& wo
         in.alsn_frequency = world.alsn_frequency;
         // UndoRTS's map in the leading cab: the entered track's target.
         std::u16string target_name = signal_name;
+        // The entered track's way's objects (KlubScreenInputs::way_items),
+        // both ways' bits: the way runs from the driven end.
+        std::vector<simulation::KlubTrackItem> way_items;
+        bool way_known = false;
+        // К1s entered since the last step (KlubState::branch_entries): the map's to take or refuse.
+        const std::uint32_t branch_commands = car.state.branch_entries - car.ek_branch_entries;
+        car.ek_branch_entries = car.state.branch_entries;
         if (world.electronic_map && i == leading) {
             // A track entered (the same number too): the map starts afresh
             // for it, keeping what a number entered on the way needs (the
@@ -2902,7 +3035,34 @@ void LegacyConsist::klub_after(const StepRequest& request, const LegacyWorld& wo
                 car.ek.number = ~0u;
                 car.ek_entries = car.state.track_entries;
             }
-            const auto target = world.electronic_map(car.state.track & 0x7Fu, car.ek);
+            car.ek.branch_requests += branch_commands;
+            auto target = world.electronic_map(car.state.track & 0x7Fu, car.ek);
+            // Its sign entered wrong, till step_klub() puts it right: the
+            // entered track's signal the other way (testers 2026-12-28).
+            if (simulation::klub_real_rules() && world.electronic_map_other_way && simulation::klub_sign_back(car.state, car.ek.parity, in.powered))
+                target = world.electronic_map_other_way(car.state.track & 0x7Fu, car.ek, std::move(target));
+            way_known = target.objects_known;
+            for (const auto& o : target.objects) {
+                const auto metres = static_cast<float>(o.distance);
+                if (o.item < 0) way_items.push_back({.type = simulation::klub_switch_item, .distance = metres, .pos = 3});
+                else add_item(way_items, static_cast<std::uint32_t>(o.item), metres, 3);
+            }
+            // К1's answer (testers 2026-12-23; the real КЛУБ-У's screen not
+            // known to show it: the log alone).
+            switch (target.branch) {
+            case simulation::EkBranch::none: break;
+            case simulation::EkBranch::taken:
+                std::cout << ui::trf("КЛУБ ЭК: К1 taken, the ЭК leads to %s", target.branch_to.c_str()) << std::endl;
+                break;
+            case simulation::EkBranch::ek_off: std::cout << ui::tr("КЛУБ ЭК: К1 not taken: без ЭК") << std::endl; break;
+            case simulation::EkBranch::no_fork: std::cout << ui::tr("КЛУБ ЭК: К1 not taken: no fork here") << std::endl; break;
+            case simulation::EkBranch::too_far:
+                std::cout << ui::trf("КЛУБ ЭК: К1 not taken: %d m past the exit, more than %d", static_cast<int>(target.branch_past),
+                                     static_cast<int>(target.branch_reach))
+                          << std::endl;
+                break;
+            case simulation::EkBranch::one_line: std::cout << ui::tr("КЛУБ ЭК: К1 not taken: one line this way") << std::endl; break;
+            }
             // The entered track's way's limits in place of the train's
             // (testers 2026-11-26): the next as the most restrictive one
             // ahead, a switch off the straight 40 km/h from its head on (the
@@ -2940,7 +3100,7 @@ void LegacyConsist::klub_after(const StepRequest& request, const LegacyWorld& wo
                     if (v == speed && std::abs(d - static_cast<double>(distance)) < 0.5) in.next_limit_switch = true;
             }
             in.ek = {.given = true, .matched = target.matched, .has_target = target.has_target, .distance = static_cast<float>(target.distance),
-                     .parity = car.ek.parity};
+                     .parity = car.ek.parity, .unit = target.unit, .back = target.back};
             if (target.matched && target.has_target && world.route_database && target.unit >= 0
                 && static_cast<std::size_t>(target.unit) < world.route_database->signal_units.size())
                 target_name = u16(world.route_database->signal_units[static_cast<std::size_t>(target.unit)].name);
@@ -2990,6 +3150,19 @@ void LegacyConsist::klub_after(const StepRequest& request, const LegacyWorld& wo
                                    : ui::trf("КЛУБ: the codes are back (%u Hz)", hz))
                           << std::endl;
             }
+            // The commands of the testers' 2026-12-21 rules, taken and over.
+            if (car.state.k282 != car.logged_k282) {
+                car.logged_k282 = car.state.k282;
+                std::cout << (car.state.k282 ? ui::tr("КЛУБ: К282 taken: the signal beyond the yellow one is open, no stop before it")
+                                             : ui::tr("КЛУБ: К282 over: the signal passed or the code changed"))
+                          << std::endl;
+            }
+            if (car.state.k280 != car.logged_k280) {
+                car.logged_k280 = car.state.k280;
+                std::cout << (car.state.k280 ? ui::tr("КЛУБ: К280 taken: on Б after Ж the signal ahead is open, no stop before it")
+                                             : ui::tr("КЛУБ: К280 over: the signal passed or a code came"))
+                          << std::endl;
+            }
             const int why_speed = static_cast<int>(std::lround(car.state.why_speed));
             if (car.state.why != car.logged_why || why_speed != car.logged_why_speed) {
                 car.logged_why = car.state.why;
@@ -3021,7 +3194,7 @@ void LegacyConsist::klub_after(const StepRequest& request, const LegacyWorld& wo
         }
         car.keys.clear();
         car.saut_keys.clear();
-        // The screens and the lamps: each cab's (updateKLUB draws them all).
+        // The screens and the lamps: each cab's (the КЛУБ draws them all).
         car.screens.resize(p.cabs.size());
         simulation::KlubScreenInputs si;
         si.powered = in.powered;
@@ -3042,6 +3215,9 @@ void LegacyConsist::klub_after(const StepRequest& request, const LegacyWorld& wo
         si.items = items;
         si.station_names = station_names_;
         si.objects_line = world.klub_objects;
+        si.map = in.ek.given;
+        si.way_known = way_known;
+        si.way_items = way_items;
         for (std::size_t c = 0; c < p.cabs.size(); ++c) {
             si.working_cab = static_cast<int>(c) == working;
             si.direction = p.flip == static_cast<std::int32_t>(c) ? -1 : 1; // PB_FLIP: the cab (from 0) the other way
@@ -3342,8 +3518,48 @@ void LegacyConsist::epk_watch(const StepRequest& request) {
 }
 
 void LegacyConsist::recorder_after(const StepRequest& request, const LegacyWorld& world) {
-    (void)world;
     if (outputs_->klub_vent.size() != outputs_->cars.size()) outputs_->klub_vent.assign(outputs_->cars.size(), 0);
+    // Without Brakes.dll the leading cab's aspect is RTS's next train
+    // signal's: a white marker before it (a DISTANCE head at RESTRICTING,
+    // the routes' "T_Always_W" on crossovers and dead ends) gives Б, as
+    // Brakes.dll's ALSN and UndoRTS's КЛУБ do (klub.cpp; testers
+    // 2026-12-18: on the cabs without a КЛУБ the next signal's aspect
+    // stayed, as if no marker stood there).
+    const std::size_t first = train_first_.size() > 1 ? train_first_[0] : 0;
+    const std::size_t end = train_first_.size() > 1 ? train_first_[1] : 0;
+    const std::size_t leading = request.train_direction ? first : (end > first ? end - 1 : first);
+    // Another train's cars standing before that signal: its first wheels shunt
+    // the code, none reaches the engine, as in UndoRTS's КЛУБ (klub_after;
+    // testers 2026-12-25: a ВЛ60 placed before the cars it is to couple to
+    // had КЖ in the cab facing them). No code is Б, К after КЖ (alsn below).
+    const float other = !simulation::klub_real_rules() ? -1.0f : request.train_direction ? world.other_train_ahead : world.other_train_behind;
+    const bool shunted = other >= 0.0f && !request.signals_ahead.empty() && request.signals_ahead.front().distance > other;
+    // The next one a shunting signal: it gives no codes, a КЖ there is taken
+    // only by a train come in the train order, as the КЛУБ takes it (testers
+    // 2026-12-25: every device on one principle).
+    bool shunting = false;
+    const auto& shunting_at = request.train_direction ? world.shunting_ahead : world.shunting_behind;
+    if (simulation::klub_real_rules()) {
+        for (const auto& g : request.train_direction ? request.alsn_ahead : request.alsn_behind) {
+            shunting = std::find(shunting_at.begin(), shunting_at.end(), g.distance) != shunting_at.end();
+            if (shunting || (g.flags & 1u)) break;
+        }
+    }
+    bool white_marker = false;
+    for (const auto& g : request.train_direction ? request.alsn_ahead : request.alsn_behind) {
+        if (other >= 0.0f && g.distance > other) break;
+        if ((g.flags & 2u) && g.aspect[1] == 2) {
+            white_marker = true;
+            break;
+        }
+        if (g.flags & 1u) break;
+    }
+    const auto run_aspect = [&](const std::size_t i, RecorderCar& car, const std::uint32_t aspect) {
+        if (i == leading && !shunted && aspect >= 3 && aspect <= 7) car.train_order = true;
+        const bool none = i == leading && (shunted || (shunting && aspect == 1 && !car.train_order));
+        const auto code = car.alsn(none ? 0u : aspect);
+        return i == leading && white_marker ? 2u : code;
+    };
     for (std::size_t i = 0; i < cars_.size() && i < outputs_->cars.size() && i < request.cars.size(); ++i) {
         auto* found = recorder_car(i);
         if (!found || !found->on) continue;
@@ -3378,15 +3594,20 @@ void LegacyConsist::recorder_after(const StepRequest& request, const LegacyWorld
             // vigilance standing and whistle on (testers 2026-11-27).
             if (i < stubbed_.size() && stubbed_[i]) {
                 car.alsn_after_kzh = false;
-                car.accepted_aspect = car.previous_aspect = car.shown_aspect = car.alsn(out.run_aspect);
+                car.accepted_aspect = car.previous_aspect = car.shown_aspect = run_aspect(i, car, out.run_aspect);
                 car.delay_timer = 0.0f;
                 car.state.aspect_seen = static_cast<float>(car.accepted_aspect);
             }
             // Started on or on the move (a pantograph up, a diesel running):
             // the КПД-3 and the УКБМ powered as Brakes.dll left them (testers
             // 2026-11-25: the ВЛ60ПК's КПД-3 dark, no vigilance, until its
-            // switch was turned).
-            if (has_power(outputs_->cars)) {
+            // switch was turned). Only in the section the driver works (the
+            // leading one while nobody has entered a cab): the other section's
+            // recorder, powered with its ЭПК key out and its ALSN off, vented
+            // the pipe by "the ALSN off on the move" after 12 s running (testers'
+            // event check 2026-12-19: a ЧС7 started on stopped itself at 22 km/h).
+            const std::size_t worked = player_ < cars_.size() ? player_ : leading;
+            if (i == worked && has_power(outputs_->cars)) {
                 for (const auto& c : p.settings.cabs) {
                     for (const auto id : {c.kpd_power, c.ukbm_power}) {
                         if (id >= 0 && static_cast<std::size_t>(id) < out.switches.size() && out.switches[static_cast<std::size_t>(id)].state == 0)
@@ -3403,6 +3624,11 @@ void LegacyConsist::recorder_after(const StepRequest& request, const LegacyWorld
         };
         const auto on = [&](const std::int32_t id) { return state_in(car.switches, id) != 0; };
         const auto moved = [&](const std::int32_t id) { return id >= 0 && state_in(car.switches, id) != state_in(out.switches, id); };
+        // Every ЭПК key out: the codes taken are forgotten.
+        const auto& keyed = p.settings.cabs;
+        if (std::any_of(keyed.begin(), keyed.end(), [](const auto& c) { return c.epk_key >= 0; })
+            && std::none_of(keyed.begin(), keyed.end(), [&](const auto& c) { return on(c.epk_key); }))
+            car.train_order = false;
         std::vector<simulation::RecorderCabInputs> cabs;
         for (const auto& c : p.settings.cabs) {
             simulation::RecorderCabInputs ci;
@@ -3449,7 +3675,7 @@ void LegacyConsist::recorder_after(const StepRequest& request, const LegacyWorld
             // for the car's cab, as the train's DLL left it, without the ВК's
             // 2 written after: CarOutput::run_aspect) through UndoRTS's ALSN
             // delay.
-            std::uint32_t aspect = car.alsn(out.run_aspect);
+            std::uint32_t aspect = run_aspect(i, car, out.run_aspect);
             if (aspect == car.accepted_aspect) {
                 car.delay_timer = 0.0f;
             } else if (car.alsn_delay >= car.delay_timer) {
@@ -3640,6 +3866,34 @@ bool LegacyConsist::is_savpe_module(const std::string& module) {
     return false;
 }
 
+bool LegacyConsist::is_savpe_library(const formats::AuxLibraryDefinition& library) {
+    return is_savpe_module(library.module) && simulation::savpe_controls(library.parameters).any();
+}
+
+bool LegacyConsist::has_savpe(const formats::EngineDefinition& engine) {
+    return std::any_of(engine.aux_libraries.begin(), engine.aux_libraries.end(), [](const auto& library) { return is_savpe_library(library); });
+}
+
+bool LegacyConsist::is_informer_library(const formats::AuxLibraryDefinition& library) {
+    return is_savpe_module(library.module) && simulation::savpe_informer(library.parameters);
+}
+
+bool LegacyConsist::has_informer(const formats::EngineDefinition& engine) {
+    return !has_savpe(engine) &&
+           std::any_of(engine.aux_libraries.begin(), engine.aux_libraries.end(), [](const auto& library) { return is_informer_library(library); });
+}
+
+bool LegacyConsist::savpe_runs_other_devices(const formats::EngineDefinition& engine) {
+    for (const auto& library : engine.aux_libraries) {
+        if (!is_savpe_library(library)) continue;
+        // The САВПЭ's own keys are all USAVP_<name> (savpe_controls); any
+        // other names a device of the DLL's alone (ITP_*, PMU_*).
+        for (const auto& p : library.parameters)
+            if (!core::fold_case(p.name).starts_with("usavp_")) return true;
+    }
+    return false;
+}
+
 void LegacyConsist::refresh_stubbed() {
     stubbed_.assign(cars_.size(), 0);
     stubbed_count_ = 0;
@@ -3658,6 +3912,15 @@ void LegacyConsist::refresh_stubbed() {
     own_klub_ = true;
     air_->own_brakes = true;
     if (air_->mode == DllAir::rts) air_->mode = DllAir::own_valve;
+}
+
+bool LegacyConsist::stub_lock_refuses(const std::size_t at, const std::uint32_t id) const {
+    if ((id & dllhost::screen_click_flag) != 0 || at >= stubbed_.size() || !stubbed_[at] || at >= cars_.size()) return false;
+    const auto* d = cars_[at].definition;
+    if (!d || !d->engine || !outputs_ || !outputs_->valid || at >= outputs_->cars.size()) return false;
+    const auto found = stub_cars_.find(cars_[at].key);
+    const float pipe = found != stub_cars_.end() ? found->second.pipe : 0.0f;
+    return brake_lock_refuses(brakes_parameters(*d->engine), outputs_->cars[at].switches, id, pipe);
 }
 
 // What Brakes.dll's Run kept for the train's DLL there, before its Run:
@@ -3706,6 +3969,7 @@ void LegacyConsist::stub_before(StepRequest& request, const std::vector<const si
         };
         put(4, 0x01000000u, 0x01000000u);
         const auto& input = request.cars[i];
+        car.pipe = input.train_pipe; // the 367's lock (stub_lock_refuses) goes by it, as Brakes.dll's by the car's pipe
         car.distance = static_cast<float>(std::abs(static_cast<double>(input.velocity)) * request.dt + car.distance);
         put_float(224, car.distance);
         // UndoRTS's cab brakes' last step (the train's demands of the car).
@@ -3810,6 +4074,7 @@ void LegacyConsist::klub_restore(const std::size_t i, std::vector<std::uint8_t>&
     if (size == sizeof(simulation::KlubState)) {
         if (auto* car = klub_car(i)) {
             std::memcpy(&car->state, bytes.data() + at, size);
+            car->ek_branch_entries = car->state.branch_entries; // its К1s were the map's then, not now
             car->screens.clear();
             car->switches.clear();
             car->resume = true;

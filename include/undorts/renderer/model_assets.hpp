@@ -9,12 +9,14 @@
 #include <vector>
 
 #include <undorts/assets/model.hpp>
+#include <undorts/assets/tail_disc.hpp>
 #include <undorts/core/vfs.hpp>
 #include <undorts/formats/ace_file.hpp>
 #include <undorts/formats/material.hpp>
 #include <undorts/formats/shape_binary.hpp>
 #include <undorts/formats/shape_description.hpp>
 #include <undorts/formats/shape_override.hpp>
+#include <undorts/renderer/night_glow.hpp>
 #include <undorts/renderer/rts_season.hpp>
 
 namespace undorts::renderer {
@@ -26,7 +28,9 @@ struct StreamedTextureAsset {
     // Every candidate looked at, so a texture that appears later (a new file,
     // a mod) is noticed by hot reload.
     std::vector<core::VirtualPath> candidates;
-    std::optional<formats::AceRgbaImage> image;
+    // One for all the models loaded together that use the file: not changed
+    // in place, a model that needs it otherwise takes a copy.
+    std::shared_ptr<const formats::AceRgbaImage> image;
     std::string error;
 };
 
@@ -34,6 +38,10 @@ struct StreamedTextureAsset {
 // and the weather pick an image's subfolder (TEXTURES\NIGHT, \WINTER, ...).
 struct TextureVariant {
     bool night = false;
+    // The night's pictures laid over the day's (renderer/night_glow.hpp),
+    // the experimental path's: a shape's images stay the day's (the snow's
+    // in winter), its NIGHT ones come beside them (StreamedModelAsset::night).
+    bool night_over_day = false;
     rts::Season season = rts::Season::summer;
     rts::Weather weather = rts::Weather::clear;
     bool operator==(const TextureVariant&) const = default;
@@ -47,6 +55,9 @@ struct TextureVariant {
 // summer. An image missing there is taken from the folder itself (UndoRTS).
 [[nodiscard]] std::vector<std::string> alternative_texture_folders(std::uint32_t flags, const TextureVariant& variant);
 // What a model's textures depend on in this world: its folders.
+// Whether a shape with this value has its NIGHT pictures laid over the day's
+// (TextureVariant::night_over_day) in this world.
+[[nodiscard]] bool night_over_day(std::uint32_t flags, const TextureVariant& variant);
 [[nodiscard]] std::vector<std::string> texture_variant_key(std::uint32_t flags, const TextureVariant& variant);
 
 // Shapes the world places as TrackObj (track and road sections) and the
@@ -64,7 +75,7 @@ bool mark_track_shape(const core::VirtualPath& shape);
 // GPU takes it: RGBA8 with its mip levels. ORM is always occlusion,
 // roughness, metallic (repacked from the file's layout, single maps put in
 // their channels); a normal map's green points up (a "down" one flipped).
-enum class MaterialMapKind : std::uint8_t { base_color, orm, normal, emissive, height, snow };
+enum class MaterialMapKind : std::uint8_t { base_color, orm, normal, emissive, height, snow, mask };
 struct MaterialMapAsset {
     MaterialMapKind kind{};
     std::string key; // the files and how they were packed: the GPU cache's key
@@ -77,11 +88,20 @@ struct PrimitiveMaterialAsset {
     formats::Material material;
     std::vector<std::pair<formats::MaterialLayer, formats::MaterialPatch>> layers;
     // Into StreamedModelAsset::material_maps; -1: none.
-    std::int32_t base_color = -1, orm = -1, normal = -1, emissive = -1, height = -1, snow = -1;
+    std::int32_t base_color = -1, orm = -1, normal = -1, emissive = -1, height = -1, snow = -1, mask = -1;
 };
 
 // CPU-resident model assembled by a worker thread. Creating the RenderModel
 // remains a render-thread operation because it owns WebGPU calls.
+// StreamedModelAsset::load_rank from which a model is not needed to drive
+// (scenery): below it the track, signals, posts, crossings, trains.
+inline constexpr int first_scenery_rank = 64;
+
+struct NightPicture {
+    StreamedTextureAsset texture;
+    NightGlow glow;
+};
+
 struct StreamedModelAsset {
     core::VirtualPath source_path;
     // UndoRTS's model (assets/model.hpp), with the .sd's data (its
@@ -89,9 +109,29 @@ struct StreamedModelAsset {
     // `description` and the normal maps' tangents in its `tangents`.
     assets::Model model;
     std::vector<StreamedTextureAsset> textures;
+    // At night, laid over the day's (TextureVariant::night_over_day), of a
+    // shape with the night bit: by image its NIGHT picture (none: no
+    // source_path) and what of it shines. Empty otherwise.
+    std::vector<NightPicture> night;
     // The folders the alternative textures gave for the variant it was loaded with.
     std::vector<std::string> texture_folders;
     std::vector<std::string> texture_key; // texture_variant_key it was loaded with
+    // Its place in the queues (RouteStreamer, ModelLibrary): lower first. A
+    // route's model is ranked by the object that asked for it: track,
+    // signals, speed posts and crossings before the rest, the nearer before
+    // the farther (0..63 and 64..127, a band per 256 m). 0 for the rest
+    // (trains, cargo): as needed as the track.
+    int load_rank = 0;
+    // A cab's or a car's room seen from inside (TrainView's cabs, drawn in
+    // the cab's pass): its cut-outs' thin cuts kept open in the far levels
+    // (formats::mip_cut_factors), worked out for it alone. Worked out for
+    // every TRAINS/ shape it took 7 to 9 s of each 10 s making Kuban's 600
+    // cars, on OpenGL in the frame (the FX's 0-5 fps, 2026-12-15).
+    // ModelLibrary keeps it for the shape's reloads.
+    bool cab_view = false;
+    // Rolling stock (a shape in TRAINS/ with WHEELS* nodes): where it would
+    // carry the shared tail disc (assets/tail_disc.hpp).
+    assets::TailDiscPlaces tail_discs;
     // The light material each primitive state has in the shape itself,
     // before its `<shape>.undorts` (the inspector's override) changed some.
     std::vector<std::int32_t> original_light;
@@ -105,6 +145,10 @@ struct StreamedModelAsset {
     std::vector<MaterialMapAsset> material_maps;
     std::vector<core::VirtualPath> material_files;
     std::vector<std::string> material_messages;
+    // Its materials' maps all built (all_material_maps() when loaded); else
+    // the base colours' alone, the RTS path's: made with them it is made
+    // again, from its files, once the experimental path is chosen.
+    bool all_material_maps = true;
     std::string error;
 
     [[nodiscard]] bool ok() const noexcept { return error.empty() && model.ok(); }
@@ -115,6 +159,11 @@ struct StreamedModelAsset {
 
 // Decoded textures shared between the models of one load batch.
 using TextureDecodeCache = std::unordered_map<std::string, std::shared_ptr<const formats::AceDecodeResult>>;
+
+// The images load_model_asset() decoded lately are kept a while for the next
+// models that use them (RecentImages, model_assets.cpp). Called each frame
+// (ModelLibrary::update): lets them go once none was asked for in seconds.
+void let_go_recent_images() noexcept;
 
 // Where an image name of `shape` may live, in search order: the preferred
 // folders (a route's TEXTURES: global track shapes keep their textures there),
@@ -158,13 +207,28 @@ struct MaterialTangents {
     std::size_t split = 0;
     bool failed = false;
 };
-[[nodiscard]] MaterialTangents make_material_tangents(assets::Model& model, const std::vector<bool>& normal_mapped);
+// `second_uv`: by material, its normal map on the second UV set (the
+// tangents from Vertex::uv2; a model with one).
+[[nodiscard]] MaterialTangents make_material_tangents(assets::Model& model, const std::vector<bool>& normal_mapped,
+                                                      const std::vector<bool>& second_uv = {});
 
 // The primitives' materials of `asset` (a shape's, loaded): RTS's, then the
 // texture's file (and its night or season variant's), then the shape's
 // entries; their maps decoded and repacked (through `cache`), the tangents
 // for normal maps. Nothing when no file says anything.
 void load_model_materials(const core::Vfs& vfs, StreamedModelAsset& asset, TextureDecodeCache* cache = nullptr);
+
+// Which of the materials' maps the loaders build: all (the default, for
+// the tools and the tests), or, once a ModelRenderer for the RTS path
+// alone is made (rts_path_material_maps), the base colours' alone: the
+// RTS path draws no other. Its relief, normal, ORM, glow and snow maps
+// were decoded for every model all the same and waited with it: 7 GB of
+// them on Uspensk's first load on two threads (2026-12-15). All again,
+// for good, once the experimental path is chosen (all_material_maps_wanted).
+// UNDORTS_MODEL_EXTRAS=always: all, as before (comparisons).
+[[nodiscard]] bool all_material_maps() noexcept;
+void rts_path_material_maps() noexcept;
+void all_material_maps_wanted() noexcept;
 
 // A ground texture's material (TERRTEX, docs/pbr-materials.md): the files
 // by its name in MATERIALS, beside it in TERRTEX, then beside its season's

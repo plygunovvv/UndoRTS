@@ -85,6 +85,9 @@ TrackNetwork::TrackNetwork(formats::TrackDatabase database, formats::TrackSectio
             }
         }
     }
+    // Asked for by every train and signal in every step: by index.
+    junction_at_.assign(nodes_.size(), nullptr);
+    for (auto& [node, state] : junctions_) junction_at_[node] = &state;
 }
 
 std::unique_ptr<TrackNetwork> TrackNetwork::load(const core::Vfs& vfs, const core::VirtualPath& route,
@@ -108,40 +111,47 @@ const NetworkNode* TrackNetwork::node(const std::uint32_t index) const {
 }
 
 JunctionState* TrackNetwork::junction(const std::uint32_t node) {
-    const auto it = junctions_.find(node);
-    return it == junctions_.end() ? nullptr : &it->second;
+    return node < junction_at_.size() ? junction_at_[node] : nullptr;
 }
 
 const JunctionState* TrackNetwork::junction(const std::uint32_t node) const {
-    const auto it = junctions_.find(node);
-    return it == junctions_.end() ? nullptr : &it->second;
+    return node < junction_at_.size() ? junction_at_[node] : nullptr;
 }
 
 bool TrackNetwork::throw_junction(const std::uint32_t node, const std::uint32_t branch, const std::uint64_t owner) {
+    note_write();
     auto* state = junction(node);
     const auto* info = this->node(node);
-    if (!state || !info || branch >= info->branch_count() || state->occupied) return false;
+    if (!state || !info || branch >= info->branch_count() || state->occupied || !state->occupants.empty()) return false;
     if (!state->reservations.empty() && state->reservations.front().first != owner) return false;
     state->selected = branch;
     return true;
 }
 
 void TrackNetwork::cancel_reservation(const std::uint32_t node, const std::uint64_t owner) {
+    note_write();
     auto* state = junction(node);
     if (!state) return;
     const auto before = state->reservations.size();
     const bool was_first = !state->reservations.empty() && state->reservations.front().first == owner;
     std::erase_if(state->reservations, [&](const auto& r) { return r.first == owner; });
-    if (state->reservations.size() == before || state->occupied || !was_first || switches_stay_) return;
+    if (state->reservations.size() == before || state->occupied || !state->occupants.empty() || !was_first || switches_stay_) return;
     state->selected = state->reservations.empty() ? state->main_route : state->reservations.front().second;
 }
 
 void TrackNetwork::release_junction(const std::uint32_t node, const std::uint64_t owner) {
+    note_write();
     auto* state = junction(node);
     if (!state) return;
-    state->occupied = false;
+    std::erase(state->occupants, owner);
     state->clearance.erase(owner);
     std::erase_if(state->reservations, [&](const auto& r) { return r.first == owner; });
+    // Another train is still on it: occupied, and its switch stays.
+    if (!state->occupants.empty()) {
+        state->occupied = true;
+        return;
+    }
+    state->occupied = false;
     const auto target = state->reservations.empty() ? state->main_route : state->reservations.front().second;
     if (switches_stay_) {
         if (target != state->selected) want_switch(node, target, owner);
@@ -151,9 +161,67 @@ void TrackNetwork::release_junction(const std::uint32_t node, const std::uint64_
 }
 
 void TrackNetwork::want_switch(const std::uint32_t node, const std::uint32_t branch, const std::uint64_t owner, const bool run_through) {
+    note_write();
     // Nobody takes them (a single player's track): a bound, not a leak.
     if (wanted_.size() >= 4096) wanted_.erase(wanted_.begin(), wanted_.begin() + 2048);
     wanted_.push_back({node, branch, owner, run_through});
+}
+
+void TrackNetwork::apply(const JunctionWrite& write) {
+    note_write();
+    auto* state = junction(write.junction);
+    if (!state) return;
+    using Kind = JunctionWrite::Kind;
+    switch (write.kind) {
+    case Kind::release:
+        release_junction(write.junction, write.owner);
+        break;
+    case Kind::drop_clearance:
+        state->clearance.erase(write.owner);
+        break;
+    case Kind::occupy:
+        state->occupied = true;
+        if (const auto at = std::lower_bound(state->occupants.begin(), state->occupants.end(), write.owner);
+            at == state->occupants.end() || *at != write.owner)
+            state->occupants.insert(at, write.owner);
+        break;
+    case Kind::run_through:
+        // The switch pushed over; on a network game's track the train's
+        // owner sets it (want_switch).
+        if (state->selected == write.branch) break;
+        if (switches_stay_) want_switch(write.junction, write.branch, write.owner, true);
+        else state->selected = write.branch;
+        break;
+    case Kind::hold_clearance:
+        state->clearance[write.owner] = write.metres;
+        break;
+    }
+}
+
+void TrackNetwork::keep_occupants(const std::vector<std::uint64_t>& on_track) {
+    const auto gone = [&](const std::uint64_t id) { return !std::binary_search(on_track.begin(), on_track.end(), id); };
+    for (auto& [node, state] : junctions_) {
+        if (state.occupants.empty() && state.clearance.empty()) continue;
+        std::erase_if(state.occupants, gone);
+        std::erase_if(state.clearance, [&](const auto& c) { return gone(c.first); });
+    }
+}
+
+void apply_junction_writes(TrackNetwork& network, std::vector<JunctionWrite> writes) {
+    using Kind = JunctionWrite::Kind;
+    const auto pass = [](const JunctionWrite& w) { return w.kind == Kind::release || w.kind == Kind::drop_clearance ? 0 : 1; };
+    std::stable_sort(writes.begin(), writes.end(), [&](const JunctionWrite& a, const JunctionWrite& b) {
+        if (pass(a) != pass(b)) return pass(a) < pass(b);
+        return a.owner < b.owner;
+    });
+    for (const auto& write : writes) network.apply(write);
+}
+
+void apply_junction_writes_in_order(TrackNetwork& network, std::vector<JunctionWrite> writes) {
+    using Kind = JunctionWrite::Kind;
+    const auto pass = [](const JunctionWrite& w) { return w.kind == Kind::release || w.kind == Kind::drop_clearance ? 0 : 1; };
+    std::stable_sort(writes.begin(), writes.end(), [&](const JunctionWrite& a, const JunctionWrite& b) { return pass(a) < pass(b); });
+    for (const auto& write : writes) network.apply(write);
 }
 
 std::optional<std::uint32_t> TrackNetwork::junction_for_object(const std::int32_t tile_x, const std::int32_t tile_z,
@@ -174,6 +242,11 @@ std::optional<TrackPoint> TrackNetwork::point(const std::uint32_t index, const d
     return evaluate_section(*section->placement, *section->definition, clamped - section->start);
 }
 
+const std::vector<Diamond>& TrackNetwork::diamonds() const {
+    std::call_once(diamonds_once_, [this] { diamonds_ = find_diamonds(*this).diamonds; });
+    return diamonds_;
+}
+
 std::optional<TrackPoint> TrackNetwork::node_position(const std::uint32_t index) const {
     const auto* node = this->node(index);
     if (!node) return std::nullopt;
@@ -182,41 +255,63 @@ std::optional<TrackPoint> TrackNetwork::node_position(const std::uint32_t index)
     return std::nullopt;
 }
 
-std::optional<TrackNetwork::Location> TrackNetwork::locate(const TrackPoint& target, const double max_distance,
-                                                           const double step) const {
-    if (!(step > 0.0) || !std::isfinite(step) || max_distance < 0.0) return std::nullopt;
-    std::optional<Location> best;
+namespace {
+
+// Each vector node's nearest place within `limit()` of `target`, given to
+// `found` (locate, locate_all). Refined round its best sample before it is
+// compared with the other nodes: just past a switch the branches are
+// centimetres apart, the samples up to half a step off, and the other
+// branch's sample may be the nearer one (2026-12-25: a path from such a place
+// did not connect).
+template <typename Limit, typename Found>
+void each_nearest(const TrackNetwork& network, const std::vector<NetworkNode>& nodes, const TrackPoint& target,
+                  const double max_distance, const double step, const Limit& limit, const Found& found) {
+    std::optional<TrackNetwork::Location> nearest;
+    if (!(step > 0.0) || !std::isfinite(step) || max_distance < 0.0) return;
     const auto consider = [&](const std::uint32_t node, const double offset) {
-        const auto p = point(node, offset);
+        const auto p = network.point(node, offset);
         if (!p) return;
         const double d = distance(*p, target);
-        if (d <= max_distance && (!best || d < best->distance)) best = Location{node, offset, d};
+        if (!nearest || d < nearest->distance) nearest = TrackNetwork::Location{node, offset, d};
     };
-    for (const auto& node : nodes_) {
+    for (const auto& node : nodes) {
         if (node.kind != formats::TrackNodeKind::vector || node.sections.empty()) continue;
         // Avoid a binary search and trigonometry per node for each station point.
         // At offset zero point() uses the last of any coincident section starts.
         const auto* first = &node.sections.front();
         while (first != &node.sections.back() && first[1].start == 0.0) ++first;
         if (distance(section_start(*first->placement), target) > node.length + max_distance) continue;
-        for (double offset = 0.0; offset < node.length; offset += step) {
-            consider(node.index, offset);
-            if (best && best->distance == 0.0) return best;
-        }
+        nearest.reset();
+        for (double offset = 0.0; offset < node.length; offset += step) consider(node.index, offset);
         consider(node.index, node.length);
-    }
-    if (!best) return best;
-    // Refine around the best sample.
-    for (double span = step; span > 0.01; span *= 0.5) {
-        const auto centre = best->offset;
-        for (const double candidate : {centre - span * 0.5, centre + span * 0.5}) {
-            const auto* node = this->node(best->node);
-            if (candidate < 0.0 || candidate > node->length) continue;
-            const auto p = point(best->node, candidate);
-            if (p && distance(*p, target) < best->distance) best = Location{best->node, candidate, distance(*p, target)};
+        // A node whose track cannot be near enough (half a step nearer than
+        // its sample) is left out.
+        if (!nearest || nearest->distance - step * 0.5 > limit()) continue;
+        for (double span = step; span > 0.001; span *= 0.5) {
+            const auto centre = nearest->offset;
+            for (const double candidate : {centre - span * 0.5, centre + span * 0.5})
+                if (candidate >= 0.0 && candidate <= node.length) consider(node.index, candidate);
         }
+        if (nearest->distance <= max_distance) found(*nearest);
     }
+}
+
+} // namespace
+
+std::optional<TrackNetwork::Location> TrackNetwork::locate(const TrackPoint& target, const double max_distance,
+                                                           const double step) const {
+    std::optional<Location> best;
+    each_nearest(*this, nodes_, target, max_distance, step, [&] { return best ? best->distance : max_distance; },
+                 [&](const Location& place) {
+                     if (!best || place.distance < best->distance) best = place;
+                 });
     return best;
+}
+
+std::vector<TrackNetwork::Location> TrackNetwork::locate_all(const TrackPoint& target, const double max_distance, const double step) const {
+    std::vector<Location> found;
+    each_nearest(*this, nodes_, target, max_distance, step, [&] { return max_distance; }, [&](const Location& place) { found.push_back(place); });
+    return found;
 }
 
 JointStatistics TrackNetwork::measure_joints(const std::size_t worst) const {

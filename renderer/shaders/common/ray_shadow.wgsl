@@ -50,20 +50,27 @@ fn effects_ray_view_depth(d: f32) -> f32 {
 // polygon's edge with the MSAA, a cut-out's edge the pre-pass's alpha test
 // left out) took the one behind it, often lit: the edges and a grating's
 // wires shone in the lamps' light at night (testers 2026-11-29). Its own
-// pixel when the pre-pass drew it there, else of the eight around the one
-// nearest its depth; `z` 1 when that is its surface (within 1% of the
-// depth), 0 when none is: before the pre-pass's surface (glass, a blended
-// body) or a sliver it has not (a fine wire, an edge): then the darkest
-// round it (effects_ray_around), never a light only the background had.
-// Once a fragment (the lamps ask for each of theirs).
+// pixel when the pre-pass drew it there. Else, of the nine, the one on the
+// fragment's own face: the depth goes straight over the screen on a flat
+// face, so its slope there says the face's depth at the pixels round it.
+// None on it (a face narrower than a pixel): the one nearest its depth, one
+// the sun's ray was traced from before the others (a face turned away has no
+// light of its own to give). By the depth alone an edge's fragment took the
+// face behind the edge as often, turned away from the sun: a light line
+// along a cab handle's edges, in shadow too (testers 2026-12-25).
+// `z` 1 when that is its surface (within 1% of the depth), 0 when none is:
+// before the pre-pass's surface (glass, a blended body) or a sliver it has
+// not (a fine wire, an edge): then the darkest round it
+// (effects_ray_around_at), never a light only the background had. Once a
+// fragment (the lamps ask for each of theirs).
 var<private> ray_picked: bool = false;
 var<private> ray_pick_at: vec3<i32>;
-var<private> ray_around_loaded: bool = false;
-var<private> ray_around: array<vec4<u32>, 9>;
 
 fn effects_ray_pick(frag: vec4<f32>) -> vec3<i32> {
     if (ray_picked) { return ray_pick_at; }
     ray_picked = true;
+    // Before any branch on the fragment (a derivative's).
+    let slope = vec2<f32>(dpdx(frag.z), dpdy(frag.z));
     let size = vec2<i32>(textureDimensions(ray_mask));
     let p = clamp(vec2<i32>(frag.xy), vec2<i32>(0), size - 1);
     let own = textureLoad(ray_depth, p, 0);
@@ -72,20 +79,40 @@ fn effects_ray_pick(frag: vec4<f32>) -> vec3<i32> {
         return ray_pick_at;
     }
     let z = effects_ray_view_depth(frag.z);
-    var best = p;
-    var gap = abs(effects_ray_view_depth(own) - z);
+    let within = 0.01 * z + 0.01;
+    var on_face = p; // the nearest to the face's plane
+    var off_face = 1e9;
+    var sunny = p; // the nearest in depth the sun's ray was traced from
+    var sunny_gap = 1e9;
+    var nearest = p;
+    var gap = 1e9;
     for (var y = -1; y <= 1; y = y + 1) {
         for (var x = -1; x <= 1; x = x + 1) {
-            if (x == 0 && y == 0) { continue; }
             let q = clamp(p + vec2<i32>(x, y), vec2<i32>(0), size - 1);
-            let g = abs(effects_ray_view_depth(textureLoad(ray_depth, q, 0)) - z);
+            let d = textureLoad(ray_depth, q, 0);
+            let off = abs(d - frag.z - dot(slope, vec2<f32>(q - p)));
+            if (off < off_face) {
+                off_face = off;
+                on_face = q;
+            }
+            let g = abs(effects_ray_view_depth(d) - z);
             if (g < gap) {
                 gap = g;
-                best = q;
+                nearest = q;
+            }
+            if (g <= within && g < sunny_gap && (textureLoad(ray_mask, q, 0).a & (1u << 24u)) != 0u) {
+                sunny_gap = g;
+                sunny = q;
             }
         }
     }
-    ray_pick_at = vec3<i32>(best, select(0, 1, gap <= 0.01 * z + 0.01));
+    if (off_face <= 5e-5 * max(abs(frag.z), 1e-7)) {
+        ray_pick_at = vec3<i32>(on_face, 1);
+    } else if (sunny_gap <= within) {
+        ray_pick_at = vec3<i32>(sunny, 1);
+    } else {
+        ray_pick_at = vec3<i32>(nearest, select(0, 1, gap <= within));
+    }
     return ray_pick_at;
 }
 
@@ -93,15 +120,16 @@ fn effects_ray_texel(frag: vec4<f32>) -> vec4<u32> {
     return textureLoad(ray_mask, effects_ray_pick(frag).xy, 0);
 }
 
-// The nine pixels round the fragment's (loaded once).
-fn effects_ray_around(frag: vec4<f32>) {
-    if (ray_around_loaded) { return; }
-    ray_around_loaded = true;
+// Pixel `k` of the nine round the fragment's (0 .. 8, its own 4), read
+// where it is wanted. Until 2026-12-24 the nine were read once and kept
+// for the sun and every lamp (a private array): the shader held them
+// through all the lighting, with the rays off too (the code is there
+// wherever the video card has ray queries), and a cab's frame took about
+// a quarter longer on a Radeon's graphics (docs/benchmark.md).
+fn effects_ray_around_at(frag: vec4<f32>, k: i32) -> vec4<u32> {
     let size = vec2<i32>(textureDimensions(ray_mask));
     let p = clamp(vec2<i32>(frag.xy), vec2<i32>(0), size - 1);
-    for (var k = 0; k < 9; k = k + 1) {
-        ray_around[k] = textureLoad(ray_mask, clamp(p + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), size - 1), 0);
-    }
+    return textureLoad(ray_mask, clamp(p + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), size - 1), 0);
 }
 
 // A texel's light of lamp `key` (index + 1), -1 when it traced no ray to it.
@@ -127,9 +155,8 @@ fn effects_ray_shadow(world: vec3<f32>, normal: vec3<f32>, frag: vec4<f32>) -> f
     if (effects.views.w < 0.5) { return 1.0; }
     let pick = effects_ray_pick(frag);
     if (pick.z == 1) { return f32(textureLoad(ray_mask, pick.xy, 0).r & 255u) / 255.0; }
-    effects_ray_around(frag);
     var least = 255u;
-    for (var k = 0; k < 9; k = k + 1) { least = min(least, ray_around[k].r & 255u); }
+    for (var k = 0; k < 9; k = k + 1) { least = min(least, effects_ray_around_at(frag, k).r & 255u); }
     return f32(least) / 255.0;
 }
 
@@ -150,9 +177,8 @@ fn effects_ray_has_lamp(index: u32, frag: vec4<f32>) -> bool {
     // Not among its three (another pixel's three differ a little): the
     // nine round it. Taken as unshadowed, a lamp one pixel dropped shone
     // through a grating in speckles (testers 2026-11-29).
-    effects_ray_around(frag);
     for (var k = 0; k < 9; k = k + 1) {
-        if (effects_ray_lamp_in(ray_around[k], key) >= 0.0) { return true; }
+        if (effects_ray_lamp_in(effects_ray_around_at(frag, k), key) >= 0.0) { return true; }
     }
     return false;
 }
@@ -168,10 +194,9 @@ fn effects_ray_lamp(index: u32, frag: vec4<f32>) -> f32 {
         let lit = effects_ray_lamp_in(textureLoad(ray_mask, pick.xy, 0), key);
         if (lit >= 0.0) { return lit; }
     }
-    effects_ray_around(frag);
     var least = 2.0;
     for (var k = 0; k < 9; k = k + 1) {
-        let lit = effects_ray_lamp_in(ray_around[k], key);
+        let lit = effects_ray_lamp_in(effects_ray_around_at(frag, k), key);
         if (lit >= 0.0) { least = min(least, lit); }
     }
     return select(1.0, least, least <= 1.0);

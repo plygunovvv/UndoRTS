@@ -19,12 +19,19 @@ namespace undorts::viewer {
 // closed. Returns the process exit code.
 struct WindowOptions {
     renderer::ShadingPath shading = renderer::ShadingPath::rts_compatible;
+    // --experimental-auto: the new renderer as the default the player never
+    // changed (graphics_settings.hpp, renderer_chosen()): on graphics built
+    // into the processor the game draws as RTS instead, and says so.
+    bool shading_auto = false;
     // --effects shadows,clusters,ao,aerial | none: the experimental path's
     // effects for this run, instead of the panel's remembered ones.
     std::optional<std::string> effects;
     // --effects-later <s> <list>: that list in place of the effects <s> s
     // after the loop starts (a switch's cost measured, --frame-log).
     std::optional<std::pair<double, std::string>> effects_later;
+    // --experimental-later <s>: the experimental path chosen <s> s after the
+    // loop starts, as F10 would (its models made again, a check).
+    std::optional<double> experimental_later;
     // --light-range <m>: the experimental path's light range for this run (0: as RTS).
     std::optional<float> light_range;
     // --headlight-reach <factor>: the trains' headlights' reach for this run (1: as RTS).
@@ -93,6 +100,31 @@ struct WindowOptions {
     bool shadow_cache_check = false;
     // --fly-test <m/s> [deg/s]: the free camera flies on, turning (a check).
     float fly_speed = 0.0f;
+    // --benchmark <scene> <file> (benchmark.hpp, docs/benchmark.md): once
+    // the loading is over and a warm-up passed, the frames measured for the
+    // scene's seconds, the result written to the file, the game closed.
+    std::string benchmark_scene;
+    std::string benchmark_file;
+    // --benchmark-full: the full benchmark's parts in the one run (the RTS
+    // renderer, then the new one at each preset), MSAA 4x and HDR for all;
+    // nothing it switches is kept (viewer_state.hpp: freeze_remembered).
+    bool benchmark_full = false;
+    // --benchmark-ab: the A/B run on High (benchmark.hpp: ab_benchmark_plan),
+    // each part one change from the baseline, frozen state as the full one;
+    // MSAA 4x, its part without MSAA in a second start (MSAA is fixed when
+    // the pipelines are made): --benchmark-ab-msaa, that part alone, added
+    // to the result's file.
+    bool benchmark_ab = false;
+    bool benchmark_ab_msaa = false;
+    // --benchmark-ab-study: the A/B run's study of the cut-outs instead
+    // (benchmark.hpp: ab_study_plan; no second start), the fragments
+    // counted; --benchmark-ab-height <lines>: every part drawn at that
+    // height (the size parts at their own).
+    bool benchmark_ab_study = false;
+    int benchmark_ab_height = 0;
+    // --benchmark-seconds <s>: each measure's seconds instead of the scene's
+    // (the full benchmark's 40): short runs for checks.
+    int benchmark_seconds = 0;
     // --vr: the frames in a headset through OpenXR, seated in the cab
     // (docs/vr.md; UndoRTS's wgpu-native, on Vulkan).
     bool vr = false;
@@ -132,6 +164,7 @@ struct WindowOptions {
     std::string editor_mcp_token;
     // --project: the editor's project opened at start.
     std::filesystem::path editor_project;
+    std::string editor_play; // --editor-play: Play once the route is loaded (editor::Options::play)
     // --editor-fps: the editor's windows at most this many frames a second
     // (0: the screen's refresh rate); the game's picture keeps fps_limit.
     int editor_fps = 0;
@@ -241,6 +274,17 @@ struct WindowOptions {
     // --capture-screen-click <display>:<object>: 10 s before the capture, a
     // click on that object of that display's screen in the driven cab.
     std::optional<std::pair<std::uint32_t, std::size_t>> capture_screen_click;
+    // --capture-display-click <display>:<x>:<y>: 10 s before the capture, a
+    // click at (x, y) (its pixels) on that train display of the driven cab
+    // (docs/train-displays.md), through its document as the mouse's.
+    struct DisplayClick {
+        std::string display;
+        float x = 0.0f, y = 0.0f;
+    };
+    std::optional<DisplayClick> capture_display_click;
+    // --watch-displays: the trains' displays read anew when their files
+    // change (their documents, styles, scripts, the shapes' .undorts).
+    bool watch_displays = false;
     // --capture-passage <index>: at 0.3 of capture_at the engineer stands in
     // the cab or salon of car `index` (from 0) of the driven train, at its
     // passage door to the next car, the door opened (the next car's room
@@ -255,6 +299,8 @@ struct WindowOptions {
     // its window opens (Ctrl+F9); it rolls until the capture ends, when the
     // window's tape is printed.
     bool capture_tape = false;
+    std::optional<std::size_t> capture_air_inspector; // --capture-air-inspector <car, from 1>
+    bool capture_scripts = false; // --capture-scripts: the "Scripts (mods)" window open (with the panels)
     bool capture_profile = false; // the profile strip (Ctrl+F4) on at 0.2 of capture_at
     // --frame-log <file>: a CSV line a frame (its time, the CPU stages, the
     // GPU's frame when measured, the lamps), for finding stutters.
@@ -279,8 +325,12 @@ struct WindowOptions {
 struct EditorRestart {
     std::string route;
     std::string project; // the project's folder, UTF-8
+    std::string play;    // --editor-play: Play from there once loaded ("" none)
 };
 [[nodiscard]] std::optional<EditorRestart> take_editor_restart();
+// The A/B run's first start done (its parts written): the part without
+// MSAA wanted now, in a second start (main.cpp starts it and waits).
+[[nodiscard]] bool take_benchmark_msaa_part();
 
 } // namespace undorts::viewer
 #endif

@@ -1,11 +1,12 @@
 // UndoRTS's cab brake devices (simulation/cab_brakes.hpp, the
 // replacement of Brakes.dll's, docs/brakes-dll-replacement.md): each does
-// what docs/reverse/brakes-dll.md §10 says Brakes.dll's does, with its
+// what the installed Brakes.dll's does in runs, with its
 // numbers, and the UndoRTS numbers differ where the books say.
 #include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <undorts/simulation/cab_brakes.hpp>
@@ -34,11 +35,19 @@ struct Rig {
     CabBrakeAir air{.pipe = 5.0f, .main_reservoir = 8.5f};
     CabBrakeNumbers numbers = CabBrakeNumbers::brakes_dll();
     CabBrakeOutput out;
+    // The car's cylinder after its ЭПТ as RTS's air has it: at the ЭПТ's
+    // level, no higher than this (what its ЗР lets through: 0 no air); < 0
+    // leaves the cylinder as set.
+    float ep_supply = -1.0f;
     explicit Rig(const float ur = 5.0f) { state.valve.equalising = ur; }
+    void step() {
+        out = step_cab_brakes(state, controls, air, numbers, dt);
+        if (ep_supply >= 0.0f) air.cylinder = (std::min)(controls.multiple_unit ? state.ep_own : state.valve.ep_target, ep_supply);
+    }
     // `seconds` of steps; the pipe follows the УР as the relay holds it.
     void run(const float seconds, const bool pipe_follows = false) {
         for (float t = 0.0f; t < seconds - 1e-4f; t += dt) {
-            out = step_cab_brakes(state, controls, air, numbers, dt);
+            step();
             if (pipe_follows && out.equalising >= 0.0f) air.pipe = out.equalising;
         }
     }
@@ -211,6 +220,23 @@ void valve() {
         vented.controls.cut_off = vented.controls.unfed = true;
         vented.run(2.0f);
         check(vented.out.equalising_kept < 4.9f, "the 367 shut: V still lowers the УР: " + std::to_string(vented.out.equalising_kept));
+        // VЭ and VI too: the valve lets the УР out through its own ports
+        // (Крылов 1983, pp. 101-102), which neither the 367 nor the cocks
+        // shut; the pipe stays as it is (not held, not vented by VI).
+        for (const auto position : {ValvePosition::ep_service, ValvePosition::emergency}) {
+            for (const bool unfed : {true, false}) {
+                Rig rig(5.0f);
+                rig.numbers = CabBrakeNumbers::undorts();
+                rig.controls.valve = position;
+                rig.controls.cut_off = true;
+                rig.controls.unfed = unfed;
+                rig.run(5.0f);
+                const std::string name = std::string(position == ValvePosition::emergency ? "VI" : "VЭ") +
+                                         (unfed ? " with the 367 shut" : " with the separating cock shut");
+                check(rig.out.equalising_kept < 4.95f && rig.out.equalising < 0.0f && !rig.out.emergency,
+                      name + ": the УР lets out, the pipe not worked: " + std::to_string(rig.out.equalising_kept));
+            }
+        }
         Rig fed(3.5f);
         fed.controls.valve = ValvePosition::running;
         fed.controls.cut_off = true; // double traction, the separating cock
@@ -268,12 +294,13 @@ void ept() {
         // car's Brakes.dll builds its own EP pressure; an ЭП2Д braking by
         // its trailer cars, its motor cars on the electric brake alone).
         Rig mu(5.0f);
+        mu.ep_supply = 5.0f;
         mu.controls.ep_on = true;
         mu.controls.multiple_unit = true;
         mu.controls.ep_hold_asked = mu.controls.ep_apply_asked = true;
         std::vector<std::uint16_t> sounds;
         for (float t = 0.0f; t < 2.0f - 1e-4f; t += dt) {
-            mu.out = step_cab_brakes(mu.state, mu.controls, mu.air, mu.numbers, dt);
+            mu.step();
             sounds.insert(sounds.end(), mu.out.sounds.begin(), mu.out.sounds.end());
         }
         check(mu.out.ep_command == EpCommand::release && mu.out.ep_value >= 0.0f && mu.out.ep_value < 0.05f,
@@ -298,32 +325,72 @@ void ept() {
         mu.controls.valve = ValvePosition::emergency;
         mu.controls.ep_hold_asked = mu.controls.ep_apply_asked = true;
         mu.run(dt);
-        check(mu.out.ep_own_value < 0.0f, "BR_MODE 1: VI takes the car's own ЭПТ away too");
+        check(mu.out.ep_command == EpCommand::apply && mu.out.ep_own_command == EpCommand::apply && mu.out.ep_own_value >= 0.0f,
+              "BR_MODE 1: VI applies the line and the car's own ЭПТ");
+        mu.controls.valve = ValvePosition::running;
+        mu.controls.ep_hold_controller = false;
+        mu.controls.emergency = true;
+        mu.run(dt);
+        check(mu.out.ep_own_value < 0.0f, "BR_MODE 1: an emergency not of the handle takes the car's own ЭПТ away too");
     }
     rig.controls.valve = ValvePosition::running;
     rig.controls.ep_apply_button = true;
     rig.run(dt);
     check(rig.out.ep_command == EpCommand::apply, "the apply button");
     rig.controls.ep_apply_button = false;
+    // VI: the 395's controller applies the ЭПТ as in V, the pipe vented
+    // besides (testers 2026-12-17: in VI the ЭПТ added nothing).
     rig.controls.valve = ValvePosition::emergency;
     rig.run(dt);
-    check(rig.out.ep_value < 0.0f && rig.out.emergency, "VI takes the ЭПТ's demand away");
+    check(rig.out.ep_value >= 0.0f && rig.out.ep_command == EpCommand::apply && rig.out.emergency && rig.out.lamp_ep_brake,
+          "VI applies the ЭПТ, the pipe vented");
+    // ... the ЭПК tripped as well: the handle's VI still applies it.
+    rig.controls.epk = true;
+    rig.run(dt);
+    check(rig.out.ep_command == EpCommand::apply, "VI with the ЭПК tripped: the ЭПТ applies");
+    rig.controls.epk = false;
     rig.controls.valve = ValvePosition::running;
     rig.controls.emergency = true;
     rig.run(dt);
-    check(rig.out.ep_value < 0.0f && rig.out.emergency, "an emergency takes the ЭПТ's demand away");
+    check(rig.out.ep_value < 0.0f && rig.out.emergency, "an emergency not of the handle takes the ЭПТ's demand away");
     rig.controls.emergency = false;
+    {
+        // A 394's VI (no controller): the demand goes as in any emergency.
+        Rig v394(5.0f);
+        v394.controls.ep_on = true;
+        v394.controls.valve_ep = false;
+        v394.controls.valve = ValvePosition::emergency;
+        v394.run(dt);
+        check(v394.out.ep_value < 0.0f && v394.out.emergency, "a 394's VI commands no ЭПТ");
+    }
     rig.controls.ep_on = false;
     rig.controls.valve = ValvePosition::service;
     rig.run(dt);
     check(rig.out.systems == 1 && rig.out.ep_value < 0.0f && !rig.out.lamp_ep_on, "ЭПТ off: no demand, no lamps");
-    // The valve cut off gives no commands of its handle.
-    Rig cut(5.0f);
-    cut.controls.ep_on = true;
-    cut.controls.cut_off = true;
-    cut.controls.valve = ValvePosition::service;
-    cut.run(dt);
-    check(cut.out.ep_command == EpCommand::release, "a valve cut off does not command the ЭПТ");
+    // The valve cut off the pipe (the 367 or the ЭД4М's «НМ» cock, the
+    // separating cock «ТМ», double traction): its handle's controller
+    // commands the ЭПТ all the same (testers 2026-12-17: the cocks shut, the
+    // lamps П and Т lit, the cylinders released).
+    for (const bool unfed : {false, true}) {
+        Rig cut(5.0f);
+        cut.controls.ep_on = true;
+        cut.controls.cut_off = true;
+        cut.controls.unfed = unfed;
+        const std::string name = unfed ? " (the 367 shut)" : " (the separating cock shut)";
+        cut.controls.valve = ValvePosition::service;
+        cut.run(1.0f);
+        check(cut.out.ep_command == EpCommand::apply && cut.out.ep_value > 0.5f && cut.out.equalising < 0.0f && cut.out.lamp_ep_brake,
+              "a valve cut off: V applies the ЭПТ" + name);
+        cut.controls.valve = ValvePosition::lap_feed;
+        cut.run(dt);
+        check(cut.out.ep_command == EpCommand::hold && cut.out.lamp_ep_hold, "a valve cut off: IV holds the ЭПТ" + name);
+        cut.controls.valve = ValvePosition::emergency;
+        cut.run(dt);
+        check(cut.out.ep_command == EpCommand::apply && !cut.out.emergency, "a valve cut off: VI applies the ЭПТ, the pipe not vented" + name);
+        cut.controls.valve = ValvePosition::running;
+        cut.run(dt);
+        check(cut.out.ep_command == EpCommand::release, "a valve cut off: II releases the ЭПТ" + name);
+    }
 }
 
 // A 394 has no controller (Крылов 1983, §24, §25): with the ЭПТ on its Va
@@ -407,6 +474,13 @@ void independent() {
         check(near(rig.out.independent_brake, 1.0f), "224 state 3: 1 atm");
         check(independent_position_of(5, false) == IndependentPosition::release, "224 state 5: I");
     }
+    // Between two steps (a control desk's real handle): between their pressures.
+    for (const auto& [position, expected] : {std::pair{2.0f, 1.0f}, std::pair{2.5f, 1.5f}, std::pair{4.75f, 3.75f}, std::pair{5.0f, 4.0f}}) {
+        Rig rig;
+        set_independent_between(rig.controls, position);
+        rig.run(dt);
+        check(near(rig.out.independent_brake, expected), "254 at " + std::to_string(position));
+    }
     // The higher of the 254 and its second; at most the main reservoir.
     {
         Rig rig;
@@ -458,6 +532,28 @@ void independent() {
         rig.controls.vk4 = vk4_position_of(0);
         rig.run(4.0f);
         check(near(rig.out.independent_brake, 3.0f, 0.02f), "4ВК lets off 0.25 atm/s");
+    }
+    {
+        // No valve given (its cock shut, the 367 off: trainplugin's
+        // cab_brake_controls): the independent brake stays where it was, the
+        // engine's train brake not let off (testers 2026-12-23: with the
+        // ВЛ10's lock off its 254 released and applied).
+        for (const bool books : {false, true}) {
+            Rig rig;
+            if (books) rig.numbers = CabBrakeNumbers::undorts();
+            rig.controls.independent = IndependentPosition::step4;
+            rig.run(dt);
+            rig.controls.independent.reset();
+            rig.run(10.0f);
+            check(near(rig.out.independent_brake, 4.0f) && !rig.out.release_train_brake,
+                  std::string("no valve: the independent brake held (") + (books ? "UndoRTS" : "Brakes.dll") + ")");
+            Rig cold;
+            if (books) cold.numbers = CabBrakeNumbers::undorts();
+            cold.air.independent = 0.0f;
+            cold.controls.independent.reset();
+            cold.run(5.0f);
+            check(near(cold.out.independent_brake, 0.0f), "no valve from the start: the independent brake as the air has it");
+        }
     }
 }
 
@@ -633,12 +729,13 @@ void sounds() {
         return std::count(all.begin(), all.end(), code);
     };
     Rig rig(5.0f);
+    rig.ep_supply = 5.0f;
     rig.controls.charging = 5.1f;
     rig.controls.ep_on = true;
     std::vector<std::uint16_t> all;
     const auto run = [&](const float seconds) {
         for (float t = 0.0f; t < seconds - 1e-4f; t += dt) {
-            rig.out = step_cab_brakes(rig.state, rig.controls, rig.air, rig.numbers, dt);
+            rig.step();
             all.insert(all.end(), rig.out.sounds.begin(), rig.out.sounds.end());
         }
     };
@@ -649,12 +746,13 @@ void sounds() {
         // An ЭПТ step, then its power off: the release sounds (122, then
         // 123 once let out; testers 2026-12-01: the ЭД9М's was silent).
         Rig ep(5.0f);
+        ep.ep_supply = 5.0f;
         ep.controls.ep_on = true;
         ep.controls.ep_apply_button = true;
         std::vector<std::uint16_t> heard_ep;
         const auto ep_run = [&](const float seconds) {
             for (float t = 0.0f; t < seconds - 1e-4f; t += dt) {
-                ep.out = step_cab_brakes(ep.state, ep.controls, ep.air, ep.numbers, dt);
+                ep.step();
                 heard_ep.insert(heard_ep.end(), ep.out.sounds.begin(), ep.out.sounds.end());
             }
         };
@@ -771,7 +869,7 @@ void sounds() {
     check(near(running.out.gauge_pipe, 5.0f - 0.8f, 0.05f), "the ТМ needle in II, 50 wagons: 0.2 + 0.6 atm/s");
 }
 
-// The 334 (the ЭР2's and ЭР9's valve, docs/reverse/brakes-dll.md §10): 0
+// The 334 (the ЭР2's and ЭР9's valve): 0
 // emergency, 1 braking (with the ЭПТ: the ЭПТ alone, the pipe held), 2 lap
 // holding the ЭПТ, 3 train holding it, 4 and 5 train and charge, the УР to
 // the charging pressure at 0.5 atm/s either way.
@@ -888,11 +986,137 @@ void equalising_leaks() {
     }
 }
 
+// The ЭПТ's sounds go by the air in the car's cylinder, not by its command
+// alone (testers 2026-12-21: the ЭР9Т from cold, the pipe, the ЗР and the
+// cylinders empty, the cocks and the 367 shut, sounded its apply and release
+// at every move of the handle; RTS's does not).
+void ept_sounds_by_air() {
+    const auto heard = [](const std::vector<std::uint16_t>& all, const std::uint16_t code) {
+        return std::count(all.begin(), all.end(), code);
+    };
+    for (const bool mu : {false, true}) {
+        for (const bool cut : {false, true}) {
+            for (const float supply : {0.0f, 5.0f}) {
+                Rig rig(supply > 0.0f ? 5.0f : 0.0f);
+                rig.air = {.pipe = supply > 0.0f ? 5.0f : 0.0f, .main_reservoir = supply > 0.0f ? 8.5f : 0.0f};
+                rig.ep_supply = supply;
+                rig.controls.ep_on = true;
+                rig.controls.multiple_unit = mu;
+                rig.controls.cut_off = rig.controls.unfed = cut;
+                std::vector<std::uint16_t> got;
+                const auto go = [&](const float seconds) {
+                    for (float t = 0.0f; t < seconds - 1e-4f; t += dt) {
+                        rig.step();
+                        got.insert(got.end(), rig.out.sounds.begin(), rig.out.sounds.end());
+                    }
+                };
+                go(0.5f);
+                const std::string what = std::string(mu ? "BR_MODE 1, " : "") + (cut ? "the valve cut off, " : "") +
+                                         (supply > 0.0f ? "with air" : "no air");
+                // VI, II, V, IV, II: the ЭПТ commanded all the same (its lamps,
+                // the line's apply), the cocks being pneumatic (2026-12-17).
+                rig.controls.valve = ValvePosition::emergency;
+                go(6.0f);
+                check(rig.out.ep_command == EpCommand::apply && rig.out.lamp_ep_brake, what + ": VI applies the ЭПТ");
+                rig.controls.valve = ValvePosition::running;
+                go(8.0f);
+                rig.controls.valve = ValvePosition::service;
+                go(2.0f);
+                rig.controls.valve = ValvePosition::lap_feed;
+                go(1.0f);
+                rig.controls.valve = ValvePosition::running;
+                go(8.0f);
+                if (supply > 0.0f) {
+                    // The cylinders filling from the ЗР and let out: each sound
+                    // on and off twice (VI to 4.3, then V's step).
+                    check(heard(got, 134) == 2 && heard(got, 135) == 2 && heard(got, 122) == 2 && heard(got, 123) == 2,
+                          what + ": the ЭПТ's apply and release sound twice each");
+                } else {
+                    check(heard(got, 134) + heard(got, 135) + heard(got, 122) + heard(got, 123) == 0,
+                          what + ": not a sound of the ЭПТ");
+                }
+            }
+        }
+    }
+    {
+        // The cylinder as the realistic air's 305 has it: up to its ЗР's 3.8
+        // only, and let out slower than the ЭПТ's level falls (0.3 atm/s
+        // against 0.65): the apply stops as the cylinder stands, before the
+        // level's 4.3; the release lasts until the cylinder is let out.
+        Rig rig(5.0f);
+        rig.controls.ep_on = true;
+        std::vector<std::uint16_t> got;
+        float t_off = -1.0f, t_now = 0.0f;
+        const auto go = [&](const float seconds) {
+            for (float t = 0.0f; t < seconds - 1e-4f; t += dt) {
+                rig.out = step_cab_brakes(rig.state, rig.controls, rig.air, rig.numbers, dt);
+                const float target = (std::min)(rig.state.valve.ep_target, 3.8f);
+                if (rig.air.cylinder < target) rig.air.cylinder = (std::min)(rig.air.cylinder + 1.0f * dt, target);
+                else rig.air.cylinder = (std::max)(rig.air.cylinder - 0.3f * dt, target);
+                for (const auto code : rig.out.sounds)
+                    if (code == 135) t_off = t_now;
+                got.insert(got.end(), rig.out.sounds.begin(), rig.out.sounds.end());
+                t_now += dt;
+            }
+        };
+        go(0.5f);
+        rig.controls.valve = ValvePosition::service;
+        go(6.0f);
+        check(heard(got, 134) == 1 && heard(got, 135) == 1 && t_off > 0.5f + 3.6f && t_off < 0.5f + 4.25f,
+              "the ЭПТ's apply sound stops as the cylinder stands at its ЗР's: " + std::to_string(t_off - 0.5f) + " s");
+        rig.controls.valve = ValvePosition::running;
+        go(8.0f); // the level is out in 6.6 s, the cylinder at 1.4 still
+        check(heard(got, 122) == 1 && heard(got, 123) == 0 && rig.air.cylinder > 1.0f,
+              "the ЭПТ's release sounds while the cylinder lets out, after its level: " + std::to_string(rig.air.cylinder));
+        go(6.0f);
+        check(heard(got, 123) == 1 && rig.air.cylinder < 0.05f, "... and stops once it is out");
+    }
+    // The engine's cylinder let off under the ЭПТ (the ОТ button, the 254's
+    // I) while the train goes on braking: the sounds go by the engine's ЭВР's
+    // chamber (the realistic air's), which fills from its ЗР all the same
+    // (testers 2026-12-23, the ЭП2К: the hiss stopped with the cylinder).
+    // With no air in the ЗР the chamber stays empty and nothing sounds.
+    for (const float supply : {0.0f, 3.8f}) {
+        Rig rig(5.0f);
+        rig.controls.ep_on = true;
+        rig.controls.release_train_brake = true;
+        rig.air.ep_chamber = 0.0f;
+        std::vector<std::uint16_t> got;
+        const auto go = [&](const float seconds) {
+            for (float t = 0.0f; t < seconds - 1e-4f; t += dt) {
+                rig.out = step_cab_brakes(rig.state, rig.controls, rig.air, rig.numbers, dt);
+                // The chamber after the ЭПТ's level, no higher than its ЗР
+                // lets it: up some 1 atm/s, down by its release valve.
+                const float target = (std::min)(rig.state.valve.ep_target, supply);
+                if (rig.air.ep_chamber < target) rig.air.ep_chamber = (std::min)(rig.air.ep_chamber + 1.0f * dt, target);
+                else rig.air.ep_chamber = (std::max)(rig.air.ep_chamber - 0.5f * dt, target);
+                rig.air.cylinder = 0.0f; // held let off
+                got.insert(got.end(), rig.out.sounds.begin(), rig.out.sounds.end());
+            }
+        };
+        go(0.5f);
+        rig.controls.valve = ValvePosition::service;
+        go(6.0f);
+        const bool applied = heard(got, 134) == (supply > 0.0f ? 1 : 0) && heard(got, 135) == heard(got, 134);
+        rig.controls.valve = ValvePosition::running;
+        go(12.0f);
+        if (supply > 0.0f) {
+            check(applied, "the cylinder let off: the ЭПТ's apply sounds by its ЭВР's chamber");
+            check(heard(got, 122) == 1 && heard(got, 123) == 1 && rig.air.ep_chamber < 0.05f,
+                  "the cylinder let off: the ЭПТ's release sounds by its ЭВР's chamber, until it is out");
+        } else {
+            check(heard(got, 134) + heard(got, 135) + heard(got, 122) + heard(got, 123) == 0,
+                  "the cylinder let off, no air in the ЗР: not a sound of the ЭПТ");
+        }
+    }
+}
+
 int main() {
     equalising_leaks();
     ur_from_empty();
     valve();
     sounds();
+    ept_sounds_by_air();
     ept();
     ept_valve394();
     independent();

@@ -111,7 +111,10 @@ The cab belongs to `CabModel`, not to the plugin.
   - main locomotive DLLs (`vl10k.dll`, `ep1m.dll`, `te10.dll`, ...);
   - auxiliary libraries in `mdd_Libraries`:
     - `Brakes`, `Usavp`, `Usavpl` — safety devices and brakes;
-    - `RTSConnector`, which uses `WSOCK32`.
+    - `RTSConnector`, which uses `WSOCK32`: a link to an outside radio
+      program that never came out. UndoRTS does not load it (since v0.74.3):
+      it only opens a TCP server and prints its state, and runs with and
+      without it match.
 - **Linking in the .eng file** (`EngExtended`):
   - `LibraryModule ( "CAB/vl10k.dll" param )`;
   - `VariableStack ( n )`;
@@ -174,9 +177,10 @@ The questions this section listed (what `time` is, the call order, when
 `ChangeLoco` / `LostMaster` fire, how outputs are read, the adapters, the
 host function codes, the FPU) are answered in `docs/reverse/train-dll.md`
 (sections 2–7 and 10). In short: `time` is the frame step in seconds; `Run`
-goes in car order, auxiliary libraries around it by their `AuxCall` order;
-RTS never touches the FPU control word; DLLs of TS_VERSION 101–103 get
-shadow objects without the fields their layout lacks.
+goes in car order, auxiliary libraries around it by their `AuxCall` order,
+and a car's outputs are read before the next car's `Run`; RTS never touches
+the FPU control word; DLLs of TS_VERSION 101–103 get shadow objects without
+the fields their layout lacks.
 
 ## Why a proxy
 
@@ -480,11 +484,19 @@ UndoRTS (x64)                                    undorts-dllhost32.exe (x86, sta
   126). The log says which folder was taken, or that none was found.
 - **MVer** (2026-12-06): `MVer` = 1 (a DWORD) in RTS's registry key,
   beside `Path` and `EXEPath` (`HKLM\SOFTWARE\WOW6432Node\Microsoft\Microsoft
-  Games\Train Simulator\1.0`): without it traction motors trip on some
-  trains. The game sets it at its start (`core::set_registry_mver`); the key
-  is the machine's, so without an administrator's rights the log says so
-  and the launcher's Settings have a button that sets it with the rights
-  Windows asks for.
+  Games\Train Simulator\1.0`): some trains' DLLs check it and, without it,
+  cut traction, keep the main breaker off or stop the diesel. That check is
+  the content's own. Since v0.74.2 UndoRTS only reads the value
+  (`core::registry_mver`) and, when it is missing, says so in the log and
+  in the launcher's Settings; it does not set it (until v0.74.1 it did).
+  Since 2026-12-21 a missing key (an install from packs on a computer where
+  RTS was never installed) is told too, and the game says it once on the
+  screen when it takes a train with DLLs.
+- **A cab that does not drive** (2026-12-21): who is master is the DLL's
+  choice (LocoFlags 1). While the player is in a driving cab of a DLL train
+  and another cab of it is master, the game keeps an orange line on the
+  screen saying which car's cab drives and to give that one up
+  (`TrainView::cab_not_driving`); before, the cab change said it once.
 - **64-bit DLLs** (2026-12-10): `undorts-dllhost64.exe` is the same host
   built for x64 (`dllhost/` is built twice: the 32-bit build as before, the
   64-bit one as the `undorts_dllhost64` external project). `ts_abi.hpp`

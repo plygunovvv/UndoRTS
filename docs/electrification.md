@@ -20,6 +20,18 @@ entries (Pavlovsk 1125, Kuban 644, Novokuznetsk 1342; Chernyshevsk and
 Stepy Priazovya declare one more than they hold); UndoRTS reads the
 entries, not the number.
 
+A route built from an UndoRTS project gets both files from the contact
+lines of its track scene (`docs/editor.md`, stage 5, part 9;
+`project/catenary_power.hpp`): each stretch that carries a current is an
+electrosection with a substation of its own, 27.5 kV 50 Hz or 3.3 kV
+direct, no drop along it (no `FeederPos`); its `Catenary` pieces run from
+the first mast to the last, the rest of the nodes has no wire. The
+`.trk`'s `Electrified` is not needed for it.
+
+The dispatcher's console hatches the tracks with no wire blue on the
+station diagrams, by the same data (`signalling/route_wire.hpp`,
+docs/native-signalling-implementation.md, "The diagram").
+
 ## The line under an engine
 
 `simulation::Electrification::at(node, offset, point, engine)`, in the order
@@ -74,6 +86,28 @@ The option "a section with several sources feeds what the engine works on"
 is what RTS does in an activity: the first source whose substation voltage
 and frequency an engine works on, in its `WorksOnLineVoltages` order.
 
+**The current by the route** («ток по маршруту», 2026-12-18, as RTS's
+dispatcher sets it, testers): a route laid for a train gives the pieces of
+track it runs over, from under the train to the route's end, in sections
+with several sources, their own supply (the network's `0x4645`): the source
+the train's electric engines work on, the first in the leading engine's
+`WorksOnLineVoltages` order (`Electrification::supply_route`). The pieces
+keep it till a route of a train on the other kind of current is laid over
+them, so a DC train on track 3 and an AC one on track 5 of one docking
+section each have their own current. A dual-system engine's route, a
+diesel's, or a route off such sections changes nothing.
+- **Network game:** the dispatcher's routes on the server (the console's
+  routes, station routes, a route without a train once a train takes it);
+  each change goes to every player and console as `0x4645` and into the
+  snapshot of those who join later. RTS's clients take it as well.
+- **Single player:** a train on a path (an activity's, Track control's): the
+  way the dispatcher reserves for it, as it is reserved. A train driven
+  without a path sets nothing; the option above serves it. The pieces' state
+  is not saved: the paths set it again after a load.
+- The section's own switch (Track control, the server's `section`) still
+  chooses for the pieces no route has set; `-1` in `0x4645` gives a piece
+  back to its section.
+
 ## The current, the wire, the substations
 
 As RTS (`0x503CE4`, `0x5B6030`; details in `docs/train-systems.md` and
@@ -119,7 +153,9 @@ it; a snap as it strikes and, while it burns, a hissing buzz (pulsing at
 
 ## Not done
 
-- Drawing the wires from the catenary types (RTS draws them itself).
+- Drawing the wires from the catenary types (RTS draws them itself). The
+  wires of the map editor's contact lines are geometry of the built
+  route.
 - The activity's `SetTrainElectricity`, the dispatcher console's power
   controls (roadmap step 6).
 

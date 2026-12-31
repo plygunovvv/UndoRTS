@@ -1,9 +1,12 @@
 #include <undorts/assets/texture.hpp>
+#include <undorts/core/guarded_job.hpp>
 
 #include <undorts/assets/container.hpp>
 #include <undorts/assets/model_loader.hpp>
 #include <undorts/formats/bmp_tga.hpp>
 #include <undorts/formats/png_file.hpp>
+
+#include "carried_images.hpp"
 
 namespace undorts::assets {
 
@@ -70,25 +73,42 @@ Texture load_texture(const core::Vfs& vfs, const core::VirtualPath& path) {
         }
     }
     std::string error;
-    const auto bytes = vfs.read(path, &error);
+    auto bytes = vfs.read(path, &error);
+    auto kind = lower(path.extension());
+    if (!bytes) {
+        // One a model that is not built carries.
+        if (auto carried = detail::carried_image(vfs, path)) {
+            bytes = std::move(carried->bytes);
+            kind = carried->extension;
+        }
+    }
     if (!bytes) {
         Texture failed;
         failed.error = error.empty() ? "cannot read " + path.str() : error;
         return failed;
     }
     // PNG, BMP, TGA, JPEG by their names; anything else is read as ACE, as before.
-    const auto kind = lower(path.extension());
     auto texture = kind == ".png" || kind == ".bmp" || kind == ".tga" || kind == ".jpg" || kind == ".jpeg" ? import_image(*bytes, kind) : import_ace(*bytes);
     texture.origin.source = path.key();
     return texture;
 }
 
 formats::AceDecodeResult load_texture_image(const core::Vfs& vfs, const core::VirtualPath& path) {
-    auto texture = load_texture(vfs, path);
-    formats::AceDecodeResult result;
-    if (texture.ok()) result.image = std::move(texture.image);
-    else result.error = std::move(texture.error);
-    return result;
+    // Decoded on workers: a throw (no memory, a broken file) is the
+    // texture's error, not the game's end (core/guarded_job.hpp).
+    return core::guarded_job(
+        [&] {
+            auto texture = load_texture(vfs, path);
+            formats::AceDecodeResult result;
+            if (texture.ok()) result.image = std::move(texture.image);
+            else result.error = std::move(texture.error);
+            return result;
+        },
+        [](const std::string& what) {
+            formats::AceDecodeResult failed;
+            failed.error = "exception: " + what;
+            return failed;
+        });
 }
 
 } // namespace undorts::assets

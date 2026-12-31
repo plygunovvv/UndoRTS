@@ -3,8 +3,10 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -22,8 +24,10 @@
 #endif
 
 #include <undorts/core/core.hpp>
+#include <undorts/platform/power_throttling.hpp>
 #include <undorts/renderer/webgpu_context.hpp>
 
+#include "exit_codes.hpp"
 #include "launcher.hpp"
 #include "log_console.hpp"
 #include "update.hpp"
@@ -55,6 +59,9 @@ int main(int argc, char* argv[]) {
     undorts::viewer::start_log_capture();
     const auto folder = executable_folder(argv[0]);
     undorts::game::Launcher menu(folder);
+    // Never slowed by Windows behind another window (power_throttling.hpp);
+    // after the menu's settings: the line in their language.
+    if (const auto line = undorts::platform::never_throttle_line(); !line.empty()) std::cout << line << std::endl;
     const std::vector<std::string_view> args(argv + 1, argv + argc);
     // --check-update [version]: the latest release against this build (or
     // against `version`, as if this were it), printed with what changed
@@ -118,16 +125,38 @@ int main(int argc, char* argv[]) {
     options.title = "UndoRTS " + undorts::core::version_text();
     options.sound = false;
     options.msaa = 1;
-    // --tab single|network|settings|controls opens that tab; --capture <file> draws
+    // --tab single|network|settings|graphics|mods|benchmark|info opens that tab; --capture <file> draws
     // the menu into a file after a second and exits (a smoke test, no check
     // for a new version, no "What's new" of its own); --no-update-check;
     // --updated <version>: started again by an update from that version;
-    // --whats-new: "What's new" with every version open at the start.
+    // --whats-new: "What's new" with every version open at the start;
+    // --run-benchmark normal|full|ab|ab-study: the benchmark started at once
+    // (the button's run, the full one's, the A/B run's, the A/B run's study
+    // of the cut-outs), the menu closed after it; --benchmark-ab-height
+    // <lines>: an A/B run's parts drawn at that height;
+    // --benchmark-seconds <s>: each measure that long (short checks);
+    // --benchmark-ignore-busy: started even with other programs on the video
+    // card (else 2 s of checking first: busy, the run is refused);
+    // --benchmark-view message|graph: the chosen result's tab (captures).
+    // The benchmark's site (docs/benchmark.md, "The site"): --bench-site
+    // <address> (else UNDORTS_BENCH_SITE, else https://bench.undorts.dev),
+    // --bench-nick <nick>; --upload-benchmark: the newest result sent at
+    // the start (as its button), --delete-benchmark-upload: deleted; the
+    // answer printed and the menu closed after either.
+    std::optional<std::string> run_benchmark; // normal, full, ab
+    int benchmark_seconds = 0;
+    bool site_upload = false, site_delete = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
         if (args[i] == "--no-update-check") {
             menu.set_update_check(false);
+        } else if (args[i] == "--upload-benchmark" || args[i] == "--delete-benchmark-upload") {
+            (args[i] == "--upload-benchmark" ? site_upload : site_delete) = true;
+            menu.set_update_check(false);
+            menu.set_whats_new_at_start(false);
         } else if (args[i] == "--whats-new") {
             menu.show_whats_new();
+        } else if (args[i] == "--benchmark-ignore-busy") {
+            menu.set_benchmark_ignore_busy(true);
         } else if (i + 1 >= args.size()) {
             break;
         } else if (args[i] == "--tab") {
@@ -138,6 +167,26 @@ int main(int argc, char* argv[]) {
             options.capture_ui = true; // the menu is all interface
             menu.set_update_check(false);
             menu.set_whats_new_at_start(false);
+        } else if (args[i] == "--run-benchmark") {
+            run_benchmark = std::string(args[++i]);
+            menu.set_update_check(false);
+            menu.set_whats_new_at_start(false);
+        } else if (args[i] == "--benchmark-seconds") {
+            benchmark_seconds = std::atoi(std::string(args[++i]).c_str());
+        } else if (args[i] == "--benchmark-scene") {
+            menu.set_benchmark_scene(args[++i]);
+        } else if (args[i] == "--benchmark-view") {
+            menu.show_benchmark_view(args[++i]);
+        } else if (args[i] == "--benchmark-ab-height") {
+            menu.set_benchmark_ab_height(std::atoi(std::string(args[++i]).c_str()));
+        } else if (args[i] == "--bench-site") {
+            menu.set_benchmark_site(args[++i]);
+        } else if (args[i] == "--bench-nick") {
+            // As typed, in UTF-8 (argv is in the system's code page: a
+            // Cyrillic nick came as "????").
+            ++i;
+            const auto wide = undorts::core::utf8_arguments(argc, argv);
+            menu.set_benchmark_nick(wide.size() == args.size() + 1 ? std::string_view(wide[i + 1]) : args[i]);
         } else if (args[i] == "--updated") {
             menu.set_updated_from(std::string(args[++i]));
         } else if (args[i] == "--backend") {
@@ -147,9 +196,16 @@ int main(int argc, char* argv[]) {
             options.backend = undorts::renderer::parse_graphics_backend(args[++i]);
         }
     }
-    const int result = undorts::viewer::run_window_viewer(menu, options);
+    if (run_benchmark) {
+        menu.run_benchmark(*run_benchmark, benchmark_seconds, true);
+    } else if (benchmark_seconds > 0) {
+        menu.set_benchmark_seconds(benchmark_seconds);
+    }
+    if (site_upload || site_delete) menu.benchmark_site_at_start(site_upload, site_delete);
+    int result = undorts::viewer::run_window_viewer(menu, options);
+    if (menu.benchmark_refused_busy()) result = undorts::viewer::exit_code::gpu_busy;
     // Updated: the new menu in this one's place.
-    if (menu.wants_close())
+    if (menu.restarting())
         undorts::update::start_process(folder / "undorts_game.exe", "--updated " + std::string(undorts::core::version()));
     return result;
 }

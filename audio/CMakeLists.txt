@@ -1,11 +1,14 @@
 add_library(undorts_audio STATIC
+    src/announcer.cpp
     src/audio_engine.cpp
     src/echo_node.cpp
     src/interior_acoustics.cpp
     src/miniaudio.cpp
     src/sound_bank.cpp
     src/sound_instance.cpp
+    src/speaker_filter.cpp
     src/voice.cpp
+    src/voice_playout.cpp
     src/world_sounds.cpp)
 undorts_configure_target(undorts_audio)
 target_link_libraries(undorts_audio PUBLIC undorts_core undorts_formats glm::glm PRIVATE undorts_text opus)

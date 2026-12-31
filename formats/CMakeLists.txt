@@ -13,8 +13,11 @@ add_library(undorts_formats STATIC
     src/sound.cpp
     src/shape_description.cpp
     src/rolling_stock.cpp
+    src/consist_document.cpp
+    src/car_companion.cpp
     src/cab_description.cpp
     src/electrification.cpp
+    src/electrification_writer.cpp
     src/object_index.cpp
     src/signal_config.cpp
     src/signal_script.cpp
@@ -24,6 +27,7 @@ add_library(undorts_formats STATIC
     src/route_world.cpp
     src/route_file_writer.cpp
     src/world_binary.cpp
+    src/simis_inflate.cpp
     src/environment.cpp
     src/route_grass.cpp
     src/terrain.cpp
@@ -34,7 +38,11 @@ add_library(undorts_formats STATIC
     src/zds_route.cpp
     src/zds_scenery.cpp
     src/bmp_tga.cpp
-    src/jpeg_file.cpp)
+    src/jpeg_file.cpp
+    src/msts_geo.cpp
+    src/route_geo.cpp
+    src/xml_reader.cpp
+    src/geo_marks.cpp)
 undorts_configure_target(undorts_formats)
 target_link_libraries(undorts_formats PUBLIC undorts_core)
 target_link_libraries(undorts_formats PRIVATE ZLIB::ZLIB undorts_stb)

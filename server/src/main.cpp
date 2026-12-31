@@ -1,6 +1,7 @@
 // undorts-server: the UndoRTS server, Legacy on (docs/server.md). rts1.exe
 // and UndoRTS clients log in to it as to rts_server.exe; its console is the
 // dispatcher's (type "help").
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -53,21 +54,35 @@ void on_signal(int) { stop_requested = true; }
 constexpr const char* usage =
     "usage: undorts-server [--route <folder>] [--root <RTS installation>] [--port 800]\n"
     "                      [--season spring|summer|autumn|winter] [--weather clear|snow|rain|storm] [--time HH:MM]\n"
-    "                      [--no-admit] [--data <folder>] [--dispatcher-password <text>]\n"
+    "                      [--no-admit] [--old-versions] [--data <folder>] [--dispatcher-password <text>]\n"
     "                      [--discord-join] [--public-address <host:port>] [--max-players <n>] [--autosave <minutes>]\n"
-    "                      [--no-fast-positions] [--udp-positions] [--server-runs-trains] [--no-voice] [--record-voice] [--run <seconds>] [--command \"<line>\"]... [--no-window]\n"
-    "                      [--protocol 1|2]\n"
+    "                      [--no-fast-positions] [--udp-positions] [--server-runs-trains] [--physical-air] [--no-derail] [--no-release-delay] [--tick-threads <n>|auto] [--no-voice] [--record-voice] [--run <seconds>] [--command \"<line>\"]... [--no-window]\n"
+    "                      [--protocol 1|2] [--mod <id>]... [--no-mod-watch] [--mods-folder <folder>]\n"
+    "                      [--silence-limit <seconds>] [--packet-dump-keep <n>] [--proxy-protocol <address>[,<address>...]]\n"
+    "                      [--native-modules] [--native-module <sha256>]...\n"
+    "                      [--signalling-line <file>] [--signalling-no-trainer] [--signalling-route]\n"
+    "                      [--signalling-compare]\n"
     "  without --no-window (or --run) the server's window opens: its start form, then its map console;\n"
     "  --no-window runs it at the console (--route needed)\n"
     "  --data      where the server keeps its files (UndoRTS's user data folder by default)\n"
     "  --dispatcher-password  the dispatcher's console from another computer logs in with it\n"
     "              (none: only from this one)\n"
+    "  --old-versions  UndoRTS and the dispatchers' АРМ older than this server are let in too (else refused, told the version)\n"
     "  --discord-join  UndoRTS players may be joined from their Discord profiles (\"Join\"),\n"
     "              at --public-address (else the address each one connected to)\n"
     "  --max-players  places: a new player beyond so many is refused (0, as by default: no limit)\n"
     "  --no-fast-positions  UndoRTS players send their trains' positions as RTS, every 1.5 s, not 10 times a second\n"
-    "  --server-runs-trains (experimental) the server runs the trains it gives UndoRTS players: their physics and DLLs\n"
-    "                      here, the players at the controls as its helpers\n"
+    "  --server-runs-trains the server runs the trains it gives UndoRTS players (their physics and DLLs), the players\n"
+    "                      at the controls as its helpers; by default each player's game runs its own (--client-runs-trains)\n"
+    "  --physical-air       (experimental) the trains the server runs take the physical air: the pipe, the 395 and\n"
+    "                      the cars' ВР 483, 292 and ЭВР 305 of parts (docs/pneumatics.md)\n"
+    "  --no-release-delay   a route given up with a train at its signal is let go in 4 s, not in 3 min (shunting: 1 min)\n"
+    "  --no-derail          no train the server runs comes off the rails (its own, TRAFFIC, nobody's cars), not on a\n"
+    "                      curve too fast nor at a hard hit: for routes whose limits do not match their curves; a train\n"
+    "                      a player's UndoRTS runs (the default, without --server-runs-trains) derails as before\n"
+    "  --tick-threads <n>|auto  how many threads step the trains the server runs (their DLL hosts' exchanges and their\n"
+    "                      physics): 1, one after another on the server's own thread (the default); auto, the computer's\n"
+    "                      cores less one; the same game whatever the number (console: threads, ticks)\n"
     "  --udp-positions      experimental: those positions by UDP (the same port number) where it gets through\n"
     "  --no-voice           no voice between UndoRTS players and dispatchers (the text chat stays)\n"
     "  --protocol 1|2       the network protocol: 2, UndoRTS's protocol v2 (UndoRTS v0.72.0 and newer; the default);\n"
@@ -75,13 +90,35 @@ constexpr const char* usage =
     "  --record-voice       each talk kept as an .opus file in <data>/voice_records/<the start>, with talks.csv\n"
     "  --packet-dump [file] every package in and out written from the start, into <data>/packet_dumps/<the start>.mpdump\n"
     "                      or that file (tools/mp-capture/mp_dump.py reads it; also the console's packets on|off)\n"
+    "  --packet-dump-keep <n>  past 4 GiB the dump goes on in a new file (<first>_2.mpdump, ...) and keeps the newest n\n"
+    "                      of its own, the oldest deleted (4 by default; 0: it stops at 4 GiB)\n"
+    "  --silence-limit <s> a player from whom nothing came so long is let go (45 s by default, 10 to 600); his TCP\n"
+    "                      silent 15 s while his UDP still comes: let go at once, his UndoRTS logs in again by itself\n"
     "                      (the talks' times); the players are told\n"
+    "  --proxy-protocol <addresses>  the server stands behind a TCP proxy that sends the PROXY header (version 1 or 2):\n"
+    "                      the players' own addresses are read from it, only on connections from these addresses\n"
+    "                      (the proxy's, by commas), and required from them; off by default (docs/server.md)\n"
+    "  --mod <id>  a script mod the server runs (docs/mods-api.md): MODS_UNDORTS/<id> (a folder or <id>.zip)\n"
+    "              or a pack with that id; each --mod one, loaded after those it depends on (console: mods)\n"
+    "  --no-mod-watch  a script mod whose files change is not reloaded by itself (by default it is; console: mod watch)\n"
+    "  --mods-folder  the folder whose MODS_UNDORTS and PACKS the script mods come from (the RTS folder by default)\n"
+    "  --native-modules  the mods' native modules (DLL) may be loaded: programs with full access to this computer (off by default);\n"
+    "                    only from a mod in MODS_UNDORTS and only a file confirmed by its SHA-256 (console: mod native)\n"
+    "  --native-module <sha256>  a native module's file confirmed (each key one; console: mod native allow <sha256>)\n"
+    "  --signalling-line  a line's file for the dispatchers' consoles (undorts-arm --connect): a trainer's line with its own trains,\n"
+    "              kept for the consoles that log in as dispatchers (arm-demo/sim-line.json5 beside undorts-arm is one; console: signalling)\n"
+    "  --signalling-no-trainer  its faults, trains and time are the server's alone, not every console's\n"
+    "  --signalling-route  the interlocking on the route itself (experimental, off by default): its stations' routes, switches and\n"
+    "              signals kept by the server over the game's trains (docs/server.md; console: signalling)\n"
+    "  --signalling-compare  with --signalling-route: what the route's own signals show beside what the interlocking shows, the\n"
+    "              differences in a journal in <data>/signalling (it changes nothing; console: signalling compare)\n"
     "  --autosave  every train saved as the placement autosave so often (2 minutes by default, 0 never)\n"
     "              and at the stop; the last run's kept as autosave-previous\n"
     "  --run      stop after so many seconds (tests); --command runs a console line at start\n"
     "  players get their trains from the dispatcher at the server's console\n"
     "  the journal: <data>/server_logs/server_<date>_<time>.log, a crash's report in it and crash_<date>_<time>.dmp beside it\n"
-    "  --crash-test access|exception|thread|stack|abort  crashes so on purpose (a check of the crash report)\n";
+    "  --crash-test access|exception|thread|stack|abort  crashes so on purpose (a check of the crash report);\n"
+    "               window: the window's picture fails once the server is up (the server goes on)\n";
 
 #ifdef _WIN32
 std::string narrow(const std::wstring_view text) {
@@ -186,17 +223,27 @@ int main(int argc, char** argv) {
     std::uint8_t season = 1, weather = 0;
     double time_of_day = 12.0 * 3600.0;
     bool admit = true;
+    bool old_versions = false; // --old-versions
     fs::path data;
     std::string dispatcher_password;
     bool root_given = false, port_given = false, password_given = false;
     bool discord_join = false;
     bool fast_positions = true;
     bool udp_positions = false;
+    // Off by default again since 2026-12-23: the trains' DLLs run on the
+    // server gave many bugs (v0.74.0 - 0.76.1 had it on).
     bool server_runs_trains = false;
+    bool physical_air = false;
+    bool derailment = true; // --no-derail: off
+    bool release_delay = true; // --no-release-delay: off
+    unsigned tick_threads = 1; // --tick-threads (0: auto)
     bool voice = true;
     bool record_voice = false;
     bool packet_dump = false;
     fs::path packet_dump_file;
+    unsigned packet_dump_keep = 4; // --packet-dump-keep
+    double silence_limit = 45.0;   // --silence-limit
+    std::string proxy_protocol;    // --proxy-protocol
     std::string public_address;
     std::uint32_t max_players = 0;
     double autosave_minutes = 2.0;
@@ -207,6 +254,15 @@ int main(int argc, char** argv) {
     double capture_at = 3.0;   // s after the start
     std::string crash_kind;    // --crash-test
     int protocol = 2;          // --protocol
+    std::vector<std::string> mods; // --mod <id>, each
+    bool mods_watch = true;        // --no-mod-watch: off
+    bool native_modules = false;   // --native-modules
+    std::vector<std::string> native_files; // --native-module <sha256>, each
+    fs::path mods_folder;          // --mods-folder
+    fs::path signalling_line;      // --signalling-line
+    bool signalling_trainer = true; // --signalling-no-trainer: off
+    bool signalling_route = false;  // --signalling-route
+    bool signalling_compare = false; // --signalling-compare
     for (std::size_t i = 0; i < args.size(); ++i) {
         const auto& a = args[i];
         const bool has_value = i + 1 < args.size();
@@ -231,6 +287,25 @@ int main(int argc, char** argv) {
             protocol = value == "1" ? 1 : 2;
         } else if (a == "--server-runs-trains") {
             server_runs_trains = true;
+        } else if (a == "--client-runs-trains") { // the default again since 2026-12-23
+            server_runs_trains = false;
+        } else if (a == "--physical-air") {
+            physical_air = true;
+        } else if (a == "--no-release-delay") {
+            release_delay = false;
+        } else if (a == "--no-derail") {
+            derailment = false;
+        } else if (a == "--tick-threads" && has_value) {
+            const std::string value = args[++i];
+            if (value == "auto") {
+                tick_threads = 0;
+            } else if (!value.empty() && value.size() <= 2 && std::all_of(value.begin(), value.end(), [](const char c) { return c >= '0' && c <= '9'; }) &&
+                       std::stoi(value) >= 1 && std::stoi(value) <= 64) {
+                tick_threads = static_cast<unsigned>(std::stoi(value));
+            } else {
+                std::cerr << usage;
+                return 2;
+            }
         } else if (a == "--no-voice") {
             voice = false;
         } else if (a == "--record-voice") {
@@ -241,6 +316,12 @@ int main(int argc, char** argv) {
                 const auto& text = args[++i];
                 packet_dump_file = fs::path(std::u8string(text.begin(), text.end()));
             }
+        } else if (a == "--packet-dump-keep" && has_value) {
+            packet_dump_keep = static_cast<unsigned>(std::clamp(std::stoi(args[++i]), 0, 1000));
+        } else if (a == "--proxy-protocol" && has_value) {
+            proxy_protocol = args[++i];
+        } else if (a == "--silence-limit" && has_value) {
+            silence_limit = std::clamp(std::stod(args[++i]), 10.0, 600.0);
         } else if (a == "--public-address" && has_value) {
             public_address = args[++i];
         } else if (a == "--autosave" && has_value) {
@@ -279,6 +360,8 @@ int main(int argc, char** argv) {
             time_of_day = *t;
         } else if (a == "--no-admit") {
             admit = false;
+        } else if (a == "--old-versions") {
+            old_versions = true;
         } else if (a == "--run" && has_value) {
             run_for = std::stod(args[++i]);
         } else if (a == "--command" && has_value) {
@@ -292,18 +375,44 @@ int main(int argc, char** argv) {
             capture_at = std::stod(args[++i]);
         } else if (a == "--crash-test" && has_value) {
             crash_kind = args[++i];
+        } else if (a == "--mod" && has_value) {
+            mods.push_back(args[++i]);
+        } else if (a == "--no-mod-watch") {
+            mods_watch = false;
+        } else if (a == "--native-modules") {
+            native_modules = true;
+        } else if (a == "--native-module" && has_value) {
+            native_files.push_back(args[++i]);
+        } else if (a == "--mods-folder" && has_value) {
+            const auto& text = args[++i];
+            mods_folder = fs::path(std::u8string(text.begin(), text.end()));
+        } else if (a == "--signalling-line" && has_value) {
+            const auto& text = args[++i];
+            signalling_line = fs::path(std::u8string(text.begin(), text.end()));
+        } else if (a == "--signalling-no-trainer") {
+            signalling_trainer = false;
+        } else if (a == "--signalling-route") {
+            signalling_route = true;
+        } else if (a == "--signalling-compare") {
+            signalling_compare = true;
         } else {
             std::cerr << usage;
             return 2;
         }
     }
     server::SessionSettings settings{.root = root, .route = route_name, .data = data, .port = port, .season = season,
-                                     .weather = weather, .time_of_day = time_of_day, .admit = admit,
+                                     .weather = weather, .time_of_day = time_of_day, .admit = admit, .old_versions = old_versions,
                                      .dispatcher_password = dispatcher_password, .discord_join = discord_join,
                                      .public_address = public_address, .max_players = max_players,
-                                     .fast_positions = fast_positions, .udp_positions = udp_positions, .server_runs_trains = server_runs_trains,
+                                     .fast_positions = fast_positions, .udp_positions = udp_positions, .server_runs_trains = server_runs_trains, .physical_air = physical_air, .derailment = derailment, .release_delay = release_delay, .tick_threads = tick_threads,
                                      .voice = voice, .record_voice = voice && record_voice, .autosave_minutes = autosave_minutes,
-                                     .packet_dump = packet_dump, .packet_dump_file = packet_dump_file, .protocol = protocol};
+                                     .packet_dump = packet_dump, .packet_dump_file = packet_dump_file,
+                                     .packet_dump_keep = packet_dump_keep, .silence_limit = silence_limit, .protocol = protocol,
+                                     .mods = mods, .mods_watch = mods_watch, .mods_folder = mods_folder,
+                                     .native_modules = native_modules, .native_files = native_files,
+                                     .signalling_line = signalling_line, .signalling_trainer = signalling_trainer,
+                                     .signalling_route = signalling_route, .signalling_compare = signalling_compare};
+    settings.proxy_protocol = proxy_protocol;
     // The journal from the first line on, and the crash report into it
     // (server_log.hpp): testers 2026-12-12, the server fell with many players
     // and left no trace.
@@ -312,11 +421,13 @@ int main(int argc, char** argv) {
     }
     server::server_log(trf("UndoRTS server %s started: %s", core::version_text().c_str(), server::shown_command_line(args).c_str()));
     server::server_log(trf("this computer: %u processors; memory %s", std::thread::hardware_concurrency(), server::process_status().c_str()));
-    if (!crash_kind.empty()) crash_test(crash_kind);
+    server::log_power_throttling();
+    if (!crash_kind.empty() && crash_kind != "window") crash_test(crash_kind);
 #ifdef UNDORTS_SERVER_WINDOW
     // The window (as rts_server.exe: its start form, then its map console),
     // unless the console is asked for or a test runs it.
-    if (!no_window && run_for < 0.0) return server::run_server_window(settings, commands, capture, capture_at, {root_given, port_given, password_given});
+    if (!no_window && run_for < 0.0) return server::run_server_window(settings, commands, capture, capture_at,
+                                         {.root = root_given, .port = port_given, .password = password_given, .break_picture = crash_kind == "window"});
 #endif
     if (route_name.empty()) {
         std::cerr << usage;

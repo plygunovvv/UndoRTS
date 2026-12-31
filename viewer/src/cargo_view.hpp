@@ -5,6 +5,8 @@
 // frame (simulation::Pickup), the cargo drawn on the cars and falling from
 // the loaders, and the crane's "Load cargo" window.
 
+#include "scene_lists.hpp"
+#include <span>
 #include <cstdint>
 #include <future>
 #include <map>
@@ -52,6 +54,11 @@ public:
     [[nodiscard]] std::optional<core::VirtualPath> shape(const formats::CargoObject& object) const;
     // The name shown (Russian first: tr() for RTS's, RussianName for own).
     [[nodiscard]] std::string name(const formats::CargoKind& kind) const;
+    // A load's: its object's or its kind's; "cargo not named" for a loaded
+    // file's own cargo nobody has named; "" neither known.
+    [[nodiscard]] std::string name(const simulation::CarLoad& load) const;
+    // What a trestle takes (Pickup::takes): «песок, щебень»; "" any.
+    [[nodiscard]] std::string taken_names(const simulation::Pickup& pickup) const;
 
 private:
     std::shared_ptr<const core::Vfs> vfs_;
@@ -120,9 +127,12 @@ public:
     // Finds the pickups among `visible` (their .sd's ESD_Pickup_Object, or a
     // world Pickup's own fields), then runs those switched on over the cars
     // near them; their sounds (pickup.sms) heard at `listener`.
-    void update(float elapsed, const std::vector<renderer::StreamedInstance>& visible, renderer::ModelLibrary& library,
-                TrainView& trains, const glm::vec3& listener = {}, audio::VoiceSink* sink = nullptr, float gain = 1.0f);
+    // `entries`: the visible pickups and objects that may be (SceneLists).
+    void update(float elapsed, const std::vector<renderer::StreamedInstance>& visible, std::span<const SceneLists::Entry> entries,
+                renderer::ModelLibrary& library, TrainView& trains, const glm::vec3& listener = {}, audio::VoiceSink* sink = nullptr, float gain = 1.0f);
     void stop_sound(audio::VoiceSink& sink);
+    // A crane holds a load now: only then adjustments() has something.
+    [[nodiscard]] bool cranes_work() const noexcept { return !lowering_.empty() || !lifted_.empty(); }
     // A crane's nodes moving to the load it lowers (PickupCraneShapeNodes).
     [[nodiscard]] std::optional<std::vector<renderer::NodeAdjustment>> adjustments(const renderer::StreamedInstance& instance,
                                                                                   renderer::ModelLibrary& library) const;
@@ -172,6 +182,7 @@ private:
         bool seen = false;          // among the visible ones at the last scan
         bool too_fast_said = false; // messages said once per approach
         bool unsuitable_said = false;
+        bool other_cargo_said = false;
         simulation::PickupState said_state = simulation::PickupState::off;
         bool window_shown = false;  // its window opened for this activation
         // pickup.sms: its sound, the triggers to fire, the loop it plays.
@@ -231,7 +242,7 @@ private:
     };
 
     const formats::WorldObjectPlacement* world_object(const Key& key);
-    void scan(const std::vector<renderer::StreamedInstance>& visible, renderer::ModelLibrary& library);
+    void scan(const std::vector<renderer::StreamedInstance>& visible, std::span<const SceneLists::Entry> entries, renderer::ModelLibrary& library);
     void say_state(Place& place, TrainView& trains);
     [[nodiscard]] std::vector<Offer> offers(const Place& place) const;
     void load_selected(Place& place, TrainView& trains);

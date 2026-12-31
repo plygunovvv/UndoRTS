@@ -1,65 +1,68 @@
 #include <undorts/scene/components.hpp>
+#include <undorts/scene/prefab.hpp>
 #include <undorts/scene/scene.hpp>
 
 #include <algorithm>
 #include <stdexcept>
+#include <unordered_set>
+#include <utility>
 
 namespace undorts::scene {
 
 void describe(reflect::Type<Transform>& type) {
     type.name("Transform");
-    type.field("position", &Transform::position, {.label = "Position", .unit = "m"});
-    type.field("rotation", &Transform::rotation, {.label = "Rotation"});
-    type.field("scale", &Transform::scale, {.label = "Scale"});
+    type.field("position", &Transform::position, {.label = "Position", .unit = "m", .replicated = true});
+    type.field("rotation", &Transform::rotation, {.label = "Rotation", .replicated = true});
+    type.field("scale", &Transform::scale, {.label = "Scale", .replicated = true});
 }
 
 void describe(reflect::Type<Model>& type) {
     type.name("Model");
-    type.field("file", &Model::file, {.label = "Model file", .asset = "model"});
+    type.field("file", &Model::file, {.label = "Model file", .replicated = true, .asset = "model"});
 }
 
 void describe(reflect::Type<Light>& type) {
     type.name("Light");
-    type.field("colour", &Light::colour, {.label = "Colour", .min = 0.0, .colour = true});
-    type.field("intensity", &Light::intensity, {.label = "Intensity", .min = 0.0});
-    type.field("range", &Light::range, {.label = "Reach", .unit = "m", .min = 0.0});
-    type.field("half_angle", &Light::half_angle, {.label = "Half angle", .unit = "°", .min = 0.0, .max = 90.0});
-    type.choice("kind", &Light::kind, {{LightKind::cone, "cone"}, {LightKind::sphere, "sphere"}}, {.label = "Kind"});
+    type.field("colour", &Light::colour, {.label = "Colour", .min = 0.0, .colour = true, .replicated = true});
+    type.field("intensity", &Light::intensity, {.label = "Intensity", .min = 0.0, .replicated = true});
+    type.field("range", &Light::range, {.label = "Reach", .unit = "m", .min = 0.0, .replicated = true});
+    type.field("half_angle", &Light::half_angle, {.label = "Half angle", .unit = "°", .min = 0.0, .max = 90.0, .replicated = true});
+    type.choice("kind", &Light::kind, {{LightKind::cone, "cone"}, {LightKind::sphere, "sphere"}}, {.label = "Kind", .replicated = true});
 }
 
 void describe(reflect::Type<ModelLamp>& type) {
     type.name("ModelLamp");
     // Its place in the model's list, the editor's to keep.
-    type.property("index", [](const ModelLamp& m) { return m.index; }, {.label = "Index among the model's lamps"});
-    type.field("name", &ModelLamp::name, {.label = "Name"});
-    type.field("colour", &ModelLamp::colour, {.label = "Colour", .min = 0.0, .max = 1.0, .colour = true});
-    type.field("alpha", &ModelLamp::alpha, {.label = "Alpha", .min = 0.0, .max = 1.0});
-    type.field("flags", &ModelLamp::flags, {.label = "Flags"});
-    type.field("aim", &ModelLamp::aim, {.label = "Aimed at, this far", .unit = "m", .min = 0.0});
-    type.field("radius", &ModelLamp::radius, {.label = "Radius there", .unit = "m", .min = 0.0});
-    type.field("distance", &ModelLamp::distance, {.label = "Lit within", .unit = "m", .min = 0.0});
-    type.field("attenuation", &ModelLamp::attenuation, {.label = "Attenuation: start, length (shares), kind"});
-    type.field("spot_exponent", &ModelLamp::spot_exponent, {.label = "Spot exponent", .min = 0.0});
-    type.field("source_radius", &ModelLamp::source_radius, {.label = "Source radius", .unit = "m", .min = 0.0});
-    type.field("auto_when_world_lit", &ModelLamp::auto_when_world_lit, {.label = "Lit when the world is at most this lit", .min = 0.0});
-    type.field("light_fade", &ModelLamp::light_fade, {.label = "Fade", .unit = "s", .min = 0.0});
-    type.field("array_count", &ModelLamp::array_count, {.label = "Lamps in a row"});
-    type.field("array_step", &ModelLamp::array_step, {.label = "Step of the row", .unit = "m"});
-    type.field("candela", &ModelLamp::candela, {.label = "Candela", .min = 0.0});
-    type.field("lumens", &ModelLamp::lumens, {.label = "Lumens", .min = 0.0});
-    type.field("kelvin", &ModelLamp::kelvin, {.label = "Colour temperature, K", .min = 0.0});
-    type.field("shadow_priority", &ModelLamp::shadow_priority, {.label = "Shadow priority", .min = 0.0, .max = 5.0});
+    type.property("index", [](const ModelLamp& m) { return m.index; }, {.label = "Index among the model's lamps", .internal = true});
+    type.field("name", &ModelLamp::name, {.label = "Name", .replicated = true});
+    type.field("colour", &ModelLamp::colour, {.label = "Colour", .min = 0.0, .max = 1.0, .colour = true, .replicated = true});
+    type.field("alpha", &ModelLamp::alpha, {.label = "Alpha", .min = 0.0, .max = 1.0, .replicated = true});
+    type.field("flags", &ModelLamp::flags, {.label = "Flags", .replicated = true});
+    type.field("aim", &ModelLamp::aim, {.label = "Aimed at, this far", .unit = "m", .min = 0.0, .replicated = true});
+    type.field("radius", &ModelLamp::radius, {.label = "Radius there", .unit = "m", .min = 0.0, .replicated = true});
+    type.field("distance", &ModelLamp::distance, {.label = "Lit within", .unit = "m", .min = 0.0, .replicated = true});
+    type.field("attenuation", &ModelLamp::attenuation, {.label = "Attenuation: start, length (shares), kind", .replicated = true});
+    type.field("spot_exponent", &ModelLamp::spot_exponent, {.label = "Spot exponent", .min = 0.0, .replicated = true});
+    type.field("source_radius", &ModelLamp::source_radius, {.label = "Source radius", .unit = "m", .min = 0.0, .replicated = true});
+    type.field("auto_when_world_lit", &ModelLamp::auto_when_world_lit, {.label = "Lit when the world is at most this lit", .min = 0.0, .replicated = true});
+    type.field("light_fade", &ModelLamp::light_fade, {.label = "Fade", .unit = "s", .min = 0.0, .replicated = true});
+    type.field("array_count", &ModelLamp::array_count, {.label = "Lamps in a row", .replicated = true});
+    type.field("array_step", &ModelLamp::array_step, {.label = "Step of the row", .unit = "m", .replicated = true});
+    type.field("candela", &ModelLamp::candela, {.label = "Candela", .min = 0.0, .replicated = true});
+    type.field("lumens", &ModelLamp::lumens, {.label = "Lumens", .min = 0.0, .replicated = true});
+    type.field("kelvin", &ModelLamp::kelvin, {.label = "Colour temperature, K", .min = 0.0, .replicated = true});
+    type.field("shadow_priority", &ModelLamp::shadow_priority, {.label = "Shadow priority", .min = 0.0, .max = 5.0, .replicated = true});
 }
 
 bool derived(const Object& object) {
-    return object.get<ModelLamp>() != nullptr;
+    return object.get<ModelLamp>() || object.get<PrefabPart>();
 }
 
 void describe(reflect::Type<MstsLink>& type) {
     type.name("MstsLink");
-    type.field("tile_x", &MstsLink::tile_x, {.label = "Tile X"});
-    type.field("tile_z", &MstsLink::tile_z, {.label = "Tile Z"});
-    type.field("uid", &MstsLink::uid, {.label = "UiD"});
+    type.field("tile_x", &MstsLink::tile_x, {.label = "Tile X", .replicated = true});
+    type.field("tile_z", &MstsLink::tile_z, {.label = "Tile Z", .replicated = true});
+    type.field("uid", &MstsLink::uid, {.label = "UiD", .replicated = true});
 }
 
 void describe(reflect::Type<EditorState>& type) {
@@ -91,6 +94,7 @@ void register_scene_components(Registry& registry) {
     registry.add<MstsLink>();
     registry.add<EditorState>();
     registry.add<ModelLamp>();
+    registry.add<Prefab>();
 }
 
 const reflect::TypeInfo& Unknown::type() const noexcept {
@@ -183,6 +187,27 @@ bool Scene::set_parent(Object& object, Object* parent, const std::size_t index) 
     return true;
 }
 
+bool Scene::arrange(Object* parent, const std::span<const std::pair<std::size_t, Object*>> at) {
+    auto& now = parent ? parent->children_ : roots_;
+    if (std::all_of(at.begin(), at.end(), [&](const auto& p) { return p.first < now.size() && now[p.first] == p.second; })) return false;
+    std::unordered_set<const Object*> placed;
+    for (const auto& [_, object] : at) placed.insert(object);
+    std::vector<Object*> order;
+    order.reserve(now.size());
+    auto rest = now.begin();
+    const auto next_other = [&] {
+        while (rest != now.end() && placed.contains(*rest)) ++rest;
+        return rest != now.end();
+    };
+    for (const auto& [index, object] : at) {
+        while (order.size() < index && next_other()) order.push_back(*rest++);
+        order.push_back(object);
+    }
+    while (next_other()) order.push_back(*rest++);
+    now = std::move(order);
+    return true;
+}
+
 std::size_t Object::index() const noexcept {
     const std::span<Object* const> siblings = parent_ ? std::span<Object* const>(parent_->children_) : scene_->roots();
     const auto it = std::find(siblings.begin(), siblings.end(), this);
@@ -245,14 +270,14 @@ std::vector<Object*> Scene::ordered() const {
 
 // Registry
 
-void Registry::add(const reflect::TypeInfo& type, const Make make) {
+void Registry::add(const reflect::TypeInfo& type, Make make) {
     for (auto& had : entries_) {
         if (had.type->name == type.name) {
-            had = {&type, make};
+            had = {&type, std::move(make)};
             return;
         }
     }
-    entries_.push_back({&type, make});
+    entries_.push_back({&type, std::move(make)});
 }
 
 void Registry::renamed(const std::string_view old_name, const std::string_view name) {

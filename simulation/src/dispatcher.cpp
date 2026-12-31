@@ -4,6 +4,8 @@
 #include <cmath>
 #include <set>
 
+#include <undorts/simulation/track_traveller.hpp>
+#include <undorts/simulation/traffic.hpp>
 #include <undorts/simulation/train.hpp>
 
 namespace undorts::simulation {
@@ -12,6 +14,52 @@ namespace {
 // Comfortable stopping distance for a holder that may lose its junction, m.
 [[nodiscard]] double stopping_distance(const double speed) {
     return speed * speed / (2.0 * 0.3) + 100.0;
+}
+
+// A train this far short of its path's start, on the start's track, is on
+// the path (its head before the start), m.
+constexpr double approach_tolerance = 50.0;
+
+// Whether a train covers any of [lo, hi] m of a vector node: from its rear
+// end along its length.
+[[nodiscard]] bool train_covers(const TrackNetwork& network, const Train& train, const std::uint32_t node, const double lo, const double hi) {
+    const auto rear = train.rear_end();
+    if (!rear) return false;
+    auto at = rear->node();
+    double offset = rear->offset();
+    bool forward = rear->forward();
+    double remaining = train.length();
+    for (int guard = 0; guard < 200 && remaining > 1e-6; ++guard) {
+        const auto* info = network.node(at);
+        if (!info) break;
+        const double available = forward ? info->length - offset : offset;
+        const double take = (std::min)(available, remaining);
+        const double a = forward ? offset : offset - take, b = forward ? offset + take : offset;
+        if (at == node && (std::min)(b, hi) - (std::max)(a, lo) > 1e-3) return true;
+        remaining -= take;
+        if (remaining <= 1e-6) break;
+        MoveStop stop = MoveStop::completed;
+        const auto step = next_vector_node(network, at, forward, stop);
+        if (!step) break;
+        at = step->node;
+        forward = step->forward;
+        const auto* next = network.node(at);
+        offset = forward ? 0.0 : (next ? next->length : 0.0);
+    }
+    return false;
+}
+
+// Whether a leg's way between leg distances [from, to] covers any of [lo, hi] m of a vector node.
+[[nodiscard]] bool leg_covers(const RouteLeg& leg, const double from, const double to, const std::uint32_t node, const double lo, const double hi) {
+    for (const auto& span : leg.spans) {
+        if (span.node != node) continue;
+        const double a = (std::max)(from, span.start), b = (std::min)(to, span.start + span.length());
+        if (b <= a) continue;
+        const double o1 = span.forward ? span.from + (a - span.start) : span.from - (a - span.start);
+        const double o2 = span.forward ? span.from + (b - span.start) : span.from - (b - span.start);
+        if ((std::min)((std::max)(o1, o2), hi) - (std::max)((std::min)(o1, o2), lo) > 1e-3) return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -30,6 +78,12 @@ struct Dispatcher::Follower {
     double speed{}; // m/s
     std::vector<RouteBlock> blocks;
     std::vector<bool> block_passed; // per block: the head went past it, or it was let through
+    // The path ends on a stub track: metres from its end point on to the
+    // buffer stop (0: it ends elsewhere).
+    double stub_beyond{};
+    bool player_service = false; // a scenario's player service (set_player_service)
+    // Its both ends have been on the track the leg's reverse point lies on.
+    bool on_reverse_track = false;
 };
 
 Dispatcher::Dispatcher(TrackNetwork& network, DispatcherSettings settings) : network_(&network), settings_(settings) {}
@@ -42,6 +96,25 @@ void Dispatcher::assign(const std::uint64_t id, PathPlan plan, TrainRoute route)
     follower->id = id;
     follower->plan = std::move(plan);
     follower->route = std::move(route);
+    // A path that ends on a stub track holds the stub to its buffer stop:
+    // nothing else can come in behind the train's end point. MSTS paths end
+    // a few metres short of the stop signal at the buffer; held, it runs
+    // enabled and the signal before it lets the train in (Pavlovsk's
+    // airport track: the path ends 2.6 m before it, the entry showed red).
+    // Up to a station track's length: a line running on to the route's edge
+    // is no stub.
+    constexpr double stub_longest = 1500.0;
+    if (!follower->route.legs.empty()) {
+        const auto& last = follower->route.legs.back();
+        if (!last.spans.empty() && !last.marks.empty() && last.marks.back().kind == RouteMarkKind::end) {
+            const auto& span = last.spans.back();
+            MoveStop stop = MoveStop::completed;
+            if (const auto* info = network_->node(span.node);
+                info && !next_vector_node(*network_, span.node, span.forward, stop) && stop == MoveStop::end_of_track)
+                if (const double beyond = span.forward ? info->length - span.to : span.to; beyond > 0.0 && beyond <= stub_longest)
+                    follower->stub_beyond = beyond;
+        }
+    }
     followers_[id] = std::move(follower);
 }
 
@@ -86,8 +159,18 @@ const RouteProgress* Dispatcher::progress(const std::uint64_t id) const {
 std::optional<double> Dispatcher::authority_ahead(const std::uint64_t id) const {
     const auto it = followers_.find(id);
     if (it == followers_.end() || !it->second->progress.on_route) return std::nullopt;
-    const auto& p = it->second->progress;
-    return (std::max)(0.0, p.authority - p.head);
+    const auto& f = *it->second;
+    const auto& p = f.progress;
+    double ahead = p.authority - p.head;
+    // Reserved to the end of a path that ends on a stub: the stub too.
+    if (f.stub_beyond > 0.0 && p.leg + 1 == f.route.legs.size() && p.authority >= f.route.legs[p.leg].length() - 0.01) ahead += f.stub_beyond;
+    return (std::max)(0.0, ahead);
+}
+
+std::optional<ReservedWay> Dispatcher::reserved_way(const std::uint64_t id) const {
+    const auto ahead = authority_ahead(id);
+    if (!ahead) return std::nullopt;
+    return ReservedWay{.ahead = *ahead, .front_leads = followers_.at(id)->progress.front_leads};
 }
 
 void Dispatcher::restore_progress(const std::uint64_t id, const std::size_t leg, const std::size_t next_mark) {
@@ -100,6 +183,7 @@ void Dispatcher::restore_progress(const std::uint64_t id, const std::size_t leg,
     f.progress.next_mark = (std::min)(next_mark, f.route.legs[leg].marks.size());
     f.progress.finished = false;
     f.span_hint = 0;
+    f.on_reverse_track = false;
 }
 
 bool Dispatcher::next_leg(const std::uint64_t id) {
@@ -113,6 +197,7 @@ bool Dispatcher::next_leg(const std::uint64_t id) {
     f.span_hint = 0;
     f.held.clear();
     f.stood = 0.0;
+    f.on_reverse_track = false;
     // The blocks of the legs left behind count as passed.
     for (std::size_t b = 0; b < f.blocks.size(); ++b) {
         if (f.blocks[b].leg < f.progress.leg) f.block_passed[b] = true;
@@ -161,6 +246,31 @@ const std::vector<RouteBlock>* Dispatcher::blocks(const std::uint64_t id) const 
     return it == followers_.end() ? nullptr : &it->second->blocks;
 }
 
+bool Dispatcher::reached_block(const std::uint64_t id, const std::uint32_t key) const {
+    const auto it = followers_.find(id);
+    if (it == followers_.end() || !it->second->progress.on_route) return false;
+    const auto& p = it->second->progress;
+    return std::ranges::any_of(it->second->blocks, [&](const RouteBlock& block) {
+        return block.key == key && block.leg == p.leg && p.head >= block.distance - traffic_stop_margin - 5.0
+            && (block.holds || p.tail <= block.distance);
+    });
+}
+
+bool Dispatcher::reserved_to_block(const std::uint64_t id, const std::uint32_t key) const {
+    const auto it = followers_.find(id);
+    if (it == followers_.end() || !it->second->progress.on_route) return false;
+    const auto& p = it->second->progress;
+    return std::ranges::any_of(it->second->blocks, [&](const RouteBlock& block) {
+        if (block.key != key || block.leg != p.leg) return false;
+        return block.holds ? p.blocked_point == key : p.tail <= block.distance && p.authority >= block.distance - 0.5;
+    });
+}
+
+void Dispatcher::set_player_service(const std::uint64_t id, const bool player) {
+    const auto it = followers_.find(id);
+    if (it != followers_.end()) it->second->player_service = player;
+}
+
 std::vector<std::uint64_t> Dispatcher::routed() const {
     std::vector<std::uint64_t> ids;
     for (const auto& [id, _] : followers_) ids.push_back(id);
@@ -201,14 +311,34 @@ void Dispatcher::update(const std::span<const Train* const> trains) {
             p.on_route = false;
             continue;
         }
+        const auto front = train->front_end();
+        const auto rear = train->rear_end();
         // Where the train is on its leg.
         const auto locate = [&](const RouteLeg& leg, std::size_t& hint, double& head, double& tail, bool& front_leads) {
-            const auto front = train->front_end();
-            const auto rear = train->rear_end();
             std::optional<double> at_front, at_rear;
             if (front) at_front = leg.locate(front->node(), front->offset(), hint, &hint);
             if (rear) at_rear = leg.locate(rear->node(), rear->offset(), hint);
-            if (!at_front && !at_rear) return false;
+            if (!at_front && !at_rear) {
+                // Standing just short of the leg's start on its track (a path
+                // begun a metre or two ahead of the train, testers
+                // 2026-12-18): on it, its head that far before the start, so
+                // the junctions from the first on are reserved. A way back
+                // from a reverse point the train ran past: however far.
+                if (leg.spans.empty() || leg.spans.front().start > 1e-3) return false;
+                const auto& first = leg.spans.front();
+                const auto short_of = [&](const std::optional<TrackTraveller>& end) -> std::optional<double> {
+                    if (!end || end->node() != first.node) return std::nullopt;
+                    const double d = first.forward ? first.from - end->offset() : end->offset() - first.from;
+                    if (d < 0.0 || (p.leg == 0 && d > approach_tolerance)) return std::nullopt;
+                    return d;
+                };
+                const auto d_front = short_of(front), d_rear = short_of(rear);
+                if (!d_front && !d_rear) return false;
+                front_leads = d_front && (!d_rear || *d_front <= *d_rear);
+                head = -(front_leads ? *d_front : *d_rear);
+                tail = head - train->length();
+                return true;
+            }
             if (at_front && at_rear) {
                 front_leads = *at_front >= *at_rear;
                 head = (std::max)(*at_front, *at_rear);
@@ -217,9 +347,38 @@ void Dispatcher::update(const std::span<const Train* const> trains) {
                 front_leads = at_front.has_value();
                 head = at_front ? *at_front : *at_rear;
                 tail = (std::max)(0.0, head - train->length());
+                // The end on the leg may be the trailing one, the leg's end
+                // (a reverse point, the path's end) lying under the train:
+                // the head is past it. Taken for the head, the rear of an
+                // engine coupled to cars standing over the reverse point
+                // held it on the leg for good (2026-12-25).
+                const auto& end = at_front ? *front : *rear;
+                std::size_t on = 0;
+                (void)leg.locate(end.node(), end.offset(), hint, &on);
+                const bool along = end.forward() == leg.spans[on].forward; // the train's front points along the leg
+                const auto& last = leg.spans.back();
+                if (along != front_leads && head + train->length() >= leg.length()
+                    && train_covers(*network_, *train, last.node, last.to - 0.5, last.to + 0.5)) {
+                    tail = head;
+                    head += train->length();
+                    front_leads = along;
+                }
             }
             return true;
         };
+        // A player's service takes a reverse point once its whole train is on
+        // the track the point lies on (set_player_service): the cars it is
+        // to couple to may stand before the point, over it or past it. Here
+        // it also stands, so that a train still running is not turned.
+        const auto reverses = [&] {
+            const auto& marks = f.route.legs[p.leg].marks;
+            return p.leg + 1 < f.route.legs.size() && !marks.empty() && marks.back().kind == RouteMarkKind::reverse;
+        };
+        if (f.player_service && reverses() && !f.route.legs[p.leg].spans.empty()) {
+            const auto node = f.route.legs[p.leg].spans.back().node;
+            if (front && rear && front->node() == node && rear->node() == node) f.on_reverse_track = true;
+            if (f.on_reverse_track && f.stood >= 1.0) next_leg(id);
+        }
         p.on_route = locate(f.route.legs[p.leg], f.span_hint, p.head, p.tail, p.front_leads);
         if (!p.on_route) {
             cancel(f, 0);
@@ -239,7 +398,7 @@ void Dispatcher::update(const std::span<const Train* const> trains) {
         // leg; standing at the end point finishes the path.
         const bool at_end = p.head >= leg.length() - 30.0 && f.stood >= 1.0;
         if (at_end && !leg.marks.empty()) {
-            if (leg.marks.back().kind == RouteMarkKind::reverse && p.leg + 1 < f.route.legs.size()) {
+            if (reverses()) {
                 next_leg(id);
                 p.on_route = locate(f.route.legs[p.leg], f.span_hint, p.head, p.tail, p.front_leads);
                 if (!p.on_route) continue;
@@ -265,7 +424,7 @@ void Dispatcher::reserve(Follower& f, const Train& train, const std::span<const 
     std::optional<std::uint32_t> block_key;
     for (std::size_t b = 0; b < f.blocks.size(); ++b) {
         const auto& block = f.blocks[b];
-        if (block.leg != p.leg || f.block_passed[b]) continue;
+        if (block.leg != p.leg || f.block_passed[b] || !block.holds) continue;
         if (p.head > block.distance + 1.0) {
             f.block_passed[b] = true;
             continue;
@@ -431,6 +590,50 @@ void Dispatcher::reserve(Follower& f, const Train& train, const std::span<const 
     if (block_key && block_limit < p.authority) {
         p.authority = block_limit;
         p.blocked_point = block_key;
+    }
+    // A diamond crossing ahead (simulation/diamonds.hpp: two tracks crossing
+    // with no junction, so no junction's queue tells it): its other track in
+    // another routed train's way held, or under a train, stops the way short
+    // of the crossing's span.
+    if (const auto& diamonds = network_->diamonds(); !diamonds.empty()) {
+        const double before = p.authority;
+        for (const auto& span : leg.spans) {
+            const double a = (std::max)(p.head, span.start), b = (std::min)(p.authority, span.start + span.length());
+            if (b <= a) continue;
+            const double o1 = span.forward ? span.from + (a - span.start) : span.from - (a - span.start);
+            const double o2 = span.forward ? span.from + (b - span.start) : span.from - (b - span.start);
+            for (const auto& hit : diamonds_on(diamonds, span.node, (std::min)(o1, o2), (std::max)(o1, o2))) {
+                const auto& mine = diamonds[hit.diamond].side[hit.side];
+                const auto& other = diamonds[hit.diamond].side[1 - hit.side];
+                // Where the way comes onto the span; a train already on it goes on.
+                const double near_end = span.forward ? mine.from : mine.to;
+                const double entry = span.start + (span.forward ? near_end - span.from : span.from - near_end);
+                if (entry <= p.head + 0.5 || entry >= p.authority) continue;
+                std::uint64_t by = 0;
+                for (const auto& [other_id, g] : followers_) {
+                    if (other_id == f.id || g->route.legs.empty()) continue;
+                    const auto& gp = g->progress;
+                    if (gp.on_route && leg_covers(g->route.legs[gp.leg], gp.tail, gp.authority, other.node, other.from, other.to)) by = other_id;
+                }
+                bool under = false;
+                for (const auto* t : trains)
+                    if (t && t->id() != f.id && t->placed() && train_covers(*network_, *t, other.node, other.from, other.to)) {
+                        under = true;
+                        if (by == 0) by = t->id();
+                    }
+                if (by == 0 && !under) continue;
+                p.authority = entry;
+                p.blocked_at.reset();
+                p.blocked_by = by;
+            }
+        }
+        // The junctions past it are given up: the train holding the crossing may need them to clear it.
+        if (p.authority < before)
+            std::erase_if(f.held, [&](const std::size_t index) {
+                if (index >= junctions.size() || junctions[index].distance <= p.authority) return false;
+                network_->cancel_reservation(junctions[index].junction, f.id);
+                return true;
+            });
     }
     f.sections = section(p.tail, p.authority);
     (void)train;

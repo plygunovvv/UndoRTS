@@ -16,6 +16,9 @@
 
 #include "../viewer/src/ui_text.hpp"
 
+#include <undorts/assets/import_message.hpp>
+#include <undorts/pneumatics/inspect.hpp>
+
 namespace {
 
 int failures = 0;
@@ -134,7 +137,8 @@ int main() {
     for (const auto& [english, russian] : undorts::ui::russian_texts()) known.insert(english);
     const std::filesystem::path root = UNDORTS_SOURCE_DIR;
     std::size_t missing = 0;
-    for (const char* folder : {"server/src", "viewer/src", "renderer/src", "audio/src", "trainplugin/src", "editor/src", "mcp/src"}) {
+    for (const char* folder : {"server/src", "viewer/src", "ui/src", "platform/src", "renderer/src", "audio/src", "trainplugin/src", "editor/src", "project/src", "mcp/src", "diagram/src", "mods/src",
+                               "dispatch/src", "arm/src", "signalling/src", "signalling/sim", "signalling/route", "timetables/src", "tape/src", "tools/tape-view/src"}) {
         for (const auto& entry : std::filesystem::directory_iterator(root / folder)) {
             if (entry.path().extension() != ".cpp") continue;
             for (const auto& written : keys_in(entry.path())) {
@@ -147,6 +151,28 @@ int main() {
         }
     }
     if (missing > 0) std::cerr << missing << " keys with no Russian\n";
+
+    // The pneumatics inspector's parts (their names pass through tr() as
+    // variables, so the scan above does not see them), each once; a
+    // chamber's "SHORT: description" in Russian too.
+    std::set<std::string_view> parts;
+    for (const char* name : undorts::pneumatics::part_names()) {
+        check(parts.insert(name).second, "a part's name twice: " + std::string(name));
+        check(known.contains(name), "no Russian for the part \"" + std::string(name) + "\"");
+        const std::string_view english(name);
+        const std::string_view russian(undorts::ui::tr(name));
+        if (english.find(": ") != std::string_view::npos && russian.find(": ") == std::string_view::npos && known.contains(name))
+            check(false, "the part's Russian lost its short name: " + std::string(name));
+    }
+
+    // What a model's importer says (its texts pass through tr() as
+    // variables too): each once, each in Russian.
+    std::set<std::string_view> said;
+    for (int i = 0; i < static_cast<int>(undorts::assets::ImportText::count); ++i) {
+        const std::string_view text = undorts::assets::import_text(static_cast<undorts::assets::ImportText>(i));
+        check(!text.empty() && said.insert(text).second, "an import text empty or twice: " + std::string(text));
+        check(known.contains(text), "no Russian for the import text \"" + std::string(text) + "\"");
+    }
 
     if (failures == 0) std::cout << "ui text: all checks passed\n";
     return failures == 0 ? 0 : 1;

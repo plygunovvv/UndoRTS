@@ -1,3 +1,15 @@
+# A test that falls on the build server and nowhere else: debug information in
+# its program and in `library`, a PDB beside it, for the stack its crash report
+# prints (crash_stack.hpp). /Z7: in the objects, as sccache wants; the code
+# stays the same.
+function(undorts_test_with_pdb test library)
+    if(MSVC)
+        target_compile_options(${test} PRIVATE /Z7)
+        target_compile_options(${library} PRIVATE /Z7)
+        target_link_options(${test} PRIVATE /DEBUG /OPT:REF /OPT:ICF)
+    endif()
+endfunction()
+
 add_executable(undorts_core_smoke core_smoke.cpp)
 undorts_configure_target(undorts_core_smoke)
 undorts_copy_wgpu_runtime(undorts_core_smoke)
@@ -29,6 +41,12 @@ undorts_configure_target(undorts_pbr_material_test)
 target_link_libraries(undorts_pbr_material_test PRIVATE undorts_renderer)
 add_test(NAME undorts.pbr_material COMMAND undorts_pbr_material_test)
 
+# What a pixel of the models' shader pays for, counted in its WGSL.
+add_executable(undorts_pixel_cost_test pixel_cost_test.cpp)
+undorts_configure_target(undorts_pixel_cost_test)
+target_compile_definitions(undorts_pixel_cost_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME undorts.pixel_cost COMMAND undorts_pixel_cost_test)
+
 add_executable(undorts_sky_light_test sky_light_test.cpp)
 undorts_configure_target(undorts_sky_light_test)
 target_link_libraries(undorts_sky_light_test PRIVATE undorts_renderer)
@@ -51,6 +69,18 @@ undorts_configure_target(undorts_terrain_cdlod_test)
 undorts_copy_wgpu_runtime(undorts_terrain_cdlod_test)
 target_link_libraries(undorts_terrain_cdlod_test PRIVATE undorts_renderer)
 add_test(NAME undorts.terrain_cdlod COMMAND undorts_terrain_cdlod_test)
+
+add_executable(undorts_grass_blockers_test grass_blockers_test.cpp)
+undorts_configure_target(undorts_grass_blockers_test)
+undorts_copy_wgpu_runtime(undorts_grass_blockers_test)
+target_link_libraries(undorts_grass_blockers_test PRIVATE undorts_renderer)
+add_test(NAME undorts.grass_blockers COMMAND undorts_grass_blockers_test)
+
+add_executable(undorts_grass_growing_test grass_growing_test.cpp)
+undorts_configure_target(undorts_grass_growing_test)
+undorts_copy_wgpu_runtime(undorts_grass_growing_test)
+target_link_libraries(undorts_grass_growing_test PRIVATE undorts_renderer)
+add_test(NAME undorts.grass_growing COMMAND undorts_grass_growing_test)
 
 add_executable(undorts_lightning_test lightning_test.cpp)
 undorts_configure_target(undorts_lightning_test)
@@ -75,6 +105,27 @@ undorts_configure_target(undorts_frustum_test)
 undorts_copy_wgpu_runtime(undorts_frustum_test)
 target_link_libraries(undorts_frustum_test PRIVATE undorts_renderer)
 add_test(NAME undorts.frustum COMMAND undorts_frustum_test)
+
+# The spheres tested four at a time (renderer/sphere_cull.hpp) against the plain tests.
+add_executable(undorts_sphere_cull_test sphere_cull_test.cpp)
+undorts_configure_target(undorts_sphere_cull_test)
+undorts_copy_wgpu_runtime(undorts_sphere_cull_test)
+target_link_libraries(undorts_sphere_cull_test PRIVATE undorts_renderer)
+add_test(NAME undorts.sphere_cull COMMAND undorts_sphere_cull_test)
+
+# The route's still objects, tiles coming and going: the list brought over against one made from nothing.
+add_executable(undorts_still_objects_test still_objects_test.cpp)
+undorts_configure_target(undorts_still_objects_test)
+undorts_copy_wgpu_runtime(undorts_still_objects_test)
+target_include_directories(undorts_still_objects_test PRIVATE ${CMAKE_SOURCE_DIR}/viewer/src)
+target_link_libraries(undorts_still_objects_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.still_objects COMMAND undorts_still_objects_test)
+
+add_executable(undorts_thin_wires_test thin_wires_test.cpp)
+undorts_configure_target(undorts_thin_wires_test)
+undorts_copy_wgpu_runtime(undorts_thin_wires_test)
+target_link_libraries(undorts_thin_wires_test PRIVATE undorts_renderer)
+add_test(NAME undorts.renderer_thin_wires COMMAND undorts_thin_wires_test)
 
 add_executable(undorts_bc7_test bc7_test.cpp)
 undorts_configure_target(undorts_bc7_test)
@@ -119,16 +170,71 @@ undorts_configure_target(undorts_car_registry_test)
 target_link_libraries(undorts_car_registry_test PRIVATE undorts_simulation)
 add_test(NAME undorts.car_registry COMMAND undorts_car_registry_test)
 
+# A car's data by its description (docs/mods-api.md §6.5): read by a path,
+# set for one car alone on its own copy, which its train reads.
+add_executable(undorts_car_data_test car_data_test.cpp)
+undorts_configure_target(undorts_car_data_test)
+target_link_libraries(undorts_car_data_test PRIVATE undorts_simulation)
+add_test(NAME undorts.car_data COMMAND undorts_car_data_test)
+
 add_executable(undorts_scene_test scene_test.cpp)
 undorts_configure_target(undorts_scene_test)
 target_link_libraries(undorts_scene_test PRIVATE undorts_scene undorts_simulation undorts_text)
 add_test(NAME undorts.scene COMMAND undorts_scene_test)
 
+add_executable(undorts_pneumatics_test pneumatics_test.cpp)
+undorts_configure_target(undorts_pneumatics_test)
+target_link_libraries(undorts_pneumatics_test PRIVATE undorts_pneumatics)
+add_test(NAME undorts.pneumatics COMMAND undorts_pneumatics_test)
+
+add_executable(undorts_pneumatics_devices_test pneumatics_devices_test.cpp)
+undorts_configure_target(undorts_pneumatics_devices_test)
+target_link_libraries(undorts_pneumatics_devices_test PRIVATE undorts_pneumatics)
+add_test(NAME undorts.pneumatics.devices COMMAND undorts_pneumatics_devices_test)
+
+add_executable(undorts_pneumatics_car_test pneumatics_car_test.cpp)
+undorts_configure_target(undorts_pneumatics_car_test)
+target_link_libraries(undorts_pneumatics_car_test PRIVATE undorts_pneumatics)
+add_test(NAME undorts.pneumatics.car COMMAND undorts_pneumatics_car_test)
+
+add_executable(undorts_pneumatics_292_test pneumatics_292_test.cpp)
+undorts_configure_target(undorts_pneumatics_292_test)
+target_link_libraries(undorts_pneumatics_292_test PRIVATE undorts_pneumatics)
+add_test(NAME undorts.pneumatics.292 COMMAND undorts_pneumatics_292_test)
+
+# The catalogue of references (docs/pneumatics.md): what undorts-pneumatics
+# catalogue prints, its runs on several threads.
+add_executable(undorts_pneumatics_catalogue_test pneumatics_catalogue_test.cpp
+    ${PROJECT_SOURCE_DIR}/tools/pneumatics/src/catalogue.cpp ${PROJECT_SOURCE_DIR}/tools/pneumatics/src/stock.cpp)
+undorts_configure_target(undorts_pneumatics_catalogue_test)
+target_include_directories(undorts_pneumatics_catalogue_test PRIVATE ${PROJECT_SOURCE_DIR}/tools/pneumatics/src)
+target_link_libraries(undorts_pneumatics_catalogue_test PRIVATE undorts_simulation undorts_formats undorts_pneumatics)
+add_test(NAME undorts.pneumatics.catalogue COMMAND undorts_pneumatics_catalogue_test)
+
 add_executable(undorts_train_test train_test.cpp)
 undorts_configure_target(undorts_train_test)
-target_link_libraries(undorts_train_test PRIVATE undorts_simulation undorts_formats)
+target_link_libraries(undorts_train_test PRIVATE undorts_simulation undorts_formats undorts_pneumatics)
 target_compile_definitions(undorts_train_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME undorts.train COMMAND undorts_train_test)
+
+# The world's step whatever order its trains step in (docs/net-protocol-v2.md,
+# step 3: "State ownership" 4 and 6).
+add_executable(undorts_world_order_test world_order_test.cpp)
+undorts_configure_target(undorts_world_order_test)
+target_link_libraries(undorts_world_order_test PRIVATE undorts_simulation undorts_formats)
+add_test(NAME undorts.world_order COMMAND undorts_world_order_test)
+
+add_executable(undorts_world_threads_test world_threads_test.cpp)
+undorts_configure_target(undorts_world_threads_test)
+target_link_libraries(undorts_world_threads_test PRIVATE undorts_simulation undorts_formats)
+add_test(NAME undorts.world_threads COMMAND undorts_world_threads_test)
+
+# A switch under a train is never free nor thrown: a train following another
+# closer than ClearanceDist (2026-12-14).
+add_executable(undorts_junction_occupancy_test junction_occupancy_test.cpp)
+undorts_configure_target(undorts_junction_occupancy_test)
+target_link_libraries(undorts_junction_occupancy_test PRIVATE undorts_simulation undorts_formats)
+add_test(NAME undorts.junction_occupancy COMMAND undorts_junction_occupancy_test)
 
 add_executable(undorts_signal_test signal_test.cpp)
 undorts_configure_target(undorts_signal_test)
@@ -156,6 +262,14 @@ add_executable(undorts_shape_text_test shape_text_test.cpp)
 undorts_configure_target(undorts_shape_text_test)
 target_link_libraries(undorts_shape_text_test PRIVATE undorts_formats)
 add_test(NAME undorts.shape_text COMMAND undorts_shape_text_test)
+
+# A train display's canvas (docs/train-displays.md, "The canvas"): the
+# commands checked and carried out, a display's Luau script drawing with
+# Garry's Mod's surface functions. No GPU.
+add_executable(undorts_display_canvas_test display_canvas_test.cpp ../viewer/src/display_canvas.cpp ../viewer/src/display_script.cpp)
+undorts_configure_target(undorts_display_canvas_test)
+target_link_libraries(undorts_display_canvas_test PRIVATE undorts_formats undorts_script)
+add_test(NAME undorts.display_canvas COMMAND undorts_display_canvas_test)
 
 add_executable(undorts_sound_test sound_test.cpp)
 undorts_configure_target(undorts_sound_test)
@@ -186,7 +300,7 @@ endif()
 # How RTS samples a cab screen's textures (linear, repeated: a point UV at
 # the image's corner mixes its four corners); installed, the 2ЭС4К's MSUD's
 # ЭПТ page under its full-screen frame (black before 2026-12-13).
-add_executable(undorts_cab_screen_sampling_test cab_screen_sampling_test.cpp ../viewer/src/cab_screens.cpp ../viewer/src/screen_glyphs.cpp)
+add_executable(undorts_cab_screen_sampling_test cab_screen_sampling_test.cpp ../viewer/src/cab_screens.cpp ../viewer/src/screen_glyphs.cpp ../viewer/src/screen_glow.cpp)
 undorts_configure_target(undorts_cab_screen_sampling_test)
 target_link_libraries(undorts_cab_screen_sampling_test PRIVATE undorts_formats undorts_core glm::glm)
 add_test(NAME undorts.cab_screen_sampling COMMAND undorts_cab_screen_sampling_test)
@@ -203,6 +317,13 @@ add_test(NAME undorts.screen_glyphs COMMAND undorts_screen_glyphs_test)
 if(UNDORTS_TEST_ROOT)
     add_test(NAME undorts.content.screen_glyphs COMMAND undorts_screen_glyphs_test "${UNDORTS_TEST_ROOT}")
 endif()
+
+# The САВПЭ's screen as a vacuum fluorescent display: its text's colour and
+# glow, the other displays as they were.
+add_executable(undorts_screen_glow_test screen_glow_test.cpp ../viewer/src/cab_screens.cpp ../viewer/src/screen_glyphs.cpp ../viewer/src/screen_glow.cpp)
+undorts_configure_target(undorts_screen_glow_test)
+target_link_libraries(undorts_screen_glow_test PRIVATE undorts_formats undorts_core glm::glm)
+add_test(NAME undorts.screen_glow COMMAND undorts_screen_glow_test)
 
 # The RTS wire format, package names and the startup snapshot (undorts_net).
 add_executable(undorts_net_test net_test.cpp)
@@ -221,7 +342,8 @@ add_test(NAME undorts.net_v2 COMMAND undorts_net_v2_test)
 # TCP with UndoRTS's client; with an installation, Kuban against rts_server.exe.
 add_executable(undorts_server_test server_test.cpp)
 undorts_configure_target(undorts_server_test)
-target_link_libraries(undorts_server_test PRIVATE undorts_server)
+target_link_libraries(undorts_server_test PRIVATE undorts_server ZLIB::ZLIB)
+target_compile_definitions(undorts_server_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME undorts.server COMMAND undorts_server_test)
 if(UNDORTS_TEST_ROOT)
     add_test(NAME undorts.content.server_kuban COMMAND undorts_server_test "${UNDORTS_TEST_ROOT}")
@@ -233,6 +355,28 @@ add_executable(undorts_industry_stats_test industry_stats_test.cpp)
 undorts_configure_target(undorts_industry_stats_test)
 target_link_libraries(undorts_industry_stats_test PRIVATE undorts_server)
 add_test(NAME undorts.industry_stats COMMAND undorts_industry_stats_test)
+
+# Where the cars of a network game go to be worked (docs/cargo.md,
+# "Destinations"): chosen by the server, told to the players, ordered by
+# hand, kept through cuts and placements; with the content, Kuban's.
+add_executable(undorts_car_destinations_test car_destinations_test.cpp)
+undorts_configure_target(undorts_car_destinations_test)
+target_link_libraries(undorts_car_destinations_test PRIVATE undorts_server)
+add_test(NAME undorts.car_destinations COMMAND undorts_car_destinations_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.car_destinations COMMAND undorts_car_destinations_test "${UNDORTS_TEST_ROOT}")
+endif()
+
+# The points where freight trains appear (docs/server.md): the train made of
+# what is installed, the track it is put on, how many are kept, their file;
+# with the content, an electrified route's and one without a wire.
+add_executable(undorts_spawn_points_test spawn_points_test.cpp)
+undorts_configure_target(undorts_spawn_points_test)
+target_link_libraries(undorts_spawn_points_test PRIVATE undorts_server)
+add_test(NAME undorts.spawn_points COMMAND undorts_spawn_points_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.spawn_points COMMAND undorts_spawn_points_test "${UNDORTS_TEST_ROOT}")
+endif()
 
 add_executable(undorts_net_world_test net_world_test.cpp)
 undorts_configure_target(undorts_net_world_test)
@@ -262,12 +406,75 @@ if(UNDORTS_ENABLE_WGPU)
     undorts_copy_wgpu_runtime(undorts_auto_exposure_test)
     add_test(NAME undorts.auto_exposure COMMAND undorts_auto_exposure_test)
 
+    # Every loop of the shaders has a constant over it (their modules go without wgpu's count).
+    add_executable(undorts_shader_loops_test shader_loops_test.cpp)
+    undorts_configure_target(undorts_shader_loops_test)
+    target_compile_definitions(undorts_shader_loops_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_link_libraries(undorts_shader_loops_test PRIVATE undorts_renderer)
+    undorts_copy_wgpu_runtime(undorts_shader_loops_test)
+    add_test(NAME undorts.shader_loops COMMAND undorts_shader_loops_test)
+
+    # The sky's light over its round of six frames: what a whole one makes.
+    add_executable(undorts_sky_light_round_test sky_light_round_test.cpp)
+    undorts_configure_target(undorts_sky_light_round_test)
+    target_link_libraries(undorts_sky_light_round_test PRIVATE undorts_renderer)
+    undorts_copy_wgpu_runtime(undorts_sky_light_round_test)
+    add_test(NAME undorts.sky_light_round COMMAND undorts_sky_light_round_test)
+
+    # A lamp's cone test (rts_light_shapes.hpp): no point the light's shape lights is left out.
+    add_executable(undorts_light_cone_test light_cone_test.cpp)
+    undorts_configure_target(undorts_light_cone_test)
+    target_link_libraries(undorts_light_cone_test PRIVATE undorts_renderer)
+    undorts_copy_wgpu_runtime(undorts_light_cone_test)
+    add_test(NAME undorts.light_cone COMMAND undorts_light_cone_test)
+
+    # The clusters' lamps (effects/light_clusters.wgsl) on the video card: none reaching a point is lost.
+    add_executable(undorts_light_cluster_test light_cluster_test.cpp)
+    undorts_configure_target(undorts_light_cluster_test)
+    target_link_libraries(undorts_light_cluster_test PRIVATE undorts_renderer)
+    undorts_copy_wgpu_runtime(undorts_light_cluster_test)
+    add_test(NAME undorts.light_clusters COMMAND undorts_light_cluster_test)
+
     # Every scene shader builds into its pipelines (models, terrain, tone pass).
     add_executable(undorts_shader_compile_test shader_compile_test.cpp)
     undorts_configure_target(undorts_shader_compile_test)
     target_link_libraries(undorts_shader_compile_test PRIVATE undorts_renderer)
     undorts_copy_wgpu_runtime(undorts_shader_compile_test)
     add_test(NAME undorts.shader_compile COMMAND undorts_shader_compile_test)
+
+    # The ground after the solid models: the picture as with the ground first.
+    add_executable(undorts_ground_order_test ground_order_test.cpp)
+    undorts_configure_target(undorts_ground_order_test)
+    target_link_libraries(undorts_ground_order_test PRIVATE undorts_renderer)
+    undorts_copy_wgpu_runtime(undorts_ground_order_test)
+    add_test(NAME undorts.ground_order COMMAND undorts_ground_order_test)
+
+    # The models' short shader draws what the whole one draws.
+    add_executable(undorts_plain_shader_test plain_shader_test.cpp)
+    undorts_configure_target(undorts_plain_shader_test)
+    target_link_libraries(undorts_plain_shader_test PRIVATE undorts_renderer)
+    undorts_copy_wgpu_runtime(undorts_plain_shader_test)
+    add_test(NAME undorts.plain_shader COMMAND undorts_plain_shader_test)
+
+    # Models made on the loading threads while their shared pages are first drawn from: none lost.
+    add_executable(undorts_model_pages_test model_pages_test.cpp)
+    undorts_configure_target(undorts_model_pages_test)
+    target_link_libraries(undorts_model_pages_test PRIVATE undorts_renderer)
+    undorts_copy_wgpu_runtime(undorts_model_pages_test)
+    add_test(NAME undorts.model_pages COMMAND undorts_model_pages_test)
+
+    # They fell on the build server's software Direct3D 12 and not on this
+    # system's (2026-12-26).
+    foreach(test IN ITEMS undorts_ground_order_test undorts_plain_shader_test undorts_model_pages_test)
+        undorts_test_with_pdb(${test} undorts_renderer)
+    endforeach()
+
+    # Lights whose texture gives none (a route board's black letters) laid over, lamps added.
+    add_executable(undorts_glow_paint_test glow_paint_test.cpp)
+    undorts_configure_target(undorts_glow_paint_test)
+    target_link_libraries(undorts_glow_paint_test PRIVATE undorts_renderer)
+    undorts_copy_wgpu_runtime(undorts_glow_paint_test)
+    add_test(NAME undorts.glow_paint COMMAND undorts_glow_paint_test)
 endif()
 
 add_executable(undorts_electrification_test electrification_test.cpp)
@@ -286,6 +493,23 @@ if(TARGET undorts_trackmap)
     undorts_configure_target(undorts_retarder_map_test)
     target_link_libraries(undorts_retarder_map_test PRIVATE undorts_trackmap)
     add_test(NAME undorts.retarder_map COMMAND undorts_retarder_map_test)
+    # Collapsed windows as wide as their title (ui/layout.hpp, 2026-12-22).
+    add_executable(undorts_collapsed_windows_test collapsed_windows_test.cpp)
+    undorts_configure_target(undorts_collapsed_windows_test)
+    target_link_libraries(undorts_collapsed_windows_test PRIVATE undorts_ui)
+    add_test(NAME undorts.collapsed_windows COMMAND undorts_collapsed_windows_test)
+    # The start menu's Mods tab, its boxes and buttons pressed (2026-12-25).
+    if(TARGET undorts_mods_tab)
+        add_executable(undorts_mods_tab_test mods_tab_test.cpp)
+        undorts_configure_target(undorts_mods_tab_test)
+        target_link_libraries(undorts_mods_tab_test PRIVATE undorts_mods_tab)
+        add_test(NAME undorts.mods_tab COMMAND undorts_mods_tab_test)
+    endif()
+    # The map's names kept apart (label_layout.hpp, 2026-12-21).
+    add_executable(undorts_trackmap_labels_test trackmap_labels_test.cpp)
+    undorts_configure_target(undorts_trackmap_labels_test)
+    target_link_libraries(undorts_trackmap_labels_test PRIVATE undorts_trackmap)
+    add_test(NAME undorts.trackmap_labels COMMAND undorts_trackmap_labels_test)
 endif()
 
 add_executable(undorts_train_lights_test train_lights_test.cpp)
@@ -308,16 +532,68 @@ undorts_configure_target(undorts_world_parse_test)
 target_link_libraries(undorts_world_parse_test PRIVATE undorts_formats)
 add_test(NAME undorts.world_parse COMMAND undorts_world_parse_test)
 
+# Where a route is on the globe: its own point's projection, MSTS's map, the .trk's block.
+add_executable(undorts_route_geo_test route_geo_test.cpp)
+undorts_configure_target(undorts_route_geo_test)
+target_link_libraries(undorts_route_geo_test PRIVATE undorts_formats)
+add_test(NAME undorts.route_geo COMMAND undorts_route_geo_test)
+
+# Marks and lines out of .gpx, .kml and .kmz files.
+add_executable(undorts_geo_marks_test geo_marks_test.cpp)
+undorts_configure_target(undorts_geo_marks_test)
+target_link_libraries(undorts_geo_marks_test PRIVATE undorts_formats)
+add_test(NAME undorts.geo_marks COMMAND undorts_geo_marks_test)
+
 add_executable(undorts_cargo_test cargo_test.cpp)
 undorts_configure_target(undorts_cargo_test)
 target_link_libraries(undorts_cargo_test PRIVATE undorts_formats)
 target_compile_definitions(undorts_cargo_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME undorts.cargo COMMAND undorts_cargo_test)
 
+# The ЕТСНГ cargo classifier (etsng/): its table, the search, the codes of the
+# game's kinds; with the content, of the installation's.
+add_executable(undorts_etsng_test etsng_test.cpp)
+undorts_configure_target(undorts_etsng_test)
+target_link_libraries(undorts_etsng_test PRIVATE undorts_etsng undorts_formats undorts_core)
+target_compile_definitions(undorts_etsng_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME undorts.etsng COMMAND undorts_etsng_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.etsng COMMAND undorts_etsng_test "${UNDORTS_TEST_ROOT}")
+endif()
+
 add_executable(undorts_cargo_sim_test cargo_sim_test.cpp)
 undorts_configure_target(undorts_cargo_sim_test)
 target_link_libraries(undorts_cargo_sim_test PRIVATE undorts_simulation undorts_formats)
 add_test(NAME undorts.cargo_sim COMMAND undorts_cargo_sim_test)
+
+# The industries: labels, places of work, where a car goes next (docs/cargo.md); with the
+# content, Kuban's.
+add_executable(undorts_industry_test industry_test.cpp)
+undorts_configure_target(undorts_industry_test)
+target_link_libraries(undorts_industry_test PRIVATE undorts_industry undorts_simulation undorts_formats)
+target_compile_definitions(undorts_industry_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME undorts.industry COMMAND undorts_industry_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.industry COMMAND undorts_industry_test "${UNDORTS_TEST_ROOT}")
+endif()
+
+# A car loaded from the start (docs/cargo.md, "Loaded from the start"): a
+# consist's FreightAnim that names a cargo is the car's load, one that names
+# none stays fastened; the loads a placement keeps.
+add_executable(undorts_consist_cargo_test consist_cargo_test.cpp)
+undorts_configure_target(undorts_consist_cargo_test)
+target_link_libraries(undorts_consist_cargo_test PRIVATE undorts_net_world undorts_net undorts_simulation undorts_formats)
+add_test(NAME undorts.consist_cargo COMMAND undorts_consist_cargo_test)
+
+# A car's weight limit from its loaded pair, *e.wag and *f.wag (docs/cargo.md,
+# "A car's weight limit"); with the content, the cars that get one.
+add_executable(undorts_loaded_pair_test loaded_pair_test.cpp)
+undorts_configure_target(undorts_loaded_pair_test)
+target_link_libraries(undorts_loaded_pair_test PRIVATE undorts_industry undorts_net_world undorts_net undorts_simulation undorts_formats undorts_core)
+add_test(NAME undorts.loaded_pair COMMAND undorts_loaded_pair_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.loaded_pair COMMAND undorts_loaded_pair_test "${UNDORTS_TEST_ROOT}")
+endif()
 
 # A pickup's several points at once (docs/cargo.md, "Several points"): a car
 # at each point, one point a car, the stock and the whole rate shared fairly,
@@ -346,6 +622,12 @@ if(UNDORTS_TEST_ROOT)
     add_test(NAME undorts.content.activity_run COMMAND undorts_activity_run_test "${UNDORTS_TEST_ROOT}")
 endif()
 
+# A traffic train's lines of a saved game; one saved up to 0.78.0.
+add_executable(undorts_saved_traffic_test saved_traffic_test.cpp ../viewer/src/saved_traffic.cpp)
+undorts_configure_target(undorts_saved_traffic_test)
+target_link_libraries(undorts_saved_traffic_test PRIVATE undorts_simulation)
+add_test(NAME undorts.saved_traffic COMMAND undorts_saved_traffic_test)
+
 # The frame limit: the setting in front, 30 frames/s in the background.
 add_executable(undorts_frame_limiter_test frame_limiter_test.cpp ../viewer/src/frame_limiter.cpp)
 undorts_configure_target(undorts_frame_limiter_test)
@@ -361,6 +643,7 @@ add_test(NAME undorts.head_motion COMMAND undorts_head_motion_test)
 add_executable(undorts_electronic_map_test electronic_map_test.cpp)
 undorts_configure_target(undorts_electronic_map_test)
 target_link_libraries(undorts_electronic_map_test PRIVATE undorts_simulation)
+target_compile_definitions(undorts_electronic_map_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 if(UNDORTS_TEST_ROOT)
     add_test(NAME undorts.content.electronic_map COMMAND undorts_electronic_map_test "${UNDORTS_TEST_ROOT}")
 endif()
@@ -387,6 +670,12 @@ add_executable(undorts_tape_test tape_test.cpp)
 undorts_configure_target(undorts_tape_test)
 target_link_libraries(undorts_tape_test PRIVATE undorts_simulation)
 add_test(NAME undorts.tape COMMAND undorts_tape_test)
+
+# The tape read back (tape/): its brake journal, profile, analysis and rules, table and CSV.
+add_executable(undorts_tape_analysis_test tape_analysis_test.cpp)
+undorts_configure_target(undorts_tape_analysis_test)
+target_link_libraries(undorts_tape_analysis_test PRIVATE undorts_tape undorts_text)
+add_test(NAME undorts.tape_analysis COMMAND undorts_tape_analysis_test)
 
 # Trains with legacy DLLs under the realistic air: the DLL's valve, UndoRTS's
 # valve over Brakes.dll (the DLL controller on outputs made by the test).
@@ -446,6 +735,27 @@ undorts_copy_wgpu_runtime(undorts_graphics_settings_test)
 target_link_libraries(undorts_graphics_settings_test PRIVATE undorts_renderer ZLIB::ZLIB)
 add_test(NAME undorts.graphics_settings COMMAND undorts_graphics_settings_test)
 
+# The train physics settings the start menu and the game share: derailment's default, presets, what is remembered.
+add_executable(undorts_brake_settings_test brake_settings_test.cpp ../viewer/src/brake_settings_ui.cpp ../viewer/src/viewer_state.cpp)
+undorts_configure_target(undorts_brake_settings_test)
+target_link_libraries(undorts_brake_settings_test PRIVATE undorts_text undorts_core)
+add_test(NAME undorts.brake_settings COMMAND undorts_brake_settings_test)
+
+add_executable(undorts_graphics_quality_test graphics_quality_test.cpp ../viewer/src/graphics_quality.cpp ../viewer/src/graphics_settings.cpp ../viewer/src/viewer_state.cpp)
+undorts_configure_target(undorts_graphics_quality_test)
+undorts_copy_wgpu_runtime(undorts_graphics_quality_test)
+target_link_libraries(undorts_graphics_quality_test PRIVATE undorts_renderer undorts_text ZLIB::ZLIB)
+add_test(NAME undorts.graphics_quality COMMAND undorts_graphics_quality_test)
+
+# The video memory and the graphics API (renderer/video_memory.hpp): the automatic
+# API on Intel's integrated graphics, the driver shown, the textures' step down,
+# the floods of lines counted (testers 2026-12-21).
+add_executable(undorts_graphics_memory_test graphics_memory_test.cpp)
+undorts_configure_target(undorts_graphics_memory_test)
+undorts_copy_wgpu_runtime(undorts_graphics_memory_test)
+target_link_libraries(undorts_graphics_memory_test PRIVATE undorts_renderer undorts_text)
+add_test(NAME undorts.graphics_memory COMMAND undorts_graphics_memory_test)
+
 # UndoRTS's dynamic weather: deterministic, without jumps, by the season, a change by hand.
 add_executable(undorts_weather_cycle_test weather_cycle_test.cpp ../viewer/src/weather_cycle.cpp)
 undorts_configure_target(undorts_weather_cycle_test)
@@ -462,10 +772,147 @@ endif()
 
 add_executable(undorts_ui_text_test ui_text_test.cpp)
 undorts_configure_target(undorts_ui_text_test)
-target_link_libraries(undorts_ui_text_test PRIVATE undorts_text)
+target_link_libraries(undorts_ui_text_test PRIVATE undorts_text undorts_pneumatics)
 # It reads the server's sources for the keys it writes.
 target_compile_definitions(undorts_ui_text_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_test(NAME undorts.ui_text COMMAND undorts_ui_text_test)
+
+# The dispatchers' station diagram (diagram/): the layout, routes, a click.
+if(TARGET undorts_diagram_ui)
+    add_executable(undorts_diagram_test diagram_test.cpp)
+    undorts_configure_target(undorts_diagram_test)
+    target_link_libraries(undorts_diagram_test PRIVATE undorts_diagram_ui undorts_text)
+    target_compile_definitions(undorts_diagram_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME undorts.diagram COMMAND undorts_diagram_test)
+endif()
+
+# The diagram's builder: synthetic stations, edits, parks; with content,
+# Краснодар-1 and every station of Kuban and Uspensk (stage 1a).
+if(TARGET undorts_diagram AND TARGET undorts_signalling_derive)
+    add_executable(undorts_diagram_builder_test diagram_builder_test.cpp)
+    undorts_configure_target(undorts_diagram_builder_test)
+    target_link_libraries(undorts_diagram_builder_test PRIVATE undorts_diagram undorts_signalling_derive undorts_simulation undorts_formats
+                                                               undorts_core undorts_text)
+    add_test(NAME undorts.diagram_builder COMMAND undorts_diagram_builder_test)
+    # CI's runner crashed in this test and nowhere else (2026-12-21).
+    undorts_test_with_pdb(undorts_diagram_builder_test undorts_diagram)
+    if(UNDORTS_TEST_ROOT)
+        add_test(NAME undorts.content.diagram_builder COMMAND undorts_diagram_builder_test "${UNDORTS_TEST_ROOT}")
+    endif()
+endif()
+
+# The timetables' library (timetables/, docs/timetables.md): the file, the
+# train model and its running times, the conflicts, the forecast, a made
+# timetable; with a game folder, the timetable read from Kuban's scenarios.
+add_executable(undorts_timetables_test timetables_test.cpp)
+undorts_configure_target(undorts_timetables_test)
+target_link_libraries(undorts_timetables_test PRIVATE undorts_timetables undorts_timetables_rts undorts_core undorts_text)
+add_test(NAME undorts.timetables COMMAND undorts_timetables_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.timetables COMMAND undorts_timetables_test "${UNDORTS_TEST_ROOT}")
+endif()
+
+# The interlocking on the simulator's line (signalling/): routes, refusals,
+# time delays, responsible commands, the canonical form and its hash, the
+# session's mirror, snapshots; and the recordings of simulator sessions kept
+# as regression tests (tests/data/signalling, docs/signalling-recordings.md).
+if(TARGET undorts_signalling_sim)
+    add_executable(undorts_signalling_test signalling_test.cpp)
+    undorts_configure_target(undorts_signalling_test)
+    target_link_libraries(undorts_signalling_test PRIVATE undorts_signalling_sim undorts_text)
+    target_compile_definitions(undorts_signalling_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME undorts.signalling COMMAND undorts_signalling_test)
+    add_executable(undorts_signalling_replay signalling_replay_test.cpp)
+    undorts_configure_target(undorts_signalling_replay)
+    target_link_libraries(undorts_signalling_replay PRIVATE undorts_signalling_sim undorts_text)
+    target_compile_definitions(undorts_signalling_replay PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME undorts.signalling_replay COMMAND undorts_signalling_replay)
+    # A server's line and its consoles over a wire, in one process: the
+    # seats, the mirrors against the server's state, the wire's faults.
+    add_executable(undorts_signalling_net_test signalling_net_test.cpp)
+    undorts_configure_target(undorts_signalling_net_test)
+    target_link_libraries(undorts_signalling_net_test PRIVATE undorts_signalling_sim undorts_text)
+    target_compile_definitions(undorts_signalling_net_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME undorts.signalling_net COMMAND undorts_signalling_net_test)
+    add_executable(undorts_signalling_graph_test signalling_graph_test.cpp)
+    undorts_configure_target(undorts_signalling_graph_test)
+    target_link_libraries(undorts_signalling_graph_test PRIVATE undorts_signalling_sim undorts_text)
+    target_compile_definitions(undorts_signalling_graph_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME undorts.signalling_graph COMMAND undorts_signalling_graph_test)
+endif()
+
+# A console's bells (dispatch/sounds.hpp): when the approach bell and the
+# selector's calls ring, what they sound like, the setting's text.
+if(TARGET undorts_dispatch)
+    # ... and the АРМ's player of them (arm/src/sound.cpp), mixed without a device.
+    add_executable(undorts_signalling_sound_test signalling_sound_test.cpp "${PROJECT_SOURCE_DIR}/arm/src/sound.cpp"
+        "${PROJECT_SOURCE_DIR}/viewer/src/console_bell.cpp")
+    undorts_configure_target(undorts_signalling_sound_test)
+    target_include_directories(undorts_signalling_sound_test PRIVATE "${PROJECT_SOURCE_DIR}/arm/src" "${PROJECT_SOURCE_DIR}/viewer/src")
+    target_link_libraries(undorts_signalling_sound_test PRIVATE undorts_dispatch undorts_signalling_sim undorts_audio undorts_text)
+    target_compile_definitions(undorts_signalling_sound_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME undorts.signalling_sound COMMAND undorts_signalling_sound_test)
+    # The ГИД's rows and the mini-diagram beside it on them (dispatch/graph.hpp): rows apart,
+    # «по окну» scrolling, plates on the rows at every height, block sections and badges clear.
+    add_executable(undorts_dispatch_graph_layout_test dispatch_graph_layout_test.cpp)
+    undorts_configure_target(undorts_dispatch_graph_layout_test)
+    target_link_libraries(undorts_dispatch_graph_layout_test PRIVATE undorts_dispatch undorts_etsng undorts_text)
+    target_compile_definitions(undorts_dispatch_graph_layout_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME undorts.dispatch_graph_layout COMMAND undorts_dispatch_graph_layout_test)
+    # With a game folder: the variant buttons of its routes' stations, their names clear of the others.
+    if(TARGET undorts_signalling_route)
+        target_link_libraries(undorts_dispatch_graph_layout_test PRIVATE undorts_signalling_route undorts_simulation undorts_formats undorts_core)
+        target_compile_definitions(undorts_dispatch_graph_layout_test PRIVATE UNDORTS_WITH_ROUTES=1)
+        if(UNDORTS_TEST_ROOT)
+            add_test(NAME undorts.content.variant_buttons COMMAND undorts_dispatch_graph_layout_test "${UNDORTS_TEST_ROOT}")
+        endif()
+    endif()
+endif()
+
+# The interlocking's infrastructure of a real route (stage 1): a station and a
+# stretch written as the derivation gives them, built, its routes found, a
+# route set and used; with a game folder, Kuban whole. `--report <game>`
+# prints a route's numbers.
+if(TARGET undorts_signalling_route)
+    add_executable(undorts_signalling_route_test signalling_route_test.cpp)
+    undorts_configure_target(undorts_signalling_route_test)
+    target_link_libraries(undorts_signalling_route_test PRIVATE undorts_signalling_route undorts_signalling_sim undorts_timetables undorts_simulation undorts_assets undorts_formats undorts_core undorts_text)
+    # The content checks lay the routes out with UndoRTS's corrections of them (packs/signalling).
+    target_compile_definitions(undorts_signalling_route_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    add_test(NAME undorts.signalling_route COMMAND undorts_signalling_route_test)
+    if(UNDORTS_TEST_ROOT)
+        add_test(NAME undorts.content.signalling_route COMMAND undorts_signalling_route_test "${UNDORTS_TEST_ROOT}")
+    endif()
+endif()
+# The cars and locomotives of the trains for a dispatcher's card (server/src/train_sheets.cpp).
+if(TARGET undorts_signalling_route AND TARGET undorts_server)
+    add_executable(undorts_train_sheets_test train_sheets_test.cpp)
+    undorts_configure_target(undorts_train_sheets_test)
+    target_link_libraries(undorts_train_sheets_test PRIVATE undorts_server undorts_signalling undorts_formats undorts_core undorts_text)
+    add_test(NAME undorts.train_sheets COMMAND undorts_train_sheets_test)
+endif()
+# The interlocking on the server's own route (--signalling-route,
+# server/src/signalling_route_host.cpp) on Kuban: a reception asked at the
+# server's console, a TRAFFIC train running in by it, the switches thrown in
+# the game.
+if(TARGET undorts_signalling_route AND TARGET undorts_server)
+    add_executable(undorts_signalling_server_test signalling_server_test.cpp)
+    undorts_configure_target(undorts_signalling_server_test)
+    target_link_libraries(undorts_signalling_server_test PRIVATE undorts_server undorts_signalling_route undorts_signalling_sim undorts_simulation undorts_formats undorts_core undorts_text)
+    if(UNDORTS_TEST_ROOT)
+        add_test(NAME undorts.content.signalling_server COMMAND undorts_signalling_server_test "${UNDORTS_TEST_ROOT}")
+    endif()
+endif()
+# The route's own signals compared with the interlocking's (server/src/signalling_compare.cpp).
+if(TARGET undorts_signalling_route AND TARGET undorts_server)
+    add_executable(undorts_signalling_compare_test signalling_compare_test.cpp)
+    undorts_configure_target(undorts_signalling_compare_test)
+    target_link_libraries(undorts_signalling_compare_test PRIVATE undorts_server undorts_signalling_route undorts_signalling_sim undorts_simulation undorts_formats undorts_core undorts_text)
+    add_test(NAME undorts.signalling_compare COMMAND undorts_signalling_compare_test)
+    if(UNDORTS_TEST_ROOT)
+        add_test(NAME undorts.content.signalling_compare COMMAND undorts_signalling_compare_test "${UNDORTS_TEST_ROOT}")
+    endif()
+endif()
 
 # The legacy DLL host end to end with its fake locomotive DLL (no RTS content needed).
 if(TARGET undorts_dllhost32)
@@ -521,11 +968,21 @@ if(UNDORTS_TEST_ROOT AND TARGET undorts_dllhost32 AND TARGET undorts_train_check
     add_test(NAME undorts.content.dll_ed9m_rear COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_ED9M-0062 mdd_ED9M-0062_G mdd_ED9M-0062_M mdd_ED9M-0062_P mdd_ED9M-0062_GR
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/ed9m_rear.script" --seconds 11)
+    # A ВЛ80С of three sections driven from the rear cab: the sections ahead of the master pull too.
+    add_test(NAME undorts.content.dll_vl80s_rear_cab COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+        --dll mdd_VL80s-261 vl80s-261a vl80s-261b vl80s-309a --start on
+        --script "${CMAKE_CURRENT_SOURCE_DIR}/data/vl80s_rear_cab.script" --seconds 68)
     # A turned cab's doors: the ED4M's rear head car (Flip in the consist)
     # and an ЭР9П placed the other way open the driver's left.
     add_test(NAME undorts.content.dll_ed4m_rear_doors COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll consist "ED4M-0050 4vag"
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/ed4m_rear_doors.script" --seconds 11)
+    # The ED4M's ЭПТ on UndoRTS's cab brakes: its «НМ» and «ТМ» cocks shut
+    # (the valve off the pipe) the handle still applies and holds it; VI
+    # applies it too (testers 2026-12-17).
+    add_test(NAME undorts.content.dll_ed4m_ept_cocks COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+        --dll consist "ED4M-0383 4 vag" --brakes undorts
+        --script "${CMAKE_CURRENT_SOURCE_DIR}/data/ed4m_ept_cocks.script")
     add_test(NAME undorts.content.dll_er9p_turned_doors COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_ER9P-218 mdd_ER9P_01! mdd_ER9P_02! mdd_ER9P_08 mdd_ER9P_09
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/er9p_turned_doors.script" --seconds 11)
@@ -544,6 +1001,11 @@ if(UNDORTS_TEST_ROOT AND TARGET undorts_dllhost32 AND TARGET undorts_train_check
     add_test(NAME undorts.content.dll_ep20_cabs COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_EP20-063 mdd_EP20-063 --start on --air own
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/ep20_cabs.script" --seconds 11)
+    if(EXISTS "${UNDORTS_TEST_ROOT}/USAVPP_ROUTES")
+        add_test(NAME undorts.content.dll_ep20_autopilot_menu COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+            --dll mdd_EP20-077 mdd_EP20-077 --start on
+            --script "${CMAKE_CURRENT_SOURCE_DIR}/data/ep20_autopilot_menu.script" --seconds 43)
+    endif()
     # Changing ends on a six-car ED9M: the new cab's ЭПК key and КЛУБ.
     add_test(NAME undorts.content.dll_ed9m_change_ends COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_ED9M-0060 mdd_ED9M-0060_G mdd_ED9M-0060_M mdd_ED9M-0060_P mdd_ED9M-0060_M mdd_ED9M-0060_MR mdd_ED9M-0060_GR
@@ -576,10 +1038,49 @@ if(UNDORTS_TEST_ROOT AND TARGET undorts_dllhost32 AND TARGET undorts_train_check
     # The САВПЭ's stops on Novokuznetsk (Prokopyevsk p.3 pass.): 14
     # platforms, each voiced from line 33 of Usavp.sms.
     add_test(NAME undorts.content.savpe_novokuznetsk COMMAND undorts_path_check "${UNDORTS_TEST_ROOT}" Novokuznetsk x "#30" --savpe)
-    set_tests_properties(undorts.content.savpe_novokuznetsk PROPERTIES PASS_REGULAR_EXPRESSION "14 stops, 14 voiced \\(line 33\\)")
+    set_tests_properties(undorts.content.savpe_novokuznetsk PROPERTIES PASS_REGULAR_EXPRESSION "14 stops, 14 voiced \\(line 33\\)"
+        FAIL_REGULAR_EXPRESSION " [1-9][0-9]* files missing")
+    # The device along that path: every announcement's files there.
+    add_test(NAME undorts.content.savpe_novokuznetsk_heard COMMAND undorts_path_check "${UNDORTS_TEST_ROOT}" Novokuznetsk x "#30" --savpe)
+    set_tests_properties(undorts.content.savpe_novokuznetsk_heard PROPERTIES PASS_REGULAR_EXPRESSION "heard: [1-9][0-9]* announcements, [0-9]+ silent, 0 files missing")
+    # The Moscow line (testers 2026-12-17): voiced from the files installed
+    # (this installation has none of its name files, only the trains'
+    # numbered phrases), none missing; Нара with a leaving and an arriving
+    # phrase; and a route of another line not voiced by chance (Зерново by
+    # Kuzbass's).
+    add_test(NAME undorts.content.savpe_moscow_installed COMMAND undorts_path_check "${UNDORTS_TEST_ROOT}" Kievskij_hod_RTS x "#12" --savpe)
+    set_tests_properties(undorts.content.savpe_moscow_installed PROPERTIES PASS_REGULAR_EXPRESSION "39 stops, 3[0-9] voiced \\(line 20\\)"
+        FAIL_REGULAR_EXPRESSION " [1-9][0-9]* files missing")
+    add_test(NAME undorts.content.savpe_moscow_heard COMMAND undorts_path_check "${UNDORTS_TEST_ROOT}" Kievskij_hod_RTS x "#12" --savpe)
+    set_tests_properties(undorts.content.savpe_moscow_heard PROPERTIES
+        PASS_REGULAR_EXPRESSION "heard: [1-9][0-9]* announcements, [0-9]+ silent, 0 files missing")
+    add_test(NAME undorts.content.savpe_moscow_nara COMMAND undorts_path_check "${UNDORTS_TEST_ROOT}" Kievskij_hod_RTS x "#12" --savpe)
+    set_tests_properties(undorts.content.savpe_moscow_nara PROPERTIES
+        PASS_REGULAR_EXPRESSION "Нара +station +at +[0-9]+ m, platform +[0-9]+ m, km +[0-9.]+  name \\[[a-z0-9_.]*\\] approach \\[[a-z0-9][a-z0-9_./+ ]*\\] arrival \\[[a-z0-9]")
+    add_test(NAME undorts.content.savpe_no_chance_line COMMAND undorts_path_check "${UNDORTS_TEST_ROOT}" Kievskij_hod_RTS x "#7" --savpe)
+    set_tests_properties(undorts.content.savpe_no_chance_line PROPERTIES PASS_REGULAR_EXPRESSION "12 stops, 0 voiced \\(line -1\\)")
+    # Pavlovsk's airport path stops twice at Ильичёвск-II, at its parks
+    # Взлётная and Аэропорт: told by the platforms' names (testers 2026-12-21).
+    add_test(NAME undorts.content.savpe_station_twice COMMAND undorts_path_check "${UNDORTS_TEST_ROOT}" Pavlovsk_RTS x "#14" --savpe)
+    set_tests_properties(undorts.content.savpe_station_twice PROPERTIES
+        PASS_REGULAR_EXPRESSION "Ильичёвск-II \\(парк Взлётная\\)[^\n]*\n[^\n]*Ильичёвск-II \\(парк Аэропорт\\)")
+    # Its line's odd trains run with the kilometres falling, by the line's
+    # own timetables (MDD's наряд: 6001 Павловск-1 - Ильичёвск-2; testers
+    # 2026-12-21).
+    add_test(NAME undorts.content.savpe_odd_way COMMAND undorts_path_check "${UNDORTS_TEST_ROOT}" Pavlovsk_RTS x "#14" --savpe)
+    set_tests_properties(undorts.content.savpe_odd_way PROPERTIES PASS_REGULAR_EXPRESSION "line 2: [0-9]+ trains, [0-9]+ points, odd trains km falling")
     add_test(NAME undorts.content.ep2d_saut_permitted COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_EP2D-0002 mdd_EP2D_LP_01 --start on --seconds 14
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/ep2d_saut_permitted.script" --klub undorts)
+    # UndoRTS's КЛУБ on the ЭП2Д, the testers' rules of 2026-12-21: Б after Ж
+    # (without the ЭК) and the keypad's ОТПР as К280; КЖ without the ЭК at a
+    # stand, 0 until a track number is entered.
+    add_test(NAME undorts.content.klub_ep2d_white_after_yellow COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+        --dll mdd_EP2D-0002 mdd_EP2D_LP_01 --start on --seconds 110
+        --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/ep2d_klub_white_after_yellow.script" --klub undorts)
+    add_test(NAME undorts.content.klub_ep2d_kzh_standing COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+        --dll mdd_EP2D-0002 mdd_EP2D_LP_01 --start on --seconds 17
+        --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/ep2d_klub_kzh_standing.script" --klub undorts)
     # The ЭП2Д braking by its trailer cars on UndoRTS's cab brakes: its motor
     # cars keep the electric brake, as under RTS (testers 2026-12-12).
     add_test(NAME undorts.content.ep2d_edt_trailers COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
@@ -632,6 +1133,14 @@ if(UNDORTS_TEST_ROOT AND TARGET undorts_dllhost32 AND TARGET undorts_train_check
     add_test(NAME undorts.content.recorder_vk_white_own COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_2TE116-773 mdd_2te116-773a mdd_2te116-773b --start on --seconds 41
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/recorder_vk_white.script" --klub undorts --brakes undorts --brakes-dll none)
+    # The same cab before another train's cars: no code past them (2026-12-25).
+    add_test(NAME undorts.content.recorder_cars_ahead_own COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+        --dll mdd_2TE116-773 mdd_2te116-773a mdd_2te116-773b --start on --seconds 47
+        --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/recorder_cars_ahead.script" --klub undorts --brakes undorts --brakes-dll none)
+    # And before a shunting signal: no codes from it either.
+    add_test(NAME undorts.content.recorder_shunting_own COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+        --dll mdd_2TE116-773 mdd_2te116-773a mdd_2te116-773b --start on --seconds 29
+        --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/recorder_shunting.script" --klub undorts --brakes undorts --brakes-dll none)
     # UndoRTS's brake gauges on the cab's displays the train's DLL reads:
     # the 2ЭС6's ТЦ1 from its ТЦ2 (testers 2026-12-10).
     add_test(NAME undorts.content.2es6_cylinder_gauges COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
@@ -643,6 +1152,11 @@ if(UNDORTS_TEST_ROOT AND TARGET undorts_dllhost32 AND TARGET undorts_train_check
     add_test(NAME undorts.content.recorder_vl80_kpd_own COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
         --dll mdd_VL80cm-3001 mdd_VL80cm-3001a mdd_VL80cm-3001b --start on --seconds 31
         --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/recorder_no_brakes_dll.script" --klub undorts --brakes undorts --brakes-dll none)
+    # The ЧС7 started on runs on: the УКБМ powered at the start in the driver's
+    # section alone (the second's vented the pipe after 12 s, 2026-12-19).
+    add_test(NAME undorts.content.chs7_started_on_runs COMMAND undorts_train_check "${UNDORTS_TEST_ROOT}"
+        --dll consist "CHS7-187" --start on --seconds 46
+        --script "${CMAKE_CURRENT_SOURCE_DIR}/data/golden/chs7_started_on_runs.script" --klub undorts --brakes undorts --numbers books --brakes-dll none)
     # The ВЛ10's compressor on UndoRTS's brakes: none under 25 kV AC (a DC
     # engine), its governor under 3 kV DC (testers 2026-11-23).
     foreach(kind ac dc)
@@ -707,7 +1221,7 @@ endif()
 # doors, gets off and climbs in.
 if(UNDORTS_TEST_ROOT AND TARGET undorts_viewer)
     add_executable(undorts_engineer_test engineer_test.cpp
-        ../viewer/src/cab_view.cpp ../viewer/src/cab_screens.cpp ../viewer/src/screen_glyphs.cpp ../viewer/src/engineer.cpp ../viewer/src/walk_rules.cpp ../viewer/src/key_layout.cpp ../viewer/src/camera.cpp)
+        ../viewer/src/cab_view.cpp ../viewer/src/cab_screens.cpp ../viewer/src/screen_glyphs.cpp ../viewer/src/screen_glow.cpp ../viewer/src/engineer.cpp ../viewer/src/walk_rules.cpp ../viewer/src/key_layout.cpp ../viewer/src/camera.cpp)
     undorts_configure_target(undorts_engineer_test)
     target_link_libraries(undorts_engineer_test PRIVATE undorts_assets undorts_audio undorts_formats undorts_renderer undorts_trainplugin undorts_text)
     add_test(NAME undorts.content.engineer_vl10k COMMAND undorts_engineer_test "${UNDORTS_TEST_ROOT}")
@@ -735,6 +1249,25 @@ undorts_configure_target(undorts_pantograph_arcs_test)
 target_link_libraries(undorts_pantograph_arcs_test PRIVATE undorts_audio undorts_core)
 add_test(NAME undorts.pantograph_arcs COMMAND undorts_pantograph_arcs_test)
 
+# The САВПЭ's loudspeaker: clean leaves the file, a car's and a worn-out one
+# keep the voice's band, its level and length, hold the peaks.
+add_executable(undorts_speaker_filter_test speaker_filter_test.cpp)
+undorts_configure_target(undorts_speaker_filter_test)
+target_link_libraries(undorts_speaker_filter_test PRIVATE undorts_audio)
+add_test(NAME undorts.speaker_filter COMMAND undorts_speaker_filter_test)
+
+# The voice at a poor link: the listener's reserve on drawn arrivals; the
+# server and its listeners through a spoiled UDP, no network.
+add_executable(undorts_voice_playout_test voice_playout_test.cpp)
+undorts_configure_target(undorts_voice_playout_test)
+target_link_libraries(undorts_voice_playout_test PRIVATE undorts_audio)
+add_test(NAME undorts.voice_playout COMMAND undorts_voice_playout_test)
+
+add_executable(undorts_voice_link_test voice_link_test.cpp)
+undorts_configure_target(undorts_voice_link_test)
+target_link_libraries(undorts_voice_link_test PRIVATE undorts_server undorts_net undorts_audio)
+add_test(NAME undorts.voice_link COMMAND undorts_voice_link_test)
+
 add_executable(undorts_discord_presence_test discord_presence_test.cpp)
 undorts_configure_target(undorts_discord_presence_test)
 target_link_libraries(undorts_discord_presence_test PRIVATE undorts_platform)
@@ -752,12 +1285,115 @@ undorts_copy_wgpu_runtime(undorts_console_place_test)
 target_link_libraries(undorts_console_place_test PRIVATE undorts_viewer_core)
 add_test(NAME undorts.console_place COMMAND undorts_console_place_test)
 
+# The server's car data on a player's own trains (viewer/src/game_mods_world.cpp).
+add_executable(undorts_game_car_data_test game_car_data_test.cpp)
+undorts_configure_target(undorts_game_car_data_test)
+undorts_copy_wgpu_runtime(undorts_game_car_data_test)
+target_link_libraries(undorts_game_car_data_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.game_car_data COMMAND undorts_game_car_data_test)
+
+# A train's cars made ready before the train is built (mods/train_spawn.hpp):
+# the server's way and single player's give the same train for the same mod
+# and the same draft.
+add_executable(undorts_train_spawn_test train_spawn_test.cpp)
+undorts_configure_target(undorts_train_spawn_test)
+undorts_copy_wgpu_runtime(undorts_train_spawn_test)
+target_link_libraries(undorts_train_spawn_test PRIVATE undorts_viewer_core undorts_server undorts_mods undorts_mods_engine)
+add_test(NAME undorts.train_spawn COMMAND undorts_train_spawn_test)
+
+# The budgets of UndoRTS's own Luau scripts (distributors, displays, track
+# formulas): operations, not real time; what they compute is the same with
+# the usual budgets and with none. `--dump <file>` writes it as exact numbers.
+add_executable(undorts_script_budget_test script_budget_test.cpp ../viewer/src/display_canvas.cpp ../viewer/src/display_script.cpp)
+undorts_configure_target(undorts_script_budget_test)
+target_link_libraries(undorts_script_budget_test PRIVATE undorts_simulation undorts_track undorts_formats undorts_script undorts_text)
+target_compile_definitions(undorts_script_budget_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME undorts.script_budget COMMAND undorts_script_budget_test)
+
+# Native modules of mods (docs/mods-api.md, "Native modules"): the SDK's
+# example module, pure C, built here as a mod author would build it, and
+# loaded through the mods host with every rule that keeps a program out.
+add_subdirectory("${PROJECT_SOURCE_DIR}/sdk/native/examples/hello" "${CMAKE_BINARY_DIR}/sdk-native-hello")
+add_executable(undorts_native_module_test native_module_test.cpp)
+undorts_configure_target(undorts_native_module_test)
+target_link_libraries(undorts_native_module_test PRIVATE undorts_mods undorts_core undorts_text)
+target_compile_definitions(undorts_native_module_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_dependencies(undorts_native_module_test undorts_native_hello)
+add_test(NAME undorts.native_module COMMAND undorts_native_module_test "$<TARGET_FILE:undorts_native_hello>")
+
 # The handover's state into the train that took the cars in (net_session.cpp).
 add_executable(undorts_handover_merge_test handover_merge_test.cpp)
 undorts_configure_target(undorts_handover_merge_test)
 undorts_copy_wgpu_runtime(undorts_handover_merge_test)
 target_link_libraries(undorts_handover_merge_test PRIVATE undorts_viewer_core)
 add_test(NAME undorts.handover_merge COMMAND undorts_handover_merge_test)
+
+# The way back after a broken connection (2026-12-20): the viewer's
+# NetRejoin against the server over a stalled link, the train his again.
+add_executable(undorts_net_rejoin_test net_rejoin_test.cpp)
+undorts_configure_target(undorts_net_rejoin_test)
+undorts_copy_wgpu_runtime(undorts_net_rejoin_test)
+target_link_libraries(undorts_net_rejoin_test PRIVATE undorts_viewer_core undorts_server)
+add_test(NAME undorts.net_rejoin COMMAND undorts_net_rejoin_test)
+
+# Where the cars go to be worked, in the game (viewer/src/car_works.cpp).
+add_executable(undorts_car_works_test car_works_test.cpp)
+undorts_configure_target(undorts_car_works_test)
+undorts_copy_wgpu_runtime(undorts_car_works_test)
+target_link_libraries(undorts_car_works_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.car_works COMMAND undorts_car_works_test)
+
+# The trains' heads on the consoles' maps: the arrow by the way a train
+# goes, at a stand by its driver's car (viewer/src/track_control.cpp).
+add_executable(undorts_train_heads_test train_heads_test.cpp)
+undorts_configure_target(undorts_train_heads_test)
+undorts_copy_wgpu_runtime(undorts_train_heads_test)
+target_link_libraries(undorts_train_heads_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.train_heads COMMAND undorts_train_heads_test)
+
+# The benchmark: frames summarised, a run's course, the result's file and
+# its message for Discord (viewer/src/benchmark.cpp).
+add_executable(undorts_benchmark_test benchmark_test.cpp)
+undorts_configure_target(undorts_benchmark_test)
+undorts_copy_wgpu_runtime(undorts_benchmark_test)
+target_link_libraries(undorts_benchmark_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.benchmark COMMAND undorts_benchmark_test)
+
+# The exhausts' smoke against its plain form (viewer/src/smoke_puffs.hpp).
+add_executable(undorts_smoke_puffs_test smoke_puffs_test.cpp)
+undorts_configure_target(undorts_smoke_puffs_test)
+undorts_copy_wgpu_runtime(undorts_smoke_puffs_test)
+target_link_libraries(undorts_smoke_puffs_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.smoke_puffs COMMAND undorts_smoke_puffs_test)
+
+# The main pass's draws kept between frames (renderer/src/draw_groups.hpp).
+add_executable(undorts_draw_groups_test draw_groups_test.cpp)
+undorts_configure_target(undorts_draw_groups_test)
+target_include_directories(undorts_draw_groups_test PRIVATE "${PROJECT_SOURCE_DIR}/renderer/src")
+add_test(NAME undorts.draw_groups COMMAND undorts_draw_groups_test)
+
+# Windows' power throttling off for a program, read back from Windows
+# (platform/src/power_throttling.cpp).
+add_executable(undorts_power_throttling_test power_throttling_test.cpp)
+undorts_configure_target(undorts_power_throttling_test)
+target_link_libraries(undorts_power_throttling_test PRIVATE undorts_platform)
+add_test(NAME undorts.power_throttling COMMAND undorts_power_throttling_test)
+
+# The frames going on while Windows holds a window (platform/src/event_pump.cpp).
+add_executable(undorts_event_pump_test event_pump_test.cpp)
+undorts_configure_target(undorts_event_pump_test)
+target_link_libraries(undorts_event_pump_test PRIVATE undorts_platform)
+add_test(NAME undorts.event_pump COMMAND undorts_event_pump_test)
+
+# The system's file and folder dialogs beside COM as the sound leaves it (viewer/src/file_dialog.cpp).
+add_executable(undorts_file_dialog_test file_dialog_test.cpp "${PROJECT_SOURCE_DIR}/viewer/src/file_dialog.cpp")
+undorts_configure_target(undorts_file_dialog_test)
+target_include_directories(undorts_file_dialog_test PRIVATE "${PROJECT_SOURCE_DIR}/viewer/src")
+if(WIN32)
+    target_link_libraries(undorts_file_dialog_test PRIVATE comdlg32 ole32 shell32)
+endif()
+add_test(NAME undorts.file_dialog COMMAND undorts_file_dialog_test)
+set_tests_properties(undorts.file_dialog PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 200)
 
 # The gamepad as the keyboard and the mouse (viewer/src/gamepad.cpp).
 add_executable(undorts_gamepad_test gamepad_test.cpp)
@@ -766,10 +1402,50 @@ undorts_copy_wgpu_runtime(undorts_gamepad_test)
 target_link_libraries(undorts_gamepad_test PRIVATE undorts_viewer_core)
 add_test(NAME undorts.gamepad COMMAND undorts_gamepad_test)
 
+# The player's own control desk: its axes and buttons as the cab's controls
+# (viewer/src/desk_controls.cpp), with a desk and a cab made up here.
+add_executable(undorts_desk_controls_test desk_controls_test.cpp)
+undorts_configure_target(undorts_desk_controls_test)
+undorts_copy_wgpu_runtime(undorts_desk_controls_test)
+target_link_libraries(undorts_desk_controls_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.desk_controls COMMAND undorts_desk_controls_test)
+
+# The cab keys of a shape with a desk at each end (viewer/src/legacy_cab.cpp):
+# the desk the engineer is at only.
+add_executable(undorts_cab_keys_test cab_keys_test.cpp)
+undorts_configure_target(undorts_cab_keys_test)
+undorts_copy_wgpu_runtime(undorts_cab_keys_test)
+target_link_libraries(undorts_cab_keys_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.cab_keys COMMAND undorts_cab_keys_test)
+
+# The cab for other programs (viewer/src/cab_api.cpp): the protocol on a made-up
+# cab, and its port on 127.0.0.1 with a page of a browser turned away.
+add_executable(undorts_cab_api_test cab_api_test.cpp)
+undorts_configure_target(undorts_cab_api_test)
+undorts_copy_wgpu_runtime(undorts_cab_api_test)
+target_link_libraries(undorts_cab_api_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.cab_api COMMAND undorts_cab_api_test)
+
 add_executable(undorts_savpe_test savpe_test.cpp)
 undorts_configure_target(undorts_savpe_test)
-target_link_libraries(undorts_savpe_test PRIVATE undorts_simulation)
+target_link_libraries(undorts_savpe_test PRIVATE undorts_simulation undorts_trainplugin undorts_formats)
 add_test(NAME undorts.savpe COMMAND undorts_savpe_test)
+
+add_executable(undorts_savpe_route_test savpe_route_test.cpp)
+undorts_configure_target(undorts_savpe_route_test)
+undorts_copy_wgpu_runtime(undorts_savpe_route_test)
+target_link_libraries(undorts_savpe_route_test PRIVATE undorts_viewer_core)
+add_test(NAME undorts.savpe_route COMMAND undorts_savpe_route_test)
+
+# The timetable maker's window in an ImGui of the test's own: the doors' order
+# and the voice chosen, kept for the next trains, saved with each.
+if(TARGET undorts_ui)
+    add_executable(undorts_savpe_maker_test savpe_maker_test.cpp)
+    undorts_configure_target(undorts_savpe_maker_test)
+    undorts_copy_wgpu_runtime(undorts_savpe_maker_test)
+    target_link_libraries(undorts_savpe_maker_test PRIVATE undorts_viewer_core undorts_ui undorts_formats undorts_text)
+    add_test(NAME undorts.savpe_maker COMMAND undorts_savpe_maker_test)
+endif()
 
 add_executable(undorts_ray_mask_test ray_mask_test.cpp)
 undorts_configure_target(undorts_ray_mask_test)
@@ -782,6 +1458,12 @@ target_link_libraries(undorts_ray_hit_test PRIVATE undorts_renderer)
 # The surface a ray meets on the GPU, once a graphics API (skipped without ray queries).
 add_test(NAME undorts.ray_hit.vulkan COMMAND undorts_ray_hit_test vulkan)
 add_test(NAME undorts.ray_hit.dx12 COMMAND undorts_ray_hit_test dx12)
+# The rays' tables filled by the loading threads while they are first read from: nothing lost.
+add_executable(undorts_ray_tables_test ray_tables_test.cpp)
+undorts_configure_target(undorts_ray_tables_test)
+undorts_copy_wgpu_runtime(undorts_ray_tables_test)
+target_link_libraries(undorts_ray_tables_test PRIVATE undorts_renderer)
+add_test(NAME undorts.ray_tables COMMAND undorts_ray_tables_test)
 
 add_executable(undorts_opacity_micromap_test opacity_micromap_test.cpp)
 undorts_configure_target(undorts_opacity_micromap_test)
@@ -814,8 +1496,19 @@ add_executable(undorts_zds_rts_route_test zds_rts_route_test.cpp ${CMAKE_SOURCE_
                ${CMAKE_SOURCE_DIR}/tools/zds-convert/src/scenery.cpp ${CMAKE_SOURCE_DIR}/tools/zds-convert/src/lamps.cpp
                ${CMAKE_SOURCE_DIR}/tools/zds-convert/src/signal_set.cpp ${CMAKE_SOURCE_DIR}/tools/zds-convert/src/electrification.cpp)
 undorts_configure_target(undorts_zds_rts_route_test)
-target_link_libraries(undorts_zds_rts_route_test PRIVATE undorts_simulation undorts_formats undorts_core glm::glm ZLIB::ZLIB)
+target_link_libraries(undorts_zds_rts_route_test PRIVATE undorts_simulation undorts_formats undorts_core undorts_track glm::glm ZLIB::ZLIB)
 add_test(NAME undorts.zds_rts_route COMMAND undorts_zds_rts_route_test)
+
+# The consist editor's document (docs/consist-editor.md, stage 1): a .con kept
+# whole, edited car by car; with the test installation, every .con of it
+# read there and written to a scratch folder in the build tree.
+add_executable(undorts_consist_document_test consist_document_test.cpp)
+undorts_configure_target(undorts_consist_document_test)
+target_link_libraries(undorts_consist_document_test PRIVATE undorts_formats undorts_core)
+add_test(NAME undorts.consist_document COMMAND undorts_consist_document_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.consist_document COMMAND undorts_consist_document_test "${UNDORTS_TEST_ROOT}" "${CMAKE_BINARY_DIR}/consist_document_scratch")
+endif()
 
 # The map editor's shell: a point in the game panel, the target's steady
 # size, the MCP server (both protocol eras, token, Origin, HTTP).
@@ -824,18 +1517,259 @@ if(TARGET undorts_editor)
     undorts_configure_target(undorts_editor_test)
     target_link_libraries(undorts_editor_test PRIVATE undorts_editor undorts_mcp undorts_core)
     add_test(NAME undorts.editor COMMAND undorts_editor_test)
+    # Its look (ui/look.hpp): on round the editor's frame, ImGui's own style
+    # and font after it as before (the game's windows keep theirs).
+    add_executable(undorts_editor_look_test editor_look_test.cpp)
+    undorts_configure_target(undorts_editor_look_test)
+    target_link_libraries(undorts_editor_look_test PRIVATE undorts_editor undorts_ui undorts_core)
+    add_test(NAME undorts.editor_look COMMAND undorts_editor_look_test)
+    # What is not saved asked about before a project is left (editor/src/host.cpp, let_go).
+    add_executable(undorts_editor_unsaved_test editor_unsaved_test.cpp)
+    undorts_configure_target(undorts_editor_unsaved_test)
+    target_link_libraries(undorts_editor_unsaved_test PRIVATE undorts_editor undorts_mcp undorts_project undorts_assets undorts_ui undorts_core)
+    add_test(NAME undorts.editor_unsaved COMMAND undorts_editor_unsaved_test)
+    # Its copy: made, put back after the editor was killed (editor/src/autosave.hpp).
+    add_executable(undorts_editor_autosave_test editor_autosave_test.cpp)
+    undorts_configure_target(undorts_editor_autosave_test)
+    target_link_libraries(undorts_editor_autosave_test PRIVATE undorts_editor undorts_mcp undorts_project undorts_assets undorts_ui undorts_core)
+    add_test(NAME undorts.editor_autosave COMMAND undorts_editor_autosave_test)
+    # Its gizmo by the mouse (editor/src/objects.cpp, draw_gizmo): arrows, rings and handles dragged over the picture.
+    add_executable(undorts_editor_gizmo_test editor_gizmo_test.cpp)
+    undorts_configure_target(undorts_editor_gizmo_test)
+    target_link_libraries(undorts_editor_gizmo_test PRIVATE undorts_editor undorts_mcp undorts_project undorts_assets undorts_ui undorts_core)
+    add_test(NAME undorts.editor_gizmo COMMAND undorts_editor_gizmo_test)
+    # The consist editor's model (docs/consist-editor.md, stages 1, 2): edits as
+    # steps of the undo, the totals, the checks, saving.
+    add_executable(undorts_consist_editor_test consist_editor_test.cpp)
+    undorts_configure_target(undorts_consist_editor_test)
+    target_link_libraries(undorts_consist_editor_test PRIVATE undorts_editor undorts_formats undorts_text undorts_core)
+    add_test(NAME undorts.consist_editor COMMAND undorts_consist_editor_test)
+    # Its window (stage 2) in an ImGui of the test's own: clicks, keys, drops.
+    add_executable(undorts_consist_window_test consist_window_test.cpp)
+    undorts_configure_target(undorts_consist_window_test)
+    target_link_libraries(undorts_consist_window_test PRIVATE undorts_editor undorts_ui undorts_formats undorts_text undorts_core)
+    target_include_directories(undorts_consist_window_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.consist_window COMMAND undorts_consist_window_test)
+    # Its train as the pictures place it (docs/consist-editor.md, "The 3D
+    # view"): places, turns, lengths, the side picture's window; no window.
+    add_executable(undorts_consist_scene_test consist_scene_test.cpp)
+    undorts_configure_target(undorts_consist_scene_test)
+    target_link_libraries(undorts_consist_scene_test PRIVATE undorts_editor undorts_formats undorts_text undorts_core)
+    add_test(NAME undorts.consist_scene COMMAND undorts_consist_scene_test)
+    # The consist editor's catalogue of cars (docs/consist-editor.md): the
+    # sections from the cars' files, the search, the cache file, with no window.
+    add_executable(undorts_consist_catalog_test consist_catalog_test.cpp)
+    undorts_configure_target(undorts_consist_catalog_test)
+    target_link_libraries(undorts_consist_catalog_test PRIVATE undorts_editor undorts_formats undorts_text undorts_core)
+    add_test(NAME undorts.consist_catalog COMMAND undorts_consist_catalog_test)
+    # Its train's picture and catalogue in its window, in an ImGui of the
+    # test's own with no graphics: clicks, drags, the wheel, a card taken.
+    add_executable(undorts_consist_views_test consist_views_test.cpp)
+    undorts_configure_target(undorts_consist_views_test)
+    target_link_libraries(undorts_consist_views_test PRIVATE undorts_editor undorts_ui undorts_formats undorts_text undorts_core)
+    target_include_directories(undorts_consist_views_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.consist_views COMMAND undorts_consist_views_test)
+    # The data of a car (docs/consist-editor.md, stage 3): fields set, taken back
+    # and kept in a project; with the test installation, on every car of it (in
+    # four parts side by side), the project in the build tree.
+    add_executable(undorts_car_data_editor_test car_data_editor_test.cpp)
+    undorts_configure_target(undorts_car_data_editor_test)
+    target_link_libraries(undorts_car_data_editor_test PRIVATE undorts_editor undorts_simulation undorts_formats undorts_text undorts_core)
+    add_test(NAME undorts.car_data_editor COMMAND undorts_car_data_editor_test)
+    if(UNDORTS_TEST_ROOT)
+        foreach(part RANGE 3)
+            add_test(NAME undorts.content.car_data_editor_${part}
+                COMMAND undorts_car_data_editor_test "${UNDORTS_TEST_ROOT}" "${CMAKE_BINARY_DIR}/car_data_scratch" ${part} 4)
+        endforeach()
+    endif()
+    # What does not hold together in a car's data, and the curves it gives
+    # (docs/car-editor.md); with the test installation, over every car of it.
+    add_executable(undorts_car_checks_test car_checks_test.cpp)
+    undorts_configure_target(undorts_car_checks_test)
+    target_link_libraries(undorts_car_checks_test PRIVATE undorts_editor undorts_simulation undorts_formats undorts_text undorts_core)
+    add_test(NAME undorts.car_checks COMMAND undorts_car_checks_test)
+    if(UNDORTS_TEST_ROOT)
+        add_test(NAME undorts.content.car_checks COMMAND undorts_car_checks_test "${UNDORTS_TEST_ROOT}")
+    endif()
+    # A car as a tree of its parts, outside and cab; with the test
+    # installation, every twelfth engine's ("all" after its folder: every one's).
+    add_executable(undorts_car_tree_test car_tree_test.cpp)
+    undorts_configure_target(undorts_car_tree_test)
+    target_link_libraries(undorts_car_tree_test PRIVATE undorts_editor undorts_simulation undorts_assets undorts_formats undorts_text undorts_core)
+    add_test(NAME undorts.car_tree COMMAND undorts_car_tree_test)
+    if(UNDORTS_TEST_ROOT)
+        add_test(NAME undorts.content.car_tree COMMAND undorts_car_tree_test "${UNDORTS_TEST_ROOT}")
+        set_tests_properties(undorts.content.car_tree PROPERTIES TIMEOUT 300)
+    endif()
+    # The Inspector's body for cars in an ImGui of the test's own.
+    add_executable(undorts_car_panel_test car_panel_test.cpp)
+    undorts_configure_target(undorts_car_panel_test)
+    target_link_libraries(undorts_car_panel_test PRIVATE undorts_editor undorts_ui undorts_formats undorts_text undorts_core)
+    target_include_directories(undorts_car_panel_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.car_panel COMMAND undorts_car_panel_test)
+    # The car editor's mode in one too: its tree, the picture's clicks and eye.
+    add_executable(undorts_car_view_test car_view_test.cpp)
+    undorts_configure_target(undorts_car_view_test)
+    target_link_libraries(undorts_car_view_test PRIVATE undorts_editor undorts_ui undorts_mcp undorts_formats undorts_text undorts_core)
+    target_include_directories(undorts_car_view_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.car_view COMMAND undorts_car_view_test)
     # Its live world (docs/editor.md 3.1): steps, undo, paste, lights.
     add_executable(undorts_editor_world_test editor_world_test.cpp)
     undorts_configure_target(undorts_editor_world_test)
     target_link_libraries(undorts_editor_world_test PRIVATE undorts_editor undorts_project undorts_assets undorts_scene undorts_core)
     target_include_directories(undorts_editor_world_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
     add_test(NAME undorts.editor_world COMMAND undorts_editor_world_test)
+    # Prefabs in it (docs/scene.md, "Prefabs"): copies, their changes, the prefab open, its windows.
+    add_executable(undorts_editor_prefab_test editor_prefab_test.cpp)
+    undorts_configure_target(undorts_editor_prefab_test)
+    target_link_libraries(undorts_editor_prefab_test PRIVATE undorts_editor undorts_mcp undorts_project undorts_assets undorts_scene undorts_core)
+    target_include_directories(undorts_editor_prefab_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_prefab COMMAND undorts_editor_prefab_test)
+    # Prefabs in "Where it is used" and "Rename or move" (docs/editor.md, stage 6).
+    add_executable(undorts_prefab_links_test prefab_links_test.cpp)
+    undorts_configure_target(undorts_prefab_links_test)
+    target_link_libraries(undorts_prefab_links_test PRIVATE undorts_editor undorts_project undorts_assets undorts_scene undorts_text undorts_core)
+    target_include_directories(undorts_prefab_links_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.prefab_links COMMAND undorts_prefab_links_test)
+    # Its shared materials (docs/editor.md 3.1): the files' changes, the window, the tools.
+    add_executable(undorts_editor_materials_test editor_materials_test.cpp)
+    undorts_configure_target(undorts_editor_materials_test)
+    target_link_libraries(undorts_editor_materials_test PRIVATE undorts_editor undorts_project undorts_assets undorts_formats undorts_scene undorts_ui undorts_core)
+    target_include_directories(undorts_editor_materials_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_materials COMMAND undorts_editor_materials_test)
+    # Its terrain tools (docs/editor.md 3.3): brushes, undo, heightmaps.
+    add_executable(undorts_editor_terrain_test editor_terrain_test.cpp)
+    undorts_configure_target(undorts_editor_terrain_test)
+    target_link_libraries(undorts_editor_terrain_test PRIVATE undorts_editor undorts_project undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_terrain_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_terrain COMMAND undorts_editor_terrain_test)
+    # Its track laying (docs/editor.md stage 4, part 2): pieces, the magnet, drawing, joints.
+    add_executable(undorts_editor_track_test editor_track_test.cpp)
+    undorts_configure_target(undorts_editor_track_test)
+    target_link_libraries(undorts_editor_track_test PRIVATE undorts_editor undorts_track undorts_project undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_track_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_track COMMAND undorts_editor_track_test)
+    # Its moves of files (docs/editor.md, "Moving assets"): shown first, over
+    # scenes not saved, one step of the undo.
+    add_executable(undorts_editor_asset_move_test editor_asset_move_test.cpp)
+    undorts_configure_target(undorts_editor_asset_move_test)
+    target_link_libraries(undorts_editor_asset_move_test PRIVATE undorts_editor undorts_project undorts_assets undorts_scene undorts_text undorts_core)
+    target_include_directories(undorts_editor_asset_move_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_asset_move COMMAND undorts_editor_asset_move_test)
+    # The Assets window's tiles, ImGui without a window.
+    add_executable(undorts_editor_asset_tiles_test editor_asset_tiles_test.cpp)
+    undorts_configure_target(undorts_editor_asset_tiles_test)
+    target_link_libraries(undorts_editor_asset_tiles_test PRIVATE undorts_editor)
+    target_include_directories(undorts_editor_asset_tiles_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_asset_tiles COMMAND undorts_editor_asset_tiles_test)
+    # Models brought in from elsewhere (docs/editor.md 2.3): what goes with them, their window.
+    add_executable(undorts_editor_import_test editor_import_test.cpp)
+    undorts_configure_target(undorts_editor_import_test)
+    target_link_libraries(undorts_editor_import_test PRIVATE undorts_editor undorts_project undorts_assets undorts_formats undorts_mcp undorts_ui undorts_core)
+    target_include_directories(undorts_editor_import_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_import COMMAND undorts_editor_import_test)
+    # Its train paths (docs/editor.md stage 5): drawn, changed, checked, built, read back.
+    add_executable(undorts_editor_train_path_test editor_train_path_test.cpp)
+    undorts_configure_target(undorts_editor_train_path_test)
+    target_link_libraries(undorts_editor_train_path_test PRIVATE undorts_editor undorts_track undorts_project undorts_simulation undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_train_path_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_train_path COMMAND undorts_editor_train_path_test)
+    # The ground brought to the track (docs/editor.md 3.3) and a drawn track's profile along the ground.
+    add_executable(undorts_editor_track_ground_test editor_track_ground_test.cpp)
+    undorts_configure_target(undorts_editor_track_ground_test)
+    target_link_libraries(undorts_editor_track_ground_test PRIVATE undorts_editor undorts_track undorts_project undorts_simulation undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_track_ground_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_track_ground COMMAND undorts_editor_track_ground_test)
+
+    # Its signals (docs/editor.md, 2026-12-28): their letters, flags, types, the window, the build.
+    add_executable(undorts_editor_signal_test editor_signal_test.cpp)
+    undorts_configure_target(undorts_editor_signal_test)
+    target_link_libraries(undorts_editor_signal_test PRIVATE undorts_editor undorts_ui undorts_track undorts_project undorts_simulation undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_signal_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_signal COMMAND undorts_editor_signal_test)
+
+    # Its contact lines (docs/editor.md, "Contact line"): laid, changed, checked, built, their current.
+    add_executable(undorts_editor_catenary_test editor_catenary_test.cpp)
+    undorts_configure_target(undorts_editor_catenary_test)
+    target_link_libraries(undorts_editor_catenary_test PRIVATE undorts_editor undorts_ui undorts_track undorts_project undorts_simulation undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_catenary_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_catenary COMMAND undorts_editor_catenary_test)
+    # Its map overlays (docs/editor.md 3.4): images, map tiles, their cache.
+    add_executable(undorts_editor_overlay_test editor_overlay_test.cpp)
+    undorts_configure_target(undorts_editor_overlay_test)
+    target_link_libraries(undorts_editor_overlay_test PRIVATE undorts_editor undorts_project undorts_formats undorts_platform undorts_ui undorts_imgui undorts_core)
+    target_include_directories(undorts_editor_overlay_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_overlay COMMAND undorts_editor_overlay_test)
+    # Its layers of marks and lines (docs/editor.md 3.4): .gpx and .kml on the route's ground.
+    add_executable(undorts_editor_marks_test editor_marks_test.cpp)
+    undorts_configure_target(undorts_editor_marks_test)
+    target_link_libraries(undorts_editor_marks_test PRIVATE undorts_editor undorts_project undorts_formats undorts_platform undorts_ui undorts_imgui undorts_core)
+    target_include_directories(undorts_editor_marks_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_marks COMMAND undorts_editor_marks_test)
+    # Relief from geodata (docs/editor.md stage 7): HGT, GeoTIFF, UTM, the cache, the tiles.
+    add_executable(undorts_editor_dem_test editor_dem_test.cpp)
+    undorts_configure_target(undorts_editor_dem_test)
+    target_link_libraries(undorts_editor_dem_test PRIVATE undorts_editor undorts_project undorts_assets undorts_formats undorts_scene undorts_platform undorts_core ZLIB::ZLIB)
+    target_include_directories(undorts_editor_dem_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_dem COMMAND undorts_editor_dem_test)
+    # Its Fill tool (docs/editor.md stage 8): the scatter brush, its files, the undo, the build.
+    add_executable(undorts_editor_fill_test editor_fill_test.cpp)
+    undorts_configure_target(undorts_editor_fill_test)
+    target_link_libraries(undorts_editor_fill_test PRIVATE undorts_editor undorts_track undorts_project undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_fill_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_fill COMMAND undorts_editor_fill_test)
+    # Its roads (docs/editor.md, "Roads"): drawn, laid with their ground, undone, built.
+    add_executable(undorts_editor_road_test editor_road_test.cpp)
+    undorts_configure_target(undorts_editor_road_test)
+    target_link_libraries(undorts_editor_road_test PRIVATE undorts_editor undorts_track undorts_project undorts_simulation undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_road_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_road COMMAND undorts_editor_road_test)
+    # Its platforms (docs/editor.md, "Platforms"): placed along the track, their ground, following it, undone, built.
+    add_executable(undorts_editor_platform_test editor_platform_test.cpp)
+    undorts_configure_target(undorts_editor_platform_test)
+    target_link_libraries(undorts_editor_platform_test PRIVATE undorts_editor undorts_track undorts_project undorts_simulation undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_platform_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_platform COMMAND undorts_editor_platform_test)
+    # Its fences (docs/editor.md, "Fences"): drawn, on the ground, their gates, along the track, undone, built.
+    add_executable(undorts_editor_fence_test editor_fence_test.cpp)
+    undorts_configure_target(undorts_editor_fence_test)
+    target_link_libraries(undorts_editor_fence_test PRIVATE undorts_editor undorts_track undorts_project undorts_simulation undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_fence_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_fence COMMAND undorts_editor_fence_test)
+    # The Track tool's aids (docs/editor.md, "Track tools"): the ruler, a track beside, a curve between straights.
+    add_executable(undorts_editor_track_aids_test editor_track_aids_test.cpp)
+    undorts_configure_target(undorts_editor_track_aids_test)
+    target_link_libraries(undorts_editor_track_aids_test PRIVATE undorts_editor undorts_track undorts_project undorts_assets undorts_formats undorts_scene undorts_core)
+    target_include_directories(undorts_editor_track_aids_test PRIVATE ${PROJECT_SOURCE_DIR}/editor/src)
+    add_test(NAME undorts.editor_track_aids COMMAND undorts_editor_track_aids_test)
 endif()
 
 add_executable(undorts_moving_cars_test moving_cars_test.cpp)
 undorts_configure_target(undorts_moving_cars_test)
 target_link_libraries(undorts_moving_cars_test PRIVATE undorts_renderer)
 add_test(NAME undorts.moving_cars COMMAND undorts_moving_cars_test)
+
+# A picture of models from their side (the consist editor's cards of cars,
+# docs/consist-editor.md): made with no card.
+add_executable(undorts_side_picture_test side_picture_test.cpp)
+undorts_configure_target(undorts_side_picture_test)
+target_link_libraries(undorts_side_picture_test PRIVATE undorts_assets undorts_formats undorts_core)
+add_test(NAME undorts.side_picture COMMAND undorts_side_picture_test)
+
+# The consist editor's cards' pictures (viewer/src/consist_pictures.hpp):
+# their folder held under its size; with the test installation, pictures of
+# a sample of its cars made, kept as files and read back.
+if(TARGET undorts_viewer_core AND TARGET undorts_editor)
+    add_executable(undorts_consist_pictures_test consist_pictures_test.cpp)
+    undorts_configure_target(undorts_consist_pictures_test)
+    undorts_copy_wgpu_runtime(undorts_consist_pictures_test)
+    target_link_libraries(undorts_consist_pictures_test PRIVATE undorts_viewer_core)
+    add_test(NAME undorts.consist_pictures COMMAND undorts_consist_pictures_test)
+    if(UNDORTS_TEST_ROOT)
+        add_test(NAME undorts.content.consist_pictures
+                 COMMAND undorts_consist_pictures_test "${UNDORTS_TEST_ROOT}" "${CMAKE_BINARY_DIR}/consist_pictures_scratch")
+    endif()
+endif()
 
 # UndoRTS's own model (docs/editor.md, 2.2): the .orc container, the MSTS
 # shape importer, the import cache.
@@ -844,14 +1778,67 @@ undorts_configure_target(undorts_asset_model_test)
 target_link_libraries(undorts_asset_model_test PRIVATE undorts_assets undorts_formats undorts_core)
 add_test(NAME undorts.asset_model COMMAND undorts_asset_model_test)
 if(UNDORTS_TEST_ROOT)
-    add_test(NAME undorts.content.asset_model COMMAND undorts_asset_model_test "${UNDORTS_TEST_ROOT}")
+    # In four parts side by side: every shape and texture of the installation once.
+    foreach(part RANGE 3)
+        add_test(NAME undorts.content.asset_model_${part} COMMAND undorts_asset_model_test "${UNDORTS_TEST_ROOT}" ${part} 4)
+    endforeach()
 endif()
 
 # UndoRTS's own terrain tile and the height sampler (docs/editor.md 3.2).
 add_executable(undorts_terrain_tile_test terrain_tile_test.cpp)
 undorts_configure_target(undorts_terrain_tile_test)
-target_link_libraries(undorts_terrain_tile_test PRIVATE undorts_assets undorts_formats undorts_core)
+target_link_libraries(undorts_terrain_tile_test PRIVATE undorts_renderer undorts_assets undorts_formats undorts_core)
 add_test(NAME undorts.terrain_tile COMMAND undorts_terrain_tile_test)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.terrain_tile COMMAND undorts_terrain_tile_test "${UNDORTS_TEST_ROOT}")
+endif()
+
+# The track's model (docs/editor.md stage 4): clothoids, alignments,
+# pieces, the components' files; the installed routes' track as the scene.
+add_executable(undorts_track_model_test track_model_test.cpp)
+undorts_configure_target(undorts_track_model_test)
+target_link_libraries(undorts_track_model_test PRIVATE undorts_track undorts_text)
+add_test(NAME undorts.track_model COMMAND undorts_track_model_test)
+# The overhead contact line (docs/editor.md): the masts' places, the wires,
+# their models, no window.
+add_executable(undorts_catenary_test catenary_test.cpp)
+undorts_configure_target(undorts_catenary_test)
+undorts_copy_wgpu_runtime(undorts_catenary_test)
+target_link_libraries(undorts_catenary_test PRIVATE undorts_renderer undorts_track undorts_assets undorts_scene)
+add_test(NAME undorts.catenary COMMAND undorts_catenary_test)
+
+# Roads (track/road.hpp): the line, its heights, crossings and mouths, the
+# mesh and the model the renderer makes of it.
+add_executable(undorts_road_test road_test.cpp)
+undorts_configure_target(undorts_road_test)
+undorts_copy_wgpu_runtime(undorts_road_test)
+target_link_libraries(undorts_road_test PRIVATE undorts_renderer undorts_track undorts_assets undorts_scene)
+add_test(NAME undorts.road COMMAND undorts_road_test)
+
+# Platforms (track/platform_body.hpp): the edge by the clearance, islands,
+# the mesh, the models on it, the issues.
+add_executable(undorts_platform_test platform_test.cpp)
+undorts_configure_target(undorts_platform_test)
+undorts_copy_wgpu_runtime(undorts_platform_test)
+target_link_libraries(undorts_platform_test PRIVATE undorts_renderer undorts_track undorts_assets undorts_scene)
+add_test(NAME undorts.platform COMMAND undorts_platform_test)
+# Fences (track/fence.hpp): the posts, the corners, the gates, the mesh,
+# the issues.
+add_executable(undorts_fence_test fence_test.cpp)
+undorts_configure_target(undorts_fence_test)
+undorts_copy_wgpu_runtime(undorts_fence_test)
+target_link_libraries(undorts_fence_test PRIVATE undorts_renderer undorts_track undorts_assets undorts_scene)
+add_test(NAME undorts.fence COMMAND undorts_fence_test)
+add_executable(undorts_track_build_test track_build_test.cpp)
+undorts_configure_target(undorts_track_build_test)
+target_link_libraries(undorts_track_build_test PRIVATE undorts_track undorts_simulation undorts_formats)
+add_test(NAME undorts.track_build COMMAND undorts_track_build_test)
+add_executable(undorts_track_scene_test track_scene_test.cpp)
+undorts_configure_target(undorts_track_scene_test)
+target_link_libraries(undorts_track_scene_test PRIVATE undorts_project undorts_track undorts_assets undorts_simulation undorts_formats undorts_core)
+if(UNDORTS_TEST_ROOT)
+    add_test(NAME undorts.content.track_scene COMMAND undorts_track_scene_test "${UNDORTS_TEST_ROOT}")
+endif()
 
 # The glTF importer (docs/editor.md 3.1): a small glTF made by the test.
 add_executable(undorts_gltf_import_test gltf_import_test.cpp)
@@ -859,14 +1846,66 @@ undorts_configure_target(undorts_gltf_import_test)
 target_link_libraries(undorts_gltf_import_test PRIVATE undorts_assets undorts_formats undorts_core)
 add_test(NAME undorts.gltf_import COMMAND undorts_gltf_import_test)
 
+# BMP and TGA: every kind read, wrong headers refused, spoilt and cut files.
+add_executable(undorts_bmp_tga_test bmp_tga_test.cpp)
+undorts_configure_target(undorts_bmp_tga_test)
+target_link_libraries(undorts_bmp_tga_test PRIVATE undorts_formats)
+add_test(NAME undorts.bmp_tga COMMAND undorts_bmp_tga_test)
+
+# The model importers (docs/editor.md 3.1): small models made by the test,
+# the files of each format spoilt and cut too.
+add_executable(undorts_model_import_test model_import_test.cpp)
+undorts_configure_target(undorts_model_import_test)
+target_link_libraries(undorts_model_import_test PRIVATE undorts_assets undorts_formats undorts_core)
+add_test(NAME undorts.model_import COMMAND undorts_model_import_test)
+
+# The map editor's pictures of a material: the lit ball, a model's part.
+add_executable(undorts_material_preview_test material_preview_test.cpp)
+undorts_configure_target(undorts_material_preview_test)
+target_link_libraries(undorts_material_preview_test PRIVATE undorts_assets undorts_formats undorts_core)
+add_test(NAME undorts.material_preview COMMAND undorts_material_preview_test)
+
 # Projects and building them into routes (docs/editor.md, 2.3).
 add_executable(undorts_project_build_test project_build_test.cpp)
 undorts_configure_target(undorts_project_build_test)
 target_link_libraries(undorts_project_build_test PRIVATE undorts_project)
 add_test(NAME undorts.project_build COMMAND undorts_project_build_test)
+# The signals' names and flags in the .rtsdb (docs/editor.md, 2026-12-28).
+add_executable(undorts_signal_units_test signal_units_test.cpp)
+undorts_configure_target(undorts_signal_units_test)
+target_link_libraries(undorts_signal_units_test PRIVATE undorts_project undorts_track undorts_simulation undorts_scene)
+add_test(NAME undorts.signal_units COMMAND undorts_signal_units_test)
+# A project's consists and cars' data in its built route, for the game and the server.
+add_executable(undorts_project_trains_test project_trains_test.cpp)
+undorts_configure_target(undorts_project_trains_test)
+target_link_libraries(undorts_project_trains_test PRIVATE undorts_project undorts_server undorts_track undorts_scene)
+add_test(NAME undorts.project_trains COMMAND undorts_project_trains_test)
+# Which files use which (docs/editor.md, "Asset references").
+add_executable(undorts_project_references_test project_references_test.cpp)
+undorts_configure_target(undorts_project_references_test)
+target_link_libraries(undorts_project_references_test PRIVATE undorts_project undorts_track undorts_scene)
+add_test(NAME undorts.project_references COMMAND undorts_project_references_test)
+
+# Moving files with the references to them (docs/editor.md, "Moving assets").
+add_executable(undorts_project_move_test project_move_test.cpp)
+undorts_configure_target(undorts_project_move_test)
+target_link_libraries(undorts_project_move_test PRIVATE undorts_project undorts_track undorts_scene undorts_text)
+add_test(NAME undorts.project_move COMMAND undorts_project_move_test)
+# The copies of what is not saved (docs/editor.md, "Autosave").
+add_executable(undorts_project_autosave_test project_autosave_test.cpp)
+undorts_configure_target(undorts_project_autosave_test)
+target_link_libraries(undorts_project_autosave_test PRIVATE undorts_project undorts_core)
+add_test(NAME undorts.project_autosave COMMAND undorts_project_autosave_test)
 if(UNDORTS_TEST_ROOT)
     add_test(NAME undorts.content.project_build COMMAND undorts_project_build_test "${UNDORTS_TEST_ROOT}")
 endif()
+
+# Prefabs: a scene used as an object of another, and built into the route
+# (docs/scene.md, "Prefabs").
+add_executable(undorts_prefab_test prefab_test.cpp)
+undorts_configure_target(undorts_prefab_test)
+target_link_libraries(undorts_prefab_test PRIVATE undorts_project)
+add_test(NAME undorts.prefab COMMAND undorts_prefab_test)
 
 # A world tile as a scene and back (docs/editor.md, 2.5).
 add_executable(undorts_world_scene_test world_scene_test.cpp)
@@ -884,3 +1923,22 @@ undorts_configure_target(undorts_retarder_sounds_test)
 undorts_copy_wgpu_runtime(undorts_retarder_sounds_test)
 target_link_libraries(undorts_retarder_sounds_test PRIVATE undorts_viewer_core)
 add_test(NAME undorts.retarder_sounds COMMAND undorts_retarder_sounds_test)
+
+# A file's time on the system clock without clock_cast (MSVC's needs icu.dll,
+# missing on some Windows: a network game's join ended there, 2026-12-15).
+add_executable(undorts_file_time_test file_time_test.cpp)
+undorts_configure_target(undorts_file_time_test)
+target_include_directories(undorts_file_time_test PRIVATE ${PROJECT_SOURCE_DIR}/include)
+add_test(NAME undorts.file_time COMMAND undorts_file_time_test)
+
+# Script mods, stage 1 (docs/mods-api.md, "the base"): manifests, where mods
+# are found, the host of each side and its sandbox, the SDK's examples
+# (it reads them from the sources). `undorts_mods_test --bench` measures.
+add_executable(undorts_mods_test mods_test.cpp)
+undorts_configure_target(undorts_mods_test)
+target_link_libraries(undorts_mods_test PRIVATE undorts_mods undorts_scene undorts_script undorts_text undorts_trainplugin)
+target_compile_definitions(undorts_mods_test PRIVATE UNDORTS_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+add_test(NAME undorts.mods COMMAND undorts_mods_test)
+# Its misbehaving mods are timed (a 50 ms limit, a tick's 10 ms): alone, not
+# beside seven other tests on the CPU.
+set_tests_properties(undorts.mods PROPERTIES RUN_SERIAL TRUE)

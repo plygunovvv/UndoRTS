@@ -3,4 +3,5 @@
 add_library(undorts_script STATIC
     src/luau.cpp)
 undorts_configure_target(undorts_script)
-target_link_libraries(undorts_script PUBLIC Luau.VM PRIVATE Luau.Compiler)
+# Luau.CodeGen: native code for every chunk (luau.hpp, NativeMode).
+target_link_libraries(undorts_script PUBLIC Luau.VM PRIVATE Luau.Compiler Luau.CodeGen)

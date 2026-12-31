@@ -1,8 +1,10 @@
 #include <undorts/renderer/webgpu_context.hpp>
 
 #include <webgpu/wgpu.h>
+#include <undorts/renderer/benchmark_overrides.hpp>
 #include <undorts/renderer/ray_scene.hpp>
 #include <undorts/renderer/renderer_capabilities.hpp>
+#include <undorts/renderer/video_memory.hpp>
 #include <undorts/ui/text.hpp>
 
 #include <algorithm>
@@ -11,6 +13,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <iostream>
 #include <mutex>
 #include <atomic>
 #include <filesystem>
@@ -65,6 +68,7 @@ void on_adapter(const WGPURequestAdapterStatus status, const WGPUAdapter adapter
 // want of video memory of them, and whether it ran out anywhere.
 thread_local std::uint64_t thread_errors = 0;
 thread_local std::uint64_t thread_memory_errors = 0;
+thread_local std::string thread_last_error; // its text, for GpuErrorCheck::message
 std::atomic<bool> memory_ran_out{false};
 
 // Validation and out-of-memory errors nobody caught: printed, so a broken
@@ -79,38 +83,35 @@ void on_uncaptured_error(WGPUDevice const*, const WGPUErrorType type, const WGPU
         ++thread_memory_errors;
         memory_ran_out = true;
         // Out of memory comes in hundreds while a place loads: the first few
-        // as they are, then their count.
-        static std::atomic<std::uint64_t> memory_errors{0};
-        if (const auto n = ++memory_errors; n > 8) {
-            if (n % 100 == 0) {
-                std::fprintf(stderr, "WebGPU: %llu out-of-memory errors so far\n", static_cast<unsigned long long>(n));
-                std::fflush(stderr);
-            }
+        // as they are, then their count (video_memory.hpp's
+        // memory_line_wanted; testers 2026-12-21: 900 of them on a 4 GB card).
+        mark_video_memory_short();
+        if (!memory_line_wanted(MemoryLine::gpu_error)) {
+            thread_last_error.assign(text.data(), (std::min)(text.size(), std::size_t{4096}));
             return;
         }
     }
-    std::fprintf(stderr, "WebGPU error %d: %.*s\n", static_cast<int>(type), static_cast<int>(text.size()), text.data());
-    std::fflush(stderr);
+    thread_last_error.assign(text.data(), (std::min)(text.size(), std::size_t{4096}));
+    // Through std::cerr: the C streams do not reach the game's log window.
+    std::cerr << "WebGPU error " + std::to_string(static_cast<int>(type)) + ": " + std::string(text) + "\n" << std::flush;
+    // Lost by a call that wraps it (a frame's texture, a submit): wgpu-native
+    // takes it for a validation error and calls no lost callback, and the game
+    // stood still on its last picture with this line every frame.
+    if (text.find("device is lost") != std::string_view::npos) note_device_lost(text);
 }
 
 std::atomic<bool> lost_flag{false};
 std::mutex lost_mutex;
 std::string lost_reason;
 
-// The device lost while running (not destroyed by us at the end).
+// The device lost while running. wgpu-native gives the reason Destroyed for
+// every loss, and calls this only from a call the lost device refused, never as
+// we let the device go: Destroyed is no end of our own.
 void on_device_lost(WGPUDevice const*, const WGPUDeviceLostReason reason, const WGPUStringView message, void*, void*) {
-    if (reason == WGPUDeviceLostReason_Destroyed || reason == WGPUDeviceLostReason_InstanceDropped
-        || reason == WGPUDeviceLostReason_FailedCreation)
-        return;
+    if (reason == WGPUDeviceLostReason_InstanceDropped || reason == WGPUDeviceLostReason_FailedCreation) return;
     const std::string text(message.data ? message.data : "",
                            message.data ? (message.length == WGPU_STRLEN ? std::strlen(message.data) : message.length) : 0);
-    {
-        std::lock_guard lock(lost_mutex);
-        lost_reason = text.empty() ? std::string("unknown") : text;
-    }
-    lost_flag = true;
-    std::fprintf(stderr, "graphics: the device was lost (reason %d): %s\n", static_cast<int>(reason), text.c_str());
-    std::fflush(stderr);
+    note_device_lost(text);
 }
 
 void on_device(const WGPURequestDeviceStatus status, const WGPUDevice device, WGPUStringView,
@@ -180,6 +181,10 @@ bool GpuErrorCheck::out_of_memory() const noexcept {
     return thread_memory_errors != memory_;
 }
 
+std::string GpuErrorCheck::message() const {
+    return failed() ? thread_last_error : std::string{};
+}
+
 bool video_memory_ran_out() noexcept {
     return memory_ran_out.exchange(false);
 }
@@ -187,6 +192,7 @@ bool video_memory_ran_out() noexcept {
 void note_video_memory_short() noexcept {
     ++thread_memory_errors;
     memory_ran_out = true;
+    mark_video_memory_short();
 }
 
 WGPUCommandBuffer finish_commands(const WGPUCommandEncoder encoder) {
@@ -197,6 +203,30 @@ WGPUCommandBuffer finish_commands(const WGPUCommandEncoder encoder) {
         return nullptr;
     }
     return commands;
+}
+
+void clear_new_targets(const WGPUDevice device, const std::initializer_list<WGPUTextureView> views) {
+    const auto encoder = wgpuDeviceCreateCommandEncoder(device, nullptr);
+    for (const auto view : views) {
+        if (!view) continue;
+        const WGPURenderPassColorAttachment colour{
+            .view = view,
+            .depthSlice = WGPU_DEPTH_SLICE_UNDEFINED,
+            .loadOp = WGPULoadOp_Clear,
+            .storeOp = WGPUStoreOp_Store,
+            .clearValue = {0.0, 0.0, 0.0, 0.0},
+        };
+        const WGPURenderPassDescriptor descriptor{.colorAttachmentCount = 1, .colorAttachments = &colour};
+        const auto pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
+        wgpuRenderPassEncoderEnd(pass);
+        wgpuRenderPassEncoderRelease(pass);
+    }
+    const auto commands = finish_commands(encoder);
+    const auto queue = wgpuDeviceGetQueue(device);
+    if (commands) wgpuQueueSubmit(queue, 1, &commands);
+    wgpuQueueRelease(queue);
+    if (commands) wgpuCommandBufferRelease(commands);
+    wgpuCommandEncoderRelease(encoder);
 }
 
 std::string_view graphics_backend_key(const GraphicsBackend backend) noexcept {
@@ -245,6 +275,20 @@ std::string lower_ascii(std::string text) {
     for (char& c : text)
         if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
     return text;
+}
+
+// Drawn by the CPU, by its type, or by its name where the API does not say so:
+// OpenGL over the software Direct3D 12 (Windows 11's OpenGL compatibility
+// pack: "D3D12 (Microsoft Basic Render Driver)"), Mesa's llvmpipe,
+// SwiftShader.
+bool adapter_is_software(const WGPUAdapter adapter) {
+    WGPUAdapterInfo info{};
+    if (wgpuAdapterGetInfo(adapter, &info) != WGPUStatus_Success) return false;
+    const std::string name = lower_ascii(string_of(info.device));
+    const bool cpu = info.adapterType == WGPUAdapterType_CPU || name.find("basic render") != std::string::npos
+                     || name.find("llvmpipe") != std::string::npos || name.find("swiftshader") != std::string::npos;
+    wgpuAdapterInfoFreeMembers(info);
+    return cpu;
 }
 
 const char* adapter_type_name(const WGPUAdapterType type) {
@@ -389,6 +433,68 @@ void record_capabilities(const WGPUAdapter adapter, const WGPUDevice device) {
     set_renderer_capabilities(std::move(capabilities));
 }
 
+// wgpu-native's own log: its checks, and the drivers' shader compilers and
+// linkers on OpenGL (testers 2026-12-15: a Radeon HD 7520G hung in its first
+// frame, and nothing of wgpu's own was in the log). Errors and warnings by
+// default (its adapters' warnings: a driver's limits it does not believe,
+// as an AMD's 0 storage buffers for vertex shaders), at most 200 lines;
+// UNDORTS_WGPU_LOG=error, warn, info, debug or trace that much, with no
+// limit; =off nothing.
+std::atomic<bool> wgpu_log_limited{true};
+
+void on_wgpu_log(const WGPULogLevel level, const WGPUStringView message, void*) {
+    static std::atomic<int> lines{0};
+    if (wgpu_log_limited.load()) {
+        const int n = ++lines;
+        if (n > 200) {
+            if (n % 1000 == 0) {
+                std::fprintf(stderr, "wgpu: %d log lines so far%c", n, 10);
+                std::fflush(stderr);
+            }
+            return;
+        }
+    }
+    const char* name = level == WGPULogLevel_Error ? "error"
+        : level == WGPULogLevel_Warn               ? "warning"
+        : level == WGPULogLevel_Info               ? "info"
+        : level == WGPULogLevel_Debug              ? "debug"
+                                                   : "trace";
+    const std::size_t length = message.data ? (message.length == WGPU_STRLEN ? std::strlen(message.data) : message.length) : 0;
+    std::fprintf(stderr, "wgpu %s: %.*s%c", name, static_cast<int>(length), message.data ? message.data : "", 10);
+    std::fflush(stderr);
+}
+
+void start_wgpu_log() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        WGPULogLevel level = WGPULogLevel_Warn;
+        if (const char* value = std::getenv("UNDORTS_WGPU_LOG")) {
+            const std::string setting = lower_ascii(value);
+            if (setting == "off") return;
+            if (setting == "error") level = WGPULogLevel_Error;
+            if (setting == "info") level = WGPULogLevel_Info;
+            if (setting == "debug") level = WGPULogLevel_Debug;
+            if (setting == "trace") level = WGPULogLevel_Trace;
+            wgpu_log_limited = false;
+        }
+        wgpuSetLogCallback(on_wgpu_log, nullptr);
+        wgpuSetLogLevel(level);
+    });
+}
+
+// The GPU's timestamps (the passes' timer, the overlay's GPU times) on this
+// API: not on OpenGL unless UNDORTS_GPU_TIMERS=on, where wgpu reads each
+// result back waiting for the video card (glGetQueryObject), and an old
+// driver hung in the first frames (testers 2026-12-15, under suspicion, not
+// proven); UNDORTS_GPU_TIMERS=off: on no API.
+bool gpu_timers_wanted(const GraphicsBackend single) {
+    const char* value = std::getenv("UNDORTS_GPU_TIMERS");
+    const std::string setting = value ? lower_ascii(value) : std::string{};
+    if (setting == "off") return false;
+    if (setting == "on") return true;
+    return single != GraphicsBackend::opengl;
+}
+
 } // namespace
 
 WgpuDeviceContext::~WgpuDeviceContext() {
@@ -425,11 +531,24 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
     // instance makes wgpu open DXGI, Direct3D 12 and OpenGL even when it ends
     // on Vulkan, and a hook on all of them (ReShade installed for the game)
     // crashed in dxgi.dll there.
-    const auto try_backend = [](const GraphicsBackend single) -> WgpuDeviceContextResult {
+    start_wgpu_log();
+    // `intel_integrated` (the automatic choice's Vulkan): set, and no device
+    // made, when the adapter is Intel's integrated graphics
+    // (automatic_prefers_d3d12): Direct3D 12 is tried first then.
+    const auto try_backend = [](const GraphicsBackend single, bool* intel_integrated = nullptr) -> WgpuDeviceContextResult {
         WgpuDeviceContext context;
         WGPUInstanceExtras extras{};
         extras.chain.sType = static_cast<WGPUSType>(WGPUSType_InstanceExtras);
         extras.backends = instance_backends(single);
+        // By default wgpu has the video card check the numbers of every
+        // indirect draw first: an entry for each of a frame's thousands, a
+        // staging buffer and a compute pass before each render pass. They
+        // are this program's own, made of the models' ranges
+        // (ModelRenderer::prepare). Any flag named takes the check off; this
+        // one leaves out the driver's labels, which it gets only with the
+        // debug flag. On Vulkan alone: under Direct3D 12 such a draw has its
+        // first instance from that check (wgpu-types, InstanceFlags).
+        if (single == GraphicsBackend::vulkan) extras.flags = WGPUInstanceFlag_DiscardHalLabels;
         // Direct3D 12's shaders through DXC when its dxcompiler.dll (with
         // dxil.dll) lies beside the program: FXC, the default, took some 20 s
         // for the models' shaders on a fast CPU and minutes on slower ones
@@ -480,6 +599,14 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
                 return {.error = "WebGPU adapter request failed or timed out."};
             context.adapter_ = std::exchange(adapter_request->adapter, nullptr);
         }
+        if (intel_integrated) {
+            WGPUAdapterInfo info{};
+            if (wgpuAdapterGetInfo(context.adapter_, &info) == WGPUStatus_Success) {
+                *intel_integrated = automatic_prefers_d3d12(info.vendorID, info.adapterType == WGPUAdapterType_IntegratedGPU);
+                wgpuAdapterInfoFreeMembers(info);
+            }
+            if (*intel_integrated) return {.error = "Intel's integrated graphics: Direct3D 12 first."};
+        }
 
         // Optional features: timestamp queries (GPU frame time in the
         // viewer), a first instance in indirect draws (the model renderer's
@@ -490,8 +617,27 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
                                    WGPUFeatureName_TextureCompressionBC,
                                    static_cast<WGPUFeatureName>(WGPUNativeFeature_TextureAdapterSpecificFormatFeatures)}) {
             if (feature == WGPUFeatureName_TimestampQuery && adapter_backend_name(context.adapter_).starts_with("OpenGL")) continue;
+            if (feature == WGPUFeatureName_TimestampQuery && !gpu_timers_wanted(single)) {
+                if (wgpuAdapterHasFeature(context.adapter_, feature)) {
+                    std::fprintf(stdout, "%s%c", ui::tr("graphics: the GPU's timers off (UNDORTS_GPU_TIMERS=on turns them on)"), 10);
+                    std::fflush(stdout);
+                }
+                continue;
+            }
             if (wgpuAdapterHasFeature(context.adapter_, feature)) features.push_back(feature);
         }
+        // Timestamps inside the passes too (the benchmark's split of the main
+        // pass, GpuPassTimer's groups) where the timers are on and the
+        // adapter writes them there (Vulkan, Direct3D 12).
+        if (const auto inside = static_cast<WGPUFeatureName>(WGPUNativeFeature_TimestampQueryInsidePasses);
+            std::find(features.begin(), features.end(), WGPUFeatureName_TimestampQuery) != features.end()
+            && wgpuAdapterHasFeature(context.adapter_, inside))
+            features.push_back(inside);
+        // Pipeline statistics for the benchmark's study of the cut-outs (the
+        // fragments shaded by the main pass's groups), asked for then alone.
+        if (const auto statistics = static_cast<WGPUFeatureName>(WGPUNativeFeature_PipelineStatisticsQuery);
+            benchmark_count_fragments() && wgpuAdapterHasFeature(context.adapter_, statistics))
+            features.push_back(statistics);
 #ifdef UNDORTS_HAS_XR
         // UndoRTS's wgpu-native: D3D11 textures shared with Vulkan (VR, docs/vr.md).
         if (const auto shared = static_cast<WGPUFeatureName>(WGPUNativeFeature_VulkanExternalMemoryWin32);
@@ -499,9 +645,14 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
             features.push_back(shared);
 #endif
 #ifdef UNDORTS_HAS_RAY_QUERY
-        // UndoRTS's wgpu-native: ray queries (ray-traced shadows) where the GPU has them.
+        // UndoRTS's wgpu-native: ray queries (ray-traced shadows) where the GPU
+        // has them; UNDORTS_NO_RAY_QUERY=1 leaves them off (what they cost
+        // measured, a driver's trouble with them ruled out). Not on a software
+        // adapter (software_ray_queries).
+        const char* no_rays = std::getenv("UNDORTS_NO_RAY_QUERY");
         if (const auto rays = static_cast<WGPUFeatureName>(WGPUNativeFeature_RayQuery);
-            wgpuAdapterHasFeature(context.adapter_, rays))
+            !(no_rays && *no_rays && *no_rays != '0') && wgpuAdapterHasFeature(context.adapter_, rays)
+            && (software_ray_queries() || !adapter_is_software(context.adapter_)))
             features.push_back(rays);
 #endif
         // The limits above WebGPU's least (8 storage buffers a stage, 4
@@ -551,23 +702,25 @@ WgpuDeviceContextResult create_wgpu_device(const GraphicsBackend backend) {
     // Direct3D 12 and OpenGL was never tried).
     std::string error = "No WebGPU adapter.";
     WgpuDeviceContextResult software;
-    // Software by its type, or by its name where the API does not say so:
-    // OpenGL over the software Direct3D 12 (Windows 11's OpenGL
-    // compatibility pack: "D3D12 (Microsoft Basic Render Driver)"), Mesa's
-    // llvmpipe, SwiftShader.
-    const auto adapter_is_software = [](const WgpuDeviceContext& context) {
-        WGPUAdapterInfo info{};
-        if (wgpuAdapterGetInfo(context.adapter(), &info) != WGPUStatus_Success) return false;
-        const std::string name = lower_ascii(string_of(info.device));
-        const bool cpu = info.adapterType == WGPUAdapterType_CPU || name.find("basic render") != std::string::npos
-                         || name.find("llvmpipe") != std::string::npos || name.find("swiftshader") != std::string::npos;
-        wgpuAdapterInfoFreeMembers(info);
-        return cpu;
-    };
-    for (const auto single : {GraphicsBackend::vulkan, GraphicsBackend::d3d12, GraphicsBackend::opengl}) {
+    // Intel's integrated graphics (UHD, Iris Xe): Direct3D 12 before Vulkan,
+    // Vulkan after it should it fail (automatic_prefers_d3d12; testers
+    // 2026-12-21: an Intel UHD laptop drew 6.2 FPS on Vulkan, 46.2 on
+    // Direct3D 12). A choice of the API in the settings is left as it is.
+    std::vector<GraphicsBackend> order{GraphicsBackend::vulkan, GraphicsBackend::d3d12, GraphicsBackend::opengl};
+    bool vulkan_put_off = false;
+    for (std::size_t i = 0; i < order.size(); ++i) {
+        const auto single = order[i];
         if (single == backend) continue;
-        auto result = try_backend(single);
-        if (result.ok() && !adapter_is_software(result.context)) return result;
+        bool intel_integrated = false;
+        auto result = try_backend(single, single == GraphicsBackend::vulkan && !vulkan_put_off ? &intel_integrated : nullptr);
+        if (intel_integrated) {
+            vulkan_put_off = true;
+            order.insert(order.begin() + static_cast<std::ptrdiff_t>(i) + 2, GraphicsBackend::vulkan);
+            std::fprintf(stdout, "%s%c", ui::tr("graphics: Intel's integrated graphics: DirectX 12 tried before Vulkan (several times faster on them)"), 10);
+            std::fflush(stdout);
+            continue;
+        }
+        if (result.ok() && !adapter_is_software(result.context.adapter())) return result;
         if (result.ok()) {
             const std::string key(graphics_backend_key(single));
             std::fprintf(stdout, "%s%c", ui::trf("graphics: %s has only a software adapter (no video card's driver for it); the next API tried", key.c_str()).c_str(), 10);
@@ -636,6 +789,34 @@ std::uint32_t supported_sample_count(const WgpuDeviceContext& context, const std
 }
 
 bool device_lost() noexcept { return lost_flag.load(); }
+
+void forget_device_lost() noexcept { lost_flag = false; }
+
+const void* mapped_bytes(const WGPUBuffer buffer, const std::size_t offset, const std::size_t size) noexcept {
+    return device_lost() ? nullptr : wgpuBufferGetConstMappedRange(buffer, offset, size);
+}
+
+void finish_reads(const WGPUDevice device) noexcept {
+    if (device && !device_lost()) wgpuDevicePoll(device, true, nullptr);
+}
+
+void note_device_lost(const std::string_view reason) {
+    // One line: an error's has its causes under it.
+    std::string line;
+    for (const char c : reason) {
+        if (c != '\n' && c != '\r' && c != ' ') line += c;
+        else if (!line.empty() && line.back() != ' ') line += ' ';
+    }
+    while (!line.empty() && line.back() == ' ') line.pop_back();
+    if (line.empty()) line = "unknown";
+    {
+        std::lock_guard lock(lost_mutex);
+        if (lost_flag) return;
+        lost_reason = line;
+        lost_flag = true;
+    }
+    std::cerr << "graphics: the device was lost: " + line + "\n" << std::flush;
+}
 
 std::string device_lost_reason() {
     std::lock_guard lock(lost_mutex);

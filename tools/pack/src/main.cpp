@@ -6,6 +6,7 @@
 //                [--name N] [--kind route|trains|global|mixed] [--priority N]
 //                [--version V] [--requires A,B]
 //   undorts-pack unpack <pack.zip> <installation root>
+//     (a built route's <id>.zip: to ROUTES_UNDORTS/<id> there)
 //   undorts-pack convert <in.zip> -o <out.zip> --method deflate|zstd [--level N]
 //   undorts-pack list <pack.zip>
 //   undorts-pack verify <pack.zip>
@@ -274,7 +275,15 @@ int unpack(const Options& options) {
     }
     const auto zip = open_zip(to_path(options.positional[0]));
     if (!zip) return 2;
-    const auto root = to_path(options.positional[1]);
+    auto root = to_path(options.positional[1]);
+    // A built route's archive (the editor's "Pack": route.orc at its top,
+    // mounted as ROUTES_UNDORTS/<id>.zip) holds the route folder's files
+    // themselves: they go to that folder, not over the installation.
+    for (const auto& entry : zip->entries())
+        if (undorts::core::fold_case(entry.name) == "route.orc") {
+            root = root / "ROUTES_UNDORTS" / to_path(options.positional[0]).stem();
+            break;
+        }
     std::size_t count = 0;
     for (const auto& entry : zip->entries()) {
         if (entry.directory() || undorts::core::fold_case(entry.name) == "undorts-pack.ini") continue;

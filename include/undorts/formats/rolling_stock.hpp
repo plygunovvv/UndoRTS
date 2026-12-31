@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -16,6 +17,7 @@
 #include <vector>
 
 #include <undorts/core/vfs.hpp>
+#include <undorts/formats/car_place.hpp>
 
 namespace undorts::formats {
 
@@ -68,16 +70,26 @@ enum class DraftGear : std::uint8_t { file, sh1tm, r2p, r5p, passenger };
 
 // ---- consists ---------------------------------------------------------------
 
-// FreightAnim of a consist entry (RTS "FreightAnim description"): a cargo or
-// another object fastened to the car, with its mass.
+// FreightAnim of a consist entry (RTS "FreightAnim description", read by
+// rts1.exe 0x4D7AE8): a cargo or another object fastened to the car, with its
+// mass. One that names a cargo (a bulk kind, a cargo object) is a load of the
+// car (simulation::CarCargo::take_consist_load).
 struct ConsistFreight {
     std::string shape;                 // FreightAnimShape, relative to the car's folder
     std::uint32_t shape_location{};    // its second value
     std::array<float, 3> position{};   // FreightAnimPosition, in the car
+    bool placed = false;               // FreightAnimPosition given
     float mass{};                      // FreightAnimMass, kg
     float volume{};                    // FreightAnimVolume, m³
-    std::string cargo_type;            // FreightAnimCargoType
-    std::int32_t cargo_id{};           // FreightAnimCargoID
+    std::string cargo_type;            // FreightAnimCargoType: a kind's id (coal, iron_ore, ash ...), lower case
+    std::string cargo_object;          // CargoObjectID: a CargoObject of RTSObjects.dat by its ID, lower case
+    std::string service_object;        // ServiceObjectID: a ServiceObject of it (a drag), no cargo
+    // FreightAnimContainerID: the car's loading area it lies in, 1..n; 0 none,
+    // -1 the object's own box.
+    std::int32_t area{};
+    // FreightAnimCargoID: the load's own number on the car (RTS: 0 of no
+    // account, -1 the next free), not what it is.
+    std::int32_t cargo_id{};
     // FreightAnimRemove ( ): not an object; takes the .wag's own FreightAnim
     // off the car (RTS: "remove one of the standard FreightAnims written in
     // the car's .wag"), the one of its shape, or any when it names none.
@@ -385,6 +397,40 @@ struct EngineDefinition {
     std::vector<DieselExhaust> exhausts;
 };
 
+// A script mod's component on a car (docs/mods-api.md §6.4, "Where a car's
+// mod components come from"): what one level says of one type. The levels:
+// 1 the stock rules' (`c.components`), 2 the car's file (ORTSComponents),
+// 3 the consist's, 4 the car itself (the mods' commands).
+struct CarComponentEntry {
+    enum class Act : std::uint8_t { add, set, remove };
+    // "door_lamp/DoorLamp" or its short name; a file's is lower case (it is
+    // matched without case).
+    std::string type;
+    Act act = Act::add;
+    // Its fields as written: name → "2", "red", "1.45 3.1 0", "true".
+    std::vector<std::pair<std::string, std::string>> fields;
+};
+
+// UndoRTS: ORTSAttach ( "name" x y z yaw pitch roll Node ( "main" )
+// Model ( "aerial.glb" ) Shown ( outside ) ), any number of them in the
+// Wagon block: a point of the car with a name, and a model standing on it.
+// The place is the car's (CarPlace), or a node's of its model, with which it
+// then moves. Of the points of one name the first counts (a companion comes
+// before the car's file); one with its name alone takes the point away. RTS,
+// and an UndoRTS that does not know the word, skip it.
+struct CarAttach {
+    // outside: not while the player is in this car's cab or salon and sees
+    // no more than that; inside: only then.
+    enum class Shown : std::uint8_t { always, outside, inside };
+    std::string name;
+    CarPlace place;
+    std::string node;  // of the car's own model; "" the car
+    std::string model; // a file of the car's folder, of TRAINS/OBJECTS or GLOBAL/SHAPES, or its whole path; "" the point alone
+    Shown shown = Shown::always;
+    bool operator==(const CarAttach&) const = default;
+};
+inline constexpr std::size_t most_attached = 256; // of a car
+
 struct WagonDefinition {
     std::string name;
     // load_wagon: Name ( "VL80s-606" ) of the Engine block, else of the
@@ -399,8 +445,26 @@ struct WagonDefinition {
     // content models the shape in place and writes "0 0", "1 1", "0.01 1",
     // "3.25 3.25" alike.
     std::string freight_shape;
+    // UndoRTS: ORTSFreightAnimPlace ( x y z yaw pitch roll ), where that
+    // shape stands in the car and how it is turned (car_place.hpp); nothing
+    // said: where the car's own is. RTS skips the word.
+    CarPlace freight_place;
+    std::vector<CarAttach> attached; // ORTSAttach, in the files' order
     float width{}, height{}, length{}; // Size, m
     float mass{};               // kg (RTS reads tonnes)
+    // load_wagon: what the car's loaded pair carries, kg (loaded_pair_load:
+    // the pair's mass over its own); 0: no pair, or not a full one.
+    float pair_load{};
+    // load_wagon: the mass of the same car empty, kg, where this file is the
+    // loaded one of a pair (empty_pair_name): the car's tare. 0: no pair, or
+    // the pair is no lighter.
+    float empty_pair_mass{};
+    // load_wagon: what the loaded one of a pair carries itself, kg: its mass
+    // over the empty one's, where that is the car full (loaded_pair_load);
+    // else 0 and it is its mass, no cargo (docs/cargo.md, "The loaded file's
+    // own cargo"). With it the empty one's file, for what an emptied car is.
+    float own_load{};
+    std::shared_ptr<const WagonDefinition> empty_pair;
     float wheel_radius{};       // m
     std::uint8_t wheels{};      // NumWheels
     // Coupling blocks in file order; the second is a copy of the first when
@@ -413,6 +477,11 @@ struct WagonDefinition {
     // PassengerCapacity: who boards at a stop (RTS 0x44247C: 200 for a
     // Carriage without it, 0 for anything else; negative read as 0).
     float passenger_capacity{};
+    // A car of a passenger train where nothing names the train's category
+    // (a stock rule's `c.passenger`; 2026-12-23, testers: a multiple
+    // unit's cars are all Type ( Engine ), and an ЭД4М obeyed the freight
+    // trains' speed posts). carries_passengers.
+    bool passenger_train = false;
     DraftGear draft_gear = DraftGear::file; // under UndoRTS's couplers
     float derail_rail_height{};
     float derail_rail_force = 240000.0f;
@@ -447,6 +516,12 @@ struct WagonDefinition {
     std::array<std::uint8_t, 2> sme_cable{};
     std::array<std::uint8_t, 2> hv_bus{};
     std::optional<EngineDefinition> engine;
+    // Script mods' components (docs/mods-api.md §6.4): the stock rules'
+    // (level 1) and the file's own ORTSComponents ( Component ( "type"
+    // Field ( value ) ... ) SetComponent ( ... ) RemoveComponent ( "type" ) )
+    // in the Wagon or Engine block (level 2), in their order.
+    std::vector<CarComponentEntry> pack_components;
+    std::vector<CarComponentEntry> components;
     std::string error;
     [[nodiscard]] bool ok() const noexcept { return error.empty(); }
     // The car's cable ends ( front rear ): an engine's from EngExtended, a
@@ -471,13 +546,51 @@ struct WagonOverrides {
     std::optional<float> compressor_on, compressor_off; // atm
     std::optional<float> compressor_capacity;           // m³ of free air a minute
     std::optional<DraftGear> draft_gear;
+    std::optional<bool> passenger_train;
+    // The rules' `c.components`, in their order (level 1 of a car's mod components).
+    std::vector<CarComponentEntry> components;
 };
+// A car that makes its train a passenger one when nothing names the
+// train's category: a passenger car, or a stock rule's (a multiple unit's).
+[[nodiscard]] inline bool carries_passengers(const WagonDefinition& car) noexcept {
+    return car.kind == WagonKind::passenger || car.passenger_train;
+}
 // The car as parsed, its folder, its file (with the extension), an .eng.
 using WagonRules = std::function<WagonOverrides(const struct WagonDefinition& car, std::string_view folder, std::string_view file,
                                                 bool engine)>;
 [[nodiscard]] WagonDefinition load_wagon(const core::Vfs& vfs, std::string_view folder, std::string_view name,
                                          bool engine, const WagonRules& rules = {});
+// The same with this companion (its bytes, "" none) in place of the one the
+// files have: the consist editor's, saved or not (docs/consist-editor.md,
+// stage 3).
+[[nodiscard]] WagonDefinition load_wagon(const core::Vfs& vfs, std::string_view folder, std::string_view name,
+                                         bool engine, const WagonRules& rules, std::string_view companion);
 [[nodiscard]] core::VirtualPath wagon_path(std::string_view folder, std::string_view name, bool engine);
+// The content keeps a freight car twice, empty and loaded, as two files of
+// one folder that differ in the last letter: "rzFr_Tanker-0007e" and
+// "rzFr_Tanker-0007f". The loaded one's name for an empty one's (no
+// extension); "" when `name` is not an empty car's.
+[[nodiscard]] std::string loaded_pair_name(std::string_view name);
+// And the empty one's for a loaded one's; "" when `name` is not a loaded car's.
+[[nodiscard]] std::string empty_pair_name(std::string_view name);
+// What the loaded one of such a pair carries by the two masses, kg; 0 when
+// that is not the car full (no more than the empty one, under half of its
+// mass or over five times it: docs/cargo.md, "A car's weight limit").
+[[nodiscard]] float loaded_pair_load(float empty_mass, float loaded_mass) noexcept;
+// The numbers that go with a car's cargo, its mass aside: the resistance, the
+// brake shoes' force, the force that throws it off the rails.
+struct PairForces {
+    Friction friction;
+    float max_brake_force{}, realistic_brake_force{}, derail_rail_force{};
+};
+// A loaded file's own or, `emptied`, its empty pair's
+// (WagonDefinition::empty_pair); what the empty one does not give is the
+// loaded one's.
+[[nodiscard]] PairForces pair_forces(const WagonDefinition& file, bool emptied);
+void put_forces(WagonDefinition& car, const PairForces& forces);
+// Whether an emptied car of the loaded file may be drawn with its empty
+// pair's shape: the same car by its length, wheels and couplers' places.
+[[nodiscard]] bool empty_pair_fits(const WagonDefinition& file) noexcept;
 // A car whose files this computer does not have, of the size (m) and mass
 // (kg) a network game's train gives it: a plain freight car with an air
 // brake, put in its place so the train is still there (UndoRTS, testers
@@ -501,6 +614,16 @@ using WagonRules = std::function<WagonOverrides(const struct WagonDefinition& ca
 // `text` (a companion's) with its Lights / RTSLights blocks replaced by
 // `lights`' (the inspector's lamps), or taken out for none.
 [[nodiscard]] std::string set_override_lights(std::string_view text, const std::optional<std::vector<LightDefinition>>& lights);
+// Where a lamp's state stands in the car and how it is turned: its
+// Position, Azimuth and Elevation, a beam of the train's last car (Unit 3
+// or 5) turned round the car's middle as the game has it. And the other
+// way: `place` written into the state (a lamp has no roll).
+[[nodiscard]] CarPlace light_place(const LightDefinition& light, const LightState& state) noexcept;
+void place_light(const LightDefinition& light, LightState& state, const CarPlace& place) noexcept;
+// A point of the car as its file has it, one line; the name such a file can
+// have made of any text (a bracket is a square one there; "" none is left).
+[[nodiscard]] std::string write_attach(const CarAttach& attach);
+[[nodiscard]] std::string attach_name(std::string_view text);
 
 // RTS value readers, exposed for tests.
 [[nodiscard]] double rts_quantity_value(std::string_view token);

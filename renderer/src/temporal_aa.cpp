@@ -9,6 +9,7 @@
 #include <glm/matrix.hpp>
 #include <undorts/renderer/depth.hpp>
 #include "shader_code.hpp"
+#include "shader_loops.hpp"
 
 namespace undorts::renderer {
 namespace {
@@ -22,6 +23,7 @@ struct ParamsUniform {
     float view[4];
     float input[4];
     float jitter[4];
+    float exposure[4];
 };
 
 } // namespace
@@ -31,6 +33,7 @@ struct TemporalAA::Impl {
     WGPUBindGroupLayout layout = nullptr;
     WGPURenderPipeline pipeline = nullptr;
     WGPUBuffer params = nullptr;
+    WGPUBuffer no_exposure = nullptr; // the auto exposure's state when there is none (not valid)
     WGPUSampler sampler = nullptr;
     // The history: the frame before (read) and this one (written), turn about.
     std::array<WGPUTexture, 2> textures{};
@@ -112,6 +115,7 @@ struct TemporalAA::Impl {
         if (no_mask) wgpuTextureRelease(no_mask);
         if (sampler) wgpuSamplerRelease(sampler);
         if (params) wgpuBufferRelease(params);
+        if (no_exposure) wgpuBufferRelease(no_exposure);
         if (pipeline) wgpuRenderPipelineRelease(pipeline);
         if (layout) wgpuBindGroupLayoutRelease(layout);
     }
@@ -120,7 +124,10 @@ struct TemporalAA::Impl {
 TemporalAA::TemporalAA(const WGPUDevice device) : impl_(std::make_unique<Impl>()) {
     auto& impl = *impl_;
     impl.device = device;
-    std::array<WGPUBindGroupLayoutEntry, 7> entries{};
+    std::array<WGPUBindGroupLayoutEntry, 8> entries{};
+    entries[7] = {.binding = 7, .visibility = WGPUShaderStage_Fragment};
+    entries[7].buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
+    entries[7].buffer.minBindingSize = 16;
     entries[6] = {.binding = 6, .visibility = WGPUShaderStage_Fragment};
     entries[6].texture.sampleType = WGPUTextureSampleType_Float;
     entries[6].texture.viewDimension = WGPUTextureViewDimension_2D;
@@ -157,11 +164,19 @@ TemporalAA::TemporalAA(const WGPUDevice device) : impl_(std::make_unique<Impl>()
     const WGPUBufferDescriptor buffer{.usage = WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst, .size = sizeof(ParamsUniform)};
     impl.params = wgpuDeviceCreateBuffer(device, &buffer);
     impl.no_mask = impl.make_mask(1, 1, impl.no_mask_view);
+    const WGPUBufferDescriptor no_exposure{.usage = WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst, .size = 16};
+    impl.no_exposure = wgpuDeviceCreateBuffer(device, &no_exposure);
+    if (impl.no_exposure) {
+        const float state[4] = {0.0f, 1.0f, 0.0f, 0.0f};
+        const auto queue = wgpuDeviceGetQueue(device);
+        wgpuQueueWriteBuffer(queue, impl.no_exposure, 0, state, sizeof(state));
+        wgpuQueueRelease(queue);
+    }
 
     const WGPUShaderSourceWGSL source{.chain = {.sType = WGPUSType_ShaderSourceWGSL},
                                       .code = wgsl_name(detail::shader_code("post/temporal_aa"))};
     const WGPUShaderModuleDescriptor shader_descriptor{.nextInChain = &source.chain};
-    const auto shader = wgpuDeviceCreateShaderModule(device, &shader_descriptor);
+    const auto shader = detail::create_own_shader_module(device, &shader_descriptor);
     const WGPUPipelineLayoutDescriptor pipeline_layout_descriptor{.bindGroupLayoutCount = 1, .bindGroupLayouts = &impl.layout};
     const auto pipeline_layout = wgpuDeviceCreatePipelineLayout(device, &pipeline_layout_descriptor);
     const std::array<WGPUColorTargetState, 2> targets{WGPUColorTargetState{.format = hdr_format, .writeMask = WGPUColorWriteMask_All},
@@ -183,7 +198,7 @@ TemporalAA::TemporalAA(const WGPUDevice device) : impl_(std::make_unique<Impl>()
 TemporalAA::~TemporalAA() = default;
 
 bool TemporalAA::ready() const noexcept {
-    return impl_->pipeline && impl_->layout && impl_->params && impl_->sampler && impl_->no_mask_view;
+    return impl_->pipeline && impl_->layout && impl_->params && impl_->sampler && impl_->no_mask_view && impl_->no_exposure;
 }
 
 WGPUTextureView TemporalAA::reactive_target(const std::uint32_t width, const std::uint32_t height) {
@@ -225,12 +240,14 @@ WGPUTextureView TemporalAA::resolve(const WGPUCommandEncoder encoder, const WGPU
         .input = {static_cast<float>(input_width), static_cast<float>(input_height), 1.0f / static_cast<float>(input_width),
                   1.0f / static_cast<float>(input_height)},
         .jitter = {frame.jitter.x, frame.jitter.y, 0.0f, 0.0f},
+        .exposure = {frame.exposure, frame.exposure_state ? 1.0f : 0.0f, 0.0f, 0.0f},
     };
     if (const auto queue = wgpuDeviceGetQueue(impl.device)) {
         wgpuQueueWriteBuffer(queue, impl.params, 0, &params, sizeof(params));
         wgpuQueueRelease(queue);
     }
-    std::array<WGPUBindGroupEntry, 7> entries{};
+    std::array<WGPUBindGroupEntry, 8> entries{};
+    entries[7] = {.binding = 7, .buffer = frame.exposure_state ? frame.exposure_state : impl.no_exposure, .size = 16};
     entries[6] = {.binding = 6, .textureView = reactive ? impl.mask_view : impl.no_mask_view};
     entries[0] = {.binding = 0, .textureView = scene};
     entries[1] = {.binding = 1, .textureView = impl.views[read]};

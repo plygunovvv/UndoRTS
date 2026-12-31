@@ -4,6 +4,8 @@
 // Kuban_RTS and GLOBAL.
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -17,6 +19,7 @@
 #include <undorts/assets/texture.hpp>
 #include <undorts/formats/png_file.hpp>
 #include <undorts/core/hash.hpp>
+#include <undorts/assets/tail_disc.hpp>
 #include <undorts/core/installation.hpp>
 #include <undorts/core/vfs.hpp>
 #include <undorts/formats/shape_animation.hpp>
@@ -313,14 +316,16 @@ void cache_checks() {
 
 // Every shape of an installation: the importer against the shape, the
 // round trip, and the cache gives back what was imported.
-void content_checks(const std::filesystem::path& root) {
+// `part` of `parts`: every parts-th file from the part-th (ctest runs the
+// parts side by side: a new file's first reading waits for the antivirus).
+void content_checks(const std::filesystem::path& root, const std::size_t part, const std::size_t parts) {
     namespace fs = std::filesystem;
     core::Vfs vfs;
     core::mount_installation(vfs, root, core::load_installation_config(root));
     const auto cache = undorts::tests::test_temp_folder("undorts-asset-model-cache");
     fs::remove_all(cache);
     assets::set_model_cache_directory(cache);
-    std::size_t shapes = 0, failed = 0, cached = 0;
+    std::size_t shapes = 0, failed = 0, cached = 0, file = 0;
     for (const char* folder : {"ROUTES/Kuban_RTS/SHAPES", "GLOBAL/SHAPES"}) {
         const auto directory = core::VirtualPath::parse(folder);
         if (!directory || !vfs.is_directory(*directory)) {
@@ -331,7 +336,7 @@ void content_checks(const std::filesystem::path& root) {
             if (entry.directory) continue;
             std::string extension(entry.path.extension());
             std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            if (extension != ".s") continue;
+            if (extension != ".s" || file++ % parts != part) continue;
             const auto body = formats::load_binary_shape_body(vfs, entry.path);
             if (!body.ok()) continue;
             const auto shape = formats::parse_binary_shape_model(*body.body);
@@ -399,8 +404,8 @@ void texture_checks() {
 
 // Every ACE of Kuban_RTS's and GLOBAL's TEXTURES: the importer gives what
 // the decoder gave, and it survives the container.
-void texture_content_checks(const core::Vfs& vfs) {
-    std::size_t count = 0, bad = 0;
+void texture_content_checks(const core::Vfs& vfs, const std::size_t part, const std::size_t parts) {
+    std::size_t count = 0, bad = 0, file = 0;
     for (const char* folder : {"ROUTES/Kuban_RTS/TEXTURES", "GLOBAL/TEXTURES"}) {
         const auto directory = core::VirtualPath::parse(folder);
         if (!directory || !vfs.is_directory(*directory)) continue;
@@ -408,7 +413,7 @@ void texture_content_checks(const core::Vfs& vfs) {
             if (entry.directory) continue;
             std::string extension(entry.path.extension());
             for (auto& c : extension) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (extension != ".ace") continue;
+            if (extension != ".ace" || file++ % parts != part) continue;
             const auto before = formats::decode_ace_rgba(vfs, entry.path);
             if (!before.ok()) continue;
             ++count;
@@ -425,16 +430,91 @@ void texture_content_checks(const core::Vfs& vfs) {
 
 } // namespace
 
+// undorts_asset_model_test [<installation> [<part, from 0> <parts>]]
+// A car made of boxes: a body from y 0.95 to 3, 6.5 m to its ends, and on
+// request a platform's beam 0.9 m on past them (y 1.0 to 1.3).
+assets::Model box_car(const bool beam, const float low = 0.95f) {
+    assets::Model m;
+    assets::NodeMatrix root;
+    root.name = "MAIN";
+    const float moved[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5f, 0}; // the vertices 0.5 m under their place
+    std::copy(std::begin(moved), std::end(moved), root.values);
+    m.nodes = {root};
+    m.parents = {-1};
+    const auto ends = [&](const float y0, const float y1, const float z) {
+        for (const float way : {1.0f, -1.0f}) {
+            const auto first = static_cast<std::uint32_t>(m.vertices.size());
+            for (const auto& [x, y] : {std::pair{-1.5f, y0}, {1.5f, y0}, {1.5f, y1}, {-1.5f, y1}}) {
+                assets::Vertex v;
+                v.position[0] = x;
+                v.position[1] = y - 0.5f;
+                v.position[2] = z * way;
+                m.vertices.push_back(v);
+            }
+            for (const std::uint32_t k : {0u, 1u, 2u, 0u, 2u, 3u}) m.indices.push_back(first + k);
+        }
+    };
+    ends(low, 3.0f, 6.5f);
+    if (beam) ends(1.0f, 1.3f, 7.4f);
+    m.draws.push_back({.first_index = 0, .index_count = static_cast<std::uint32_t>(m.indices.size()), .material = 0, .node = 0, .level = 0});
+    return m;
+}
+
+// The shared tail disc's place (assets/tail_disc.hpp).
+void tail_disc_checks() {
+    const auto near = [](const float a, const float b) { return std::abs(a - b) < 0.02f; };
+    const auto wall = assets::tail_disc_places(box_car(false));
+    check(wall.front && wall.rear, "a flat end wall: a place at both ends");
+    if (wall.front && wall.rear) {
+        check((*wall.front)[0] < 0.0f && near((*wall.front)[2], 6.51f), "the front's: at -x, on the wall");
+        check((*wall.rear)[0] > 0.0f && near((*wall.rear)[2], -6.51f), "the rear's: at +x, on the wall");
+        check(near((*wall.rear)[1], 1.15f) && near((*wall.rear)[0], 1.0f), "the usual height and side");
+    }
+    const auto beam = assets::tail_disc_places(box_car(true));
+    check(beam.rear && near((*beam.rear)[2], -7.41f), "a beam farther out than the wall: on the beam");
+    const auto high = assets::tail_disc_places(box_car(false, 2.0f));
+    check(!high.front && !high.rear, "nothing at the disc's height: no place");
+    const auto face = assets::car_end_face(box_car(true), false, 1.0f, 2.0f);
+    check(face && near(*face, -6.5f), "over the beam the wall is the face");
+    const auto discs = assets::shared_tail_discs(wall);
+    check(discs.size() == 2 && discs[0].kind == "brakepipea" && discs[1].kind == "brakepipeb", "as the .sd names them");
+    if (discs.size() == 2)
+        check(!discs[1].state_frame(0, 0.0f) && discs[1].state_frame(1, 0.0f), "shown while the hose at that end is off");
+    // Who takes it.
+    formats::WagonDefinition car;
+    car.kind = formats::WagonKind::freight;
+    formats::ExteriorDetails details;
+    check(assets::takes_shared_tail_disc(car, details), "a freight car without one");
+    details.wagon_objects.push_back({.kind = "brakepipeb", .nodes = {"TM_OPEN"}});
+    check(assets::takes_shared_tail_disc(car, details), "a hose of nodes is no disc");
+    details.wagon_objects.push_back({.kind = "brakepipeb", .shape = "DISK.s"});
+    check(!assets::takes_shared_tail_disc(car, details), "its own disc stays the only one");
+    details.wagon_objects.back().kind = "chargingpipea";
+    check(!assets::takes_shared_tail_disc(car, details), "nor beside one on the charging pipe's object");
+    details.wagon_objects.back().kind = "draga";
+    check(assets::takes_shared_tail_disc(car, details), "a wheel chock of its own shape is no disc");
+    details.wagon_objects.clear();
+    car.lights.emplace_back();
+    check(!assets::takes_shared_tail_disc(car, details), "a car with lamps: none");
+    car.lights.clear();
+    car.kind = formats::WagonKind::passenger;
+    check(!assets::takes_shared_tail_disc(car, details), "a carriage: none");
+}
+
 int main(const int argc, char* argv[]) {
     container_checks();
     small_checks();
     cache_checks();
     texture_checks();
+    tail_disc_checks();
     if (argc > 1) {
-        content_checks(argv[1]);
+        const std::size_t parts = argc > 3 ? std::stoul(argv[3]) : 1, part = argc > 3 ? std::stoul(argv[2]) : 0;
+        check(part < parts, "a part from 0 to the parts less one");
+        if (part >= parts) return 1;
+        content_checks(argv[1], part, parts);
         core::Vfs vfs;
         core::mount_installation(vfs, argv[1], core::load_installation_config(argv[1]));
-        texture_content_checks(vfs);
+        texture_content_checks(vfs, part, parts);
     }
     if (failures) {
         std::cerr << failures << " check(s) failed\n";

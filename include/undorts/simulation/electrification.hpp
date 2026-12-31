@@ -19,7 +19,9 @@
 namespace undorts::simulation {
 
 class TrackNetwork;
+class TrackTraveller;
 class Train;
+struct RouteLeg;
 
 struct LineSupply {
     float voltage{};   // V, 0: no voltage
@@ -94,8 +96,9 @@ public:
     // MaxLineCurrentVelocityIncrease); and the substations feeding it are
     // loaded. Returns the highest voltage it set (0: none).
     LineSupply apply(Train& train, const std::vector<std::uint8_t>& pantographs, double dt = 0.0);
-    // Pantographs that burnt the wire since the last call.
-    [[nodiscard]] std::vector<LineBurn> take_burns() { return std::exchange(burns_, {}); }
+    // Pantographs that burnt the wire since the last call, by train and car
+    // (whatever order the trains were applied in).
+    [[nodiscard]] std::vector<LineBurn> take_burns();
     // Every substation phase that fed a train, with its load.
     [[nodiscard]] std::vector<SubstationLoad> substation_loads() const;
     // Once a step before the trains: closes the 2 s windows (RTS 0x5B6030).
@@ -129,6 +132,29 @@ public:
     // section, -1 the section's choice, -2 / -3 none; a dead piece fed from
     // a neighbour, 1 the piece before, 2 the piece after.
     void set_piece_supply(std::uint32_t node, std::uint32_t piece, int source);
+    // A piece's own supply as set (set_piece_supply, supply_route); -1 none.
+    [[nodiscard]] int piece_supply(std::uint32_t node, std::uint32_t piece) const;
+    // «Ток по маршруту» (RTS's dispatcher at a station of two kinds of
+    // current, testers 2026-12-18): a route laid for a train gives the
+    // pieces of track it runs over (leg distances `from`..`to`) in sections
+    // with several sources their own supply (as 0x4645): the source the
+    // train's electric engines work on, the first in the leading engine's
+    // WorksOnLineVoltages order. They keep it till a route of a train on
+    // another kind of current is laid over them. Nothing changes for a train
+    // without electric engines, for a section whose every source its engines
+    // work on (a dual-system engine), or none. Returns the pieces changed.
+    struct PieceSupplyChange {
+        std::uint32_t node{};
+        std::uint32_t piece{};
+        int source{};
+    };
+    std::vector<PieceSupplyChange> supply_route(const RouteLeg& leg, double from, double to, const Train& train);
+    // A section's source switched by hand wins over the routes' (testers
+    // 2026-12-21: a docking section switched by the dispatcher left a track
+    // on the current a route had given it): the pieces of that section (by index)
+    // back to the section's choice. Returns them (source -1), as 0x4645
+    // tells it.
+    std::vector<PieceSupplyChange> pieces_to_section(std::size_t section);
     // Off: pantographs never burn the wire (an UndoRTS option; on as RTS).
     bool wire_burning = true;
 
@@ -151,12 +177,30 @@ public:
     [[nodiscard]] const formats::ElectricSubstation* substation(std::uint32_t id) const;
 
     // The node in stretches for the map, in order along it.
+    // `type`: the supply type it carries (its piece's own source from a
+    // route or 0x4645, else the section's choice; null: none known), `own`:
+    // by its piece's own source (2026-12-21: the maps showed the section's
+    // current over pieces a route had switched).
     struct Stretch {
         double from{}, to{};
         LineState state = LineState::no_wire;
         int section = -1;
+        const formats::ElectricSupplyType* type = nullptr;
+        bool own = false;
     };
     [[nodiscard]] std::vector<Stretch> stretches(std::uint32_t node) const;
+
+    // The neutral inserts of alternating current along a train's way, for the
+    // profile strip's signs (testers 2026-12-25): wire in no electrosection
+    // with alternating current's on both sides, by the route's own files,
+    // whatever is switched off now. From `lead` (the leading end, facing the
+    // way it goes) `ahead` m forward and `behind` m back, through the
+    // junctions as they are set; m from it, ahead +, by distance.
+    struct NeutralInsert {
+        double from{}, to{};
+        bool from_seen = true, to_seen = true; // off: it goes on past the way looked at
+    };
+    [[nodiscard]] std::vector<NeutralInsert> neutral_inserts(const TrackTraveller& lead, double ahead, double behind) const;
 
     // Whether `engine` (electric, without a DLL: UndoRTS's default logic) can
     // take power from `supply`: some voltage of a kind one of its
@@ -173,6 +217,10 @@ private:
     [[nodiscard]] float source_frequency(const formats::ElectroPowerSource& source) const;
     [[nodiscard]] const formats::ElectricSupplyType* type_of(const formats::ElectroPowerSource& source) const;
     [[nodiscard]] bool wire_at(const formats::NodeElectrification& node, double offset) const;
+    // What the route's files put over a point: no wire, wire in no
+    // electrosection, or the kind of current of the section's sources.
+    enum class FileWire : std::uint8_t { none, neutral, ac, dc };
+    [[nodiscard]] FileWire file_wire(std::uint32_t node, double offset) const;
     [[nodiscard]] const formats::ElectricityPiece* piece_at(const formats::NodeElectrification& node, double offset) const;
 
     formats::RouteElectrification data_;
@@ -202,6 +250,10 @@ private:
     std::vector<float> group_heat_;
     std::vector<bool> group_burnt_;
     std::map<std::uint64_t, SubstationLoad> loads_;            // substation << 32 | phase
+    // The running windows' energy in mJ, summed as integers: the same sum
+    // whatever order the trains were applied in (docs/net-protocol-v2.md,
+    // "State ownership" 4); SubstationLoad::energy is it in J.
+    std::map<std::uint64_t, std::int64_t> energy_mj_;
 };
 
 } // namespace undorts::simulation

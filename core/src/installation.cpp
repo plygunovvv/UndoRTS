@@ -2,10 +2,13 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string_view>
 #include <system_error>
+
+#include <undorts/core/cp1251.hpp>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -62,17 +65,26 @@ namespace {
 } // namespace
 
 InstallationConfig load_installation_config(const fs::path& root) {
-    InstallationConfig config;
     std::ifstream input(root / "undorts.ini", std::ios::binary);
-    if (!input) return config;
+    if (!input) return {};
+    return parse_installation_config(installation_text(std::string(std::istreambuf_iterator<char>(input), {})));
+}
 
+std::string installation_text(std::string bytes) {
+    if (bytes.starts_with("\xFF\xFE") || bytes.starts_with("\xFE\xFF") || valid_utf8(bytes)) return bytes;
+    return cp1251_to_utf8(bytes);
+}
+
+InstallationConfig parse_installation_config(const std::string_view file) {
+    InstallationConfig config;
     std::string section;
     std::map<int, std::string> ordered_mods;
     int unnumbered = 1'000'000;
-    std::string line;
     bool first = true;
-    while (std::getline(input, line)) {
-        std::string_view text(line);
+    for (std::size_t at = 0; at < file.size();) {
+        const auto end = (std::min)(file.find('\n', at), file.size());
+        auto text = file.substr(at, end - at);
+        at = end + 1;
         if (first && text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
         first = false;
         if (const auto comment = text.find(';'); comment != std::string_view::npos) text = text.substr(0, comment);
@@ -217,12 +229,78 @@ void mount_installation(Vfs& vfs, const fs::path& root, const InstallationConfig
     vfs.build_index();
 }
 
+std::vector<std::string> unlisted_mods(const fs::path& root, const InstallationConfig& config) {
+    std::vector<std::string> out;
+    const auto mods = find_child(root, "MODS_UNDORTS");
+    if (!mods) return out;
+    std::set<std::string> listed;
+    for (const auto& name : config.mods) listed.insert(fold_case(trim(name)));
+    std::error_code error;
+    for (const auto& entry : fs::directory_iterator(*mods, error)) {
+        const auto spelled = entry.path().filename().u8string();
+        const std::string name(reinterpret_cast<const char*>(spelled.data()), spelled.size());
+        if (name.empty() || name.front() == '.') continue;
+        std::error_code e;
+        const bool zip = fold_case(name).ends_with(".zip") && entry.is_regular_file(e);
+        if (!entry.is_directory(e) && !zip) continue;
+        if (!listed.contains(fold_case(name))) out.push_back(name);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 std::size_t mount_new_built_routes(Vfs& vfs, const fs::path& root) {
     std::set<fs::path> mounted;
     for (const auto& source : vfs.sources()) mounted.insert(source.location.lexically_normal());
     const auto count = mount_built_routes(vfs, root, mounted);
     if (count > 0) vfs.build_index();
     return count;
+}
+
+bool reread_built_routes(Vfs& vfs, const fs::path& root) {
+    const auto built = find_child(root, "ROUTES_UNDORTS");
+    return built && !vfs.rescan_in(*built).empty();
+}
+
+std::vector<std::string> installation_routes(const Vfs& vfs, const std::string_view extension) {
+    const auto ascii_lower = [](std::string text) {
+        for (auto& c : text) {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        return text;
+    };
+    const auto wanted = ascii_lower(std::string(extension));
+    std::vector<std::string> names;
+    const auto folder = VirtualPath::parse("ROUTES");
+    if (!folder) return names;
+    for (const auto& entry : vfs.list(*folder)) {
+        if (!entry.directory) continue;
+        bool found = false;
+        for (const auto& file : vfs.list(entry.path)) {
+            if (!file.directory && ascii_lower(std::string(file.path.filename())).ends_with(wanted)) {
+                found = true;
+                break;
+            }
+        }
+        if (found) names.emplace_back(entry.path.filename());
+    }
+    std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
+    return names;
+}
+
+std::vector<std::string> installation_routes(const fs::path& root, const std::string_view extension) {
+    Vfs vfs;
+    mount_installation(vfs, root, load_installation_config(root));
+    return installation_routes(vfs, extension);
+}
+
+void tell_routes_apart(std::vector<std::string>& names, const std::vector<std::string>& folders) {
+    std::map<std::string, int> count;
+    for (const auto& name : names) ++count[fold_case(trim(name))];
+    for (std::size_t i = 0; i < names.size() && i < folders.size(); ++i) {
+        if (count[fold_case(trim(names[i]))] > 1) names[i] = std::string(trim(names[i])) + " (" + folders[i] + ")";
+    }
 }
 
 std::optional<fs::path> registered_installation() {
@@ -264,19 +342,6 @@ std::optional<bool> registry_mver() {
     return read && type == REG_DWORD && value == 1;
 #else
     return std::nullopt;
-#endif
-}
-
-bool set_registry_mver() {
-#ifdef _WIN32
-    HKEY key = nullptr;
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, train_simulator_key, 0, KEY_SET_VALUE | KEY_WOW64_32KEY, &key) != ERROR_SUCCESS) return false;
-    const DWORD value = 1;
-    const bool set = RegSetValueExW(key, L"MVer", 0, REG_DWORD, reinterpret_cast<const BYTE*>(&value), sizeof value) == ERROR_SUCCESS;
-    RegCloseKey(key);
-    return set;
-#else
-    return false;
 #endif
 }
 

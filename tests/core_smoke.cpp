@@ -2,9 +2,11 @@
 #include <bit>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 
 #include <undorts/assets/assets.hpp>
 #include <undorts/core/core.hpp>
+#include <undorts/core/system_fonts.hpp>
 #include <undorts/core/virtual_path.hpp>
 #include <undorts/formats/ace_file.hpp>
 #include <undorts/formats/shape_binary.hpp>
@@ -144,6 +146,33 @@ int main() {
     append_u32(structured_ace, 204);
     structured_ace += std::string("\x10\x20\x30\x40\x50\x60", 6);
     const auto decoded_ace = undorts::formats::decode_structured_ace_rgba(structured_ace);
+    // Packed, whatever size its envelope gives (Odessa's SIGN.ACE: "@@@@", a gigabyte): RTS does not read
+    // it. A body cut short is an error.
+    const auto packed_ace = [&](const std::uint32_t declared, const std::size_t cut) {
+        const auto body = structured_ace.substr(16);
+        std::uint32_t a = 1, b = 0;
+        for (const char c : body) {
+            a = (a + static_cast<unsigned char>(c)) % 65521;
+            b = (b + a) % 65521;
+        }
+        const auto length = static_cast<std::uint16_t>(body.size());
+        std::string bytes = "SIMISA@F";
+        append_u32(bytes, declared);
+        bytes += "@@@@\x78\x01\x01"; // one stored block
+        append_u32(bytes, length | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(~length)) << 16));
+        bytes += body;
+        for (const std::uint32_t sum : {b, a}) {
+            bytes.push_back(static_cast<char>(sum >> 8));
+            bytes.push_back(static_cast<char>(sum & 0xff));
+        }
+        return undorts::formats::decode_structured_ace_rgba(bytes.substr(0, bytes.size() - cut));
+    };
+    bool any_size = true;
+    for (const std::uint32_t declared : {static_cast<std::uint32_t>(structured_ace.size() - 16), 0x40404040u, 0u, 7u, 100000u}) {
+        const auto unpacked = packed_ace(declared, 0);
+        any_size = any_size && unpacked.ok() && decoded_ace.ok() && unpacked.image->pixels == decoded_ace.image->pixels;
+    }
+    any_size = any_size && !packed_ace(0x40404040u, 20).ok();
     // A broken scanline table (Pavlovsk's terrain.ace): the rows are read in
     // order right after it.
     std::string broken_ace = "SIMISA@@@@@@@@@@";
@@ -227,8 +256,24 @@ int main() {
     const std::u8string odd_name = u8"быстрое → 中.save";
     const bool path_text_ok = undorts::core::path_text(fs::path(odd_name)) == std::string(odd_name.begin(), odd_name.end());
 
+    // The system's fonts by file and by family (a tester's Windows was on
+    // drive V:, 2026-12-15): Windows's font list gives Arial's file under
+    // any name; a font that is not there is not found.
+    bool fonts_ok = !undorts::core::system_font_file({"no-such-font-1215.ttf", "No Such Family 1215"});
+#ifdef _WIN32
+    {
+        const auto by_file = undorts::core::system_font_file({"arial.ttf"});
+        const auto by_family = undorts::core::system_font_file({"Arial"});
+        const auto both = undorts::core::system_font_files({"arial.ttf", "Arial"});
+        if (by_file) fonts_ok = fonts_ok && by_family && !both.empty();
+        if (!fonts_ok) std::cerr << "system fonts: arial.ttf " << (by_file ? *by_file : "-") << ", Arial " << (by_family ? *by_family : "-")
+                                 << ", both " << both.size() << std::endl;
+    }
+#endif
+
     const bool passed = undorts::core::module_name() == "undorts_core"
         && path_text_ok
+        && fonts_ok
         && undorts::assets::module_name() == "undorts_assets"
         && (undorts::renderer::backend_name() == "null"
             || undorts::renderer::backend_name() == "wgpu-native")
@@ -249,6 +294,7 @@ int main() {
         && inflated_abc.ok() && *inflated_abc.body == "abc"
         && ace_probe.representation == undorts::formats::AceRepresentation::uncompressed
         && ace_probe.header && ace_probe.header->width == 256 && ace_probe.header->height == 128
+        && any_size
         && decoded_ace.ok() && decoded_ace.image->pixels
         == std::vector<std::uint8_t>({0x10, 0x30, 0x50, 0xFF, 0x20, 0x40, 0x60, 0xFF})
         && decoded_broken.ok() && decoded_broken.image->pixels

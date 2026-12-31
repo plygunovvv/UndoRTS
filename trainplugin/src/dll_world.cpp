@@ -17,12 +17,17 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
     world.tdb = nullptr;
     world.signals_ahead.clear();
     world.route = {};
+    world.route_head_limit = -1.0f;
     world.signal = {};
     world.event = {};
     world.alsn_ahead.clear();
     world.alsn_behind.clear();
     world.alsn_passing.clear();
+    world.other_train_ahead = world.other_train_behind = -1.0f;
+    world.shunting_ahead.clear();
+    world.shunting_behind.clear();
     world.electronic_map = {};
+    world.electronic_map_other_way = {};
     world.route_database = nullptr;
     if (!place.train) return;
     const auto& train = *place.train;
@@ -70,6 +75,7 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
     world.route = {.limit = limit.current,
                    .next_limit = limit.ahead,
                    .distance = limit.ahead >= 0.0f ? static_cast<float>(limit.ahead_distance) : -1.0f};
+    world.route_head_limit = limit.at_head;
     // The next speed post ahead (RTS train +120 / +116, ALSN's two integers).
     world.next_limit = limit.ahead >= 0.0f ? limit.ahead : -1.0f;
     world.next_limit_distance = limit.ahead >= 0.0f ? static_cast<float>(limit.ahead_distance) : -1.0f;
@@ -79,7 +85,7 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
     // item's (RTS 0x508520 hands the first head's +124 to ALSN).
     const auto* item_unit = route.route_database ? route.item_unit : nullptr;
     world.route_database = item_unit ? route.route_database : nullptr;
-    const auto unit_of = [&](const std::uint32_t object) -> std::int32_t {
+    const auto unit_of = [signals, item_unit](const std::uint32_t object) -> std::int32_t {
         if (!item_unit || object >= signals->objects().size()) return -1;
         const auto& heads = signals->objects()[object].heads;
         if (heads.empty() || heads.front() >= signals->heads().size()) return -1;
@@ -98,6 +104,24 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
         s.unit = unit_of(p.object);
         return s;
     };
+    // Another train standing between the ends and the signals (its first
+    // wheels shunt their codes; testers 2026-12-17): as far as the arrays'
+    // signals reach.
+    {
+        const auto farthest = [](const std::vector<simulation::SignalPosition>& list) {
+            double most = 0.0;
+            for (const auto& p : list) most = (std::max)(most, p.distance);
+            return most;
+        };
+        const auto ahead_list = signals->positions(train, true);
+        const auto behind_list = signals->positions(train, false);
+        for (const auto& p : ahead_list)
+            if (p.shunting) world.shunting_ahead.push_back(static_cast<float>(p.distance));
+        for (const auto& p : behind_list)
+            if (p.shunting) world.shunting_behind.push_back(static_cast<float>(p.distance));
+        if (const auto d = signals->other_train(train, true, farthest(ahead_list))) world.other_train_ahead = static_cast<float>(*d);
+        if (const auto d = signals->other_train(train, false, farthest(behind_list))) world.other_train_behind = static_cast<float>(*d);
+    }
     std::vector<dllhost::SignalInput> rear_passing;
     std::vector<std::uint32_t> passed; // the train signals the front passes this step (the map's)
     for (const auto& p : signals->positions(train, true)) {
@@ -124,16 +148,22 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
         }
         if (front) {
             world.electronic_map = [map, network = train.network(), node = front->node(), offset = front->offset(),
-                                    forward = front->forward(), passed = std::move(passed), item_unit, signals,
-                                    limits = route.limits, category = place.category](const std::uint32_t number,
-                                                                                      simulation::EkState& state) {
+                                    forward = front->forward(), passed = std::move(passed), unit_of,
+                                    limits = route.limits, category = place.category,
+                                    objects = world.klub_objects](const std::uint32_t number, simulation::EkState& state) {
                 auto target = map->update(state, *network, node, offset, forward, number, passed);
                 // In the ЭК mode the limits ahead are the entered track's
                 // way's (testers 2026-11-26): its speed posts, and 40 km/h
-                // at each switch it takes off the straight.
-                if (target.matched && limits) {
+                // at each switch it takes off the straight. So the objects of
+                // the КЛУБ's line (testers 2026-12-28), as far as Brakes.dll
+                // looks for them.
+                if (target.matched && (limits || objects)) {
                     const auto way = map->way(state, *network, node, offset, forward, number);
-                    if (!way.parts.empty()) {
+                    if (objects && !way.parts.empty()) {
+                        target.objects_known = true;
+                        target.objects = simulation::way_objects(way, *network, 4000.0);
+                    }
+                    if (limits && !way.parts.empty()) {
                         target.way_known = true;
                         for (const auto& part : way.parts)
                             limits->limits_on(part.node, part.entry, part.exit, part.forward, part.distance, category, target.limits);
@@ -147,13 +177,14 @@ void DllWorldFeed::feed(LegacyWorld& world, const DllRoute& route, const DllTrai
                         std::sort(target.limits.begin(), target.limits.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
                     }
                 }
-                if (target.has_target && item_unit && target.object < signals->objects().size()) {
-                    const auto& heads = signals->objects()[target.object].heads;
-                    if (!heads.empty() && heads.front() < signals->heads().size()) {
-                        const auto item = signals->heads()[heads.front()].track_item;
-                        target.unit = item < item_unit->size() ? (*item_unit)[item] : -1;
-                    }
-                }
+                if (target.has_target) target.unit = unit_of(target.object);
+                return target;
+            };
+            world.electronic_map_other_way = [map, network = train.network(), node = front->node(), offset = front->offset(),
+                                              forward = front->forward(), unit_of](const std::uint32_t number, const simulation::EkState& state,
+                                                                                   simulation::EkTarget target) {
+                target = map->other_way(state, *network, node, offset, forward, number, std::move(target));
+                if (target.back) target.unit = unit_of(target.object);
                 return target;
             };
         }

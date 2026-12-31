@@ -6,7 +6,7 @@
 namespace undorts::simulation {
 
 CabBrakeNumbers CabBrakeNumbers::brakes_dll() {
-    // MaDaDev's Brakes.dll's (docs/reverse/brakes-dll.md §10).
+    // The installed Brakes.dll's, as runs show them.
     CabBrakeNumbers n;
     n.charge_ur_rate = 0.18f;
     n.charge_ur_gain = 2.0f;
@@ -133,6 +133,11 @@ std::optional<IndependentPosition> independent_position_of(const int state, cons
     return static_cast<IndependentPosition>(d);
 }
 
+void set_independent_between(CabBrakeControls& controls, const float position) {
+    controls.independent = position < 0.5f ? IndependentPosition::release : IndependentPosition::running;
+    controls.independent_between = position > 1.05f ? (std::min)(position, 5.0f) - 1.0f : -1.0f;
+}
+
 std::optional<Vk4Position> vk4_position_of(const int state, const bool flipped) {
     if (state < 0 || state > 2) return std::nullopt;
     return static_cast<Vk4Position>(flipped ? state : 2 - state);
@@ -182,6 +187,11 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
 
     // The driver's valve: the УР (§10, "The driver's valve").
     auto& ur = s.valve.equalising;
+    const float ur_last = ur;
+    // The air of parts' 395 keeps its УР by its own channels while its
+    // handle works it: the УР here is only shown.
+    const bool of_parts = air.equalising >= 0.0f;
+    if (of_parts) ur = air.equalising;
     const float ur_before = ur;
     const float charging = (std::max)(c.charging - n.charging_drop, 0.0f);
     bool emergency = false;
@@ -310,6 +320,14 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
     // Kept or not fed, the reducer charges nothing: the space is the УР's.
     if (c.keep_equalising || c.unfed) piston_space = -1.0f;
     const bool connected = valve.has_value() && !c.cut_off;
+    if (connected && !c.valve334 && !c.keep_equalising && !c.unfed) {
+        // Passing VЭ and V it takes nothing yet.
+        const bool passing = !c.valve_resting && (*valve == ValvePosition::ep_service || *valve == ValvePosition::service);
+        out.valve_395 = static_cast<int>(passing ? ValvePosition::lap_feed : *valve);
+        out.valve_395_charging = charging;
+        if (of_parts) ur = ur_before, piston_space = -1.0f;
+        out.valve_395_reservoir = ur;
+    }
     out.direct = connected && *valve == ValvePosition::charge && !c.valve334;
     if (out.direct) {
         // Where II's relay would take the pipe now (the space over the
@@ -326,8 +344,8 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
     out.emergency = (connected && emergency) || c.emergency;
     out.epk = c.epk;
 
-    // The ЭПТ (§10, "The ЭПТ"): the handle's commands while it works the
-    // pipe, the buttons, the КПТ, the train's DLL's. With BR_MODE 1 the
+    // The ЭПТ: the handle's commands, the buttons, the КПТ, the train's
+    // DLL's. With BR_MODE 1 the
     // train's DLL's requests stay this car's own: Brakes.dll passes its
     // devices' commands on to every car of the unit, not those (an ЭП2Д's
     // braking by its trailer cars: the head car asks for the ЭПТ on its own
@@ -336,10 +354,25 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
     // the ЭПТ: CabBrakeControls::valve_ep) commands none of it: the ЭП2Д's
     // 394 in Va filled every cylinder by the ЭПТ (testers 2026-12-13; in RTS
     // it does not).
+    // The controller is the handle's electric contacts (Крылов 1983, §25):
+    // its commands go down the ЭПТ's wires whatever the cocks under the
+    // valve stand at (the 367, the combined valve, the separating cock; the
+    // ЭД4М's «НМ» and «ТМ»), and each car's 305 fills from its own ЗР.
+    // Until 2026-12-17 a valve cut off the pipe commanded nothing: the lamps
+    // lit, the cylinders released (testers).
     const bool handle_ep = c.valve_ep || c.valve334.has_value();
+    // VI of a handle with the controller (the 395's, the 334's emergency, the
+    // КПТ applying it) applies the ЭПТ as V does, the pipe vented besides
+    // (until 2026-12-17 VI took the demand away as Brakes.dll's EPTValue -1
+    // does, and the ЭПТ added nothing in VI; testers). An emergency nobody's
+    // handle commands so (ЭТ, the combined valve's, a stop valve, the ЭПК,
+    // the train's DLL's, a 394's VI) takes the ЭПТ's demand away: the ВР
+    // brake on the pipe.
+    const bool vi_applies = c.ep_on && valve.has_value() && *valve == ValvePosition::emergency && (handle_ep || c.ep_apply_controller);
+    const bool ep_demand = vi_applies || (!out.emergency && !out.epk);
     if (c.ep_on) {
         bool handle_hold = false, handle_apply = false;
-        if (connected && handle_ep) {
+        if (valve && handle_ep) {
             if (lap(*valve) || hold334) handle_hold = true;
             if (braking(*valve)) handle_hold = handle_apply = true;
         }
@@ -354,11 +387,10 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
         bool hold = false, apply = false, own_hold = false, own_apply = false;
         command(!c.multiple_unit, hold, apply);
         command(true, own_hold, own_apply);
-        // An emergency (VI, ЭТ, a stop valve, the ЭПК) takes the ЭПТ's
-        // demand away (Brakes.dll's EPTValue -1; in VI the ЭД9М's golden run
-        // builds no EP pressure): the ВР brake on the pipe.
+        // An emergency not of the handle's VI (above) takes the ЭПТ's demand
+        // away (Brakes.dll's EPTValue -1).
         out.systems = 1 | 2;
-        if (!out.emergency && !out.epk) {
+        if (ep_demand) {
             // Its level, for cars on RTS's air (the realistic air's ЭВР take
             // the command and fill and let out at their own rates).
             const auto step_level = [&](float& level, const bool holding, const bool applying) {
@@ -407,7 +439,13 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
         const auto k = static_cast<std::size_t>(*p) - static_cast<std::size_t>(IndependentPosition::step1);
         return (std::min)(n.independent_steps[k], mr);
     };
-    const float stepped = (std::max)(step_value(c.independent), step_value(c.independent2));
+    const auto between = [&](const float at) -> float {
+        if (at <= 0.0f) return -1.0f;
+        const auto k = (std::min)(static_cast<std::size_t>(at), n.independent_steps.size() - 1);
+        const float low = k == 0 ? 0.0f : n.independent_steps[k - 1];
+        return (std::min)(low + (n.independent_steps[k] - low) * (std::min)(at - static_cast<float>(k), 1.0f), mr);
+    };
+    const float stepped = (std::max)({step_value(c.independent), step_value(c.independent2), between(c.independent_between)});
     const bool at_release = c.independent == IndependentPosition::release || c.independent2 == IndependentPosition::release;
     if (stepped >= 0.0f) {
         s.independent = stepped;
@@ -480,9 +518,21 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
     }
     if (dt > 0.0f && s.last_pipe >= 0.0f) s.pipe_rise += ((air.pipe - s.last_pipe) / dt - s.pipe_rise) * std::min(1.0f, dt);
     s.last_pipe = air.pipe;
+    // The ЭПТ's air at the engine: its ЭВР's chamber where it has one, else
+    // its cylinder (a change of the two starts the rate anew).
+    const bool by_chamber = air.ep_chamber >= 0.0f;
+    const float ep_air = by_chamber ? air.ep_chamber : air.cylinder;
+    if (by_chamber != s.rate_by_chamber) {
+        s.rate_by_chamber = by_chamber;
+        s.last_cylinder = -1.0f;
+        s.cylinder_rate = 0.0f;
+    }
+    if (dt > 0.0f && s.last_cylinder >= 0.0f)
+        s.cylinder_rate += ((ep_air - s.last_cylinder) / dt - s.cylinder_rate) * (std::min)(1.0f, dt / 0.1f);
+    s.last_cylinder = ep_air;
     out.lamp_pipe = s.sensor418 || (c.sensor418 && air.distributor_known && air.other_sections_418 && !ep_on);
 
-    // The air sounds (docs/reverse/brakes-dll.md §10, "Its air sounds"): a
+    // The air sounds (docs/reverse/brakes-dll.md §7): a
     // sound starts and stops with its condition, each a bit of the state
     // as Brakes.dll keeps them (its 31xx codes with BR_130MODE /
     // BR_224MODE).
@@ -543,7 +593,7 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
         // V: the УР's discharge, as long as the УР goes down, the valve on
         // the pipe or not (testers 2026-12-10: it is the УР's sound, not the
         // pipe's; it stopped as the pipe emptied); САУТ's venting by the pipe.
-        const bool ur_falling = ur < ur_before - 0.0001f;
+        const bool ur_falling = ur < ur_last - 0.0001f;
         sound(0x40, !c.by_controller && ((at(ValvePosition::service) && ur_falling) || (own && c.saut_venting && air.pipe > 0.1f)), 128,
               c.sounds_130);
     }
@@ -552,18 +602,38 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& s, const CabBrakeControls& c, cons
     // as the valve keeps some there (testers 2026-12-10). VI's as long as
     // its УР goes out, the valve on the pipe or not (the pipe's cock shut,
     // the combined valve in double traction; testers 2026-12-10).
-    const bool vi_ur = at(ValvePosition::emergency) && !c.by_controller && ur > 0.0f && ur < ur_before;
-    sound(0x80, vi_ur || ((out.emergency || out.epk) && air.pipe > 0.1f), 130, c.sounds_130);
+    const bool vi_ur = at(ValvePosition::emergency) && !c.by_controller && ur > 0.0f && ur < ur_last;
+    const bool epk_vents = out.epk && !air.epk_seated;
+    sound(0x80, vi_ur || ((out.emergency || epk_vents) && air.pipe > 0.1f), 130, c.sounds_130);
     // The ЭПТ: its release with air in it, its apply under 4.3 atm. In an
-    // emergency UndoRTS's ЭПТ does nothing (Brakes.dll's applies in VI once
-    // the pipe is under 0.1: its 134 then). This car's own (BR_MODE 1: its
-    // train DLL's requests too; each car's Brakes.dll sounds its own).
+    // emergency without its demand UndoRTS's ЭПТ does nothing (Brakes.dll's
+    // applies in VI once the pipe is under 0.1: its 134 then); the handle's
+    // VI applies it, its 134 too. This car's own (BR_MODE 1: its train DLL's
+    // requests too; each car's Brakes.dll sounds its own).
+    // Both go by the air in this car's cylinder, not by the command alone
+    // (testers 2026-12-21: with no air in the train, the cocks and the 367
+    // shut, the ЭР9Т's ЭПТ sounded its apply and release at every move of
+    // the handle; RTS's does not): the apply while the cylinder fills, the
+    // release, once the ЭПТ lets go of a level it had, while it empties. A
+    // train with its ЗР empty, or nothing coming through to the cylinder,
+    // is silent; with air the sounds come as before, the release lasting
+    // until the cylinder is let out (the realistic air's 305 lets it out
+    // slower than the level falls). Its power off stops the apply too.
+    // Where the engine has an ЭВР (the realistic air) they go by its
+    // working chamber, not the cylinder: the engine's cylinder let off by
+    // the ОТ button or the 254's I under the ЭПТ silenced them while the
+    // train went on braking (testers 2026-12-23, the ЭП2К).
     {
         const float level = c.multiple_unit ? s.ep_own : s.valve.ep_target;
         const bool applying = c.ep_on && out.ep_own_command == EpCommand::apply;
         const bool holding = c.ep_on && (applying || out.ep_own_command == EpCommand::hold);
-        sound(0x400, !out.emergency && !out.epk && !holding && level > 0.05f, 122, c.sounds_130);
-        if (c.ep_on) sound(0x100, !out.emergency && !out.epk && applying && level < 4.3f, 134, c.sounds_130);
+        // On over 0.05 atm/s, off under 0.02 (the realistic air's 305: some
+        // 1 atm/s filling, its release slowing towards the end).
+        const bool filling = s.cylinder_rate > ((s.sounds & 0x100u) ? 0.02f : 0.05f);
+        const bool emptying = ep_air > 0.05f && s.cylinder_rate < ((s.sounds & 0x400u) ? -0.02f : -0.05f);
+        const bool releasing = ep_demand && !holding && emptying;
+        sound(0x400, releasing && ((s.sounds & 0x400u) != 0 || level > 0.05f), 122, c.sounds_130);
+        sound(0x100, ep_demand && applying && level < 4.3f && filling, 134, c.sounds_130);
     }
     return out;
 }

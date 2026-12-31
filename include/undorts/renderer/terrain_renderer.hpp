@@ -23,6 +23,9 @@
 namespace undorts::assets {
 struct TerrainTile;
 }
+namespace undorts::formats {
+struct TerrainTile;
+}
 
 namespace undorts::renderer {
 
@@ -79,9 +82,19 @@ struct TerrainTileMesh {
 };
 
 // Builds the full-detail mesh of a tile. Edge rows and columns take their
-// heights from the east, south and south-east neighbours so tiles join.
+// heights from the east, south and south-east neighbours so tiles join. A
+// hidden quad (_f.raw's bit 0x04, formats::TerrainTile::hidden) is cut: its
+// two triangles left empty (every index its first corner), at every
+// distance (MSTS's tiles have no coarser levels here).
 [[nodiscard]] TerrainTileMesh build_terrain_tile_mesh(const core::Vfs& vfs,
                                                       const core::VirtualPath& tiles,
+                                                      std::int32_t tile_x,
+                                                      std::int32_t tile_z);
+// The same of a tile read already, with its neighbours (null: none).
+[[nodiscard]] TerrainTileMesh build_terrain_tile_mesh(const formats::TerrainTile& tile,
+                                                      const formats::TerrainTile* east,
+                                                      const formats::TerrainTile* south,
+                                                      const formats::TerrainTile* south_east,
                                                       std::int32_t tile_x,
                                                       std::int32_t tile_z);
 
@@ -118,6 +131,18 @@ inline bool& native_water() {
 // UndoRTS's grass (docs/grass.md; the experimental path only): how dense
 // (0: none, 1 as made, up to 2) and how far from the eye it grows, m. Read
 // each frame.
+// The grass near the eye built again (GrassField::update with a change: the
+// eye 2 m on, the season, the density, the blockers) and its upload, summed
+// until the window reads and clears it (the perf update: line).
+struct GrassUpdateStats {
+    double ms = 0.0;
+    std::uint32_t rebuilds = 0;
+};
+inline GrassUpdateStats& grass_update_stats() {
+    static GrassUpdateStats stats;
+    return stats;
+}
+
 inline float& grass_density() {
     static float density = 1.0f;
     return density;
@@ -160,6 +185,8 @@ public:
     // light, lamps added; ModelRenderer::shading_path).
     void set_shading_path(ShadingPath path) noexcept;
     // Schedules tile and texture jobs and uploads finished ones.
+    // Zero restores full terrain. A finite range ends beyond the fog.
+    void set_ground_range(float metres) noexcept;
     void update(const formats::RoutePosition& camera);
     // Moves the scene origin (tile offsets are computed per frame from it).
     void set_origin(const formats::RoutePosition& origin);
@@ -177,6 +204,9 @@ public:
     // `texture_folders` in order; drawn over the water patches after the
     // terrain, as RTS (0x4A2144) does.
     void set_water(const formats::EnvWater* water, std::vector<core::VirtualPath> texture_folders);
+    // render() lays a see-through layer of that water over the ground in this
+    // view: what stands in the water would show under it if drawn before.
+    [[nodiscard]] bool lays_clear_water(const glm::mat4& view_projection) const;
     // Moves the layers' scrolls and frames on, and where the eye is (the
     // layers that follow the camera).
     void update_water(float elapsed, const glm::vec3& eye);
@@ -199,13 +229,20 @@ public:
     // UndoRTS's own tiles (docs/editor.md 3.2; Terrain/<x>_<z>.terrain.json5.orc
     // of a built route, read in place of the MSTS tile), drawn by CDLOD.
     // A tile given in place of the route's (the editor's, in memory; it
-    // stays till the route's is read again by reload_tile).
+    // stays till the route's is read again by reload_tile, drawn again
+    // from memory when the eye comes back from afar).
     void set_own_tile(std::shared_ptr<const assets::TerrainTile> tile);
     // An edit of a tile set_own_tile gave: the heights of its cells (row0,
     // column0) .. (row0 + rows, column0 + columns) sent again; `tile` the
     // whole tile after the edit (its min/max tree updated).
     void update_own_heights(std::shared_ptr<const assets::TerrainTile> tile, std::uint32_t row0, std::uint32_t column0, std::uint32_t rows,
                             std::uint32_t columns);
+    // The same for its cells' layers' weights and holes (painted, cut).
+    void update_own_cells(std::shared_ptr<const assets::TerrainTile> tile, std::uint32_t row0, std::uint32_t column0, std::uint32_t rows,
+                          std::uint32_t columns);
+    // No ground drawn at a tile (the editor's: a tile removed, a made one
+    // undone), whatever the route has there, till reload_tile or set_own_tile.
+    void set_no_tile(std::int32_t tile_x, std::int32_t tile_z);
     // A tile read again from the route on the next update().
     void reload_tile(std::int32_t tile_x, std::int32_t tile_z);
     // The content's changed files (Vfs::poll_changes): own tiles among

@@ -19,6 +19,7 @@ without touching the content (PBR stage 4, 2026-11-17).
 | `body.material.json5` beside `body.ace` | every model drawing that texture | `undorts-material/1` |
 | `MATERIALS/body.material.json5`, `MATERIALS/<train>/body.material.json5` | every `body.ace` wherever it lies; below a folder, only in the train folders whose name holds it (`#`: any characters) | `undorts-material/1` |
 | `loco.s.material.json5` beside `loco.s` | some parts of that shape | `undorts-shape-material/1` |
+| `Materials/steel.material.json5` in a project of the map editor (any folder) | the parts of the project's models it is laid on (below, "A shared material") | `undorts-material/1` |
 
 A texture's file comes first (one texture is often drawn by dozens of
 models through alias folders: written once). A shape's file is for the
@@ -104,7 +105,7 @@ map with no factor anywhere takes 1; without a map nothing glows.
 | `specular` | 0..1 | the share of a dielectric's reflection (KHR_materials_specular) |
 | `reflectance` | 0..1 | a dielectric's F0 (0.04: IOR 1.5) |
 | `base_color_factor` | [r, g, b] or [r, g, b, a], 0..1 | times the texture, linear |
-| `base_color` | a file | instead of the shape's texture (a repainted colour) |
+| `base_color` | a file, or `null` | instead of the shape's texture (a repainted colour); `null`, only in a project's shared material: no picture, `base_color_factor` alone |
 | `orm` | a file | packed occlusion, roughness, metallic |
 | `layout` | `"orm"`, `"mrao"`, `"hdrp_mask"` | the packed map's channels (below) |
 | `ao_map`, `roughness_map`, `metallic_map` | a file each | one map each (its red), over orm's channel |
@@ -122,7 +123,7 @@ map with no factor anywhere takes 1; without a map nothing glows.
 | `alpha_cutoff` | 0..1 | a cut-out's alpha a texel is kept over (below) |
 | `shadow_mode` | `"auto"`, `"opaque"`, `"mask"`, `"transmission"`, `"none"` | how it casts the shadows by rays (below) |
 | `shadow_transmission` | [r, g, b], 0..1 | `transmission`'s light let by (0.8 grey by default) |
-| `alpha_mode` | `"opaque"`, `"mask"`, `"blend"` | the ray shadows' only so far (a warning says so) |
+| `alpha_mode` | `"opaque"`, `"mask"`, `"blend"` | solid, cut out or see-through (below); without it as RTS's data has it |
 | `double_sided`, `wet` | | read, not applied yet (a warning says so) |
 
 Files are relative to the material file's folder (no absolute paths, no
@@ -221,7 +222,78 @@ shape's entries, below), not with a kind of train. How much of it shows
 (`ModelLighting::snow_cover`, 0..1) is the scene's: none in summer, 0.8 in
 winter from the start, all of it after some 4 minutes of a snowfall,
 gone in some 10 minutes after one outside winter. It grows from the
-thickest snow (the alpha's highest) out. Off with "Rain and snow".
+thickest snow (the alpha's highest) out. Off with "Rain and snow", or
+alone with "Snow on the bodies" beside it (2026-12-30; the panel's World
+tab, on by default): the falling snow, the snow on the cab's glass and the
+snow from the wheels stay. The new renderer draws them; RTS's reads only a
+material's base colour.
+
+### Mask layers (2026-12-20)
+
+Wear, dust, rust, oil, moss and worn paint laid over a surface by a mask,
+not baked into its texture (a route builder's request: one tiled concrete
+texture on many objects, each with its own small mask, as Unreal's
+material instances with a mask from Substance Painter; a generalisation
+proposed with it: the channels have no fixed meaning). `mask` is an image
+whose channels are the layers' weights; `layers` says what each one lays:
+
+```json5
+// concrete.ace -> concrete.material.json5
+{
+  format: "undorts-material/1",
+  mask: { texture: "barrier_mask.png", uv: 1 },
+  layers: [
+    { name: "edges", channel: "r", colour: [0.36, 0.24, 0.14], roughness: 0.8, strength: 1.0 },
+    { name: "dust",  channel: "g", colour: [0.42, 0.40, 0.38], strength: 0.7 },
+    { name: "fade",  channel: "b", colour: [0.9, 0.9, 0.9], blend: "multiply", strength: 0.5 },
+  ],
+}
+```
+
+- **The mask** is read as stored (no gamma): 0 nothing of the layer, 255
+  all of it. PNG, JPEG, TGA, BMP or ACE; an ACE of blocks goes to the GPU as
+  it is (BC7 for four channels, BC1 for three with some loss; BC4 holds one,
+  BC5 two). DDS is not read yet.
+- **A layer:** `channel` (`"r"`, `"g"`, `"b"` or `"a"`, required),
+  `strength` (0..4, 1), and what it brings where it lies, each only when
+  given: `colour` (linear, as `base_color_factor`), `roughness`,
+  `metallic` (0..1). Its weight is the channel times the strength, at most
+  1. `blend: "multiply"` multiplies the surface's colour by `colour` (a tint,
+  dirt, a faded patch) instead of laying the colour over it. `name` names
+  it in the inspector's «слои по маске» row and, later, for the mods.
+- **Up to four**, laid in order: a later one over the earlier ones. A
+  later layer of materials (the shape's file over the texture's) with
+  `layers` replaces the list as a whole.
+- **Under the snow:** the surface's colour times `base_color_factor`, the
+  layers over it, then the snow map as before. The roughness and metallic
+  of the layers go over the ORM map's.
+- **Not yet:** the reflections by rays and the light thrown back take the
+  surface without its layers; the layers' strengths from Luau (a material
+  set by code, as Source's material proxies) wait for the mods' API.
+
+### A second UV set (2026-12-20)
+
+A map can be read by the model's second UV set: `{ texture: "file", uv: 1 }`
+for `orm` (and its single maps), `normal`, `emissive`, `height`, `snow` and
+`mask`. The usual pair: the texture tiled on the first set, the mask on a
+unique unwrap (0..1) on the second.
+
+- **In a shape:** `vertex_uvs ( 2 <first> <second> )`, both indices into
+  `uv_points` (the format had room for more; the second is kept now, any
+  further ones are skipped). RTS draws the first set, so the shape's
+  texture goes there.
+- **In glTF:** `TEXCOORD_1`, and a texture's `texCoord: 1` sets its map's
+  `uv` to 1.
+- **The base colour** (the shape's texture or `base_color`) is always read
+  by the first set: the cut-outs, the depth and shadow passes, the shadows
+  by rays and RTS read it so. A `base_color` with `uv: 1` is warned about.
+- **A model without a second set** reads `uv: 1` maps by its first.
+- **A normal map on the second set** has its tangents from that set
+  (MikkTSpace); a height map there shifts that set's maps alone.
+- **The cost:** the second set rides in the extra vertex buffer of
+  normal-mapped models (the tangent and the set: 16 bytes a vertex, the
+  tangent now 16-bit); other models' vertices stay as they are. A model
+  with a second set keeps its own vertex buffer, as a normal-mapped one.
 
 ## The shape's file
 
@@ -255,6 +327,33 @@ the name when no other part has it (74 % of the installation's shapes name
 every part, but only 54 % uniquely), else the image and the node, else the
 index with the image. `undorts-shape export` writes each part's steadiest
 `match` into the glTF; the inspector picks it the same way.
+
+### A shared material (2026-12-25)
+
+In a project of the map editor an entry can name a material's own file
+instead of saying its fields, and many models can name the same one:
+
+```json5
+// Content/Models/wagon/wagon.glb.material.json5
+{
+  format: "undorts-shape-material/1",
+  primitives: [
+    { match: { name: "Frame" }, material: "../../Materials/steel.material.json5" },
+    // the fields beside it go over it
+    { match: { name: "Buffers" }, material: "../../Materials/steel.material.json5", roughness: 0.2 },
+  ],
+}
+```
+
+- The path is from the model's folder.
+- It stands for the part's material whole: the roughness, the colour and
+  the maps the model itself brought (a glTF's, an FBX's) are not under it.
+  Without `base_color` the part keeps its own picture.
+- The build writes it out into the built model's file: in a built route
+  there is no `material` field, and the game does not read one (in a mod's
+  or a route's file it is a warning, the entry's other fields apply).
+- Made and laid on in the editor's window "Materials" (docs/editor.md 3.1,
+  "Materials of their own").
 
 ## Making a material, step by step
 
@@ -326,6 +425,9 @@ your own elsewhere is never changed (the mod's copy wins over it).
   of the model's group), 1 x 1 stand-ins without (ORM white, the normal
   flat, the emission black, the height white), read only where the part has
   them.
+- A part with one of its maps is drawn by the whole shader, a part without
+  any by a short one that has none of their code (2026-12-25,
+  [what a pixel pays for](shaders.md#what-a-pixel-pays-for-2026-12-25)).
 - Occlusion from the map darkens indirect light only (the sky, the bounce,
   the light in the cab), together with GTAO by the darker of the two (not
   both: the same corners twice); the sky's reflection takes it as specular
@@ -362,6 +464,34 @@ texture is drawn), under them `MATERIALS/grass.material.json5`.
 - Not read for the ground: `base_color`, `emissive`, `height`, `snow`.
 - Read once, when the texture is first drawn (no hot reload).
 
+## Solid, cut out or see-through: `alpha_mode` (2026-12-25)
+
+What the alpha of a part's texture does is RTS's shader and alpha test
+mode: `BlendATexDiff` with its alpha test cut out, without it blended,
+every other shader solid, its alpha not read. A material says otherwise:
+
+```json5
+// fence.ace -> fence.material.json5: a solid shape whose texture has holes
+{ format: "undorts-material/1", alpha_mode: "mask" }
+```
+
+- `opaque`: solid, its alpha not read;
+- `mask`: a texel drawn whole where its alpha is over `alpha_cutoff` (0.3,
+  RTS's own, without one), else not at all. Antialiased as RTS's cut-outs;
+- `blend`: laid over what is behind it by its alpha, after everything
+  solid, the farthest first. Such a part takes no relief (`height`) and no
+  occlusion; two of them crossing each other are sorted whole, by their
+  middles. For glass and dirt on it, not for a fence.
+- Its depth and shadows follow: `opaque` and `mask` write depth even where
+  the shape says not to (`z_buf_mode` 3); `blend` writes it as the shape
+  says, its nearly opaque part (0.9) in the depth passes and the shadows.
+- What lights it stays the shape's: a `Tex` or `BlendATex` part is unlit
+  as before.
+- `alpha_mode` goes in a texture's file, or in a shape's for some parts.
+- RTS's renderer does not read it: there the part stays as the shape has it.
+- A glTF model's `alphaMode` and `alphaCutoff` come the same way; until
+  2026-12-25 its `MASK` parts were drawn solid.
+
 ## Cut-outs and the shadows by rays
 
 One cut-off a surface for its drawing, its depth (the depth pre-pass and the
@@ -374,7 +504,8 @@ with its alpha over it, as RTS's alpha test (`GL_GREATER`): alpha 0.3 is cut,
 - A blended one written to depth (`BlendATexDiff` without its alpha test,
   drawn see-through): 0.9 for its depth and its ray shadows, its nearly
   opaque part (a car's body round its glass).
-- `alpha_cutoff` in a material: that instead.
+- `alpha_cutoff` in a material: that instead. A part made a cut-out or
+  see-through by `alpha_mode`: 0.3 and 0.9 as RTS's own.
 
 How a surface casts the shadows by rays, `shadow_mode`:
 
@@ -423,7 +554,7 @@ less than 5 % of what is cut away is left as it is.
 
 ## Not yet
 
-- `alpha_mode` for the drawing, `double_sided` (the pipelines are RTS's).
+- `double_sided` (the pipelines are RTS's).
 - Wetness (`wet`): the rain's darkening and gloss.
 - DDS maps (an ACE of UndoRTS's block formats is read, `docs/reverse/ace.md`).
 - Materials of transfers and forests; the ground's height and snow maps.

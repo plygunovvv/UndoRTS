@@ -133,6 +133,9 @@ enum class Package : std::uint16_t {
     console_route_reply = 0x45EC, // server -> console: its way, or the answer to setting it (net::ConsoleRouteAnswer)
     undorts_weather = 0x45FA,    // server -> UndoRTS players and consoles: the game's weather (net::UndoRTSWeather)
     undorts_clock = 0x45EF,      // server -> UndoRTS players and consoles: the clock's pace and the season (net::UndoRTSClock)
+    // server -> UndoRTS players and consoles: how hard the rain and snow
+    // fall, the wind (net::UndoRTSWeatherEffects, 2026-12-20).
+    undorts_weather_effects = 0x45D8,
     undorts_train_state = 0x45FB, // owner <-> server: a train's own state (air, switches, DLLs), in parts (net::TrainStatePart)
     undorts_doors = 0x45FC,       // owner -> server -> UndoRTS players and consoles: the passenger doors open (net::UndoRTSDoors)
     undorts_cab_doors = 0x45FD,   // engineer / helper -> server -> the others on the train: a cab's doors (net::UndoRTSCabDoors)
@@ -191,6 +194,11 @@ enum class Package : std::uint16_t {
     // 2026-12-12). An older UndoRTS leaves it; the server then takes the
     // last it has.
     undorts_state_ask = 0x45D9,
+    // server -> console, just before its console_next_reply: which of the
+    // station routes in it stand set already, those standing one after
+    // another ahead of the train and the routes on from there
+    // (net::encode_console_standing, 2026-12-27).
+    undorts_console_standing = 0x45D7,
     // Between UndoRTS's server and UndoRTS players (docs/net.md, "Players
     // and helpers"); a player sends them only after the server's hello.
     undorts_hello = 0x45F4,   // player -> server after the snapshot, the server's answer back: both are UndoRTS

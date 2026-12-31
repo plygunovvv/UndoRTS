@@ -12,7 +12,17 @@
 // A route converted and built (2.5) has its tiles as built scenes,
 // Scenes/tiles/<x>_<z>.scene.json5.orc: they are listed under their WORLD
 // names and read through the bridge (world_scene.hpp), the readers do not
-// see the difference. The .trk and the TDB are still carried as they are.
+// see the difference. The .trk is made of the route scene.
+//
+// A built route with a track scene (Scenes/track.scene.json5.orc,
+// docs/editor.md stage 4, part 6): its track objects are placed into every
+// tile read (track/placements.hpp, the same places the editor and the
+// built TDB give them), the tile's own copies of the world objects they
+// stand for left out. Its TDB and tsection.dat are the build's.
+//
+// A built route's scattered instances (Scatter/<x>_<z>.scatter.json5.orc,
+// scatter.hpp: what the editor's scatter brush planted) are added to their
+// tiles' placements as static objects; a tile with nothing else is listed.
 
 #include <undorts/core/hash.hpp>
 #include <undorts/core/vfs.hpp>
@@ -34,10 +44,27 @@ struct RouteManifestInfo {
     std::string id, name, version;
     std::uint32_t build = 0;
     core::Hash128 hash{};
+    bool trains = false; // it carries its project's trains (mount_route_trains)
 };
 // Nullopt: not a built route (or a manifest of another version, `error`).
 [[nodiscard]] std::optional<RouteManifestInfo> read_route_manifest(const core::Vfs& vfs, const core::VirtualPath& route,
                                                                    std::string* error = nullptr);
+
+// The trains a built route carries: its project's consists and its cars'
+// data (Trains/ of the project, ROUTES/<id>/Trains here), laid out as the
+// game's TRAINS. On this route they are the game's: shown under TRAINS over
+// its own files and the mods' (a path mount), so that every reader (the
+// consists' lists, a car's companion) finds them; another route has the cars
+// as they were. The game and the server ask for it once their route is known.
+struct RouteTrains {
+    std::size_t mount = 0; // the path mount's id (Vfs::unmount); 0: the route carries none
+    std::size_t consists = 0;
+    std::size_t cars = 0; // with data of the project's
+};
+RouteTrains mount_route_trains(core::Vfs& vfs, const core::VirtualPath& route);
+// The consists it carries, where they lie in the route (mounted or not),
+// by name: formats::load_consist takes such a path too.
+[[nodiscard]] std::vector<core::VirtualPath> route_consists(const core::Vfs& vfs, const core::VirtualPath& route);
 
 class RouteContent {
 public:
@@ -72,10 +99,16 @@ public:
     // did not parse comes back with its error.
     [[nodiscard]] std::shared_ptr<const formats::WorldTile> world_tile(std::int32_t tile_x, std::int32_t tile_z) const;
     [[nodiscard]] std::shared_ptr<const formats::WorldTile> world_tile(const core::VirtualPath& file) const;
+    // A world file's tile for a worker's job (crossings, speed posts, road
+    // traffic, cargo): a copy, a throw while it reads its error.
+    [[nodiscard]] static formats::WorldTile world_tile_copy(const core::Vfs& vfs, const core::VirtualPath& file);
     // A tile read and not kept (a walk over the whole route: the signals,
     // the server), from its built scene on a built route.
     [[nodiscard]] formats::WorldTile read_world_tile(const core::VirtualPath& file) const;
     [[nodiscard]] formats::TrackDatabase track_database() const;
+    // A built route's track objects placed in a tile (above; none on a
+    // route without a track scene).
+    [[nodiscard]] std::vector<formats::WorldObjectPlacement> track_placements(std::int32_t tile_x, std::int32_t tile_z) const;
 
     // The editor's live world (docs/editor.md, 3.1): while it works on this
     // route's project, a tile set here is what every reader gets instead of
@@ -102,6 +135,11 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
+
+// The LevelCr objects of a route's world, from the tiles its track database has crossing items on alone:
+// for the dispatchers' diagrams (signalling/route_crossings.hpp) where nobody walks the whole world.
+[[nodiscard]] std::vector<formats::WorldObjectPlacement> level_crossing_objects(const core::Vfs& vfs, const core::VirtualPath& route,
+                                                                                const formats::TrackDatabase& tdb);
 
 // A world file's name, w-012345+014567.w (MSTS: x then z, signed, 6 digits).
 [[nodiscard]] std::string world_file_name(std::int32_t tile_x, std::int32_t tile_z);

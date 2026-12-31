@@ -43,6 +43,19 @@ struct ToneSettings {
     // nits and the highlights roll off to `peak` nits. 0: SDR output.
     float paper_white = 0.0f;
     float peak = 1000.0f;
+    // The script mods' post effects (render.PostEffect; in this same pass,
+    // nothing drawn more): the contrast round mid grey and a tint of the
+    // display picture (1: none); a vignette's strength (0: none), the
+    // radius it starts at (1: the corners) and its colour (display).
+    float contrast = 1.0f;
+    float tint[3] = {1.0f, 1.0f, 1.0f};
+    float vignette = 0.0f;
+    float vignette_radius = 0.8f;
+    float vignette_colour[3] = {0.0f, 0.0f, 0.0f};
+    // The scene drawn at another size than the output's (the benchmark's
+    // A/B parts at a fixed render size): its pixels an output pixel across
+    // and down, each output pixel the nearest scene pixel's; 0: 1 to 1.
+    float scene_scale[2] = {0.0f, 0.0f};
 };
 
 // The HDR scene (scene_hdr(): drawn into hdr_format, gamma 2.2 encoded as

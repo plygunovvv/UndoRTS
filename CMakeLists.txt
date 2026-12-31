@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(UndoRTS
-    VERSION 0.73.0
+    VERSION 0.81.0
     DESCRIPTION "Modular RTS/MSTS-compatible train simulator"
     LANGUAGES C CXX)
 if(WIN32)
@@ -126,6 +126,21 @@ FetchContent_MakeAvailable(cgltf)
 add_library(undorts_cgltf INTERFACE)
 target_include_directories(undorts_cgltf SYSTEM INTERFACE "${cgltf_SOURCE_DIR}")
 
+# ufbx (MIT, third_party/ufbx/LICENSE): the FBX importer's reader
+# (assets/model_import.hpp). Its two files as they are in the tag v0.25.0 of
+# https://github.com/ufbx/ufbx (the archive's SHA256:
+# 1520332d3d01cdcaf1b2a6856d619084ac23cc9bde2dfbc9871e1665d9622775); what
+# UndoRTS does not use of it left out by its own switches.
+add_library(undorts_ufbx STATIC third_party/ufbx/ufbx.c)
+target_include_directories(undorts_ufbx SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/ufbx")
+target_compile_definitions(undorts_ufbx PRIVATE UFBX_NO_STDIO UFBX_NO_FORMAT_OBJ UFBX_NO_GEOMETRY_CACHE
+    UFBX_NO_SUBDIVISION UFBX_NO_TESSELLATION UFBX_NO_INDEX_GENERATION)
+if(MSVC)
+    target_compile_options(undorts_ufbx PRIVATE /W0)
+else()
+    target_compile_options(undorts_ufbx PRIVATE -w)
+endif()
+
 # stb_image (public domain / MIT): JPEG images (glTF's textures and any
 # .jpg texture); PNG, BMP and TGA keep UndoRTS's own readers. Header only.
 FetchContent_Declare(stb
@@ -158,7 +173,7 @@ FetchContent_Declare(luau
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(luau)
 # Only what undorts_script links is built.
-foreach(unused Luau.Analysis Luau.CodeGen Luau.Config Luau.Require Luau.CLI.lib Luau.Inliner isocline osthreads)
+foreach(unused Luau.Analysis Luau.Config Luau.Require Luau.CLI.lib Luau.Inliner isocline osthreads)
     if(TARGET ${unused})
         set_target_properties(${unused} PROPERTIES EXCLUDE_FROM_ALL TRUE)
     endif()
@@ -280,22 +295,45 @@ add_subdirectory(scene)
 add_subdirectory(mcp)
 # The interface's text in its languages (tr, trf: ui/src/text*.cpp) without
 # ImGui: the server's messages and log use it too, with or without its window.
-add_library(undorts_text STATIC ui/src/text.cpp ui/src/text_editor.cpp ui/src/text_server.cpp ui/src/text_console.cpp ui/src/text_log_train.cpp
-    ui/src/text_log_net.cpp ui/src/text_log_window.cpp ui/src/text_log_scene.cpp ui/src/text_fields.cpp)
+add_library(undorts_text STATIC ui/src/text.cpp ui/src/text_editor.cpp ui/src/text_consist.cpp ui/src/text_fill.cpp ui/src/text_server.cpp ui/src/text_console.cpp ui/src/text_log_train.cpp
+    ui/src/text_log_net.cpp ui/src/text_log_window.cpp ui/src/text_log_scene.cpp ui/src/text_fields.cpp ui/src/text_air.cpp
+    ui/src/text_dispatch.cpp ui/src/text_dispatch_dsp.cpp ui/src/text_dispatch_queue.cpp ui/src/text_dispatch_auto.cpp
+    ui/src/text_dispatch_author.cpp ui/src/text_dispatch_line.cpp ui/src/text_dispatch_graph.cpp ui/src/text_benchmark.cpp
+    ui/src/text_menu.cpp ui/src/text_mods.cpp ui/src/text_signalling.cpp ui/src/text_diagram.cpp ui/src/text_tape.cpp ui/src/text_desk.cpp ui/src/text_timetables.cpp
+    ui/src/text_sky.cpp ui/src/text_look.cpp ui/src/text_import.cpp ui/src/text_cargo.cpp ui/src/text_spawn.cpp ui/src/cargo_text.cpp ui/src/text_train_paths.cpp ui/src/text_catenary.cpp ui/src/text_roads.cpp ui/src/text_platforms.cpp ui/src/text_fences.cpp ui/src/text_signal_values.cpp)
 undorts_configure_target(undorts_text)
 target_link_libraries(undorts_text PUBLIC undorts_core)
 add_subdirectory(script)
+# Script mods and their Luau API (docs/mods-api.md).
+add_subdirectory(mods)
 add_subdirectory(formats)
+# The track's model (docs/editor.md, stage 4).
+add_subdirectory(track)
 add_subdirectory(assets)
 add_subdirectory(project)
+add_subdirectory(runtime)
 add_subdirectory(renderer)
 add_subdirectory(platform)
+# The component pneumatics (docs/pneumatics.md): no other UndoRTS library.
+add_subdirectory(pneumatics)
 add_subdirectory(simulation)
+# The speed recorder's tapes read back (docs/tape.md): their brake journal,
+# profile, analysis and table (undorts_tape); their paper drawn with ImGui
+# (undorts_tape_ui: the game's Ctrl+F9 window and undorts-tape.exe).
+add_subdirectory(tape)
 add_subdirectory(trainplugin)
 add_subdirectory(sdk)
 add_subdirectory(audio)
 add_subdirectory(compat)
 add_subdirectory(net)
+# Train timetables (docs/timetables.md): no interlocking, no simulation, no ImGui.
+add_subdirectory(timetables)
+# The ЕТСНГ cargo classifier (docs/cargo.md): no RTS file, no network, no ImGui.
+add_subdirectory(etsng)
+# The interlocking (docs/native-signalling-implementation.md): no ImGui.
+add_subdirectory(signalling)
+# The route's industries and the cars' destinations (docs/cargo.md): no ImGui, no network.
+add_subdirectory(industry)
 add_subdirectory(server)
 
 if(UNDORTS_BUILD_VIEWER)
@@ -316,20 +354,45 @@ if(UNDORTS_BUILD_VIEWER)
             GIT_TAG v1.91.9b-docking
             GIT_SHALLOW TRUE)
         FetchContent_MakeAvailable(imgui)
+        # ImGui split by what draws it (docs/native-signalling-implementation.md,
+        # "A program of its own"): undorts_imgui is ImGui and its GLFW side,
+        # no renderer (ui/, trackmap/, diagram/, dispatch/ link only it);
+        # undorts_imgui_wgpu draws it with WebGPU (the game, the server's
+        # window, the editor); undorts_imgui_gl with OpenGL (undorts-arm,
+        # which never loads wgpu_native.dll).
         add_library(undorts_imgui STATIC
             "${imgui_SOURCE_DIR}/imgui.cpp"
             "${imgui_SOURCE_DIR}/imgui_draw.cpp"
             "${imgui_SOURCE_DIR}/imgui_tables.cpp"
             "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
-            "${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp"
-            "${imgui_SOURCE_DIR}/backends/imgui_impl_wgpu.cpp")
+            "${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp")
+        # Its GLFW side sets the window's mouse passthrough every frame
+        # (ui/src/imgui_glfw_calls.hpp).
+        set(undorts_imgui_glfw_calls "${CMAKE_CURRENT_SOURCE_DIR}/ui/src/imgui_glfw_calls.hpp")
+        if(MSVC)
+            set(undorts_imgui_glfw_calls "/FI${undorts_imgui_glfw_calls}")
+        else()
+            set(undorts_imgui_glfw_calls "-include;${undorts_imgui_glfw_calls}")
+        endif()
+        set_source_files_properties("${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp"
+            PROPERTIES COMPILE_OPTIONS "${undorts_imgui_glfw_calls}")
         target_compile_features(undorts_imgui PUBLIC cxx_std_20)
         target_include_directories(undorts_imgui SYSTEM PUBLIC
             "${imgui_SOURCE_DIR}"
-            "${imgui_SOURCE_DIR}/backends"
-            "${UNDORTS_WGPU_INCLUDE_DIR}")
-        target_compile_definitions(undorts_imgui PRIVATE IMGUI_IMPL_WEBGPU_BACKEND_WGPU=1)
-        target_link_libraries(undorts_imgui PUBLIC glfw undorts_wgpu_native)
+            "${imgui_SOURCE_DIR}/backends")
+        target_link_libraries(undorts_imgui PUBLIC glfw)
+        add_library(undorts_imgui_wgpu STATIC "${imgui_SOURCE_DIR}/backends/imgui_impl_wgpu.cpp")
+        target_include_directories(undorts_imgui_wgpu SYSTEM PUBLIC "${UNDORTS_WGPU_INCLUDE_DIR}")
+        target_compile_definitions(undorts_imgui_wgpu PRIVATE IMGUI_IMPL_WEBGPU_BACKEND_WGPU=1)
+        target_link_libraries(undorts_imgui_wgpu PUBLIC undorts_imgui undorts_wgpu_native)
+        add_library(undorts_imgui_gl STATIC "${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp")
+        target_link_libraries(undorts_imgui_gl PUBLIC undorts_imgui)
+        if(WIN32)
+            target_link_libraries(undorts_imgui_gl PUBLIC opengl32)
+        else()
+            find_package(OpenGL REQUIRED)
+            target_link_libraries(undorts_imgui_gl PUBLIC OpenGL::GL)
+        endif()
         # ImGuizmo (MIT): the inspector's lamp gizmo, rings to turn and
         # arrows to move (viewer/src/inspector_lamps.cpp).
         FetchContent_Declare(imguizmo
@@ -372,7 +435,36 @@ if(UNDORTS_BUILD_VIEWER)
             FetchContent_MakeAvailable(rmlui)
         endif()
         add_subdirectory(ui)
+        # The script mods' panel (ImGui, include/undorts/mods/panel.hpp):
+        # the game's "Scripts (mods)" window and the server window's «Моды» tab.
+        add_library(undorts_mods_ui STATIC "${CMAKE_CURRENT_SOURCE_DIR}/mods/src/panel.cpp")
+        undorts_configure_target(undorts_mods_ui)
+        target_link_libraries(undorts_mods_ui PUBLIC undorts_mods undorts_ui)
         add_subdirectory(trackmap)
+        # The station diagram (layout and its drawing) and the consoles'
+        # windows (docs/native-signalling-implementation.md, "Modules"), with
+        # the АРМ program hosting them; for now its mock-ups (--demo), screens
+        # of the plan drawn by the real windows.
+        add_subdirectory(diagram)
+        # The АРМ's simulator: the interlocking on a line of diagram layouts.
+        add_subdirectory(signalling/sim)
+        # A real route as such a line: its stations' diagrams and the interlocking's
+        # infrastructure built from the route's track.
+        add_subdirectory(signalling/route)
+        # The server keeps such a line for the dispatchers' consoles
+        # (server/src/signalling_host.cpp, --signalling-line); a build
+        # without the diagrams has none.
+        target_sources(undorts_server PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/server/src/signalling_host.cpp")
+        target_link_libraries(undorts_server PRIVATE undorts_signalling_sim)
+        # And the interlocking on its own route (--signalling-route,
+        # server/src/signalling_route_host.cpp).
+        target_sources(undorts_server PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/server/src/signalling_route_host.cpp"
+                                              "${CMAKE_CURRENT_SOURCE_DIR}/server/src/signalling_compare.cpp"
+                                              "${CMAKE_CURRENT_SOURCE_DIR}/server/src/train_sheets.cpp")
+        target_link_libraries(undorts_server PRIVATE undorts_signalling_route undorts_etsng)
+        target_compile_definitions(undorts_server PRIVATE UNDORTS_SERVER_SIGNALLING=1)
+        add_subdirectory(dispatch)
+        add_subdirectory(arm)
         # The map editor's shell (docs/editor.md, stage 1).
         add_subdirectory(editor)
         # The server's window (server/src/server_window.cpp: its start form and
@@ -381,7 +473,7 @@ if(UNDORTS_BUILD_VIEWER)
         # without it).
         if(TARGET undorts_server_app)
             target_sources(undorts_server_app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/server/src/server_window.cpp")
-            target_link_libraries(undorts_server_app PRIVATE undorts_imgui undorts_ui undorts_trackmap undorts_renderer)
+            target_link_libraries(undorts_server_app PRIVATE undorts_imgui_wgpu undorts_ui undorts_trackmap undorts_renderer undorts_mods_ui)
             target_compile_definitions(undorts_server_app PRIVATE UNDORTS_SERVER_WINDOW=1)
             if(MSVC)
                 target_link_options(undorts_server_app PRIVATE /DELAYLOAD:wgpu_native.dll)
@@ -407,13 +499,18 @@ endif()
 # UndoRTS's own packs (docs/vfs.md, "UndoRTS's own packs"): packs/thunder,
 # packs/stock (the stock rules in Luau, docs/scripting.md), packs/snow (the
 # bodies' snow masks in MATERIALS, docs/pbr-materials.md), packs/rails (the
-# track's PBR materials in MATERIALS) and packs/cargo (UndoRTS's own cargo
-# kinds and their textures, docs/cargo.md)
-# packed by undorts-pack into PACKS beside the game and the viewer, on every
-# build (a second).
+# track's PBR materials in MATERIALS), packs/cargo (UndoRTS's own cargo
+# kinds and their textures, docs/cargo.md), packs/ek (routes' ЭК
+# corrections in GLOBAL/UNDORTS/EK, docs/brakes-dll-replacement.md) and
+# packs/signalling (the interlocking's corrections of routes in
+# GLOBAL/UNDORTS/SIGNALLING, docs/native-signalling-implementation.md)
+# packed by undorts-pack into PACKS beside the game, the viewer and the
+# server (the launcher starts build/server/<config>/undorts-server.exe, which
+# runs the trains: without the stock rules a multiple unit's compressor was a
+# locomotive's), on every build (a second).
 if(UNDORTS_BUILD_TOOLS AND TARGET undorts_pack)
     set(undorts_pack_targets "")
-    foreach(program undorts_game undorts_viewer)
+    foreach(program undorts_game undorts_viewer undorts_server_app)
         if(TARGET ${program})
             list(APPEND undorts_pack_targets ${program})
         endif()
@@ -436,6 +533,20 @@ if(UNDORTS_BUILD_TOOLS AND TARGET undorts_pack)
                     --kind global
             COMMAND $<TARGET_FILE:undorts_pack> pack "${CMAKE_SOURCE_DIR}/packs/cargo"
                     -o "$<TARGET_FILE_DIR:${program}>/PACKS/undorts-cargo.zip" --method deflate --name undorts-cargo
+                    --kind global
+            COMMAND $<TARGET_FILE:undorts_pack> pack "${CMAKE_SOURCE_DIR}/packs/ek" --as GLOBAL/UNDORTS/EK
+                    -o "$<TARGET_FILE_DIR:${program}>/PACKS/undorts-ek.zip" --method deflate --name undorts-ek
+                    --kind global)
+    endforeach()
+    # The consoles' trainer lays out a route itself: beside the АРМ only that one.
+    if(TARGET undorts_arm)
+        list(APPEND undorts_pack_targets undorts_arm)
+    endif()
+    foreach(program ${undorts_pack_targets})
+        list(APPEND undorts_pack_commands
+            COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${program}>/PACKS"
+            COMMAND $<TARGET_FILE:undorts_pack> pack "${CMAKE_SOURCE_DIR}/packs/signalling" --as GLOBAL/UNDORTS/SIGNALLING
+                    -o "$<TARGET_FILE_DIR:${program}>/PACKS/undorts-signalling.zip" --method deflate --name undorts-signalling
                     --kind global)
     endforeach()
     if(undorts_pack_commands)

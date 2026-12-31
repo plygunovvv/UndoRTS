@@ -1,0 +1,14 @@
+{
+  "name": "undorts-bench-site",
+  "private": true,
+  "description": "bench.undorts.dev: UndoRTS benchmark results (a Cloudflare Worker with D1)",
+  "type": "module",
+  "scripts": {
+    "db:local": "wrangler d1 execute undorts-bench --local --file schema.sql",
+    "dev": "wrangler dev --local --port 8787",
+    "test": "node test/run-tests.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  }
+}

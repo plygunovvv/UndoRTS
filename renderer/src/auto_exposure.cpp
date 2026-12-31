@@ -9,6 +9,7 @@
 
 #include <webgpu/wgpu.h> // wgpuDevicePoll
 #include "shader_code.hpp"
+#include "shader_loops.hpp"
 
 namespace undorts::renderer {
 namespace {
@@ -51,6 +52,7 @@ struct AutoExposure::Impl {
     AutoExposureState panel_state;
 
     ~Impl() {
+        if (panel_busy && panel_buffer && !device_lost()) wgpuBufferUnmap(panel_buffer); // its read taken back: the callback writes here
         for (const auto buffer : {params, histogram, state, panel_buffer}) {
             if (buffer) wgpuBufferRelease(buffer);
         }
@@ -67,7 +69,7 @@ AutoExposure::AutoExposure(const WGPUDevice device) : impl_(std::make_unique<Imp
     impl.device = device;
     const WGPUShaderSourceWGSL source{.chain = {.sType = WGPUSType_ShaderSourceWGSL}, .code = text(detail::shader_code("post/auto_exposure"))};
     const WGPUShaderModuleDescriptor shader{.nextInChain = &source.chain};
-    impl.shader = wgpuDeviceCreateShaderModule(device, &shader);
+    impl.shader = detail::create_own_shader_module(device, &shader);
     std::array<WGPUBindGroupLayoutEntry, 4> entries{};
     entries[0].binding = 0;
     entries[0].visibility = WGPUShaderStage_Compute;
@@ -192,7 +194,7 @@ void AutoExposure::submitted() {
             owner.panel_busy = false;
             if (status != WGPUMapAsyncStatus_Success) return;
             float values[4]{};
-            if (const auto* bytes = wgpuBufferGetConstMappedRange(owner.panel_buffer, 0, 16)) std::memcpy(values, bytes, sizeof(values));
+            if (const auto* bytes = mapped_bytes(owner.panel_buffer, 0, 16)) std::memcpy(values, bytes, sizeof(values));
             wgpuBufferUnmap(owner.panel_buffer);
             owner.panel_state = {.adapted = values[0], .factor = values[1], .measured = values[2], .valid = values[3] > 0.5f};
         },

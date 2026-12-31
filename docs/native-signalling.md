@@ -47,6 +47,13 @@ Changed, and why:
 5. **One kind of detection.** Track circuits, axle counters and "virtual
    detection" are the same to the simulation: a section occupied or not.
    Their faults (a lost shunt) can come later as fault injection.
+   A dispatcher among the testers (2026-12-13): the circuit itself (its
+   feed and relay ends, shunt sensitivity, faults) is not needed; the ALS
+   coding by insulated sections is: each section carries the code its
+   signal ahead gives, and the train's cab takes the code of the section
+   it is on. It can be a layer over the RTS database as it is, the
+   sections' ends at first the signals (their markers); stage 2a in the
+   implementation plan.
 
 ## What exists (2026-12-13)
 
@@ -178,12 +185,28 @@ Resources: sections, switches, signal permissions, stretch directions.
 timed release (3 min a train route, 1 min a shunting one, as now). The
 ДСП's artificial release of a stuck section, with the same delay.
 **Invitation:** a command on a signal; its invitation lights (ИСИ: flashing
-white with the red) until the train passes or a time-out from the
-settings. **Auto working** *(corrected)*: the route stays set after its
+white with the red) only while the ДСП holds it: as in МПЦ, the route
+prepared, the directive given, then ПКМ (the right mouse button) held until
+the train's head has passed the signal (the dispatcher among the testers,
+2026-12-13); no time-out. Only at a signal whose mast has a lunar-white
+lens (rules 16, 2026-12-25): an additional entry signal's yellow, red,
+yellow has none. **Auto working** *(corrected)*: the route stays set after its
 train and locks again; a manual cancel ends it. Routes that ask for
 themselves (by a plan, or when a train approaches) are the automation's,
 outside the interlocking. **Changing a stretch's direction:** allowed
-when the stretch is free and no route is set onto it. **Switches:**
+when the stretch is free and no route is set onto it; per track, the same
+order on single- and double-track stretches (in life they differ; a
+dispatcher among the testers, 2026-12-11): the ДСП of the station that is
+to send presses «Смена направления» for the track, the receiving ДСП
+«Дача согласия»; then on two-way automatic block the block signals of the
+opposing direction go dark and those of the set direction light. Turning
+back, and turning a neighbouring track, go the same way. **Entries from the
+wrong track:** on two-way automatic block each stretch track has at the
+station an entry signal for trains on the wrong track too (НД, ЧД), by the
+right track's entry, on the left of the way its trains run; they work as
+the right track's entries: the same reception routes, commands and display
+(a dispatcher among the testers, 2026-12-14); a reception from the wrong
+track needs that track's direction set towards the station. **Switches:**
 thrown one by one (refused locked or occupied), locked against throwing,
 later handed to local control. **A track closed:** its sections refused to
 routes.
@@ -217,10 +240,74 @@ flashing when the next signal is open; invitation; shunting white and
 blue; two greens on an exit onto a branch; white alone onto a branch
 without block (the 2026-11-19 notes, checked against ИСИ).
 
+Route-dividing signals (testers, 2026-12-21, Krasnodar-1, where tracks 1,
+2, 3 and 4 are split into parts А and Б):
+- a train route through the dividing signal onto the far part (ЧМ2 past
+  НМ4АП onto 4А): the dividing signal ЧМ4БП shows **blue** (it is not
+  opened as a train signal), the route signal before it (ЧМ2) **two
+  yellows**;
+- a reception up to the dividing signal (ЧМ2 onto 4Б): the route signal
+  before it shows three yellows (the route database names these routes
+  «… [три желтых]»);
+- a route from the dividing signal itself, set later to carry the train
+  on (ЧМ4БП past НМ4АП onto 4А, after a reception onto 4Б): it shows
+  **one yellow**.
+Kuban's RTS scripts give flashing yellow or blue in the first case,
+depending on the switch beyond the next signal; the RTS tier keeps them.
+Built of these: the second (rules 18, 2026-12-26; which receptions it
+takes is in `native-signalling-implementation.md`, "Three yellows up to a
+dividing signal") and the third, which is what a straight reception
+shows anyway. The first, a train route through the dividing signal with
+its blue, is not built.
+
+**A mast opens with the lights it has** (rules 19, 2026-12-27; a dispatcher
+among the testers: Краснодар-1's НII onto the stretch, two yellows with the
+upper one flashing in the game and not one lamp lit on the console's diagram).
+The rules above are for a mast with every lens they speak of; the routes'
+authors stand masts with fewer, and the game's own head draws only what it has:
+- two yellows and no green (НII, ЧМI; an additional entry signal «Ж К Ж»): two
+  yellows whatever the way, the upper one flashing with the next signal open;
+  onto the wrong track the yellow and the lunar white;
+- one yellow and no green: the yellow, flashing with the next signal open; for a
+  departure from a mast with a lunar white and no blue, the two together. A
+  route signal with such a mast shows one yellow (Немцово's НМ2А onto track II,
+  2026-12-28, a dispatcher among the testers), its white being the invitation
+  and the shunting;
+- a green and no yellow: the green, whatever is ahead.
+
+**A block ends where the game's does** (rules 20, 2026-12-27; a dispatcher among
+the testers: Краснодар-1's НII open on the console and red in the game). A
+stretch is cut into sections at every joint: at the block signals either way, at
+a switch on the stretch, at a barrier signal of a crossing. The game's own signals
+know fewer borders: a head looks along the track up to the next head of
+`SIGFN_NORMAL` facing the same way, and stays red while a train is anywhere before
+it. So the block is that long here too. НII looks over ЧД-1, the switch section
+9СП and ЧД-2, up to the block signal 1; before, only ЧД-1 was asked for, and НII
+opened on the console with a train still on ЧД-2.
+- A border is a head of `SIGFN_NORMAL` with a name or without one: the dark heads
+  against the traffic, for the cab signal, are borders as well.
+- A barrier signal (`SIGFN_INFO`) and a joint with no head of its own that way are
+  none: the block runs on past them, and the console shows such a signal dark.
+- A route whose sigcfg does not read keeps a border at every joint.
+
+**A green and red mast onto a depot's track** (въездной, rules 21, 2026-12-28; a
+dispatcher among the testers). Where such a mast stands before a depot's or a park's
+tracks and no train has a way on past it, it is no exit signal: it shows green for a
+shunting route onto the track past it, whichever signal that route starts from, and
+red otherwise. How it is told from an exit signal is in
+`native-signalling-implementation.md`, "A signal onto a depot's track".
+
 **Luau:** a rules module may be Luau (a pure function, no writes to the
 world, a time budget), for other countries. The CIS module is C++ with
 tables. The automation (a dispatcher algorithm, an LLM on top) is a
 client of the command API, a server mod, never inside the interlocking.
+Whether a route has it and in which form, its **national profile** and the
+server's setting «Автоматика маршрутов» decide (2026-12-14: CIS stays CIS,
+Japan stays Japan): in the CIS the ДСП and the ДНЦ set routes, the
+automation is off by default (a server may let it hold the stations nobody
+took, or the trains a ДСП gives it); the Japanese
+PRC with AUTO/MANUAL comes only with the Japanese profile. Details in the
+implementation plan, "National profiles".
 
 *Why this boundary:* national systems differ in their aspects and what
 they mean, not in how routes lock. The inputs above cover CIS AB-3/AB-4,
@@ -281,24 +368,83 @@ station's topology:
   track numbers say); the throats at both ends, their switches as
   diagonals in the order they come along the track; the entry signals at
   the outer ends, the exit signals at the tracks' ends, shunting signals
-  where they stand; the stretches leaving left and right, their block
-  sections drawn to the neighbour station's name.
+  where they stand; the stretches leaving left and right to the
+  neighbour station's name, each track of a stretch with its approach and
+  departure sections only, two of them, and no block signals (a
+  dispatcher among the testers, 2026-12-13: a ДСП's console does not show
+  them). A stretch block by block is the ДНЦ's view. Per track of each
+  adjacent stretch the console has its cells (the same dispatcher): the
+  stretch's control lamp, an arrow (free: green when the station sends,
+  yellow when it receives; red with a train on the track; flashing during
+  a change), over the track on the diagram too, the «Смена направления» and «Дача согласия»
+  buttons, drawn under the diagram (screen 01).
 - **Made, then corrected:** the layout is computed (the order of tracks
   across, of switches along, compacted to a grid); the author or the
   dispatcher may move a track up or down or a switch along, kept as a
   difference in the signalling file, so a rebuilt diagram keeps it.
+- **Lengths at the station's scale** (dispatchers, 2026-12-24: «лучше пусть
+  станция не влезает, чем будет каша»): every numbered track is drawn
+  about as long as it is on the ground beside the others, a sorting park
+  as long as the tracks beside it, never squeezed to a stub so that the
+  station fits the window; a big station is wider than the screen and
+  scrolls. No crossing is drawn for it that the track does not have.
+  Every platform in a station's area is drawn on its console, whatever it
+  is named (a stop's «о.п.» platforms are not the station's). A platform is drawn its whole length on the side of its track where it
+  stands on the ground, in the gaps the rows leave (no empty row for it),
+  its bar close by its track's line so that it reads as that track's: an
+  island as one narrow bar between its two tracks, its sections end to end,
+  the two tracks one row apart where that holds (the bar a small margin from
+  each), else two rows apart with the bar in the middle; a side platform as a
+  bar of one thickness at that margin from its track; a platform's track and the next track on its
+  side two rows apart at most (where more is left, the tracks beside it
+  move a row closer, with no empty row opened along a platform); the
+  track's signals and number go to the side of
+  the line without a bar near them where that side has room (two tracks
+  one row apart never both into the gap between them, and no view of the
+  station or a park gets an overlap from it), and a signal or a name that
+  still stands over a bar has a backing. A line of
+  tracks may step a row at a dead end's tail or a branch that curves
+  away, so a group of short tracks at one end of the station no longer
+  holds empty rows across the whole of it; kept only where no crossing,
+  overlap or bad switch is added (on a console, no label over another
+  either).
+- **Main tracks straight, crossovers short, at every station** (a
+  dispatcher among the testers, 2026-12-27, by a photo of a real panel):
+  a main track goes straight at a switch and over switches, the branch is
+  what turns off («Сверху 1 и 2 главные пути изломаны. Это нормально… а
+  вот стрелками и по стрелкам ломать нельзя!!!»); it bends only between
+  two switches. A crossover is short, between rows side by side, never
+  drawn across the whole park (Околицы's 63/69: «можно левее перенести и
+  не делать его таким длинным»). A way goes beside its neighbours, with no
+  needless climb over empty rows («зачем такое корыто», 2026-12-28). What is done and what is left:
+  native-signalling-implementation.md, "The main lines straight over
+  their switches".
 - **What it shows**, as a workstation's diagram (a dispatcher among the
   testers, 2026-12-13): a train route set green, a shunting route yellow,
   a track or section occupied red, free grey, an occupancy shown within
   its signals (each signal stands at an insulated joint, the end of a
-  track circuit: the sections end there); switches with their position, flashing while they move or
-  without control; signals as
-  their lenses (or the RTS aspect's colour in RTS mode); the routes
+  track circuit: the sections end there); switches with their position, a
+  small red circle on the point without control; the branch it is
+  set to joins the point, the other has a wide gap (both while it moves, nothing else: no flashing), and a
+  short constant stroke along the plus branch marks the normal position,
+  the switch's number over or under that stroke (the same dispatcher,
+  2026-12-14); signals as micro-signals with all their lenses as on site,
+  the lit ones in their colours, the dark ones dark («Розжиг настоящий»,
+  the same dispatcher; in RTS mode the lenses its aspect lights), the
+  entries from the wrong track among them; the routes
   waiting and why; train numbers on their sections.
-- **Worked as an ЭЦ panel:** a click on the start signal, then on the end
-  (signal or track) sets a route (the same command as everywhere);
-  cancels, invitation, switches, artificial release from the elements'
-  menus.
+- **Worked as an ЭЦ panel:** as on an МПЦ (a dispatcher among the
+  testers, 2026-12-13): a left click on the start signal, a left click on
+  the end (the route's end signal, for a reception from Ч onto track I its
+  НI, not ЧI; or the track), then a confirmation by the right button, in a
+  free place or on the end signal, sets the route (the same command as
+  everywhere); Esc before the confirmation drops the choice. Every
+  action needs the right button's confirmation (the same dispatcher): its
+  directive on the command bar by the left button, its object(s) by the
+  left button, then the right button; a route's cancel is «Отмена», the
+  start signal, the right button; so are switches, invitation, artificial
+  release, blocks. Responsible commands keep their reason and second
+  confirmation on top.
 - **Parks:** a ДСП opens his station or only his park (the diagram, the
   routes list, the bell's stations); a large station split between
   several dispatchers.
@@ -350,7 +496,8 @@ station's topology:
 
 Nothing here comes before the multiplayer is stable (the testers'
 advice); stage 1 goes with protocol v2 step 3. The implementation plan adds
-stage 1a (the diagram builder, no play change, any time) and stage 9 (train
+stage 1a (the diagram builder, no play change, any time), stage 2a (ALS
+codes by section over the RTS database, after stage 2) and stage 9 (train
 plans, forecast, automatic route setting, the graph, after stage 6).
 
 ## Tests

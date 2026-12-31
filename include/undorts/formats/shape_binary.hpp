@@ -24,6 +24,10 @@ struct ShapeMeshVertex {
     // (ambient) colour, colour2 the emissive colour used by vertex-colour lighting.
     std::uint32_t colour1{};
     std::uint32_t colour2{};
+    // The second UV set (`vertex_uvs ( 2 <first> <second> )`; glTF's
+    // TEXCOORD_1), read by material maps with `uv: 1` (pbr-materials.md);
+    // the first set's again where the vertex has none.
+    float uv2[2]{};
 };
 
 struct ShapeMesh {
@@ -122,6 +126,8 @@ struct ShapeModel {
     // a single-level shape. The hierarchy is the first level's.
     std::vector<float> level_distances;
     std::vector<ShapeAnimation> animations;
+    // Some vertex has a second UV set (ShapeMeshVertex::uv2).
+    bool second_uv = false;
     std::string error;
 
     [[nodiscard]] bool ok() const noexcept {
@@ -167,6 +173,14 @@ struct ShapeWheel {
 // for other nodes or one with no geometry at the nearest level); empty when
 // the shape has no WHEELS* node.
 [[nodiscard]] std::vector<ShapeWheel> shape_wheels(const ShapeModel& model);
+
+// Whether a WHEELS* node may stand on the rails: a wheel of a railway's size
+// is drawn there (a tread of over 15 cm, or planes over 30 cm high), or
+// nothing is (then it is taken for one). A passenger car's generator drive
+// is a WHEELS* node too, a pulley of 10 cm hanging under the axles: the
+// axles of `tsrPass_Pavlovsk-kupe1` stood 10 cm over the rails by it
+// (testers 2026-12-27).
+[[nodiscard]] bool rail_wheel(const ShapeWheel& wheel) noexcept;
 
 // The radius a car is put on the rails with (its tread on the rail head):
 // the file's WheelRadius (`given`) unless the drawn wheel's tread is off it

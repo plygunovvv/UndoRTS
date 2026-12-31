@@ -38,11 +38,22 @@ public:
     // `samples` (1 or 4): its id, 0 on failure.
     [[nodiscard]] std::uint32_t create_target(std::uint32_t width, std::uint32_t height, std::uint32_t samples);
     void release_target(std::uint32_t id);
-    // Every level of it, for the model renderer (alive while the target is).
+    // Every level of it, for the model renderer (alive while the target is);
+    // with a canvas, the canvas's.
     [[nodiscard]] WGPUTextureView target_view(std::uint32_t id) const;
+    // A display over a part of a shape's image (Rect, lit by the scene):
+    // target `id` gets a copy of the image, `width` x `height` pixels of
+    // display-encoded colour with straight alpha; each drawing of the target
+    // starts from that part of the image (x, y, w, h in its pixels) and goes
+    // back into it, the rest of the copy left as painted (its mipmaps redone
+    // only about the part). False when it cannot be made (too large).
+    bool set_canvas(std::uint32_t id, std::uint32_t width, std::uint32_t height, const std::vector<std::uint8_t>& straight_rgba,
+                    std::uint32_t x, std::uint32_t y, std::uint32_t w, std::uint32_t h);
 
-    // What a context's Render() draws between them goes into target `id`.
-    void begin(std::uint32_t id);
+    // What a context's Render() draws between them goes into target `id`:
+    // the part of the context from (x, y) (a script mod's HUD laid out on
+    // the whole screen, drawn in an image of its own size).
+    void begin(std::uint32_t id, int x = 0, int y = 0);
     void end();
     // Draws what was recorded into the targets (and their mipmaps).
     void encode(WGPUCommandEncoder encoder);

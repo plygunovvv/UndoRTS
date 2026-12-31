@@ -27,6 +27,8 @@
 #include <undorts/renderer/light_shafts.hpp>
 #include <undorts/renderer/weather_particles.hpp>
 
+#include "smoke_puffs.hpp"
+
 namespace undorts::viewer {
 
 class PrecipitationView {
@@ -37,12 +39,16 @@ public:
     // The environment's precipitation (nullptr: none) and wind; textures from `folders`.
     void set_environment(const formats::EnvPrecipitation* precipitation, std::vector<formats::EnvWindLayer> wind,
                          const std::vector<core::VirtualPath>& folders);
+    // The wind alone (a wind set by hand or by the server, changed while
+    // the environment stays): the drops in the air keep falling.
+    void set_wind(std::vector<formats::EnvWindLayer> wind) { wind_ = std::move(wind); }
     // `amount` 0..2 (RTS's precipitation density 1; a thunderstorm's more); `light` the scene's
     // light on a surface facing up (RGBA).
     void update(float elapsed, const glm::vec3& eye, const glm::vec3& right, float amount, const glm::vec4& light);
     // Before the frame's passes: snow in the wind's eddies moved
-    // (renderer::snow_eddies; nothing otherwise).
-    void simulate(WGPUCommandEncoder encoder);
+    // (renderer::snow_eddies; nothing otherwise); with `effects` (render()'s
+    // this frame) the falling drops and flakes lit once each.
+    void simulate(WGPUCommandEncoder encoder, WGPUBindGroup effects = nullptr);
     // The air round the eye (renderer::snow_wind_volume with the eddies,
     // UndoRTS's look): on this frame.
     [[nodiscard]] bool air_on() const noexcept;
@@ -58,8 +64,11 @@ public:
     void draw_cover(WGPUCommandEncoder encoder, const renderer::WeatherParticleRenderer::CoverDraw& draw);
     // `single_sample`: UndoRTS's own drops over DLAA's output (one sample,
     // the camera's depth pre-pass); RTS's sprites never so.
+    // `effects`: the experimental path's (SceneEffects::bind_group, its
+    // linear frame): UndoRTS's own drops lit as the surfaces are
+    // (renderer::WeatherParticleRenderer::render).
     void render(WGPURenderPassEncoder pass, const glm::mat4& projection, const glm::mat4& view, float viewport_height,
-                bool single_sample = false);
+                bool single_sample = false, WGPUBindGroup effects = nullptr);
     // UndoRTS's own drops are drawn (not RTS's sprites).
     [[nodiscard]] bool own_particles() const noexcept { return own_drawn_ && particles_ != nullptr; }
     // After render(): UndoRTS's own drops into the temporal AA's / DLSS's
@@ -115,77 +124,25 @@ private:
     bool drawn_ = false;
 };
 
-// One exhaust nozzle this frame (TrainView::collect_exhausts).
-struct ExhaustSource {
-    std::uint64_t key{};       // the car and its exhaust
-    glm::vec3 position{};      // the nozzle, scene coordinates
-    glm::vec3 direction{};     // where it blows, scene coordinates
-    glm::vec3 velocity{};      // the car's, m/s
-    float acceleration{};      // the car's, m/s^2
-    float nozzle = 0.1f;       // its width, m
-    float rate{};              // puffs a second (0: none)
-    float magnitude{};
-    float dispersion{};
-    float mass = 1.0f;
-    std::uint32_t colour = 0xCF656577u; // ARGB
-    float brightness = 1.0f;   // over the light (snow: whiter than smoke)
-    float life = 0.0f;         // seconds a puff lives, fading (0: RTS's smoke)
-    float drift_time = 0.3f;   // s: a puff's share of the car's speed to 1/e (the still air)
-    core::VirtualPath texture; // none: the round glow
-};
-
+// The exhausts' smoke (SmokePuffs) drawn over the scene.
 class SmokeView {
 public:
     SmokeView(WGPUDevice device, WGPUTextureFormat target_format, std::shared_ptr<const core::Vfs> vfs);
     ~SmokeView();
     [[nodiscard]] bool ready() const noexcept { return sprites_ && sprites_->ready(); }
-    void set_wind(std::vector<formats::EnvWindLayer> wind) { wind_ = std::move(wind); }
-    void set_origin_shift(const glm::vec3& shift);
-    void update(float elapsed, const std::vector<ExhaustSource>& sources, const glm::vec4& light);
+    void set_wind(std::vector<formats::EnvWindLayer> wind) { puffs_.set_wind(std::move(wind)); }
+    void set_origin_shift(const glm::vec3& shift) { puffs_.set_origin_shift(shift); }
+    void update(float elapsed, std::span<const ExhaustSource> sources, const glm::vec4& light);
     void render(WGPURenderPassEncoder pass, const glm::mat4& projection, const glm::mat4& view, float viewport_height);
-    [[nodiscard]] std::size_t particles() const noexcept;
+    [[nodiscard]] std::size_t particles() const noexcept { return puffs_.puffs(); }
 
 private:
-    struct Particle {
-        glm::vec3 position{};
-        float size = 0.0f;      // [3]: grows from 1 by the magnitude a second
-        float scale = 1.0f;     // [4]
-        float alpha = 1.0f;     // [5]
-        float growth{};         // [6] the magnitude it was sent with
-        float dispersion{};     // [7]
-        float rate{};           // [8]
-        float mass{};           // [9]
-        glm::vec4 colour{};     // [10..13]
-        glm::vec3 drift{};      // [14..16]
-        float lift{};           // [17]
-        glm::vec3 push{};       // [18..20]
-        float head_start{};     // [5] with flag 8: sent part of a frame ago
-        float age{};            // seconds (life)
-        bool started = false;
-    };
-    struct Emitter {
-        std::vector<Particle> particles;
-        float clock{};
-        glm::vec3 nozzle{};
-        glm::vec3 direction{};
-        glm::vec3 velocity{};
-        float nozzle_size = 0.1f;
-        float brightness = 1.0f;
-        float life = 0.0f;
-        float drift_time = 0.3f;
-        std::uint32_t texture = 0;
-        bool textured = false;
-        bool seen = false;
-    };
-
     [[nodiscard]] std::uint32_t texture(const core::VirtualPath& path);
 
     std::unique_ptr<renderer::GlowSpriteRenderer> sprites_;
     std::shared_ptr<const core::Vfs> vfs_;
-    std::vector<formats::EnvWindLayer> wind_;
-    std::unordered_map<std::uint64_t, Emitter> emitters_;
+    SmokePuffs puffs_;
     std::unordered_map<std::string, std::uint32_t> textures_;
-    std::minstd_rand random_{19750331u};
 };
 
 } // namespace undorts::viewer

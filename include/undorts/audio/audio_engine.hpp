@@ -30,6 +30,11 @@ struct AudioEngineOptions {
     bool device = true;
     std::uint32_t channels = 2;       // offline only
     std::uint32_t sample_rate = 48000; // offline only
+    // The rate mixed at, at most (a device's own rate below it is kept).
+    // Every voice is resampled to it, so a device set to 192 kHz had cost
+    // four times what a 48 kHz one does; no sound of RTS is above 48 kHz.
+    // Windows turns the mix into the device's rate, once.
+    std::uint32_t most_rate = 48000;
 };
 
 // Distance (m) up to which positional voices play at full volume; beyond it
@@ -47,6 +52,11 @@ inline constexpr float pan_depth = 0.7f;
 // held within +-90 m/s.
 inline constexpr float speed_of_sound = 343.0f;
 [[nodiscard]] float doppler_pitch(float receding_speed) noexcept;
+// The dead zone (UndoRTS): a receding speed below 1 m/s counts as none, from
+// 3 m/s as it is, smoothly between (a few tenths of a per cent of pitch
+// wavering from a camera's sway or a curve's angles are not heard as a
+// Doppler shift; testers 2026-12-19).
+[[nodiscard]] float doppler_dead_zone(float receding_speed) noexcept;
 
 class AudioEngine final : public VoiceSink {
 public:
@@ -58,7 +68,12 @@ public:
     [[nodiscard]] bool ok() const noexcept;
     [[nodiscard]] const std::string& error() const noexcept;
 
-    void set_listener(const glm::vec3& position, const glm::vec3& forward);
+    // The listener (the camera): where, facing what, and how fast it moves,
+    // m/s of game time (the car it rides with: the cab's, the car view's,
+    // the train followed; zero for a free camera or a man on the ground).
+    // Put 30 m away at once or its velocity changed by 5 m/s at once (a
+    // camera switched): the voices' Doppler smoothing starts over.
+    void set_listener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& velocity = glm::vec3{0.0f});
     void set_volume(float volume);
     [[nodiscard]] float volume() const noexcept; // as set, without the background's factor
     // The mixer (UndoRTS): a category's volume, a factor on its voices and
@@ -87,6 +102,16 @@ public:
     // shrinks, lower while it grows (doppler_pitch).
     void set_doppler(bool on) noexcept { doppler_ = on; }
     void set_with_listener(VoiceId voice, bool on) override;
+    // The shift goes by the source's velocity against the listener's along
+    // the line between them (both from the simulation, game time: neither
+    // the frames' times nor a camera's sway change it), through the dead
+    // zone, smoothed over 0.1 s; a new voice starts at its own at once. A
+    // voice never given a velocity has one from its positions.
+    void set_velocity(VoiceId voice, const glm::vec3& velocity) override;
+    // The smoothing of every voice starts over (a camera switched).
+    void reset_doppler() noexcept;
+    // The Doppler factor on the voice's pitch at its last set (1: none).
+    [[nodiscard]] float doppler_of(VoiceId voice) const;
     [[nodiscard]] bool doppler() const noexcept { return doppler_; }
     // UndoRTS (the "Echo" sound setting): how much the voices placed in
     // space reverberate, 0 none .. 1 deep in a tunnel (EchoNode); eased.
@@ -99,6 +124,43 @@ public:
     [[nodiscard]] std::size_t audible_voices() const noexcept;
     // Offline engines: mixes `frames` interleaved float frames into `out`.
     void render(float* out, std::uint64_t frames);
+    // Offline engines (the viewer's --sound-offline): mixes so many seconds
+    // and keeps the output's level (output_level), so that the voices play
+    // on and end as with a device, nothing heard. With a device: nothing.
+    void advance(double seconds);
+    // The last advance's output, all channels: its RMS and its peak (0..1+).
+    struct OutputLevel {
+        float rms = 0.0f;
+        float peak = 0.0f;
+        std::uint64_t frames = 0; // mixed by advance since the start
+    };
+    [[nodiscard]] OutputLevel output_level() const noexcept;
+    // The device's output as opened (offline engines: none).
+    struct Output {
+        std::string system;            // WASAPI, ...
+        std::uint32_t device_rate = 0; // the device's own, Hz
+        std::uint32_t rate = 0;        // mixed at, Hz
+        std::uint32_t channels = 0;
+        std::uint32_t period = 0;      // frames mixed at once, at `rate`
+        std::uint32_t periods = 0;     // held by the device
+    };
+    [[nodiscard]] std::optional<Output> output() const;
+    // How the output has kept up since the last call: less sound mixed than
+    // time went by is heard as a voice in shreds.
+    struct Load {
+        double seconds = 0.0;    // of time
+        double mixed = 0.0;      // of sound
+        double busy_ms = 0.0;    // a period's mixing, the mean
+        double longest_ms = 0.0; // the longest
+        double period_ms = 0.0;  // what a period plays
+    };
+    [[nodiscard]] Load take_load();
+    // The volume the mixer plays a voice at now: its own (set: v^1.5)
+    // times its category's (and the ducking), before the master volume;
+    // -1 when there is no such voice.
+    [[nodiscard]] float voice_volume(VoiceId voice) const;
+    // The master volume as heard: set_volume's times the background's factor.
+    [[nodiscard]] float master_volume() const noexcept { return volume_ * background_gain_; }
 
     // Streams (the voice chat's talks, audio/voice.hpp): mono samples at
     // `rate` pushed as they come, played flat in the mix (not placed, no
@@ -110,6 +172,8 @@ public:
     // false: no room (more than two seconds behind): the samples are dropped.
     bool push_stream(StreamId stream, const float* samples, std::size_t count);
     void end_stream(StreamId stream, bool ending);
+    // Whether it plays now, not waiting for its `prime`.
+    [[nodiscard]] bool stream_playing(StreamId stream) const;
     void set_stream_volume(StreamId stream, float volume);
     // Its category in the mixer: voice_general until set.
     void set_stream_category(StreamId stream, SoundCategory category);

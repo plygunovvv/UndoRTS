@@ -131,7 +131,8 @@ void draw_controls_help() {
     note("The 3D cab: \"3D cab view\" in the Train window.");
 
     if (begin_section("Information (as in RTS)", "##controls_info")) {
-        row("Esc", "the UndoRTS panel and the DLL cab window: show / hide");
+        row("Esc", "the menu: saves, settings, the track map, the exit");
+        row("Shift+Esc", "the UndoRTS panel and the DLL cab window: show / hide");
         row("F5", "the train's cars; again: the next page");
         row("Shift+F5", "the train as a whole");
         row("Ctrl+F5", "speed limits and the kilometre");
@@ -143,6 +144,7 @@ void draw_controls_help() {
         row("Ctrl+F7", "signal names");
         row("Ctrl+Alt+F7", "the Track control window");
         row(cab_keys::profile().used("F11") ? "Shift+F11" : "F11", "the scenario's window: its messages");
+        row("Ctrl+F11", "the САВПЭ's timetable while driving: the stops, their times, the next one, late or early (UndoRTS)");
         row("F8", "the scenario's menu: reports");
         row("Ctrl+F9", "the speed recorder tape: the tapes drawn as on a 3SL-2M's paper (UndoRTS)");
         row("Ctrl+F6", "save the view for a bug report");
@@ -175,7 +177,7 @@ void draw_controls_help() {
             } else if (b.code == GLFW_KEY_CAPS_LOCK) {
                 action = tr("Caps Lock: the mouse lock (the right stick turns the view)");
             } else if (b.code == GLFW_KEY_ESCAPE) {
-                action = tr("Esc: the UndoRTS panel");
+                action = tr("Esc: the menu");
             } else {
                 action = trf("the key %s", pad_target_name(b).c_str());
             }

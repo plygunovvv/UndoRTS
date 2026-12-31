@@ -17,6 +17,8 @@
 #include <string>
 #include <vector>
 
+#include <undorts/assets/model_loader.hpp>
+#include <undorts/assets/tail_disc.hpp>
 #include <undorts/audio/interior_acoustics.hpp>
 #include <undorts/core/vfs.hpp>
 #include <undorts/formats/cab_description.hpp>
@@ -495,6 +497,91 @@ int shape_check(const core::Vfs& vfs, const std::vector<std::string>& args) {
     return 0;
 }
 
+// undorts-train-check <root> --tail-discs [all]: every freight car's tail
+// disc (assets/tail_disc.hpp): its own (assets::own_tail_disc),
+// how far off the car's face there; or the place found for the shared one,
+// or that there is none. `all`: every car, else the sums and the cars with
+// no place.
+int tail_disc_survey(const core::Vfs& vfs, const std::vector<std::string>& args) {
+    const bool all = std::find(args.begin(), args.end(), "all") != args.end();
+    if (const auto disc = core::VirtualPath::parse("GLOBAL/SHAPES/DISK.s")) {
+        const auto loaded = assets::load_msts_shape(vfs, *disc);
+        if (loaded.model.ok()) {
+            const auto& low = loaded.model.bounds_low;
+            const auto& high = loaded.model.bounds_high;
+            std::printf("DISK.s: x %.3f..%.3f y %.3f..%.3f z %.3f..%.3f\n", low[0], high[0], low[1], high[1], low[2], high[2]);
+        }
+    }
+    const auto set = core::VirtualPath::parse("TRAINS/TRAINSET");
+    if (!set) return 2;
+    std::size_t cars = 0, own = 0, other = 0, both = 0, one = 0, none = 0;
+    std::map<std::string, bool> engines;
+    const auto has_engine = [&](const std::string& folder) {
+        const auto [at, fresh] = engines.try_emplace(folder, false);
+        if (fresh) at->second = assets::engine_folder(vfs, folder);
+        return at->second;
+    };
+    std::map<int, std::size_t> off; // cm the content's discs stand off the face
+    std::map<std::string, std::optional<assets::TailDiscPlaces>> shapes;
+    for (const auto& folder : vfs.list(*set)) {
+        if (!folder.directory) continue;
+        const std::string folder_name(folder.path.filename());
+        for (const auto& entry : vfs.list(folder.path)) {
+            const std::string name(entry.path.filename());
+            if (entry.directory || name.size() < 5 || core::fold_case(name.substr(name.size() - 4)) != ".wag") continue;
+            const auto stem = name.substr(0, name.size() - 4);
+            const auto wagon = formats::load_wagon(vfs, folder_name, stem, false);
+            if (!wagon.ok() || wagon.shape.empty() || wagon.kind != formats::WagonKind::freight || wagon.engine) continue;
+            const auto shape = core::VirtualPath::parse(folder.path.str() + "/" + wagon.shape);
+            if (!shape) continue;
+            ++cars;
+            const bool seen = shapes.contains(shape->key());
+            if (!seen) {
+                std::optional<assets::TailDiscPlaces> places;
+                const auto loaded = assets::load_msts_shape(vfs, *shape);
+                formats::ExteriorDetails details;
+                if (const auto bytes = vfs.read(formats::shape_description(vfs, *shape))) details = formats::parse_exterior_details(*bytes);
+                bool named = false;
+                for (const auto& object : details.wagon_objects) {
+                    if (!assets::own_tail_disc(object)) continue;
+                    named = true;
+                    if (!loaded.model.ok()) continue;
+                    const bool front = object.position[2] > 0.0f;
+                    const auto face = assets::car_end_face(loaded.model, front, object.position[0], object.position[1]);
+                    if (face) ++off[static_cast<int>(std::lround((front ? object.position[2] - *face : *face - object.position[2]) * 100.0f))];
+                    else ++off[9999];
+                    if (all) std::printf("own   %s/%s %s x %.2f y %.2f z %.2f face %.2f\n", folder_name.c_str(), stem.c_str(), front ? "front" : "rear",
+                                         object.position[0], object.position[1], object.position[2], face ? *face : 0.0f);
+                }
+                if (!named && (!assets::takes_shared_tail_disc(wagon, details) || has_engine(folder_name))) {
+                    ++other;
+                    continue;
+                }
+                if (!named) places = loaded.model.ok() ? assets::tail_disc_places(loaded.model) : assets::TailDiscPlaces{};
+                shapes.emplace(shape->key(), places);
+            }
+            const auto& places = shapes.at(shape->key());
+            if (!places) {
+                ++own;
+                continue;
+            }
+            const int count = (places->front ? 1 : 0) + (places->rear ? 1 : 0);
+            ++(count == 2 ? both : count == 1 ? one : none);
+            if (!seen && (all || count < 2)) {
+                std::printf("%s %s/%s", count == 2 ? "found" : count == 1 ? "ONE  " : "NONE ", folder_name.c_str(), stem.c_str());
+                for (const auto* p : {&places->front, &places->rear})
+                    if (*p) std::printf("  (%.2f %.2f %.2f)", (**p)[0], (**p)[1], (**p)[2]);
+                std::printf("\n");
+            }
+        }
+    }
+    std::printf("freight cars %zu: %zu with a disc of their own, %zu engines' sections and cars with lamps; a place found at both ends %zu, at one %zu, "
+                "at none %zu\n", cars, own, other, both, one, none);
+    std::printf("the content's discs off the car's face, cm: count\n");
+    for (const auto& [cm, count] : off) std::printf("  %d: %zu\n", cm, count);
+    return 0;
+}
+
 // undorts-train-check <root> --wheel-profile <virtual .s path> [verts
 // [node]]: each WHEELS* node of the nearest level: its axle's height, its
 // geometry's box in its own space, and across the wheel (|x| in 1 cm bands)
@@ -609,13 +696,14 @@ int wheel_survey(const core::Vfs& vfs, const std::vector<std::string>& args) {
                     const auto model = formats::parse_binary_shape_model(*body.body);
                     wheels = formats::shape_wheels(model);
                     // The axle node as TrainView picks it: the first node of
-                    // each WHEELS* name, the lowest of them; its wheel first.
+                    // each WHEELS* name that is a wheel, the lowest of them; its wheel first.
                     std::vector<std::string> names;
                     std::size_t axle = model.matrices.size();
                     for (std::size_t m = 0; m < model.matrices.size() && !wheels.empty(); ++m) {
                         const auto lowered = core::fold_case(model.matrices[m].name);
                         if (!lowered.starts_with("wheels") || std::find(names.begin(), names.end(), lowered) != names.end()) continue;
                         names.push_back(lowered);
+                        if (!formats::rail_wheel(wheels[m])) continue;
                         if (axle == model.matrices.size() || wheels[m].axle < wheels[axle].axle) axle = m;
                     }
                     if (axle < wheels.size()) {

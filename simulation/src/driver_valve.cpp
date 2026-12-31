@@ -89,10 +89,15 @@ ValveOutput step_valve_395(ValveState& state, const ValvePosition position, cons
     out.emergency = position == ValvePosition::emergency;
     out.feed = position != ValvePosition::lap;
     out.direct = position == ValvePosition::charge;
+    out.handle = position == ValvePosition::ep_service && (!in.slow_service || in.ep_on) ? ValvePosition::lap_feed : position;
     // II raises the УР as I does (up to the charging pressure).
     if (out.direct) out.running = ur;
     // ЭПТ (ЭР9Т rates): EPT_APPLY_RATE 0.5, EPT_RELEASE_RATE 0.5 (II) and
-    // EPT_RELEASE_RATE1 0.8 (I), at most 6 atm; none in VI (pneumatic).
+    // EPT_RELEASE_RATE1 0.8 (I), at most 6 atm; none in VI on RTS's air (the
+    // ЭР9Т's DLL). The realistic air's 395 applies it in VI as in V, the
+    // pipe vented besides: its controller does (Крылов 1983, §25; testers
+    // 2026-12-17: in VI the ЭПТ added nothing).
+    const bool vi_applies = in.realistic && position == ValvePosition::emergency;
     auto& target = state.ep_target;
     switch (position) {
     case ValvePosition::charge:
@@ -103,7 +108,8 @@ ValveOutput step_valve_395(ValveState& state, const ValvePosition position, cons
         break;
     case ValvePosition::ep_service:
     case ValvePosition::service:
-        if (in.ep_on) target = (std::min)(target + 0.5f * dt, 6.0f);
+    case ValvePosition::emergency:
+        if (in.ep_on && (position != ValvePosition::emergency || vi_applies)) target = (std::min)(target + 0.5f * dt, 6.0f);
         break;
     default:
         break;
@@ -111,7 +117,7 @@ ValveOutput step_valve_395(ValveState& state, const ValvePosition position, cons
     // Switched off, its demand is gone: the cars' ЭВР let their РК out, and
     // switched on again in a lap they hold nothing (it used to come back).
     if (!in.ep_on) target = 0.0f;
-    if (in.ep_on && position != ValvePosition::emergency) {
+    if (in.ep_on && (position != ValvePosition::emergency || vi_applies)) {
         out.ep_value = target;
         out.systems = 1 | 2;
         if (in.realistic) {

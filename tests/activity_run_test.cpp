@@ -66,6 +66,13 @@ struct FakeWorld final : viewer::ActivityWorld {
     void set_default_uncouple(ActivityTrainId, const viewer::ActivityUncoupleRule& r) override { rule = r; }
     void set_service_startup(const std::uint32_t service, const bool starts) override { startups.emplace_back(service, starts); }
     void set_speed_limit(ActivityTrainId, const float limit) override { limits.push_back(limit); }
+    std::vector<std::string> ignores; // Start / StopIgnoringSignals and the like
+    void ignore_signals(const ActivityTrainId train, const bool on) override {
+        ignores.push_back((on ? "signals off " : "signals on ") + std::to_string(train.service) + ' ' + std::to_string(train.train));
+    }
+    void ignore_speed_limits(const ActivityTrainId train, const bool on) override {
+        ignores.push_back((on ? "limits off " : "limits on ") + std::to_string(train.service) + ' ' + std::to_string(train.train));
+    }
     [[nodiscard]] std::optional<std::size_t> reverse_points_reached(ActivityTrainId) const override { return reversed; }
     [[nodiscard]] bool released(const std::uint32_t service, const std::int32_t point) const {
         return std::any_of(blocks.begin(), blocks.end(), [&](const Block& b) { return b.service == service && b.point == point && !b.enabled; });
@@ -187,6 +194,33 @@ Services ( Service ( ID ( 1 ) Name ( "Me" ) Type ( PLAYER ) Path ( A 1 ) Service
 
 std::size_t journal_count(const ActivityView& view, const std::string& text);
 
+// Reports kept in services without a train (testers' scenario of 2026-12-27):
+// RTS asks every service's events for a menu's item, a closed message and the
+// time (0x5C9C08, 0x5CC91C), a train's service only for the rest.
+constexpr const char* reports = R"(SIMISA@@@@@@@@@@JINX0a1t______
+Tr_Activity_Header ( RouteID ( R ) Name ( "Reports" ) ActivityStarts ( 01:00:00 ) )
+ActivityMenus ( 2
+	ActivityMenu ( MenuID ( 1 ) Name ( "Dispatcher" ) MainActivityMenu ( 1 ) MenuItems ( 3
+		MenuItem ( ItemLabel ( "Taken over" ) MenuItemID ( 1 ) Enabled ( 1 ) Visible ( 1 ) )
+		MenuItem ( ItemLabel ( "Brakes" ) MenuItemID ( 2 ) Enabled ( 0 ) Visible ( 1 ) )
+		MenuItem ( ItemLabel ( "Ready" ) MenuItemID ( 3 ) Enabled ( 1 ) Visible ( 0 ) ) ) )
+	ActivityMenu ( MenuID ( 2 ) Name ( "Shunting" ) MenuItems ( 1 MenuItem ( ItemLabel ( "Done" ) MenuItemID ( 1 ) ) ) )
+)
+Services (
+	Service ( ID ( 1 ) Name ( "player" ) Type ( PLAYER ) Path ( A 1 ) ServiceTrains ( 1 Train ( ID ( 1 ) Consist ( A 1 ) TrainStartTime ( 01:00:00 ) ) )
+		ServiceEvents ( 1
+			ServiceEvent ( ID ( 2 ) Enabled ( 1 ) Action ( OnMenuSelect ( MenuID ( 1 ) MenuItemID ( 1 ) ) ) Outcome ( PostMessage ( Text ( "own" ) ) ) ) ) )
+	Service ( ID ( 3 ) Name ( "player_loc" ) Type ( STATIC ) ServiceTrains ( 1 Train ( ID ( 1 ) Consist ( "" 1 ) ) )
+		ServiceEvents ( 4
+			ServiceEvent ( ID ( 1 ) Enabled ( 1 ) Action ( OnMenuSelect ( MenuID ( 1 ) MenuItemID ( 1 ) ) )
+				Outcome ( AssignService ( NewPathLoad ( player ) ) AssignService ( NewID ( 1 1 ) ) ShowMessage ( MsgID ( 5 ) Text ( "answer" ) Buttons ( MB_OK ) )
+					ReleaseBlockPoint ( 1 1 ) ModifyMenuItem ( 1 1 -1 0 ) ModifyMenuItem ( 1 2 -1 1 ) ModifyMenuItem ( 1 3 1 -1 ) ModifyMenuItem ( 7 1 1 1 ) ) )
+			ServiceEvent ( ID ( 2 ) Enabled ( 1 ) Action ( OnCloseMessageBox ( MsgID ( 5 ) ButtonID ( ID_OK ) ) ) Outcome ( PostMessage ( Text ( "closed" ) ) ) )
+			ServiceEvent ( ID ( 3 ) Enabled ( 1 ) Action ( ActivateOnTime ( Time ( 01:00:03 ) ) ) Outcome ( PostMessage ( Text ( "by the clock" ) ) ) )
+			ServiceEvent ( ID ( 4 ) Enabled ( 1 ) Action ( PlayerBoardsTrain ( Area ( CABIN ) ) ) Outcome ( PostMessage ( Text ( "a train's" ) ) ) ) ) )
+)
+)";
+
 // The timers as RTS's activities write them: Time ( ... ) inside.
 constexpr const char* timers = R"(SIMISA@@@@@@@@@@JINX0a1t______
 Tr_Activity_Header ( RouteID ( R ) Name ( "Timers" ) ActivityStarts ( 10:00:00 ) )
@@ -223,6 +257,25 @@ void test_timers() {
     world.reversed = 2;
     run(view, world, clock, 0.5, false);
     check(journal_count(view, "reversed") == 1, "ReachReversePoint ( PointID ( 1 ) ): at the second");
+}
+
+// The game's time faster (Ctrl++): Suspend goes by it, ten times as fast here.
+void test_faster_time() {
+    auto activity = std::make_shared<const formats::Activity>(formats::parse_activity(sample));
+    for (const float pace : {1.0f, 10.0f}) {
+        ActivityView view(activity);
+        FakeWorld world;
+        double clock = 9 * 3600 + 20 * 60;
+        view.start(clock, world);
+        view.close_message();
+        int frames = 0; // of 0.02 s; Suspend ( 1.0 ), then "second"
+        for (; frames < 200 && journal_count(view, "second") == 0; ++frames) {
+            clock += 0.02 * pace;
+            view.update(0.02f, clock, world, 0.02f * pace);
+        }
+        const int wanted = pace > 1.0f ? 5 : 50;
+        check(std::abs(frames - wanted) <= 2, "Suspend ( 1.0 ) at x" + std::to_string(static_cast<int>(pace)) + ": " + std::to_string(frames) + " frames");
+    }
 }
 
 // The Pavlovsk exam's engine: failures by OnActivationLevel, the stop
@@ -279,6 +332,61 @@ void test_exam() {
     run(view, world, clock, 1.0, false);
     check(journal_count(view, "chocks left") == 1, "WagonState without WagonNum: car 2's chock seen; OnActivationLevel fires once");
     check(view.outcome() == ActivityView::Outcome::failed, "SetActivationLevel ( -1 12 1 ): ActivityFailed");
+}
+
+// A traffic train told to pass signals at danger and back (testers
+// 2026-12-25: it stood before one for good), and the same for speed limits.
+void test_ignoring() {
+    const auto activity = std::make_shared<const formats::Activity>(formats::parse_activity(R"(SIMISA@@@@@@@@@@JINX0a1t______
+Tr_Activity_Header ( RouteID ( R ) Name ( "Ignoring" ) ActivityStarts ( 10:00:00 ) )
+Services ( Service ( ID ( 1 ) Name ( "Me" ) Type ( PLAYER ) Path ( A 1 ) ServiceTrains ( 1 Train ( ID ( 1 ) Consist ( A 1 ) TrainStartTime ( 10:00:00 ) ) )
+	ServiceEvents ( 1
+		ServiceEvent ( ID ( 1 ) Enabled ( 1 ) Action ( OnStart (  ) )
+			Outcome ( StartIgnoringSignals ( NORMAL TrainID ( 6 1 ) ) StartIgnoringSignals (  ) StopIgnoringSignals ( SHUNTING )
+				StartIgnoringSpeedLimits ( TrainID ( 6 1 ) ) StopIgnoringSignals ( NORMAL TrainID ( 6 1 ) ) StopIgnoringSpeedLimits (  ) ) )
+	) ) )
+)"));
+    check(activity->ok(), "the ignoring scenario reads");
+    ActivityView view(activity);
+    FakeWorld world;
+    double clock = 10 * 3600;
+    view.start(clock, world);
+    run(view, world, clock, 0.5, false);
+    std::string said;
+    for (const auto& line : world.ignores) said += line + "; ";
+    check(said == "signals off 6 1; signals off 1 1; limits off 6 1; signals on 6 1; limits on 1 1; ",
+          "Start / StopIgnoringSignals and SpeedLimits reach their trains: " + said);
+}
+
+void test_reports() {
+    auto activity = std::make_shared<const formats::Activity>(formats::parse_activity(reports));
+    check(activity->ok() && activity->menus.size() == 2 && activity->services.size() == 2, "the reports read");
+    ActivityView view(activity);
+    FakeWorld world;
+    double clock = 3600;
+    view.start(clock, world);
+    run(view, world, clock, 1.0, false);
+    using Item = std::optional<std::pair<bool, bool>>;
+    check(view.menu_item(1, 1) == Item{{true, true}} && view.menu_item(1, 2) == Item{{true, false}} && view.menu_item(1, 3) == Item{{false, true}}
+              && !view.menu_item(1, 9) && !view.menu_item(9, 1),
+          "the menu's items as the file has them");
+    view.choose(1, 1);
+    run(view, world, clock, 0.5, false);
+    check(journal_count(view, "own") == 1 && journal_count(view, "answer") == 1, "a report answered by the player's service and by one without a train");
+    check(world.reassigned.empty(), "its AssignService without a train: for none");
+    check(view.menu_item(1, 1) == Item{{true, false}} && view.menu_item(1, 2) == Item{{true, true}} && view.menu_item(1, 3) == Item{{true, true}},
+          "ModifyMenuItem ( Menu Item Visible Enabled ), -1 as it was");
+    check(journal_count(view, "closed") == 0, "the message is open");
+    view.close_message("ID_OK");
+    run(view, world, clock, 0.5, false);
+    check(journal_count(view, "closed") == 1, "OnCloseMessageBox of a service without a train");
+    ActivityView again(activity);
+    again.load(view.save());
+    check(again.menu_item(1, 1) == Item{{true, false}} && again.menu_item(1, 3) == Item{{true, true}} && again.menu_item(2, 1) == Item{{true, true}},
+          "a save keeps the menu's items");
+    run(view, world, clock, 3.0, false);
+    check(journal_count(view, "by the clock") == 1, "ActivateOnTime of a service without a train");
+    check(journal_count(view, "a train's") == 0, "what a train does is asked of its own service only");
 }
 
 void test_semantics() {
@@ -580,9 +688,12 @@ Services (
 int main(int argc, char* argv[]) {
     test_sample();
     test_main_menu(nullptr);
+    test_reports();
     test_semantics();
     test_timers();
+    test_faster_time();
     test_exam();
+    test_ignoring();
     if (argc > 1) {
         const std::filesystem::path root(std::u8string(reinterpret_cast<const char8_t*>(argv[1])));
         test_express(root);

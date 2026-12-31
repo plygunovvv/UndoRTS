@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <unordered_map>
 
 #include <undorts/simulation/signals.hpp>
@@ -288,6 +289,11 @@ void RemoteMotion::add_timed(simulation::TrackNetwork& network, double time, con
         at = samples_.insert(at, late);
         auto& next = *(at + 1);
         next.from_previous = track_distance(network, front, next.front, 50.0 + 2.0 * (next.time - time) * 112.0);
+        // Kept to the same 64 as the others: each late one stayed for good
+        // (the next on time let only one go), and a long game by UDP grew
+        // every train's samples, scanned each frame (owner's report of
+        // 2026-12-19: the trains' time grew over hours).
+        while (samples_.size() > timed_samples) samples_.erase(samples_.begin());
         return;
     }
     if (!samples_.empty() && std::abs(samples_.back().time - time) < 1e-4) return;
@@ -305,7 +311,7 @@ void RemoteMotion::add_timed(simulation::TrackNetwork& network, double time, con
     samples_.push_back(sample);
     // Three seconds of them (20 a second by UDP): the delay stays under it,
     // also while it eases down from the RTS positions' 1.75 s.
-    if (samples_.size() > 64) samples_.erase(samples_.begin());
+    while (samples_.size() > timed_samples) samples_.erase(samples_.begin());
 }
 
 void RemoteMotion::untimed() {
@@ -467,6 +473,60 @@ float RemoteMotion::speed_at(const double time) const {
         return v * last.speed > 0.0 ? static_cast<float>(v) : 0.0f;
     }
     return last.speed;
+}
+
+UndoRTSCarCargo car_cargo_of(const std::uint32_t train, const std::uint32_t car, const std::vector<simulation::CarLoad>& loads) {
+    UndoRTSCarCargo cargo{.train = train, .car = car};
+    for (const auto& load : loads) {
+        if (load.own()) {
+            cargo.own = UndoRTSCarCargo::Own{.cargo = load.cargo, .volume = load.volume, .mass = load.mass, .whole = load.whole};
+            continue;
+        }
+        cargo.loads.push_back({.cargo = load.cargo,
+                               .object = load.object,
+                               .area = load.area,
+                               .volume = load.volume,
+                               .mass = load.mass,
+                               .count = load.count,
+                               .position = load.position,
+                               .extent = load.extent});
+    }
+    return cargo;
+}
+
+std::vector<simulation::CarLoad> car_loads(const UndoRTSCarCargo& cargo) {
+    std::vector<simulation::CarLoad> loads;
+    for (const auto& load : cargo.loads) {
+        // A mass that is no number would stop the train's physics for good.
+        if (!std::isfinite(load.mass) || !std::isfinite(load.volume)) continue;
+        loads.push_back({.cargo = load.cargo,
+                         .object = load.object,
+                         .area = load.area,
+                         .volume = load.volume,
+                         .mass = load.mass,
+                         .count = load.count,
+                         .position = load.position,
+                         .extent = load.extent});
+    }
+    if (const auto& own = cargo.own) loads.push_back({.cargo = own->cargo, .volume = own->volume, .mass = own->mass, .whole = own->whole});
+    return loads;
+}
+
+Bytes placement_cargo(const std::vector<simulation::CarLoad>& loads) {
+    // The file's own cargo as the file has it: nothing to keep.
+    const auto as_file = [](const simulation::CarLoad& l) { return l.own() && l.cargo == 0 && l.mass >= l.whole; };
+    if (std::all_of(loads.begin(), loads.end(), as_file)) return {};
+    const auto body = encode_undorts_car_cargo(car_cargo_of(0, 0, loads));
+    return Bytes(body.begin() + 8, body.end()); // past the train and the car
+}
+
+std::optional<std::vector<simulation::CarLoad>> placement_loads(const ByteView cargo) {
+    if (cargo.empty()) return std::nullopt;
+    Bytes body(8, 0);
+    body.insert(body.end(), cargo.begin(), cargo.end());
+    const auto read = decode_undorts_car_cargo(body);
+    if (!read) return std::nullopt;
+    return car_loads(*read);
 }
 
 std::string train_name(const SnapshotTrain& train) {

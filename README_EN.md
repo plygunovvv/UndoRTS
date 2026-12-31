@@ -237,6 +237,7 @@ A version's release text is its section of [`CHANGELOG.md`](CHANGELOG.md)
 
 The main platform is Windows 10/11 x64. You need:
 - Visual Studio 2022 or newer with C++ (C++20);
+- [Rust](https://rustup.rs/) stable x86_64-pc-windows-msvc (`rustc` in PATH);
 - CMake 3.24+ and Git;
 - the [wgpu-native](https://github.com/gfx-rs/wgpu-native/releases) v27.0.4.0
   SDK (`wgpu-windows-x86_64-msvc-release.zip`), extracted to a folder with
@@ -335,6 +336,8 @@ The game can also be started directly:
 | `--situation <name\|file>` | put the trains of a saved situation back |
 | `--spawn cab\|car\|above` | start in the cab, beside the car or above the train |
 | `--realistic-air` | every train on the UndoRTS realistic air (as the Train window's checkbox) |
+| `--physical-air` | the same with the pneumatics of parts for this run (experimental, `docs/pneumatics.md`); the Train window's choice stays |
+| `--no-derail` | no train comes off the rails in this single player run; the "Derailment" setting stays (in a network game the server decides) |
 | `--time 06:30:00`, `--speed <x>` | time of day and how fast it runs |
 | `--season spring\|summer\|autumn\|winter` | season |
 | `--weather clear\|snow\|rain` | weather |
@@ -380,7 +383,7 @@ start menu's "Information" tab and the game panel's "Controls".
 | RMB + mouse, WASD, Q/E, Shift | free camera |
 | F | free / orbit camera |
 | V | camera follows the train |
-| F3 | view from the first car (an orbit round it), again from the last, again back; the train is still driven with the cab keys |
+| F3 | view from the first car (an orbit round it), again from the last, again back; the train is still driven with the cab keys, of the desk the engineer is at |
 | Wheel / Ctrl+wheel | outside the cab: nearer and farther / zoom (the field of view; Ctrl+wheel in the cab too) |
 | Num+ / Num− | field of view narrower / wider, as RTS (15–90°) |
 | T | the track diagram (yellow lines; off by default, remembered) |
@@ -444,7 +447,8 @@ the Train window)
 
 | Keys | Action |
 |---|---|
-| Esc | the UndoRTS panel and the DLL cab window: show / hide (hidden at the start) |
+| Esc | the menu: saves, settings, the track map, the exit |
+| Shift+Esc | the UndoRTS panel and the DLL cab window: show / hide (hidden at the start) |
 | Tab | a network game: to the chat's line; a chat hidden by its cross shown again |
 | F5, Shift+F5, Ctrl+F5 | cars (a car a row: pipe, auxiliary, cylinder, force, brake, coupler), the whole train (with the driven car's pipe, equalising reservoir and cylinder), limits and the kilometre |
 | Ctrl+F4 | the track's profile at the top: the grades (by colour and per mille by element), kilometres, limits, signals, stations, the train with its mass; the wheel: the span, a drag: a shift |
@@ -462,6 +466,11 @@ in `viewer_state.ini` gives a button another key (`gamepad_rt=A`,
 as the keyboard and the mouse"); keyboards with a gamepad mode (Wooting's
 and the like) are gamepads to Windows too.
 
+**A control desk, a joystick or a wheel of your own** works the cab's
+controls directly: the handle in the cab stands where the real one does, in
+any locomotive, a DLL's too. Assigned in Esc → "Controls" → "Desks and
+joysticks" ([more](docs/control-desk.md)).
+
 | Gamepad | Action |
 |---|---|
 | RT / LT | A / D: the controller |
@@ -473,7 +482,7 @@ and the like) are gamepads to Windows too.
 | Right stick | the mouse: in the mouse lock the view, else the cursor |
 | Left stick | the arrows: walk |
 | L3 (held), R3 | the radio; the wheel held (with RT / LT the zoom) |
-| View, Menu | the mouse lock (Caps Lock), the UndoRTS panel (Esc) |
+| View, Menu | the mouse lock (Caps Lock), the menu (Esc) |
 
 ## Tools
 
@@ -491,6 +500,7 @@ and the like) are gamepads to Windows too.
 | `undorts-dllhost32 --probe <folder>` | versions and layouts of every locomotive DLL |
 | `undorts_asset_dump` | resolve assets the way RTS looks them up; `--lights <route\|all>` counts the placed shapes' lamps by kind |
 | `undorts-net-dump` | an RTS server's snapshot package by package; `--root`/`--route` check it against the route |
+| `tools/cab-api/cab_client.py` | an example of your own program to the cab (Python): gauges, lamps, the controls worked ([protocol](docs/controls-api.md)) |
 | `tools/render-check/render_check.py` | render check (Python): ten scenes in several variants (the frame's encoding, PBR, the sky's light, RTS's dome, the RTS path), captures as PNG, the HDR frame's light by region, GPU time, bindings, video memory (`docs/experimental-effects.md`, "The frame's encoding", "Physically based light", "The sky's light") |
 
 ## Layout
@@ -517,6 +527,9 @@ Lower layers do not depend on `viewer`, on a particular graphics API or on
 RTS's DLLs.
 
 ## Documentation
+
+The documentation site: <https://docs.undorts.dev>: Players, In plain
+words, Scripting API and the technical documents.
 
 - [INSTALL_EN.md](INSTALL_EN.md) — installing and the first start;
 - `CHANGELOG.md` — changes by version (in Russian);
@@ -580,6 +593,13 @@ Freesound.org recordings: "Thunder, Very Close, No Rain, C.wav" and
 "Thunder, Very Close, Rain, A.wav" by InspectorJ (www.jshaw.co.uk), Creative
 Commons Attribution 4.0; "Extreme Thunder Impact - Munich Trudering" by
 TSP-Talk, Creative Commons 0. Details in `packs/thunder/CREDITS.txt`.
+
+The bulk cargoes' textures (the `undorts-cargo` pack, `packs/cargo`) come from
+"Cargo pack No. 1" for the tsrFr_Gondola cars; its readme names Riddik007 and
+Indrikis, the cars' authors, but not who made the textures. They are not under
+UndoRTS's licence. If you hold the rights to them, contact the developer in
+[Discord](https://discord.undorts.dev): we will credit you or remove them. Details in
+`packs/cargo/CREDITS.txt`.
 
 UndoRTS is licensed under the **GNU General Public License v3.0**: you may
 use, study, change and share it, and modified versions only under the same

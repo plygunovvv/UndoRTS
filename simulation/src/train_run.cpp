@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include <undorts/simulation/dispatcher.hpp>
+#include <undorts/simulation/job_pool.hpp>
 
 namespace undorts::simulation {
 
@@ -27,6 +28,31 @@ void step_sleep(const std::span<TrainRun* const> runs) {
     }
 }
 
+namespace {
+
+// The runs' indices in the order to step them: `order` when it names each
+// run once, else as given.
+std::vector<std::size_t> step_order(const std::size_t count, const std::span<const std::size_t> order) {
+    std::vector<std::size_t> out;
+    if (order.size() == count) {
+        std::vector<std::uint8_t> seen(count, 0);
+        bool valid = true;
+        for (const auto r : order) {
+            if (r >= count || seen[r]) {
+                valid = false;
+                break;
+            }
+            seen[r] = 1;
+        }
+        if (valid) return {order.begin(), order.end()};
+    }
+    out.resize(count);
+    for (std::size_t r = 0; r < count; ++r) out[r] = r;
+    return out;
+}
+
+} // namespace
+
 std::vector<TrafficCouple> step_traffic(const std::span<TrainRun* const> runs, const TrainWorld& world) {
     std::vector<Train*> placed;
     for (auto* run : runs)
@@ -34,7 +60,8 @@ std::vector<TrafficCouple> step_traffic(const std::span<TrainRun* const> runs, c
     for (auto* other : world.others)
         if (other && other->placed() && std::find(placed.begin(), placed.end(), other) == placed.end()) placed.push_back(other);
     std::vector<TrafficCouple> couplings;
-    for (std::size_t r = 0; r < runs.size(); ++r) {
+    std::vector<std::uint64_t> passed; // the trains whose waiting point is passed
+    for (const auto r : step_order(runs.size(), world.order)) {
         if (!runs[r] || !runs[r]->train) continue;
         auto& run = *runs[r];
         if (run.role != TrainRole::ai || !run.traffic || !run.train->placed() || run.remote) continue;
@@ -66,20 +93,130 @@ std::vector<TrafficCouple> step_traffic(const std::span<TrainRun* const> runs, c
             orders.hold = true;
             if (std::abs(run.train->speed()) < 0.05) run.wait_here -= train_step;
         }
+        if (orders.pass_mark) passed.push_back(run.train->id());
         run.traffic->step(train_step, *run.train, orders);
     }
+    // The dispatcher's part: after every run's orders, by the trains' ids.
+    std::sort(passed.begin(), passed.end());
+    for (const auto id : passed) world.dispatcher.pass_mark(id);
+    // The couplings by run, whatever order the runs stepped in.
+    std::stable_sort(couplings.begin(), couplings.end(), [](const TrafficCouple& a, const TrafficCouple& b) { return a.run < b.run; });
     return couplings;
 }
 
-std::vector<RunEvent> step_physics(const std::span<TrainRun* const> runs) {
-    std::vector<RunEvent> events;
-    for (std::size_t r = 0; r < runs.size(); ++r) {
-        if (!runs[r] || !runs[r]->train || runs[r]->remote) continue;
-        runs[r]->train->step();
-        for (auto& event : runs[r]->train->take_events()) events.push_back({r, event});
+std::vector<RunEvent> step_physics(const std::span<TrainRun* const> runs, const std::span<const std::size_t> order, JobPool* const jobs) {
+    std::vector<TrackNetwork*> networks;
+    for (auto* run : runs) {
+        auto* network = run && run->train && !run->remote ? run->train->network() : nullptr;
+        if (network && std::find(networks.begin(), networks.end(), network) == networks.end()) networks.push_back(network);
     }
+    // The runs that step, in the order they are handed out; what each one
+    // queued in its step, in its own slot (by run): no train's job touches
+    // another's.
+    std::vector<std::size_t> stepping;
+    for (const auto r : step_order(runs.size(), order))
+        if (runs[r] && runs[r]->train && !runs[r]->remote) stepping.push_back(r);
+    struct Queued {
+        std::vector<JunctionWrite> writes;
+        std::vector<TrainEvent> events;
+    };
+    std::vector<Queued> queued(runs.size());
+    const auto step = [&](const std::size_t k) {
+        const auto r = stepping[k];
+        auto& train = *runs[r]->train;
+        struct Deferred {
+            Train& train;
+            explicit Deferred(Train& t) : train(t) { train.set_defer_junction_writes(true); }
+            ~Deferred() { train.set_defer_junction_writes(false); }
+            Deferred(const Deferred&) = delete;
+            Deferred& operator=(const Deferred&) = delete;
+        };
+        {
+            const Deferred deferred(train);
+            train.step();
+        }
+        queued[r].writes = train.take_junction_writes();
+        queued[r].events = train.take_events();
+    };
+    {
+        // Off again whatever a step throws.
+        const auto stepping_now = [&](const bool on) {
+            for (auto* network : networks) network->set_trains_stepping(on);
+        };
+        struct Off {
+            const decltype(stepping_now)& set;
+            ~Off() { set(false); }
+        };
+        stepping_now(true);
+        const Off off{stepping_now};
+        if (jobs && jobs->workers() > 1) {
+            jobs->run(stepping.size(), step);
+        } else {
+            for (std::size_t k = 0; k < stepping.size(); ++k) step(k);
+        }
+    }
+    // The serial phase. The islands in their order: by the lowest WagonId
+    // the owner gave (TrainRun::island), then by run; none given, by run.
+    std::vector<std::size_t> islands(stepping);
+    std::sort(islands.begin(), islands.end(), [&](const std::size_t a, const std::size_t b) {
+        if (runs[a]->island != runs[b]->island) return runs[a]->island < runs[b]->island;
+        return a < b;
+    });
+    // The track's phase: every train's writes, kept by the network they are
+    // for, releases before occupations; within each by the islands, and by
+    // the trains' ids where the owner gave none.
+    struct Ranked {
+        JunctionWrite write;
+        std::uint64_t island{};
+    };
+    std::vector<std::pair<TrackNetwork*, std::vector<Ranked>>> writes;
+    for (const auto r : islands) {
+        auto* network = runs[r]->train->network();
+        if (queued[r].writes.empty() || !network) continue;
+        auto it = std::find_if(writes.begin(), writes.end(), [&](const auto& w) { return w.first == network; });
+        if (it == writes.end()) it = writes.insert(writes.end(), {network, {}});
+        for (const auto& write : queued[r].writes) it->second.push_back({write, runs[r]->island});
+    }
+    for (auto& [network, list] : writes) {
+        // Already by island; the ones without (all of them, in a world
+        // whose owner gives none) by the train, as apply_junction_writes
+        // alone orders them.
+        std::stable_sort(list.begin(), list.end(), [](const Ranked& a, const Ranked& b) {
+            if (a.island != b.island) return a.island < b.island;
+            return a.island == 0 && a.write.owner < b.write.owner;
+        });
+        std::vector<JunctionWrite> ordered;
+        ordered.reserve(list.size());
+        for (const auto& ranked : list) ordered.push_back(ranked.write);
+        apply_junction_writes_in_order(*network, std::move(ordered));
+    }
+    std::vector<RunEvent> events;
+    for (const auto r : islands)
+        for (auto& event : queued[r].events) events.push_back({r, event});
     return events;
 }
+
+namespace {
+
+// The junctions' occupants that are no longer trains on the track dropped
+// (TrackNetwork::keep_occupants): the world's trains and the others.
+void keep_occupants(const std::vector<TrainRun*>& runs, const std::span<Train* const> others) {
+    std::vector<std::uint64_t> on_track;
+    std::vector<TrackNetwork*> networks;
+    const auto add = [&](const Train* train) {
+        if (!train) return;
+        on_track.push_back(train->id());
+        if (auto* network = train->network(); network && std::find(networks.begin(), networks.end(), network) == networks.end())
+            networks.push_back(network);
+    };
+    for (const auto* run : runs)
+        if (run) add(run->train.get());
+    for (const auto* train : others) add(train);
+    std::sort(on_track.begin(), on_track.end());
+    for (auto* network : networks) network->keep_occupants(on_track);
+}
+
+} // namespace
 
 void step_world(const std::function<std::vector<TrainRun*>()>& runs, const TrainWorld& world, const WorldHooks& hooks) {
     // 1. The meetings: this program's trains first (in a meeting the earlier
@@ -95,7 +232,14 @@ void step_world(const std::function<std::vector<TrainRun*>()>& runs, const Train
                 remote.push_back(run->remote ? 1 : 0);
             }
         }
-        for (const auto& result : resolve_contacts(trains, remote)) {
+        // The trains outside the step (players' on the server): met as
+        // another computer's, their couplings asked by their owners.
+        for (auto* other : world.others) {
+            if (!other || !other->placed() || std::find(trains.begin(), trains.end(), other) != trains.end()) continue;
+            trains.push_back(other);
+            remote.push_back(2);
+        }
+        for (const auto& result : resolve_contacts(trains, remote, world.ask_couplings)) {
             if (hooks.met && hooks.met(result)) break; // the runs changed: the rest on the next step
         }
     }
@@ -110,14 +254,17 @@ void step_world(const std::function<std::vector<TrainRun*>()>& runs, const Train
     }
     // 4. The physics and its events.
     std::vector<std::pair<std::size_t, std::uint32_t>> breaks;
-    for (const auto& happened : step_physics(runs())) {
+    for (const auto& happened : step_physics(runs(), world.order, world.jobs)) {
         if (happened.event.kind == TrainEventKind::coupler_break
             && std::none_of(breaks.begin(), breaks.end(), [&](const auto& b) { return b.first == happened.run; }))
             breaks.emplace_back(happened.run, happened.event.car + 1);
         if (hooks.event) hooks.event(happened.run, happened.event);
     }
     // 5. A broken coupler uncouples there (the cocks open, RTS's "Train
-    // damaged"); from the last back.
+    // damaged"); from the last run back, whatever order the events came in
+    // (by the islands when the owner gives them): the owner's cut puts the
+    // part after its run, and the runs before it keep their places.
+    std::sort(breaks.begin(), breaks.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (auto it = breaks.rbegin(); it != breaks.rend(); ++it)
         if (hooks.coupler_broke) hooks.coupler_broke(it->first, it->second);
     // 6. Paths: progress and the junctions reserved ahead.
@@ -125,6 +272,8 @@ void step_world(const std::function<std::vector<TrainRun*>()>& runs, const Train
     for (auto* run : runs())
         if (run && run->train) all.push_back(run->train.get());
     world.dispatcher.update(all);
+    // 7. The junctions forget trains that are no longer on the track.
+    keep_occupants(runs(), world.others);
 }
 
 } // namespace undorts::simulation

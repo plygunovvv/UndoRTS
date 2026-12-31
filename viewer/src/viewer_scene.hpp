@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -20,8 +21,12 @@
 
 #include <undorts/audio/audio_engine.hpp>
 #include <undorts/core/vfs.hpp>
+#include <undorts/editor/unsaved.hpp>
 #include <undorts/formats/activity.hpp>
+#include <undorts/formats/route_geo.hpp>
 #include <undorts/formats/route_world.hpp>
+#include <undorts/mods/objects.hpp>
+#include <undorts/mods/world_data.hpp>
 #include <undorts/net/connection.hpp>
 #include <undorts/net/snapshot.hpp>
 #include <undorts/renderer/model_renderer.hpp>
@@ -36,6 +41,8 @@
 
 namespace undorts::editor {
 class UndoStack;
+struct TerrainUpdate;
+struct PlayStart;
 }
 
 namespace undorts::assets {
@@ -74,12 +81,16 @@ struct SceneGpu {
     audio::AudioEngine* audio = nullptr;
 };
 
+// RTS's (rts1.exe 0x403B0C): the game's time at most so many times as fast.
+inline constexpr int game_pace_limit = 48;
+
 // World clock driven by the viewer.
 struct SceneClock {
     std::int32_t time_of_day = 12 * 3600; // seconds
     double time_of_day_exact = 12 * 3600.0; // the same with its fraction (the sky)
     float elapsed = 0.0f;                  // frame time in seconds
     float time_speed = 1.0f;               // the clock's speed (0: time stopped; elapsed still runs)
+    int pace = 1;                          // the whole game so many times as fast (Ctrl++, game_pace_limit at most)
     renderer::rts::Season season = renderer::rts::Season::summer;
     renderer::rts::Weather weather = renderer::rts::Weather::clear;
     // A thunderstorm (UndoRTS's own, with the weather rain): lightning
@@ -132,6 +143,10 @@ struct EditorMark {
     glm::quat rotation = glm::identity<glm::quat>();
     glm::vec3 scale{1.0f};
     bool active = false;
+    // editor::ObjectMark's: one box round the `within` ones after it.
+    bool whole = false;
+    bool within = false;
+    bool open = false;
 };
 
 struct SceneInput {
@@ -151,6 +166,7 @@ struct SceneInput {
     bool walk_collision = false; // Num/ / Shift+=: on foot, collide with the world's objects or not (edge)
     bool object_bounds = false;  // Ctrl+Num* (RTS's): the objects' bounds and the pickups' loading zones shown or not (edge)
     bool flashlight = false;     // Num2 / Shift+`: RTS's flashlight on or off (edge)
+    int faster = 0;              // Ctrl++ / Ctrl+-: the game's time so many steps faster, or slower (the viewer's)
     bool clock = false;          // Num4 / Shift+-: the world's time on the screen or not (edge; the viewer's)
     bool tape = false;           // Ctrl+Num5 / Ctrl+`: the tape on or off (edge)
     bool tape_which = false;     // Num5: which locomotive the tape records (edge)
@@ -186,6 +202,7 @@ struct SceneInput {
     bool car_view = false;        // F3: orbit the train's first car, then its last, then back
     bool signal_names = false;    // Ctrl+F7: signal names near the camera
     bool activity_journal = false; // F11 (RTS): the scenario's messages
+    bool savpe_timetable = false;  // Ctrl+F11 (UndoRTS): the САВПЭ's timetable while driving
     bool activity_menu = false;    // F8 (RTS): the scenario's menu (reports)
     bool tape_window = false;      // Ctrl+F9 (UndoRTS): the tape window open or shut
     // Ctrl+F (UndoRTS): from the engineer (in a cab, on foot) to the free
@@ -250,6 +267,9 @@ struct SceneInput {
     // a project.
     editor::UndoStack* editor_undo = nullptr;
     std::vector<EditorMark> editor_marks;
+    // The Hierarchy's and the Inspector's places the editor shows a car in
+    // itself (docs/car-editor.md): the inspector draws nothing there.
+    bool editor_tree = false, editor_properties = false;
 };
 
 // Lighting and background colour the scene wants for the current frame.
@@ -285,6 +305,10 @@ struct SceneLoading {
 
 // What the player's Discord profile says the game is doing
 // (platform::DiscordPresence): two lines, in the game's language.
+struct BrakeSettings;
+class GameModWorld; // game_mods_world.hpp
+class TrainDisplays; // train_displays.hpp
+
 struct ScenePresence {
     std::string details; // what the player does ("Ведёт VL80s-606")
     std::string state;   // where ("Маршрут Lviv")
@@ -314,6 +338,9 @@ public:
     [[nodiscard]] virtual SceneEnvironment environment() const { return {}; }
     // Draws behind everything else (sky); called before the models are rendered.
     virtual void draw_background(WGPURenderPassEncoder, const FrameView&) {}
+    // In the main pass after the solid models and the cut-outs' depth, before
+    // what writes none (ModelRenderer::render, `after_solids`): the ground.
+    virtual void draw_after_solids(WGPURenderPassEncoder, const FrameView&) {}
     virtual void submit(renderer::ModelRenderer& renderer, const FrameView& frame) = 0;
     // Draws after the models (debug overlays such as the track network).
     virtual void draw_foreground(WGPURenderPassEncoder, const FrameView&) {}
@@ -358,6 +385,9 @@ public:
     // and light (`last`: this frame's last draw of them).
     virtual void set_screens_late(bool) {}
     virtual bool draw_screens_late(WGPURenderPassEncoder, const FrameView&, bool /*last*/ = true) { return false; }
+    // Where the route is on the globe (the map editor's project, tied to
+    // another place as it is edited): the sun's height, the mods' latitude.
+    virtual void set_route_geo(const formats::RouteGeo&) {}
     // The occlusion queries the main pass is begun with (nullptr: none).
     [[nodiscard]] virtual WGPUQuerySet occlusion_query_set() const { return nullptr; }
     // After the main pass ended, before the encoder is finished; and after
@@ -401,6 +431,12 @@ public:
     [[nodiscard]] virtual std::string world_report() const { return {}; }
     // A time of day the scene sets (an RTS server's clock), taken once.
     [[nodiscard]] virtual std::optional<double> take_time_of_day() { return std::nullopt; }
+    // Seconds the trains ran in the last update beyond its frame's
+    // (SceneClock::pace): the clock goes on by them too.
+    [[nodiscard]] virtual double time_ahead() const { return 0.0; }
+    // A scenario runs: Ctrl and +/- make the whole game faster, else they
+    // wind the clock alone (as RTS).
+    [[nodiscard]] virtual bool in_scenario() const { return false; }
     // Saved games (docs/saves.md): `name` written into saves_folder() (an
     // error, or empty); a file put back over this game (the same route and
     // scenario); the names there. Empty folder: this scene has no saves.
@@ -408,6 +444,39 @@ public:
     // A network game: no pause of one's own (the others run on; the
     // server's pause is everyone's).
     [[nodiscard]] virtual bool networked() const { return false; }
+    // A network game's player with no train of his own (nothing of his to save).
+    [[nodiscard]] virtual bool networked_without_train() const { return false; }
+    // The script mods' world in this scene (game_mods_world.hpp: its trains,
+    // track, ground, weather); nullptr: none.
+    [[nodiscard]] virtual GameModWorld* mod_world() { return nullptr; }
+    // Single player: the script mods' say on a train about to be made
+    // (trains.Spawning), given by the window before attach(): the first
+    // train is made while the scene loads. Called with the scene's world,
+    // whether this is a network game, and the train's draft.
+    void set_train_spawning(std::function<void(GameModWorld*, bool, mods::TrainDraft&)> ask) { train_spawning_ = std::move(ask); }
+
+protected:
+    std::function<void(GameModWorld*, bool, mods::TrainDraft&)> train_spawning_;
+
+public:
+    // The script mods' documents (mod_ui.hpp): the trains' displays' RmlUi
+    // they share (nullptr: none); a network game's mods' messages and
+    // forms from the server since the last take, and ours to it.
+    [[nodiscard]] virtual TrainDisplays* mod_displays() { return nullptr; }
+    [[nodiscard]] virtual std::vector<std::pair<std::uint32_t, std::vector<std::uint8_t>>> take_mods_messages() { return {}; }
+    virtual bool send_mods_message(std::uint32_t /*type*/, const std::vector<std::uint8_t>& /*body*/) { return false; }
+    // The player's cab's keys (AssignKey) and what each works: the game's
+    // keys a script mod's key gives way to (game_keys.hpp).
+    [[nodiscard]] virtual std::vector<std::pair<std::string, std::string>> cab_keys() const { return {}; }
+    // The script mods' world objects with a model this frame (stage 4,
+    // mod_objects_view.hpp): drawn with the route's.
+    virtual void set_mod_objects(std::vector<mods::DrawnObject> /*objects*/) {}
+    // Their lights this frame (stage 6, render.Light): with the scene's
+    // further lights, after the train's.
+    virtual void set_mod_lights(std::vector<mods::DrawnLight> /*lights*/) {}
+    // The cars' nodes the script mods posed (car.Visual:Node), on the
+    // cars' outsides.
+    virtual void set_mod_cars(std::vector<mods::DrawnCar> /*cars*/) {}
     // A network game's clock pace and season as the server runs them (pace
     // 1 and no season from a server that does not say).
     struct ServerClock {
@@ -452,12 +521,60 @@ public:
     // and heading), a world object's model box (its own axes).
     [[nodiscard]] virtual std::shared_ptr<assets::RouteContent> editor_route_content() const { return nullptr; }
     virtual void apply_editor_changes(std::span<const renderer::StreamedChange>) {}
+    // The map editor's ground (docs/editor.md 3.3): a tile it changed drawn
+    // and stood on as it has it; `after_files` true: the tiles it holds
+    // unsaved given again after the route's files were read again.
+    virtual void apply_editor_terrain(const editor::TerrainUpdate&) {}
+    // The Edit tab's picture: ground under the horizon where there is none
+    // (UndoRTS's own sky draws it), not the haze's white.
+    virtual void show_bare_ground(bool) {}
+    // The route's terrain files changed since asked last (a build).
+    [[nodiscard]] virtual bool take_terrain_files_changed() { return false; }
     [[nodiscard]] virtual std::vector<EditorObjectId> editor_object_ids() const { return {}; }
     [[nodiscard]] virtual std::optional<float> editor_ground(const glm::vec3& /*local*/) const { return std::nullopt; }
     [[nodiscard]] virtual std::optional<std::pair<glm::vec3, float>> editor_track_near(const glm::vec3& /*local*/, float /*metres*/) const {
         return std::nullopt;
     }
     [[nodiscard]] virtual std::optional<std::pair<glm::vec3, glm::vec3>> editor_model_box(const EditorObjectId&) const { return std::nullopt; }
+    // The consist editor's "Show on the track" (docs/consist-editor.md): the
+    // .con at `file` put down as a standing, sleeping train on the track
+    // nearest `near` (the scene's space), in place of the one shown before
+    // and where that one stood; an empty path: taken off. `look`: where to
+    // see it whole from its side (the eye, the point looked at), given when
+    // it is first put down and when its length changed. "" done, else why not.
+    [[nodiscard]] virtual std::string editor_show_consist(const std::filesystem::path& /*file*/, const glm::vec3& /*near*/,
+                                                          std::optional<std::pair<glm::vec3, glm::vec3>>& /*look*/) {
+        return "this scene has no track";
+    }
+    // Taken off, its place kept for the next editor_show_consist; where it
+    // stands, as Play's start.
+    virtual void editor_hide_consist() {}
+    [[nodiscard]] virtual bool editor_consist_place(editor::PlayStart& /*start*/) { return false; }
+    // That train's car under a point of the picture (0..1 from its top
+    // left): its place in the train, how far along it from its front end
+    // (0..1); `through`: whatever stands before it. And those outlined, the
+    // active one the last.
+    [[nodiscard]] virtual std::optional<std::pair<std::size_t, float>> editor_consist_car_at(float /*x*/, float /*y*/, bool /*through*/) const {
+        return std::nullopt;
+    }
+    virtual void editor_mark_consist(const std::vector<std::size_t>& /*cars*/) {}
+    // The map editor's Play (docs/editor.md stage 5, part 6): the driven
+    // train put where `start` says once its shapes are loaded, the player
+    // in its cab; the consist loaded here, else the one chosen last in the
+    // start menu. "" done or left as it stands, else why there is no train.
+    [[nodiscard]] virtual std::string editor_play(const editor::PlayStart& /*start*/) { return "this scene has no track"; }
+    // The route was loaded with track for trains.
+    [[nodiscard]] virtual bool editor_has_track() const { return false; }
+    // The open project's data of cars (editor::Bridge::car_companions) for
+    // every car made from now on, and whether a train there has a car made
+    // with others.
+    virtual void editor_car_companions(const std::map<std::string, std::string>& /*companions*/, const std::string& /*route*/) {}
+    // editor::Bridge::route_built, aside.
+    virtual void editor_route_built(const std::filesystem::path& /*installation*/) {}
+    // The lamp in hand in the car editor (editor::Bridge::car_lamp), on
+    // the shown consist's cars of that file.
+    virtual void editor_car_lamp(const std::string& /*folder*/, const std::string& /*name*/, bool /*engine*/, std::int32_t /*lamp*/) {}
+    [[nodiscard]] virtual bool editor_cars_outdated() const { return false; }
     // A model's lamps as the game has them (the editor's model lamps,
     // docs/editor.md 3.1): its file as found (VFS) and its lamps; and the
     // lamps the editor gave a model, shown at once.
@@ -465,6 +582,13 @@ public:
         return std::nullopt;
     }
     virtual void editor_set_model_lamps(const std::string&, const std::vector<formats::ShapeLight>&) {}
+    // A model changed in the Model window and not saved ("" none); saved as
+    // its buttons do ("" done, else why not).
+    [[nodiscard]] virtual std::string editor_unsaved_model() const { return {}; }
+    virtual std::string editor_save_model() { return {}; }
+    // The same, one by one, for the editor's autosave; one put back, not saved.
+    [[nodiscard]] virtual std::vector<editor::ModelEdit> editor_model_edits() const { return {}; }
+    virtual bool editor_put_model_back(const editor::ModelEdit&) { return false; }
     // The start's loading, as the last update left it.
     [[nodiscard]] virtual SceneLoading loading() const { return {}; }
     // For the Discord profile, asked about once a second; none: nothing shown.
@@ -482,6 +606,12 @@ public:
     // The panel's Train tab: whether the scene has one, and its contents.
     [[nodiscard]] virtual bool has_train_panel() const { return false; }
     virtual void draw_train_panel() const {}
+    // The Esc menu (game_menu.hpp): the track map there (Track control, or
+    // the network player's map) and opened; the brakes' settings for the
+    // driven train (remembered already; the next train takes them anyway).
+    [[nodiscard]] virtual bool has_track_control() const { return false; }
+    virtual void open_track_control() {}
+    virtual void apply_brake_settings(const BrakeSettings& /*settings*/) {}
     // --capture-menu: pick an item of the open car menu; the menu as text.
     virtual void choose_car_menu_item(int) {}
     // --capture-uncouple: uncouple the driven train before car `index` (from 0).
@@ -500,11 +630,18 @@ public:
     virtual void report_hand_switch() const {}
     // --capture-screen-click: a click on object `object` of the screen of display `display` in the driven cab.
     virtual void click_screen(std::uint32_t /*display*/, std::size_t /*object*/) {}
+    // --capture-display-click: a click at (x, y) of the driven cab's train display `display`.
+    virtual bool click_display(const std::string& /*display*/, float /*x*/, float /*y*/) { return false; }
+    // --watch-displays: the trains' displays read anew when their files change.
+    virtual void set_watch_displays(bool /*on*/) {}
     // --capture-passage: the engineer at the passage door of car `index`.
     virtual void stand_at_passage(std::size_t) {}
     // How closed in the listener is, for the sounds' echo (UndoRTS, the
     // "Echo" sound setting): 0 in the open .. 1 deep in a tunnel.
     [[nodiscard]] virtual float echo_amount() const { return 0.0f; }
+    // How fast the camera moves with what it rides on, m/s, scene (the
+    // listener's Doppler: TrainView::listener_velocity); zero standing.
+    [[nodiscard]] virtual glm::vec3 listener_velocity() const { return glm::vec3{0.0f}; }
     [[nodiscard]] virtual std::string car_menu_report() const { return {}; }
     // --capture-ok: the scenario's open message closed (its OK).
     virtual void close_activity_message() {}
@@ -515,6 +652,13 @@ public:
     [[nodiscard]] virtual std::string inspector_report() const { return {}; }
     // The tape window's tape as text (--capture-tape).
     [[nodiscard]] virtual std::string tape_report() const { return {}; }
+    // The window the player's own control desks are assigned in (desks.hpp).
+    virtual void open_desks() {}
+    [[nodiscard]] virtual bool desks_open() const { return false; }
+    // The pneumatics inspector on car `car` of the driven train and what it
+    // shows (--capture-air-inspector).
+    virtual void open_air_inspector(std::size_t) {}
+    [[nodiscard]] virtual std::string air_inspector_report() const { return {}; }
     // The player's train's timetable as it stands (--capture-boarding).
     [[nodiscard]] virtual std::string timetable_report() const { return {}; }
     // What the shadows look at most closely this frame (after submit): the
@@ -566,6 +710,12 @@ struct SceneContent {
     // Route scenes: every train on the UndoRTS realistic air (--realistic-air,
     // the Train window's "Realistic air (UndoRTS)" from the start).
     bool realistic_air = false;
+    // Route scenes: the realistic air with the pneumatics of parts for this
+    // run (--physical-air; docs/pneumatics.md), nothing remembered.
+    bool physical_air = false;
+    // Route scenes: no train comes off the rails in this run (--no-derail,
+    // TrainSettings::derailment), nothing remembered; not in a network game.
+    bool no_derail = false;
     // Route scenes: save the situation under this name once the train
     // stands on the track (--save-situation).
     std::string save_situation;
@@ -579,6 +729,9 @@ struct SceneContent {
     // after the snapshot's end.
     std::shared_ptr<net::RtsConnection> connection;
     std::string server_address; // as --mp-connect gave it
+    // The login's nick and dispatcher password: the game logs in again by
+    // itself when the connection breaks (NetRejoin).
+    std::string server_nick, server_password;
     std::vector<net::ReceivedPackage> early;
     // Route scenes: logged in to an UndoRTS server as the dispatcher's
     // console (--mp-console): Track control and the console's window.

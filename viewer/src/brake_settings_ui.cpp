@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cfloat>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 #include <sstream>
 #include <vector>
 
@@ -35,10 +37,13 @@ constexpr BrakeSettings rts_brakes{.realistic = false, .dll_air = 0, .gauges = f
     a.ek_switches = b.ek_switches;
     a.overcharge_seconds = b.overcharge_seconds;
     a.freight_auto_mode = b.freight_auto_mode;
+    a.physical_air = b.physical_air;
     a.dll_64 = b.dll_64;
     a.own_savpe = b.own_savpe;
+    a.savpe_glow = b.savpe_glow;
     a.own_couplers = b.own_couplers;
     a.passenger_gear = b.passenger_gear;
+    a.derailment = b.derailment;
     return a == b;
 }
 
@@ -145,10 +150,13 @@ BrakeSettings brake_preset(const BrakePreset preset, const BrakeSettings& now) {
     out.ek_switches = now.ek_switches;
     out.overcharge_seconds = now.overcharge_seconds;
     out.freight_auto_mode = now.freight_auto_mode;
+    out.physical_air = now.physical_air;
     out.dll_64 = now.dll_64;
     out.own_savpe = now.own_savpe;
+    out.savpe_glow = now.savpe_glow;
     out.own_couplers = now.own_couplers;
     out.passenger_gear = now.passenger_gear;
+    out.derailment = now.derailment;
     return out;
 }
 
@@ -167,8 +175,10 @@ BrakeSettings load_brake_settings() {
         fresh.klub_objects = remembered_int("klub_objects", 0) != 0;
         fresh.klub_map = remembered_int("klub_map", 1) != 0;
         fresh.ek_switches = remembered_int("ek_switches", 0) != 0;
-        fresh.own_savpe = std::clamp(remembered_int("own_savpe", 0), 0, 1);
+        fresh.own_savpe = std::clamp(remembered_int("own_savpe", 1), 0, 1);
+        fresh.savpe_glow = remembered_int("savpe_glow", 1) != 0;
         fresh.own_couplers = std::clamp(remembered_int("own_couplers", 0), 0, 1);
+        fresh.derailment = remembered_int("derailment", 1) != 0;
         remember_brake_settings(fresh);
         remember("brake_defaults", "1");
     }
@@ -192,10 +202,14 @@ BrakeSettings load_brake_settings() {
     // On unless turned off (2026-12-03, the developer and testers: players
     // who run into trouble turn it off).
     s.freight_auto_mode = remembered_int("freight_auto_mode", 1) != 0;
+    s.physical_air = remembered_int("physical_air", 0) != 0;
     s.dll_64 = remembered_int("dll_64", 0) != 0;
-    s.own_savpe = std::clamp(remembered_int("own_savpe", 0), 0, 1);
+    s.own_savpe = std::clamp(remembered_int("own_savpe", 1), 0, 1);
+    s.savpe_glow = remembered_int("savpe_glow", 1) != 0;
     s.own_couplers = std::clamp(remembered_int("own_couplers", 0), 0, 1);
     s.passenger_gear = std::clamp(remembered_int("passenger_gear", 0), 0, 2);
+    // On unless turned off (2026-12-20; RTS derails).
+    s.derailment = remembered_int("derailment", 1) != 0;
     // After v0.58.0: once, the brake numbers to the books' for every player
     // (the developer, 2026-12-05; testers: with Brakes.dll's the УР charged
     // in II in 20 s, the real valve's 30-40, and the setting was hard to
@@ -216,7 +230,29 @@ BrakeSettings load_brake_settings() {
         remember("ek_switches", "0");
         remember("brake_defaults", "3");
     }
+    // Once, UndoRTS's САВПЭ for every player when it got its screen and
+    // keys (docs/savpe.md, stage 3: the installed one was the default till
+    // then); a player may take the installed one again.
+    if (remembered_int("savpe_default", 0) < 1) {
+        s.own_savpe = 1;
+        remember("own_savpe", "1");
+        remember("savpe_default", "1");
+    }
     return s;
+}
+
+const simulation::TrainSettings& remembered_train_settings() {
+    static simulation::TrainSettings settings;
+    static std::optional<std::uint64_t> read_at;
+    if (const auto now = remembered_revision(); !read_at || *read_at != now) {
+        const auto s = load_brake_settings();
+        settings = {.brake_model = s.realistic ? simulation::BrakeModel::realistic : simulation::BrakeModel::rts,
+                    .limit_brake_force = s.limit,
+                    .brake_force_factor = static_cast<float>(s.pressing) / 100.0f,
+                    .freight_auto_mode = s.freight_auto_mode && s.realistic};
+        read_at = remembered_revision(); // reading may remember a default once
+    }
+    return settings;
 }
 
 void remember_brake_settings(const BrakeSettings& s) {
@@ -238,10 +274,13 @@ void remember_brake_settings(const BrakeSettings& s) {
     remember("ek_switches", flag(s.ek_switches));
     remember("overcharge_removal", std::to_string(s.overcharge_seconds));
     remember("freight_auto_mode", flag(s.freight_auto_mode));
+    remember("physical_air", flag(s.physical_air));
     remember("dll_64", flag(s.dll_64));
     remember("own_savpe", std::to_string(s.own_savpe));
+    remember("savpe_glow", flag(s.savpe_glow));
     remember("own_couplers", std::to_string(s.own_couplers));
     remember("passenger_gear", std::to_string(s.passenger_gear));
+    remember("derailment", flag(s.derailment));
     if (brake_preset_of(s) == BrakePreset::own) remember("brakes_custom", custom_code(s));
 }
 
@@ -273,6 +312,24 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
         }
         ImGui::EndTable();
     }
+    // Derailment (simulation::TrainSettings::derailment, 2026-12-20): the
+    // world's, not a brake setting; shown open, not under the details
+    // (players on the converted ZDSim routes, whose limits do not match
+    // their curves, look for it). A network game's server decides it.
+    if (begin_rows("##derailment_rows")) {
+        row(tr("Derailment"));
+        ImGui::BeginDisabled(now.network);
+        ImGui::Checkbox(tr("on##derailment"), &s.derailment);
+        ImGui::EndDisabled();
+        if (now.network) {
+            note(tr("Only in single player; in a network game the server decides."));
+        } else {
+            note(tr(s.derailment ? "A car comes off the rails on a curve taken too fast and at a hard hit."
+                                 : "No train ever comes off the rails; handy on routes whose speed limits do not match their curves."));
+            note(tr("In a network game the server decides."));
+        }
+        ImGui::EndTable();
+    }
 
     if (capture_panel() >= 0) ImGui::SetNextItemOpen(true, ImGuiCond_Always);
     if (ImGui::TreeNode(tr("All brake settings##brake_details"))) {
@@ -282,8 +339,13 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
             note(tr("From the next train."));
             row("САВПЭ");
             choice("##own_savpe", s.own_savpe, {{"UndoRTS", 1}, {tr("installed (Usavp.dll)"), 0}});
-            note(s.own_savpe == 1 ? tr("Announces the stops of the train's path by its place. No screen yet. From the next train.")
+            note(s.own_savpe == 1 ? tr("Announces the stops of the train's path by its place; the cab's screen and keys are UndoRTS's, "
+                                     "a timetable is made in the Train window. "
+                                     "Trains with an ИТП (ЭД4М, ЭД9М, ЭР9) keep the installed Usavp.dll for the ИТП, UndoRTS's САВПЭ works beside it. "
+                                     "From the next train.")
                                   : tr("From the next train."));
+            row(tr("САВПЭ's screen"));
+            ImGui::Checkbox(tr("blue-green, with a glow##savpe_glow"), &s.savpe_glow);
             row(tr("Couplers"));
             choice("##own_couplers", s.own_couplers, {{tr("UndoRTS (СА-3, Ш-1-ТМ)"), 1}, {tr("standard (RTS)"), 0}});
             note(s.own_couplers == 1 ? tr("Freight cars and locomotives: the СА-3 with the Ш-1-ТМ draft gear, the files' couplings not used. "
@@ -319,7 +381,7 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
                     }
                     if (s.own_klub == 1) {
                         row(tr("КЛУБ's object line"));
-                        ImGui::Checkbox(tr("platforms, crossings and limits"), &s.klub_objects);
+                        ImGui::Checkbox(tr("platforms, crossings, switches and limits"), &s.klub_objects);
                         row(tr("Electronic map (ЭК)"));
                         ImGui::Checkbox(tr("from the route database"), &s.klub_map);
                         if (s.klub_map) {
@@ -358,6 +420,14 @@ bool draw_brake_settings(BrakeSettings& s, const BrakeSettingsStatus* status, co
                 ImGui::Checkbox(tr("auto mode 265А-1, composite shoes"), &s.freight_auto_mode);
                 note(tr(s.freight_auto_mode ? "ВР 483 on medium; ТЦ by the car's load: 0.135 MPa empty, 0.29 at half, 0.32 loaded."
                                             : "Off: the ВР 483's mode as set at the car (by the car's mass until then), the shoes as the files give them."));
+                // The physical air (docs/pneumatics.md), experimental.
+                row(tr("Pneumatics (not ready)"));
+                ImGui::Checkbox(tr("the pipe, the 395, the ВР 483, 292 and ЭВР 305 of parts"), &s.physical_air);
+                note(tr("Not ready: its numbers are not calibrated yet; for checks, not for driving."));
+                note(tr(s.physical_air ? "The pipe with its hoses and end cocks, the 395, the freight cars' ВР 483 and the passenger cars' ВР 292 and "
+                                         "ЭВР 305 with their ЗР and ТЦ built of parts; the engines' distributors and the scripts' as before, on that "
+                                         "pipe. Under the auto mode the cars keep the old 483."
+                                       : "Off: the pipe and the distributors as before."));
             } else if (developer_mode()) {
                 // RTS's distributors' stability: for developers (F12).
                 row(tr("Distributors"));

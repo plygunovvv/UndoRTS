@@ -115,6 +115,9 @@ struct TrackItem {
     std::uint32_t pickup_flags{};
     std::string name;    // platform / siding name, signal type
     std::string station; // platforms
+    // UndoRTS's own: the station's ЕСР code written after its name, as it is
+    // written (" [523108]"); the name above is without it.
+    std::string station_code;
     // Platforms and sidings: the item at the other end (PlatformTrItemData /
     // SidingTrItemData), 0xFFFFFFFF when none.
     std::uint32_t linked = 0xFFFFFFFFu;
@@ -161,7 +164,20 @@ struct TrackDatabase {
     [[nodiscard]] const TrackNode* node(std::uint32_t index) const;
 };
 
+// Takes the code off a station's name as a platform's marker has it
+// ("Краснодар-1 [523108]", four to six figures in brackets at its end, not a
+// gauge's 1520, 1524 or 1435) and gives it back with the brackets, as
+// TrackItem keeps it. Empty: it has none.
+[[nodiscard]] std::string take_station_code(std::string& station);
+// The figures alone.
+[[nodiscard]] std::string station_code_figures(std::string_view code);
+
 [[nodiscard]] TrackDatabase parse_track_database(std::string_view bytes);
+// The database as MSTS's text (UTF-8, no header): what parse_track_database
+// reads back the same, every field it reads written (the track scene's
+// building, docs/editor.md stage 4: track.orc). Item fields it does not
+// read are not kept; a '"' in a name becomes a '\''.
+[[nodiscard]] std::string write_track_database(const TrackDatabase& database);
 // `<route>/<name>.tdb`, or the only .tdb in the route folder.
 [[nodiscard]] TrackDatabase load_track_database(const core::Vfs& vfs, const core::VirtualPath& route);
 

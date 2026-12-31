@@ -6,8 +6,8 @@
 #include <cstdio>
 #include <iterator>
 
-// updateKLUB's drawing for the КЛУБ-У (docs/reverse/brakes-dll.md §11,
-// "Its screen"), in its order; the strings as it formats them.
+// The КЛУБ-У's screen as the installed one shows it; the strings as it
+// formats them.
 namespace undorts::simulation {
 
 namespace {
@@ -237,19 +237,23 @@ void draw_klub(const KlubState& s, const KlubSettings& k, const KlubScreenInputs
     }
     if (!klub_ek(s)) text(b[27], u"");
     // The next object within 500 m (an odd track number: its bit 0); not
-    // with the objects' line off (the target signal only).
-    if ((s.track & 1) && in.epk_key && in.objects_line) {
+    // with the objects' line off (the target signal only). By UndoRTS's map
+    // the entered track's, whatever its number, none "без ЭК".
+    const bool by_map = in.map && in.way_known && klub_ek(s);
+    const bool objects = by_map || ((s.track & 1) && (!in.map || klub_ek(s)));
+    if (objects && in.epk_key && in.objects_line) {
+        const auto list = by_map ? in.way_items : in.items;
         bool first = true;
-        for (std::size_t i = 0; i < in.items.size(); ++i) {
-            const auto& item = in.items[i];
+        for (std::size_t i = 0; i < list.size(); ++i) {
+            const auto& item = list[i];
             if (!(item.pos & ahead) || item.distance > 4000.0f) continue;
             if (item.type == 3) {
                 const auto name = upper(item.name);
                 if ((item.distance < next || first) && item.distance <= 500.0f) {
                     // Its other end: the same name at another distance.
                     bool pair = false;
-                    for (std::size_t j = 0; j < in.items.size() && !pair; ++j) {
-                        const auto& other = in.items[j];
+                    for (std::size_t j = 0; j < list.size() && !pair; ++j) {
+                        const auto& other = list[j];
                         if (j == i || other.type != 3 || !(other.pos & ahead) || other.distance > 4000.0f) continue;
                         pair = other.distance != item.distance && upper(other.name) == name;
                     }
@@ -270,6 +274,14 @@ void draw_klub(const KlubState& s, const KlubSettings& k, const KlubScreenInputs
             if (item.type == 5 && (item.distance < next || first) && item.distance <= 500.0f) {
                 kind = u"ПЕРЕЕЗД";
                 what = ascii("%d", static_cast<int>(static_cast<std::int64_t>(in.milepost))) + u" КМ";
+                next = item.distance;
+                first = false;
+            }
+            // A switch only short of the target signal: a station's throat
+            // past its exit has them all the time.
+            if (item.type == klub_switch_item && item.distance < next && item.distance <= 500.0f) {
+                kind = u"СТРЕЛКА";
+                what.clear();
                 next = item.distance;
                 first = false;
             }
@@ -362,7 +374,7 @@ void draw_klub(const KlubState& s, const KlubSettings& k, const KlubScreenInputs
     }
     if (!redraw) return;
     // The redraw (the КЛУБ-У's objects; the БЛОК's not drawn). The speed as
-    // updateKLUB has it this step (whole km/h; + 20 a second of slip).
+    // The КЛУБ has it this step (whole km/h; + 20 a second of slip).
     std::uint32_t shown = whole(std::abs(static_cast<double>(in.speed) * 3.6));
     if (in.wheelslip) shown = static_cast<std::uint32_t>(static_cast<std::int64_t>(static_cast<float>(shown) + 20.0f * s.slip_time));
     // The БЛОК keeps lines 21 / 22 and shows the message in 6 and 8.
@@ -408,13 +420,18 @@ void draw_klub(const KlubState& s, const KlubSettings& k, const KlubScreenInputs
         }
     }
     if (bil2) show(b[(s.flags & f::second_set) ? 36 : 35]);
+    // The track entered with its sign, ПР or НП, the map's or not (testers
+    // 2026-12-13: a number the map has nothing for was shown bare); 0 bare.
+    const auto track_text = [&]() -> std::u16string {
+        if ((s.track & 0x7F) == 0) return u"0";
+        return ascii("%d", static_cast<int>(s.track & 0x7F)) + (block ? u" " : u"") + ((s.track & 0x80) ? u"ПР" : u"НП");
+    };
     if (klub_ek(s)) {
         text(b[16], u"ЭК");
-        text(b[17], ascii("%d", static_cast<int>(s.track & 0x7F)) + (block ? u" " : u"") + ((s.track & 0x80) ? u"ПР" : u"НП"));
+        text(b[17], track_text());
     } else {
         text(b[16], alsn_kind(s, in));
-        // A number entered the map has nothing for (UndoRTS's map): that number.
-        text(b[17], (s.track & 0x7F) ? ascii("%d", static_cast<int>(s.track & 0x7F)) : u"0");
+        text(b[17], track_text());
     }
     if ((s.device & d::saut_on) && (k.setup & 1) && !(s.flags & f::white_799) && (!(s.flags & f::white_809) || aspect != 2) &&
         (s.flags & f::train_mode) && s.saut_rules)

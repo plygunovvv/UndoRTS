@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <limits>
@@ -36,6 +37,30 @@ bool another_car_started(const AudioClip* clip, const std::uint64_t car) {
                                    [&](const AttackStart& s) { return s.clip == clip && s.car != car; });
     attack_starts.push_back({clip, car, now});
     return found;
+}
+
+// A loop let go in its attack (a horn tapped): the last place of the part
+// after its region where it is as loud as at frame `at` (within 3 dB, over
+// 20 ms), the region's end when it is nowhere so loud. None: no such part,
+// or a longer one than a horn's or a whistle's (a machine running down), or
+// nothing heard yet.
+std::optional<std::uint64_t> place_as_loud(const AudioClip& clip, const std::uint64_t at) {
+    const std::uint64_t channels = clip.channels, rate = clip.sample_rate;
+    if (!clip.has_loop() || channels == 0 || rate == 0 || at == 0 || at >= clip.loop_start || clip.loop_end >= clip.frames
+        || clip.samples.size() < clip.frames * channels || clip.frames - clip.loop_end > 4 * rate)
+        return std::nullopt;
+    const auto window = (std::max<std::uint64_t>)(rate / 50, 1);
+    const auto power = [&](const std::uint64_t from, const std::uint64_t to) {
+        double sum = 0.0;
+        for (auto i = from * channels; i < to * channels; ++i) sum += static_cast<double>(clip.samples[i]) * clip.samples[i];
+        return to > from ? sum / static_cast<double>((to - from) * channels) : 0.0;
+    };
+    const double now = power(at > window ? at - window : 0, at);
+    if (now <= 1e-10) return std::nullopt;
+    const auto step = (std::max<std::uint64_t>)(window / 4, 1);
+    for (auto end = clip.frames; end >= clip.loop_end + window; end -= step)
+        if (power(end - window, end) >= 0.5 * now) return end - window;
+    return clip.loop_end;
 }
 
 } // namespace
@@ -81,6 +106,7 @@ struct SoundInstance::Stream {
         float released = -1.0f; // age when released with a fade, else < 0
         std::uint64_t start_frame = 0; // where a loop began in its clip
         std::string file;              // for the trace
+        bool told = false;             // the trace has the volume it started at
         bool region = false;           // looping its clip's loop region (StartLoopRelease with cue points)
         // A PlayOneShot of several files selected in order (RTS 0x4A8C00,
         // 0x4A7C64): its files one after another, the stream busy till the
@@ -581,6 +607,11 @@ void SoundInstance::fire(Stream& stream, const std::size_t index, const float vo
                 sink.seek(id, start_frame);
             }
         }
+        // Its Doppler from its first set: riding with the listener or not,
+        // and its car's velocity (a voice set without them began with a
+        // shift glided off over a tenth of a second).
+        sink.set_with_listener(id, inputs.with_listener);
+        sink.set_velocity(id, inputs.velocity);
         sink.set(id, 0.0f, 1.0f, inputs.position); // real values follow in this update
         const bool region = playback == VoicePlayback::loop_region && clip->has_loop();
         // Fade brings a started loop in; a one-shot starts at its volume
@@ -686,6 +717,7 @@ void SoundInstance::fire(Stream& stream, const std::size_t index, const float vo
             stream.current.reset();
             const bool jump = action.kind == SoundActionKind::release_loop_release_with_jump;
             bool gone = false;
+            std::optional<std::uint64_t> to; // a jump: the frame it goes on from; none: from where it is
             if (jump && voice->clip && voice->clip->frames > 0) {
                 // WithJump (RTS 0x4A8C00 case 6): from (length - the place
                 // reached), as much of the end as was played of the start,
@@ -695,29 +727,47 @@ void SoundInstance::fire(Stream& stream, const std::size_t index, const float vo
                 // Until 2026-12-01 every loop with a region did: a horn
                 // tapped (the ЭР9П's tifon.wav, its region 0.49-1.42 s of
                 // 1.78 s) sounded 1.7 s, in RTS a moment (testers).
+                // Let go in its loop region, never past the region's end:
+                // the part after the loop plays whole (docs/sound.md). The
+                // 2ЭС4К's Tifon.wav (region 0.12-0.48 s, then 1.46 s of
+                // horn and its decay) landed in its last half second, 13-20
+                // dB under the horn: cut off at the release, where RTS plays
+                // it out (testers 2026-12-20). Let go in its attack: from as
+                // loud a place of that part, never later than RTS's. The
+                // ЭП2Д's x_tifon.wav (attack 0.28 s, 0.63 s after the loop)
+                // tapped for 0.2 s went on 23 dB quieter, cut off; its cab's
+                // end is a file of its own (testers 2026-12-28).
                 const auto& clip = *voice->clip;
                 const auto frames = clip.frames;
+                const bool region = voice->region && clip.has_loop();
                 std::uint64_t at = 0;
                 if (const auto c = sink.cursor(voice->id)) {
                     at = *c;
                 } else {
                     at = voice->start_frame + static_cast<std::uint64_t>(voice->age * static_cast<float>(clip.sample_rate));
+                    // Still looping: round its region, as the voice goes.
+                    if (region && voice == &stream.loop && at >= clip.loop_end)
+                        at = clip.loop_start + (at - clip.loop_start) % (clip.loop_end - clip.loop_start);
                 }
                 at %= frames;
-                const bool loop_alone = voice->region && clip.has_loop() && voice->start_frame >= clip.loop_start;
+                const bool loop_alone = region && voice->start_frame >= clip.loop_start;
                 if (!loop_alone) {
                     auto from = frames - at;
-                    if (voice->region && clip.has_loop()) from = (std::max)(from, clip.loop_start);
+                    if (region) {
+                        from = (std::max)(from, clip.loop_start);
+                        if (at >= clip.loop_start && at < clip.loop_end) from = (std::min)(from, clip.loop_end);
+                        if (const auto place = from > clip.loop_end ? place_as_loud(clip, at) : std::nullopt) from = (std::min)(from, *place);
+                    }
                     if (from + 1 >= frames) {
                         gone = true; // nothing left to play: started and released in one go
                     } else {
-                        sink.seek(voice->id, from);
+                        to = from;
                     }
                 }
                 if (!trace_.empty()) {
                     note(static_cast<std::size_t>(&stream - streams_.data()),
                          "jump " + voice->file + " at frame " + std::to_string(at) + " of " + std::to_string(frames)
-                             + (voice->region ? ": on to the end" : gone ? ": nothing left, stopped" : ": from " + std::to_string(frames - at)));
+                             + (gone ? ": nothing left, stopped" : to ? ": from " + std::to_string(*to) : ": on to the end"));
                 }
             } else if (!trace_.empty()) {
                 note(static_cast<std::size_t>(&stream - streams_.data()), "release " + voice->file);
@@ -732,13 +782,22 @@ void SoundInstance::fire(Stream& stream, const std::size_t index, const float vo
                 break;
             }
             if (action.fade > 0.0f) {
-                // Fade out, then stop (the voice keeps looping meanwhile).
+                // Fade out, then stop (a loop let go without a jump keeps
+                // looping meanwhile).
                 voice->fade_out = action.fade;
                 voice->released = voice->age;
-            } else {
+            }
+            if (action.fade <= 0.0f || jump) {
                 // The current pass plays to the end (a one-shot: no change).
+                // After a jump the rest of the file plays once, fading or
+                // not (RTS 0x4A8C00 case 6 plays the new buffer once): left
+                // looping, a jump to the region's end went back into it.
                 sink.release(voice->id);
             }
+            // The jump after the release: the output's thread takes a seek
+            // at its next read, and a voice still looping there wraps from
+            // its region's end back to the region's start.
+            if (to) sink.seek(voice->id, *to);
             if (voice == &stream.loop) {
                 stream.one_shots.push_back(std::move(stream.loop));
                 stream.loop = {};
@@ -1052,8 +1111,23 @@ void SoundInstance::update_streams(const float dt, const SoundInputs& raw_inputs
                 ? *frequency / static_cast<float>(voice.clip->sample_rate)
                 : 1.0f;
             sink.set_with_listener(voice.id, inputs.with_listener);
+            sink.set_velocity(voice.id, inputs.velocity);
             sink.set(voice.id, (std::max)(volume * voice.volume * voice.fade(), 0.0f), (std::max)(pitch, 0.01f),
                      inputs.position);
+            // The trace: the volume a voice starts at, before its fade, and
+            // what it is made of (the group's, the stream's with its curve
+            // and sources, the share heard); the mixer plays it at v^1.5,
+            // from 1 up in full (AudioEngine::set).
+            if (!trace_.empty() && !voice.told) {
+                voice.told = true;
+                const float v = (std::max)(volume * voice.volume, 0.0f);
+                const float heard = group_->volume * inputs.gain;
+                char text[200];
+                std::snprintf(text, sizeof text, "%s at volume %.3f (group %.2f, heard %.2f, stream %.3f): %.1f dB", voice.file.c_str(), v,
+                              group_->volume, inputs.gain, heard > 0.0f ? v / heard : 0.0f,
+                              v >= 1.0f ? 0.0f : v > 0.0f ? 30.0f * std::log10(v) : -100.0f);
+                note(static_cast<std::size_t>(&stream - streams_.data()), text);
+            }
         };
         if (stream.loop.id) {
             if (sink.playing(stream.loop.id)) {
@@ -1073,12 +1147,15 @@ void SoundInstance::update_streams(const float dt, const SoundInputs& raw_inputs
                 if (!clip) continue;
                 const auto id = sink.play(clip, VoicePlayback::once, voice.space);
                 if (!id) break;
+                sink.set_with_listener(id, inputs.with_listener);
+                sink.set_velocity(id, inputs.velocity);
                 sink.set(id, 0.0f, 1.0f, inputs.position);
                 voice.id = id;
                 voice.clip = std::move(clip);
                 voice.file = file.name;
                 voice.age = 0.0f;
                 voice.fade_in = 0.0f;
+                voice.told = false;
                 if (!trace_.empty()) note(static_cast<std::size_t>(&stream - streams_.data()), "one-shot then " + voice.file);
                 break;
             }

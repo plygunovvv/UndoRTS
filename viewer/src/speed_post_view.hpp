@@ -13,6 +13,8 @@
 // Each plate faces along (-sin a, 0, -cos a) in the shape, the digits
 // centred on its point, read from in front.
 
+#include "scene_lists.hpp"
+#include <span>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -60,8 +62,9 @@ public:
         std::vector<PostDigitVertex> vertices; // scene
     };
     // The visible posts within `reach` of the eye, by texture.
-    [[nodiscard]] std::vector<Batch> collect(const std::vector<renderer::StreamedInstance>& visible, const glm::vec3& eye,
-                                             float reach = 300.0f);
+    // `entries`: the visible posts (SceneLists).
+    [[nodiscard]] std::vector<Batch> collect(const std::vector<renderer::StreamedInstance>& visible, std::span<const SceneLists::Entry> entries,
+                                             const glm::vec3& eye, float reach = 300.0f);
 
 private:
     using Key = std::tuple<std::int32_t, std::int32_t, std::uint32_t>;
@@ -69,7 +72,12 @@ private:
         std::optional<core::VirtualPath> texture;
         std::string text;
         std::vector<std::array<float, 4>> signs;
+        std::vector<std::string> texts; // a two-sided post's, one per sign (none: `text` on each)
         std::array<float, 3> size{};
+        // Its digits where it stands (collect), made again when it moves
+        // (the scene's origin, the editor).
+        glm::mat4 placed_by{0.0f};
+        std::vector<PostDigitVertex> placed;
     };
     const formats::WorldObjectPlacement* world_object(const Key& key);
     std::optional<core::VirtualPath> texture_path(const std::string& name) const;

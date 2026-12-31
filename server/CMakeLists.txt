@@ -3,17 +3,24 @@
 # route (junctions, signals running their scripts, trains), the dispatcher's
 # console. undorts-server is the program.
 add_library(undorts_server STATIC
+    src/car_destinations.cpp
     src/console.cpp
+    src/forms.cpp
+    src/freight_maker.cpp
     src/game_server.cpp
     src/industry_stats.cpp
     src/packet_dump.cpp
+    src/proxy_protocol.cpp
     src/session.cpp
+    src/session_mods.cpp
+    src/spawn_points.cpp
     src/server_log.cpp
     src/server_route.cpp
     src/tcp_server.cpp
     src/voice_recorder.cpp)
 undorts_configure_target(undorts_server)
-target_link_libraries(undorts_server PUBLIC undorts_net_world undorts_trainplugin undorts_simulation undorts_assets undorts_formats undorts_text undorts_core)
+target_link_libraries(undorts_server PUBLIC undorts_platform undorts_net_world undorts_trainplugin undorts_industry undorts_simulation undorts_assets undorts_formats undorts_text undorts_core undorts_mods
+                                     PRIVATE undorts_mods_engine)
 # The cabs of the trains it runs go to their helpers zlib-packed (as the viewer's).
 target_link_libraries(undorts_server PRIVATE ZLIB::ZLIB)
 if(WIN32)

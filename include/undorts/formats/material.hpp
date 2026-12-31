@@ -9,7 +9,12 @@
 //    `body.material.json5`, format "undorts-material/1";
 //  - beside a shape, for some of its primitives: `<shape file>.material.json5`
 //    (`loco.s.material.json5`), format "undorts-shape-material/1", entries
-//    selecting primitives by name, image and node, or index and image.
+//    selecting primitives by name, image and node, or index and image;
+//  - in a map editor's project, anywhere: a shared material
+//    (`Materials/steel.material.json5`, "undorts-material/1"), which the
+//    entries of any model name (`material: "../Materials/steel.material.json5"`).
+//    The project's build writes its fields out into them: the game knows only
+//    the two above.
 //
 // A primitive's material is RTS's (its light material, renderer/pbr.hpp),
 // then the texture's file, then the shape's entries, then the inspector's
@@ -23,6 +28,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace undorts::formats {
@@ -52,11 +58,35 @@ enum class ShadowMode : std::uint8_t { automatic, opaque, mask, transmission, no
 [[nodiscard]] const char* normal_y_name(NormalY y) noexcept;
 
 // A map a material file names: as written, and the file that named it (its
-// folder resolves the path).
+// folder resolves the path), and the UV set it is read by: 0 the first (the
+// shape's texture's), 1 the second (`{ texture: "...", uv: 1 }`; a shape's
+// `vertex_uvs ( 2 ... )`, glTF's TEXCOORD_1; the first where a model has
+// none). The base colour is always read by the first.
 struct MaterialMap {
-    std::string path; // as written, '/' or '\'
+    std::string path; // as written, '/' or '\'; empty (base_color: null, a shared material's): no picture, the colour alone
     std::string from; // the material file's virtual path
+    std::uint8_t uv = 0;
     bool operator==(const MaterialMap&) const = default;
+};
+
+// A layer laid over the surface where one channel of the material's `mask`
+// says (UndoRTS; pbr-materials.md "Mask layers"): rust, dust, oil, moss, worn
+// paint, as the artist paints them. Its weight is the channel (0..1, read
+// as stored, no gamma) times `strength`, at most 1; where it lies it brings
+// its colour (mixed in, or multiplied for a tint or dirt), its roughness and
+// its metallic, each only when given. Up to four, laid in order.
+enum class MaskChannel : std::uint8_t { r, g, b, a };
+enum class LayerBlend : std::uint8_t { mix, multiply };
+inline constexpr std::size_t max_mask_layers = 4;
+struct MaskLayer {
+    std::string name; // for the inspector and, later, the mods (a layer's strength set from Luau)
+    MaskChannel channel = MaskChannel::r;
+    std::optional<std::array<float, 3>> colour; // linear, as base_color_factor
+    LayerBlend blend = LayerBlend::mix;
+    std::optional<float> roughness; // 0..1
+    std::optional<float> metallic;  // 0..1
+    float strength = 1.0f;          // 0..4
+    bool operator==(const MaskLayer&) const = default;
 };
 
 // Some of a material's fields; the ones not set come from the layer below.
@@ -83,7 +113,11 @@ struct MaterialPatch {
     // Snow lying on the model (UndoRTS): the colour of the snow, its alpha
     // where it lies; shown as the winter or a snowfall has it, unseen in summer.
     std::optional<MaterialMap> snow;
-    std::optional<AlphaMode> alpha_mode;  // the ray shadows' (shadow_caster); the drawing's not applied yet
+    // The mask (each channel a layer's weight) and the layers over it; a new
+    // `layers` replaces the ones below as a whole.
+    std::optional<MaterialMap> mask;
+    std::optional<std::vector<MaskLayer>> layers;
+    std::optional<AlphaMode> alpha_mode;  // how its alpha is drawn (drawn_alpha), its depth, the ray shadows
     std::optional<float> alpha_cutoff;    // a cut-out's alpha a texel passes over (the drawing, its depth, the rays)
     std::optional<ShadowMode> shadow_mode;
     std::optional<std::array<float, 3>> shadow_transmission; // transmission's light let by, 0..1 each
@@ -125,6 +159,8 @@ struct Material {
     float height_scale = 0.01f;
     float height_reference = 1.0f;
     std::optional<MaterialMap> snow;
+    std::optional<MaterialMap> mask;
+    std::vector<MaskLayer> layers; // drawn only with a mask
     bool wet = false;
     std::optional<AlphaMode> alpha_mode;
     std::optional<float> alpha_cutoff;
@@ -141,6 +177,21 @@ struct Material {
 // 1 (and RTS's specular factor 1: the map says how the surface shines); an
 // emissive map with no factor set anywhere takes 1.
 [[nodiscard]] Material resolve_material(const Material& rts, std::span<const MaterialPatch> layers);
+
+// How the experimental renderer draws a primitive's alpha, its depth and its
+// shadows: `rts` (its data's own: the blend shaders cut out or blended, the
+// rest solid; whether it writes depth), or as its material's alpha_mode has
+// it: opaque solid, its texture's alpha not read; mask cut out at its cut-off
+// (alpha_cutoff, RTS's 0.3 without one); blend over what is behind it. Solid
+// and cut out it writes depth, whatever the shape says; blended, as the shape
+// says. RTS's own renderer keeps `rts`.
+struct DrawnAlpha {
+    bool alpha_test = false;
+    bool blend = false;
+    bool depth_write = true;
+    bool operator==(const DrawnAlpha&) const = default;
+};
+[[nodiscard]] DrawnAlpha drawn_alpha(const Material* own, const DrawnAlpha& rts) noexcept;
 
 // How a primitive casts the shadows by rays. RTS's surfaces (no alpha_mode,
 // shadow_mode auto): an alpha-tested one a mask over RTS's reference (its
@@ -212,8 +263,27 @@ struct MaterialFile {
     std::string error;                 // the file is not taken
     [[nodiscard]] bool ok() const noexcept { return error.empty(); }
 };
-// `file`: its virtual path, for the maps' `from` and the messages.
-[[nodiscard]] MaterialFile parse_material(std::string_view text, std::string_view file);
+// `file`: its virtual path, for the maps' `from` and the messages. `shared`:
+// a project's shared material, whose base_color may be null (no picture).
+[[nodiscard]] MaterialFile parse_material(std::string_view text, std::string_view file, bool shared = false);
+
+// A shared material as it lies on a part, every number said: what its file
+// leaves out is not the part's own but a plain matt surface (roughness 1,
+// or its map's; metallic 0, or its map's; the reflection whole). Its picture
+// left out (no base_color): the part keeps its own.
+[[nodiscard]] MaterialPatch whole_material(MaterialPatch patch);
+
+// The fields as a file has them: the key and its value's JSON5, in the
+// documents' order.
+[[nodiscard]] std::vector<std::pair<std::string, std::string>> material_fields(const MaterialPatch& patch);
+// A new material's file ("undorts-material/1"), a line a field; `comment`:
+// its first line, without the //.
+[[nodiscard]] std::string write_material(const MaterialPatch& patch, std::string_view comment = {});
+// A material's file with its fields made `patch`'s: only those that differ
+// are written, in their places (core/json5_edit.hpp): the comments, the order
+// and the keys UndoRTS does not know stay. nullopt with `error`: `text` is no
+// material.
+[[nodiscard]] std::optional<std::string> edit_material(std::string_view text, const MaterialPatch& patch, std::string& error);
 
 // Which primitives of a shape an entry is for. Every field given has to
 // match: `name` the primitive state's label in the shape, `image` its
@@ -233,6 +303,7 @@ struct ShapeMaterialEntry {
     PrimitiveSelector match;
     MaterialPatch patch;
     int line = 0; // in its file
+    std::optional<MaterialMap> material; // a shared material's file, under `patch` (a project's: the build writes it out)
 };
 
 // A shape's material file (`<shape>.material.json5`, "undorts-shape-material/1").
@@ -243,10 +314,20 @@ struct ShapeMaterialFile {
     [[nodiscard]] bool ok() const noexcept { return error.empty(); }
     [[nodiscard]] bool empty() const noexcept { return primitives.empty(); }
 };
-[[nodiscard]] ShapeMaterialFile parse_shape_material(std::string_view text, std::string_view file);
+// `shared`: a project's, its entries may name shared materials (else a
+// warning: only the build reads them).
+[[nodiscard]] ShapeMaterialFile parse_shape_material(std::string_view text, std::string_view file, bool shared = false);
 // As the inspector writes it (machine-written: its own file in a mod, no
 // comments kept); maps named relative to `file`'s folder as they came.
-[[nodiscard]] std::string write_shape_material(const ShapeMaterialFile& data);
+// `comment`: its first line instead of the inspector's.
+[[nodiscard]] std::string write_shape_material(const ShapeMaterialFile& data, std::string_view comment = {});
+// A shape's material file with the shared material `material` (a path from
+// its folder) laid on the part `match`: the part's entry made only that, and
+// the last, so no other lies over it; `material` empty: the part's entry taken
+// out. The other entries and the comments stay; `text` empty: a new file.
+// nullopt with `error`: `text` is no shape's material file.
+[[nodiscard]] std::optional<std::string> assign_material(std::string_view text, const PrimitiveSelector& match, std::string_view material,
+                                                         std::string& error);
 
 // What identifies a primitive state of a shape.
 struct PrimitiveSignature {

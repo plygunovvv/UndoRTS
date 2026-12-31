@@ -4,7 +4,9 @@
 #error "webgpu_context.hpp requires UNDORTS_ENABLE_WGPU and an installed wgpu-native SDK."
 #endif
 
+#include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -15,8 +17,9 @@ namespace undorts::renderer {
 
 struct WgpuDeviceContextResult;
 
-// The graphics API wgpu draws through. automatic: wgpu's own choice (on
-// Windows Vulkan, else DirectX 12).
+// The graphics API wgpu draws through. automatic: Vulkan, else DirectX 12,
+// else OpenGL; on Intel's integrated graphics DirectX 12 first
+// (video_memory.hpp's automatic_prefers_d3d12).
 enum class GraphicsBackend { automatic, vulkan, d3d12, opengl };
 
 // The WebGPU errors of the calls made on this thread since it was made
@@ -29,6 +32,8 @@ public:
     GpuErrorCheck() noexcept;
     [[nodiscard]] bool failed() const noexcept;
     [[nodiscard]] bool out_of_memory() const noexcept;
+    // The last error's text on this thread since made (empty: none).
+    [[nodiscard]] std::string message() const;
 
 private:
     std::uint64_t errors_ = 0;
@@ -44,6 +49,14 @@ void note_video_memory_short() noexcept;
 // them: a resource in them that could not be made). wgpu-native aborts the
 // program on an invalid submit, so null is not submitted.
 [[nodiscard]] WGPUCommandBuffer finish_commands(WGPUCommandEncoder encoder);
+// Clears colour targets just made whose first use is a resolve (the frame an
+// MSAA pass ends in). Direct3D 12 wants a target that lies in a heap, as
+// wgpu's do, cleared, discarded or copied into before anything else: a
+// resolve over all of it does not count, and what an old Radeon keeps beside
+// the pixels stays what the memory held (testers 2026-12-26, an RX 580:
+// bright dots all over the frame, or a black one; clean on Vulkan). Null
+// views are passed over.
+void clear_new_targets(WGPUDevice device, std::initializer_list<WGPUTextureView> views);
 
 // "auto", "vulkan", "dx12", "opengl" (as on the command line and in viewer_state.ini).
 [[nodiscard]] std::string_view graphics_backend_key(GraphicsBackend backend) noexcept;
@@ -85,6 +98,19 @@ struct WgpuDeviceContextResult {
 // it (the surface's calls would abort in wgpu-native); the viewer ends.
 [[nodiscard]] bool device_lost() noexcept;
 [[nodiscard]] std::string device_lost_reason();
+// Told by who saw it another way: a surface's frame refused with the status
+// DeviceLost. The first reason stays.
+void note_device_lost(std::string_view reason);
+// A mapped buffer's bytes, for its callback. Null once the device was lost:
+// wgpu-native ends the program on asking.
+[[nodiscard]] const void* mapped_bytes(WGPUBuffer buffer, std::size_t offset, std::size_t size) noexcept;
+// Waits for the device's reads under way, before what their callbacks write to
+// is let go. Not for a lost device's: waiting ends the program too, and as
+// nobody polls it again their callbacks are not called any more.
+void finish_reads(WGPUDevice device) noexcept;
+// Forgotten once its device is let go and a new one made (the server's
+// window draws on after its device was lost).
+void forget_device_lost() noexcept;
 
 // Requests an adapter of that API and a device, without a surface (a windowed
 // viewer creates its surface on this instance). A chosen API that has no

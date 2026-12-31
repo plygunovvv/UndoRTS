@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <span>
 #include <optional>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/air_inspection.hpp>
 #include <undorts/simulation/adhesion.hpp>
 #include <undorts/simulation/body_motion.hpp>
 #include <undorts/simulation/car_registry.hpp>
@@ -45,6 +47,11 @@ struct TrainSettings {
     CouplerModel coupler_model = CouplerModel::rts;
     // Report coupler breaks and derailments (as RTS with its default config).
     bool coupler_break = true;
+    // Off (UndoRTS's setting "Derailment", 2026-12-20; the single player's
+    // panel, the server's --no-derail): no car comes off the rails, not on a
+    // curve too fast, not at a hard hit, not past the track's end (the train
+    // stops there). For routes whose limits do not match their curves (the
+    // converted ZDSim routes). docs/train.md, "Derailment".
     bool derailment = true;
     BrakeModel brake_model = BrakeModel::rts;
     // The bodies on their springs (body_motion.hpp): RTS's model (the
@@ -85,7 +92,26 @@ struct TrainSettings {
     // an auto mode that sets the ТЦ by the car's load, and composite shoes
     // on every freight car. Off: the 483's load mode by hand or by the mass.
     bool freight_auto_mode = false;
+    // UndoRTS, the realistic air, experimental: the pipe, its hoses and end
+    // cocks, the driver's valve 395 (its relay after the УР the controller
+    // keeps) and every freight car's ВР 483 with its ЗР and cylinder built
+    // of the component pneumatics library (docs/pneumatics.md); the other
+    // distributors (the engines', 292, 305, scripts, the auto mode) work as
+    // in the realistic air on that pipe. Off: the realistic air's own pipe.
+    bool physical_air = false;
 };
+
+// A car's own shoes in a train of these settings, none changed in a depot:
+// shoe_of (brake_shoes.hpp), composite on every freight car with the auto
+// mode.
+[[nodiscard]] formats::BrakeShoe car_shoe(const formats::WagonDefinition& car, const TrainSettings& settings) noexcept;
+
+// Under the realistic air, a car's full brake force with `shoe` on it at
+// shoe_reference_speed, N: its ORTSBrakeForce, else MaxBrakeForce, with the
+// limit at most what real stock of `mass` kg with such shoes gives (not for
+// ORTSBrakeForce: the author's own figure). Before its rigging's wear, the
+// brake pressing factor and brake_force_base.
+[[nodiscard]] float shoes_full_force(const formats::WagonDefinition& car, formats::BrakeShoe shoe, float mass, const TrainSettings& settings) noexcept;
 
 struct CarSetup {
     const formats::WagonDefinition* definition = nullptr;
@@ -137,6 +163,16 @@ struct EngineDemands {
     // the pipe at the engine to the atmosphere (realistic air: an orifice,
     // the driver's valve still feeding as it stands; else as `emergency`).
     bool epk_vent = false;
+    // Where the handle of the 395 working the pipe stands, for the air of
+    // parts (TrainSettings::physical_air), whose valve keeps its УР by its
+    // own channels: ValvePosition's 0 .. 6, the pressure its feed valve is
+    // set to, and the УР as the controller has it: as it was given
+    // (EngineInputs::equalising), or another value, which sets it anew. -1:
+    // the controller keeps the УР itself (a DLL's valve, the 334, the
+    // САУТ's braking, a УР held). The other air models take no notice.
+    int valve_395 = -1;
+    float valve_395_charging{};
+    float valve_395_reservoir{};
     // The relay may feed the pipe (not in III: ValveOutput::feed).
     bool pipe_feed = true;
     // I: the main reservoir feeds the pipe straight, past the relay
@@ -176,9 +212,19 @@ struct EngineInputs {
     // The driver's valve's УР's own leaks, atm/min at 5 atm, by the brakes'
     // condition (Train::equalising_leak; the realistic air's engines; 0 none).
     float equalising_leak{};
+    // The air of parts: the УР its 395 keeps by its own channels
+    // (EngineDemands::valve_395), atm; < 0: the controller keeps it.
+    float equalising = -1.0f;
+    // The air of parts: the ЭПК's breakaway valve back on its seat, tripped
+    // or not (the pipe down to about 1.5 atm).
+    bool epk_seated = false;
     // Its distributor's ТЦ channel and additional discharge (CarState's).
     float distributor_channel{};
     bool distributor_discharge = false;
+    // Realistic air: its ЭВР 305's working chamber (CarState::ep_pressure),
+    // the ЭПТ's own air at this car, whatever its cylinder is let off to
+    // (the ОТ button, the 254's I); < 0: no ЭВР (RTS's air, no 305).
+    float ep_chamber = -1.0f;
     // Another section of this locomotive (the engines coupled to it) has
     // its 418 tripped (CarState::sensor418): the sections' 418s light the
     // one lamp ТМ in the working cab.
@@ -260,8 +306,10 @@ struct DriverHandles {
 // EPTvalue ramps up in VЭ and V, holds in III/IV, ramps down in I/II.
 // An engine's compressor as UndoRTS runs it (the keyboard controller, and
 // DLL engines under the realistic air, whose DLLs keep RTS's main reservoir):
-// on below 7.5 atm, off above 9; with the realistic air a КТ-6's 0.088
-// m³·atm/s into the real reservoir volume. The rate for MainResRate, atm/s.
+// on below 7.5 atm, off above 9; with the realistic air the .eng's
+// ORTSCompressorCapacity, else an electric multiple unit's car's (seats)
+// ЭК-7В 0.37 m³/min or any other's КТ-6 0.088 m³·atm/s, into the real
+// reservoir volume. The rate for MainResRate, atm/s.
 [[nodiscard]] float compressor_rate(bool& running, const EngineInputs& inputs);
 // The same compressor's delivery while it runs, whoever governs it, atm/s.
 [[nodiscard]] float compressor_delivery(const EngineInputs& inputs);
@@ -273,6 +321,11 @@ struct CompressorRange {
     float off = 9.0f;
 };
 [[nodiscard]] CompressorRange compressor_range(const formats::EngineDefinition* engine) noexcept;
+// A car's running resistance at `speed` (m/s), N: its Friction as the
+// train's step takes it (rts1.exe's law), without the curves' and an
+// engine's overspeed. The САВПЭ's timetables use it for a loco-hauled
+// train (savpe_timetable.hpp).
+[[nodiscard]] float running_resistance(const formats::WagonDefinition& wagon, float speed);
 // What takes air from an engine's main reservoir besides its brakes, under
 // the realistic air: its horn, its whistle, its blowdown valves held open.
 struct AirUse {
@@ -297,6 +350,9 @@ private:
     std::shared_ptr<DriverHandles> handles_;
     bool master_;
     bool compressor_ = false;
+    // The УР it left in the handles last (the air of parts keeps the УР: one
+    // put there by someone else since goes to the valve, not over it).
+    float shown_ = -1.0f;
 };
 
 class Train;
@@ -309,10 +365,31 @@ enum class TrainEventKind : std::uint8_t {
     joint,        // a bogie passed a section boundary
     junction,     // a bogie passed a junction
     end_of_track, // the train ran onto an end node and stopped
-    coupler_break, // the coupler behind `car` broke (the owner uncouples there)
+    coupler_break, // the coupler behind `car` broke (the owner uncouples there; `amount`: the swing, MN, when by it)
     derailment,
     wheel_flat,    // a wheel set of `bogie` struck the rail at its flat (`amount`: the flat's depth, mm)
+    coupler_jerk,  // UndoRTS's couplers: the joint behind `car` pulled out to its end (`amount`: how fast, m/s)
 };
+
+// UndoRTS's couplers' swing (testers 2026-12-13): at a joint a compression,
+// then a tension within coupler_swing_window s, each at least
+// coupler_swing_least; the swing their sum. At the train's condition's
+// limit (coupler_swing_limit) the coupler breaks.
+inline constexpr double coupler_swing_window = 30.0;
+inline constexpr float coupler_swing_least = 50000.0f; // N
+// The draft gears settling after the train is made, loaded, coupled or cut
+// (a saved train at speed gave 0.24 MN at the start): no swings or jerks
+// counted for this long, s.
+inline constexpr double coupler_swing_settle = 5.0;
+// The swing that breaks a coupler at the train's condition, N; 0 none
+// (testers: 0.45 MN at 1, 0.60 at 4, 2 and 3 between; 2026-12-18 0.65 at 5
+// and 0.70 at 6, even 0.6 hard to reach on purpose; from 7 up and with the
+// condition off only the force as before).
+[[nodiscard]] constexpr float coupler_swing_limit(const int condition) noexcept {
+    return condition >= 1 && condition <= 6 ? 450000.0f + 50000.0f * static_cast<float>(condition - 1) : 0.0f;
+}
+// A joint pulled out to its end at least this fast (m/s) is a jerk.
+inline constexpr float coupler_jerk_least = 0.05f;
 
 // Brake pipe ends of a car (ts.h Wagon flags byte 2).
 inline constexpr std::uint8_t pipe_hose_front = 0x01; // hose disconnected
@@ -351,12 +428,29 @@ inline constexpr std::uint8_t cable_sme_rear = 0x02;
 inline constexpr std::uint8_t cable_hv_front = 0x04;
 inline constexpr std::uint8_t cable_hv_rear = 0x08;
 
+// Why a car came off the rails (a derailment event's; the server's journal
+// says it: testers 2026-12-21, a parked part of a train derailed with no
+// cause in sight).
+enum class DerailCause : std::uint8_t {
+    unknown,
+    hit,        // a blow at its end over its DerailBufferForce (another train, a wall): amount N
+    curve,      // too fast for the curve: its side force over DerailRailForce; amount N
+    neighbour,  // pulled over by a car next to it that overturns: amount N
+    track_end,  // its end ran off the track (an end node, a missing link): amount m/s
+    pushed,     // run into by the cars behind one that ran off the track: amount N
+};
+
 struct TrainEvent {
     TrainEventKind kind{};
     std::uint32_t car{};
     std::uint8_t bogie{}; // 0 front, 1 rear (wheel_flat: the car's own ends)
     std::uint8_t axle{};  // wheel_flat: the bogie's axle, 0 or 1
-    float amount{};       // wheel_flat: mm
+    float amount{};       // wheel_flat: mm; derailment: as its cause says
+    DerailCause cause{};  // derailment: why
+    // derailment: the car's speed then (m/s, signed as the train's), and the
+    // curve's radius under it (m, 0 straight).
+    float speed{};
+    float radius{};
 };
 
 // Wheel flats (ползуны): a wheel set sliding locked (юз) wears a flat on
@@ -388,6 +482,7 @@ struct BrakeWear {
     float pipe_leak{};      // atm/min its pipe loses by itself at 5 atm (over the file's TrainPipeLeakRate)
     float reservoir_leak{}; // atm/min an engine's main reservoir loses at 9 atm
     float cylinder_leak{};  // atm/min its cylinder loses at 3.8 atm
+    float auxiliary_leak{}; // atm/min its ЗР loses at 5 atm
     float pace = 1.0f;        // its distributor's fill and release, a factor
     float sensitivity = 1.0f; // the pipe's fall that applies it, a factor (> 1: a deeper one)
     float rigging = 1.0f;     // the rigging's share of the shoes' force
@@ -633,6 +728,20 @@ public:
     // Another condition, the train's own seed kept.
     void set_brake_condition(int condition) { set_brake_condition(condition, brake_seed_); }
     [[nodiscard]] int brake_condition() const noexcept { return brake_condition_; }
+    // UndoRTS's couplers' swing (coupler_swing_limit): the last one at the
+    // joint behind car `joint` (N, 0 none yet) and its time (s of the
+    // train's clock), the largest of the train since `reset_swings`, its
+    // joint and time. Off with RTS's couplers: all 0.
+    struct SwingPeak {
+        float swing = 0.0f;
+        std::uint32_t joint{};
+        double at = -1.0;
+    };
+    [[nodiscard]] float joint_swing(std::size_t joint) const noexcept;
+    [[nodiscard]] double joint_swing_at(std::size_t joint) const noexcept;
+    [[nodiscard]] const SwingPeak& largest_swing() const noexcept { return largest_swing_; }
+    [[nodiscard]] double swing_clock() const noexcept { return swing_clock_; }
+    void reset_swings();
     [[nodiscard]] std::uint32_t brake_seed() const noexcept { return brake_seed_; }
     // The driver's valve's УР's own leaks at `condition`, atm/min at 5 atm
     // (testers 2026-12-11: its norm, at most 0.1 atm in 3 min, measured in
@@ -705,6 +814,11 @@ public:
 
     // One step of train_step seconds; nothing while asleep.
     void step();
+    // Its step's junction writes queued (take_junction_writes) instead of
+    // made: step_physics steps every train so and applies them after the
+    // last one (docs/net-protocol-v2.md, "State ownership" 6).
+    void set_defer_junction_writes(bool on) noexcept;
+    [[nodiscard]] std::vector<JunctionWrite> take_junction_writes();
     // A STATIC consist (RTS train type 0, 0x424488): not simulated at all;
     // it keeps its place, its cars stand and their brakes stay as they
     // were. It still occupies the track, couples and is hit like any train;
@@ -737,6 +851,12 @@ public:
     void set_drive_acceleration(float acceleration) noexcept { drive_acceleration_ = acceleration; }
 
     [[nodiscard]] const std::vector<CarState>& cars() const noexcept { return cars_; }
+    // Where the car's values are read from, from the next step on: its own
+    // copy of its file's definition once a field was set for this car alone
+    // (car_data.hpp), the same car otherwise. Between steps only.
+    void set_car_definition(const std::size_t car, const formats::WagonDefinition* definition) noexcept {
+        if (car < cars_.size() && definition) cars_[car].definition = definition;
+    }
     // The train's cars by identity, front to rear: the ordered list the
     // train refers to its cars by (CarState::id, as cars()).
     [[nodiscard]] std::vector<CarId> car_ids() const;
@@ -793,6 +913,14 @@ public:
     [[nodiscard]] bool draft_gears_everywhere() const noexcept;
     // The air brake model from the next step on.
     void set_brake_model(BrakeModel model) noexcept;
+    // TrainSettings::physical_air from the next step on (the cars' air as
+    // it stands goes over to the other model).
+    void set_physical_air(bool on) noexcept;
+    [[nodiscard]] bool physical_air() const noexcept { return settings_.physical_air; }
+    // Car `car`'s physical air as it stands (the pneumatics inspector,
+    // docs/pneumatics.md); none without the physical air, before its first
+    // step or past the end.
+    [[nodiscard]] std::optional<AirInspection> inspect_air(std::size_t car) const;
     // What car `car`'s controller asked at the last step (its УР, ЭПТ ...);
     // null past the end.
     [[nodiscard]] const EngineDemands* demands_of(std::size_t car) const noexcept;
@@ -828,6 +956,9 @@ public:
     void set_rails(RailCondition rails) noexcept { settings_.rails = rails; }
     // TrainSettings::limit_brake_force.
     void set_limit_brake_force(bool on) noexcept { settings_.limit_brake_force = on; }
+    // TrainSettings::derailment from the next step on (a car off the rails
+    // already stays off).
+    void set_derailment(bool on) noexcept { settings_.derailment = on; }
     // The body motion model from the next step on (the bodies start at rest).
     void set_body_motion(BodyMotionModel model) noexcept;
     // TrainSettings::switch_throws.
@@ -852,7 +983,8 @@ private:
     // forces and static friction.
     void draft_gears(std::vector<double>& velocity, std::vector<double>& moved, const std::vector<double>& active,
                      const std::vector<double>& dissipative);
-    void start_tipping(std::size_t index, const CarState* neighbour);
+    // `force`: what tipped it (the side force in a curve, the neighbour's pull), N, for the event.
+    void start_tipping(std::size_t index, const CarState* neighbour, float force = 0.0f);
     void derailment();
     void occupy_under();
     void advance_clearance(const MoveResult& leading, const MoveResult& trailing);
@@ -867,6 +999,22 @@ private:
     std::uint64_t id_;
     int brake_condition_ = 0;
     std::uint32_t brake_seed_ = 0;
+    // UndoRTS's couplers, by joint: the swing window's compressions (time,
+    // force; a monotonic queue, its front the strongest), the last swing,
+    // and whether it is pulled out to its end (a jerk once; armed again
+    // back in its play).
+    struct JointSwing {
+        std::deque<std::pair<double, float>> lows;
+        float swing = 0.0f;
+        double swing_at = -1.0;
+        bool taut = false;
+        float jerk = 0.0f; // this step's, m/s
+    };
+    std::vector<JointSwing> swings_;
+    double swing_clock_ = 0.0;
+    double swing_settled_at_ = 0.0; // swing_clock_ from which swings count
+    SwingPeak largest_swing_;
+    void size_swings();
     bool asleep_ = false;
     bool kinematic_ = false;
     float drive_acceleration_ = 0.0f;
@@ -903,6 +1051,14 @@ struct ContactResult {
     // owner to apply (Train::set_push).
     float push{};
     bool push_front = false;
+    // Couplings asked, not made (resolve_contacts' `ask_couplings`): the
+    // couplers would have locked; the trains met as buffers (ours held at
+    // another computer's train as at a wall, two of ours at a common
+    // speed), and the coupling is the server's to make. The ends that met:
+    // the survivor's, the absorbed's (true: its front).
+    bool couple_asked = false;
+    bool survivor_front = false;
+    bool absorbed_front = false;
 };
 
 // Finds trains whose ends will meet within the next step and resolves each
@@ -914,8 +1070,15 @@ struct ContactResult {
 // others exchange momentum inelastically. The ends meet at the couplers'
 // slack (r0 / 2 of each end, r0 of a rigid one).
 // `passive` (by train, optional): trains another program moves (the
-// network's remote trains); two of them never meet here.
-std::vector<ContactResult> resolve_contacts(std::span<Train* const> trains, std::span<const std::uint8_t> passive = {});
+// network's remote trains); two of them never meet here. 1: one this
+// program may couple to (nobody's cars on the server); 2: one only its
+// owner's program asks to couple (a player's train on the server): such a
+// coupling is reported asked, never made here.
+// `ask_couplings` (a network game whose server alone couples, protocol v2
+// revision 2): no coupling is made here, each one is reported asked
+// (ContactResult::couple_asked) for the caller to ask the server.
+std::vector<ContactResult> resolve_contacts(std::span<Train* const> trains, std::span<const std::uint8_t> passive = {},
+                                            bool ask_couplings = false);
 
 // The nearest end of another train in `trains` facing `train`'s front (or
 // rear) end along the track within `reach` metres: that train, which of its

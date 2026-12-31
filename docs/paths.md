@@ -18,6 +18,14 @@ undorts-path-check <installation root> <route> x --junction N    (a junction, it
 undorts-track-check <installation root> [route...]    (now also: every .pat resolved, speed post directions)
 ```
 
+**A path from the start menu** (`--path`): the train is put with its rear
+at the path's start, the junctions under it set for the path first; since
+2026-12-18 the path is also the train's route for the dispatcher, as an
+activity's: it sets the junctions ahead and opens the signals as it
+reserves the way; the player drives (testers: the first junctions stood
+set elsewhere and the САВПЭ lost the train). Not in a network game (the
+server's dispatcher sets the routes there).
+
 **Information keys** (as RTS's, `reverse/dispatcher.md`; for the followed
 train, else the driven one):
 - **F5** — a page of the train's cars: the overall line (speed,
@@ -59,7 +67,13 @@ train, else the driven one):
   its number at the span shown is left unnumbered; the
   kilometre posts, the speed limits ahead, the signals (their normal heads'
   lamp in the console map's palette, grey when that head lights nothing,
-  2026-12-13; names on spans up to 5 km) and the stations; the train as a stroke
+  2026-12-13; names on spans up to 5 km) and the stations; the
+  neutral inserts of alternating current (2026-12-25, testers' request): the
+  blue sign «Отключить ток» at the start, «Включить ток» at the end, a blue
+  line between them, in the limits' row (a sign with no room there stands
+  aside, a thin line to its place); an insert is wire in no electrosection with alternating
+  current on both sides of it, by the route's own files
+  (`Electrification::neutral_inserts`); the train as a stroke
   of its length with its mass and cars. The wheel over it: 2, 5, 10, 20 km
   on the screen; a drag shifts it, a double click puts it back. Built again
   every second. The other panels keep below it; remembered as
@@ -72,8 +86,11 @@ train, else the driven one):
   train has a timetable, the timetable instead, as RTS shows it
   (`docs/activities.md`, "The timetable");
 - **the panels can be dragged** with the left mouse button; each keeps the
-  edge it is anchored to (F5 the left one, Ctrl+F5 and F6 the right one) and
-  its place is remembered in `viewer_state.ini`;
+  edge it is anchored to (Ctrl+F5 and F6 the right one) and its place is
+  remembered in `viewer_state.ini`;
+- **F5's cars** are a window of their own (2026-12-22, testers): moved by
+  its title, resized by hand, collapsed by its arrow to a strip as wide as
+  the title, and opened again at its size (as every collapsed window);
 - **Ctrl+F7** — signal names from the route database (`<route>/<RouteID>.rtsdb`)
   within 150 m, 3 m above the signal, fading from 30 m on; Track control
   shows them next to the signals when zoomed in. A name belongs to one of
@@ -137,6 +154,18 @@ train, else the driven one):
   station's platforms; zooming out, only the stations with more platforms
   stay named (RTS's rule: items × 300 above its zoom, none past zoom 3500);
   "Stations" turns them off;
+- the names kept apart (2026-12-21, testers: on a big route the trains'
+  and the stations' names piled up): every name (the trains', the
+  stations', the platforms' and sidings', the signals', the radio zones')
+  has its own place, as above, and a few round its thing; one whose place
+  another took goes to the next free one (beside it, then farther off with
+  a thin line back to its thing), and with no room the least important is
+  left out: the picked train's first, then the trains', the stations' (the
+  bigger first), the platforms', the sidings', the signals', the radio
+  zones'. A moved name stays where it went while that is free and goes
+  back once its own place is clearly free, so the names do not jump as the
+  map pans or zooms (`trackmap/label_layout.hpp`; the server's window the
+  same). The names are drawn over the map's lines;
 - menus:
   - **train:** jump to it (the camera follows it), drive it with the
     keyboard / run it as traffic (AI) / let it stand, create or edit its
@@ -194,7 +223,8 @@ train, else the driven one):
   folder (`%LOCALAPPDATA%\UndoRTS`; next to the program with `portable.txt`),
   never into the route, and appear in the path lists as `user/<name>`; the
   route's own `PATHS/*.pat` are listed too (a file that does not read as a
-  path is left out).
+  path is left out). The start window's train path list has them too,
+  after the route's own (2026-12-24, testers).
 
 ## Paths
 
@@ -226,6 +256,34 @@ train, else the driven one):
   second point. Where a junction's branches both reach the next point (a
   passing loop with no point on it), RTS takes the last matching branch (its
   loop does not stop at the first match); UndoRTS does the same.
+- **A point just past a switch** (2026-12-25): the branches are centimetres
+  apart there, and the point goes to the one it lies on
+  (`TrackNetwork::locate` works out the nearest place of each track before it
+  compares them). Compared by samples every 2 m, 10–18 of 60 points 3–17 m
+  past Pavlovsk's switches went to the other branch, and 13 of 60 paths begun
+  7 m past one "did not connect"; now none.
+- **A .pat made for another version of the route** (2026-12-25): it lists
+  the junctions by their places, and a route laid anew since has some put in,
+  moved or taken out. One that does not fit used to lose the whole path ("no
+  junction at path point N", "the path's first leg does not connect"): a
+  scenario's player got no way and its traffic stood at the start of theirs
+  (testers). The places themselves still lie on the line, so such a path is
+  laid over them (`PlanPoint::places`): the cheapest way that passes them in
+  order, each as the tracks within 1.5 m of it (just past a switch both
+  branches) or the junction within 3 m, one left out costing 500 m; at a
+  junction the path's own branch is preferred. A path that fits is taken as
+  written, as before. Measured on Uspensk, whose `.pat`s are of the January
+  2025 track and whose track has since been relaid (17 to 44 of a path's
+  switches moved 3–70 m): the ways come out the same to 1 m over 73–164 km,
+  42 of 18 900 places every 25 m on another track than then, where a station
+  was relaid. All 307 paths of ten RTS routes now resolve (303 without it),
+  443 of 456 on three older ones (400), 77 of 79 on two MSTS routes (67).
+- **A path that still does not fit** is refused, with the reason and how many
+  of its places are off the way: when over a quarter of them are, or the way
+  is over twice as long as the path. A start, a stop or a reverse point off
+  the track is refused too. A scenario's traffic train then stands at its
+  path's start without a way. The log says when a scenario's path was laid
+  by its places.
 - **Node flags** (wait / reverse, the wait in the high word) follow the MSTS
   convention as Open Rails reads it — PROBABLE: no installed path uses them.
 - **To a .pat:** the start, every junction passed, every plan point; where
@@ -240,9 +298,13 @@ train, else the driven one):
 release `0x48C85C`; `reverse/dispatcher.md`). Every step, after the trains
 moved:
 1. the train is found on its leg (both ends; the one further along leads);
-   points to pass are marked as reached, waiting points once the driver has
+   a train standing up to 50 m short of the leg's start on its track is on
+   it too, its head that far before the start (UndoRTS, 2026-12-18:
+   Track control's "Place start point here" a metre ahead of the train left
+   the first junctions unset, testers); points to pass are marked as reached, waiting points once the driver has
    waited (or the train ran past), a reverse point ends the leg when the
-   train stands within 30 m of it, the end point finishes the path;
+   train stands within 30 m of it or over it, the end point finishes the
+   path;
 2. the junctions ahead are walked up to 3000 m (RTS walks the whole path;
    its priority test looks 5000 m / speed ahead):
    - a free junction is reserved and set for the train's branch (also
@@ -262,12 +324,40 @@ moved:
    train's tail releases the junctions it passes (the train does this, as
    before: `release_junction`, `ClearanceDist`).
 
+**A player's reverse points** (2026-12-25; `Dispatcher::set_player_service`,
+given to the path of a scenario's PLAYER service): the point is taken once
+the whole train, both ends, is on the track (vector node) the point lies on,
+wherever on it, as RTS takes them (activity.pdf, "Пути сервисов"). An engine
+sent for its train has the cars before the point, over it or past it, and
+could not run up to the point itself: held to the 30 m rule its way back
+never began, and the exit signal the scenario told the player to wait for
+stayed at danger (testers). UndoRTS also waits for the train to stand for a
+second there (RTS's text does not ask for it); a train that ran off that
+track without a stop has the point taken once it stands. The way back begins
+wherever the train is on that track, also when it is wholly past the point.
+Traffic trains run up to the point, as before.
+
+A leg's end lying under the train (a reverse point the front has passed, the
+path's end overrun): the head is past it and the same end still leads. Taken
+for the head before, the rear of the train kept it on the leg.
+
 The reserved way is the train's **movement authority**: signals beyond it
 run with `enabled` 0 and stay at danger (RTS: heads beyond the train's path
 or reservation end are not enabled), so a signal clears once the way is set
-for the train. A junction reserved for a path cannot be thrown by hand
+for the train. It is ahead of the end the path leads by
+(`Dispatcher::reserved_way`: the metres and the end), which after a reverse
+point is not the end the train last moved by (`signals.md`, "Which end"). A
+junction reserved for a path cannot be thrown by hand
 (`TrackNetwork::throw_junction`); trains without a path work as before (no
 reservation, junctions as they are set).
+
+A path that ends on a stub track (its last vector node runs on to a buffer
+stop, at most 1500 m beyond the end point) holds the stub to the buffer:
+nothing can come in behind the train there. MSTS paths end a few metres
+short of the stop signal at the buffer; held, that signal runs enabled
+(`T_Always_R` gives STOP_AND_PROCEED) and the signal before it lets the
+train in. Before (2026-12-21) the entry to Pavlovsk's airport track stayed
+red: the path ends 2.6 m before the buffer's signal.
 
 ## Speed limits
 
@@ -293,7 +383,12 @@ or mph (flag 0x100), passenger / freight / both (0x20 / 0x40 / 0x80).
   alike. Where single player takes it from is not traced yet. UndoRTS
   does the same with the server's category in a network game
   (`simulation::TrainCategory`, `SpeedLimits::applies`); in single player
-  a train with no passenger cars is freight and any other passenger.
+  a train with no passenger cars is freight and any other passenger; a
+  multiple unit's cars count as passenger cars (the stock rules'
+  `passenger`, 2026-12-23). The Train window (F5) picks it there, under
+  the limit: by its cars, passenger, freight or other, its posts at once
+  (2026-12-23, testers); in a network game it only says the
+  dispatcher's.
 - **In force:** the nearest applicable post behind the train's front; a
   higher limit only once the rear has passed its post too.
 - **Ahead:** the next applicable post within 3 km.
@@ -311,16 +406,15 @@ or mph (flag 0x100), passenger / freight / both (0x20 / 0x40 / 0x80).
   a DLL reads, and the speed posts of `RTSGetTrackItems`, from which a
   КЛУБ builds its map (`LegacyWorld::limits_without_tolerance`). Not a
   scenario's own limits. Test: `test_speed_limits` in `tests/path_test.cpp`.
-  MaDaDev's `Brakes.dll` adds no tolerance of its own (IDA, 2026-11-18):
-  its `_ALSN` (`0x402828`) keeps the limit RTS passes as `|limit| x 3.6`
-  km/h (aux `+80`), `updateKLUB` (`0x406658`) makes the permitted speed of
-  it (aux `+140`, or the braking curve's below it) and sets its whistle
-  flag (aux `+8`, `0x10000000`) as soon as the speed is over it, by any
-  amount. Before it (`updateKLUB`, the whole km/h of the speed against
-  the permitted speed): from 3 below it its display blinks, from 2 below
-  it sets a warning flag (aux `+8`, `0x800000`; testers hear a tone there);
-  above it asks for vigilance (aux `+8` bit 8, its timer aux `+24` at 4.9 s),
-  and `_Run` whistles at 5 s and, unanswered by 12 s, vents the pipe (ЭПК:
+  The installed `Brakes.dll` adds no tolerance of its own (seen in its
+  runs): it keeps the limit RTS passes as `|limit| x 3.6` km/h (aux `+80`),
+  makes the permitted speed of it (aux `+140`, or the braking curve's below
+  it) and sets its whistle flag (aux `+8`, `0x10000000`) as soon as the
+  speed is over it, by any amount. Before it (the whole km/h of the speed
+  against the permitted speed): from 3 below it its display blinks, from 2
+  below it sets a warning flag (aux `+8`, `0x800000`; testers hear a tone
+  there); above it asks for vigilance (aux `+8` bit 8, its timer aux `+24`
+  at 4.9 s), whistles at 5 s and, unanswered by 12 s, vents the pipe (ЭПК:
   `TrainPipeRate` -1.2). So the routes' +3 moves that zone up to the
   order's limit: at an order's 100 (the post's 103) it only blinks from
   100; with round posts (Lviv, or the option) it blinks from 97, sounds

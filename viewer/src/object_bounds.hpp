@@ -30,10 +30,10 @@
 #include <undorts/formats/shape_description.hpp>
 #include <undorts/renderer/model_library.hpp>
 #include <undorts/renderer/route_streamer.hpp>
+#include <undorts/simulation/track_attach.hpp>
 #include <undorts/simulation/track_network.hpp>
 
 #include "cargo_view.hpp"
-#include "track_attach.hpp"
 #include "viewer_scene.hpp"
 
 namespace undorts::viewer {
@@ -61,8 +61,8 @@ private:
     struct PointPlace {
         simulation::TrackPoint at;
         float side{}, along{};
-        std::vector<TrackAttachment> attachments;
-        std::vector<TrackStretch> stretches; // one per attachment
+        std::vector<simulation::TrackAttachment> attachments;
+        std::vector<simulation::TrackStretch> stretches; // one per attachment
     };
     using PointKey = std::tuple<std::int32_t, std::int32_t, std::uint32_t, std::size_t>; // tile, UiD, point
 

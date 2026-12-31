@@ -73,6 +73,10 @@ struct SceneEffectSettings {
     // Their denoiser's filter (effects/ray_sky_denoise, SVGF's edge-aware
     // à-trous after the frames averaged); off: the frames' average alone.
     bool ray_sky_denoise = true;
+    // The sky's rays, their frames and their denoiser on every second pixel
+    // of each axis (2026-12-23): a quarter of the work, brought to the
+    // frame's pixels by their surfaces (effects/ray_sky_upsample).
+    bool ray_sky_half = true;
     // A check (--effects history<N>): the frames averaged at most N (0: as
     // the frame rate asks), so a still view looks as a pixel N frames after
     // it came into view (a fast turn).
@@ -152,6 +156,10 @@ struct SceneEffectSettings {
     // pre-pass, and the moving models' depth (moving_depth()) for their
     // motion. Over the MSAA, not instead of it.
     bool temporal_aa = false;
+    // Thin wires without ripple (renderer/thin_wires.hpp, the experimental
+    // path, not in VR): drawn no thinner than a pixel, as faint as they are
+    // thin (ModelRenderer::set_thin_wires). UndoRTS's own; on by default.
+    bool thin_wires = true;
     // Relief by the materials' height maps (parallax occlusion mapping,
     // docs/pbr-materials.md): the image shifted where the eye's ray meets
     // the relief, up to `parallax_distance` m from the eye (faded out over
@@ -246,7 +254,7 @@ public:
     static constexpr std::uint32_t max_lights = 512;
     static constexpr std::uint32_t max_lamp_shadows = 8;
 
-    explicit SceneEffects(WGPUDevice device, bool depth_load_supported = true);
+    explicit SceneEffects(WGPUDevice device);
     ~SceneEffects();
     SceneEffects(const SceneEffects&) = delete;
     SceneEffects& operator=(const SceneEffects&) = delete;
@@ -297,6 +305,10 @@ public:
     [[nodiscard]] std::vector<WGPUCommandBuffer> finish_parallel(TaskPool& pool);
     // Group 2 of the experimental pipelines (valid also when every effect is off).
     [[nodiscard]] WGPUBindGroup bind_group() const noexcept;
+    // Whether this frame is shown as players see it: no debug view (the
+    // material's, the occlusion's). The models' short shader has none
+    // (plain_shaders).
+    [[nodiscard]] bool ordinary() const noexcept;
     // Shadow casters wanted within this distance of the camera (0: none).
     [[nodiscard]] float shadow_range() const noexcept;
     // Whether this frame has depth passes (shadows or the occlusion's pre-pass).

@@ -12,6 +12,7 @@
 
 #include <undorts/assets/msts_shape_import.hpp>
 #include <undorts/core/json5.hpp>
+#include <undorts/core/json5_edit.hpp>
 #include <undorts/core/vfs.hpp>
 #include <undorts/formats/ace_file.hpp>
 #include <undorts/formats/material.hpp>
@@ -71,6 +72,97 @@ two',
     check(json5::quote("a\"b") == "\"a\\\"b\"", "quotes written");
 }
 
+// A text changed in one place (core/json5_edit.hpp): the comments, the order
+// and the line ends stay.
+void json5_edit_checks() {
+    namespace json5 = core::json5;
+    const auto same = [](const std::optional<std::string>& now, const std::string& wanted, const std::string& what) {
+        check(now.has_value() && *now == wanted, what + ": " + (now ? *now : std::string("nothing")));
+    };
+    const std::string hand = "// paint\n{\n  format: \"x/1\",\n  roughness: 0.450, // 0 a mirror\n  /* the\n  shine */ metallic: 0\n}\n";
+    same(json5::set_member(hand, {}, "roughness", "0.3"), "// paint\n{\n  format: \"x/1\",\n  roughness: 0.3, // 0 a mirror\n  /* the\n  shine */ metallic: 0\n}\n",
+         "a value in its place");
+    same(json5::set_member(hand, {}, "normal", "\"n.png\""),
+         "// paint\n{\n  format: \"x/1\",\n  roughness: 0.450, // 0 a mirror\n  /* the\n  shine */ metallic: 0,\n  normal: \"n.png\",\n}\n", "a member added on its own line");
+    same(json5::remove_member(hand, {}, "roughness"), "// paint\n{\n  format: \"x/1\",\n  /* the\n  shine */ metallic: 0\n}\n", "a member's line taken out, its comment with it");
+    same(json5::remove_member(hand, {}, "snow"), hand, "a member that is not there");
+    const std::string windows = "{\r\n  a: 1, // one\r\n  b: [\r\n    { c: 1 }, // the first\r\n  ],\r\n}\r\n";
+    same(json5::set_member(windows, {}, "d", "2"), "{\r\n  a: 1, // one\r\n  b: [\r\n    { c: 1 }, // the first\r\n  ],\r\n  d: 2,\r\n}\r\n", "the file's own line ends");
+    same(json5::add_item(windows, {"b"}, "{ c: 2 }"), "{\r\n  a: 1, // one\r\n  b: [\r\n    { c: 1 }, // the first\r\n    { c: 2 },\r\n  ],\r\n}\r\n",
+         "an item after the last one's line");
+    same(json5::remove_item(windows, {"b"}, 0), "{\r\n  a: 1, // one\r\n  b: [\r\n  ],\r\n}\r\n", "an item taken out");
+    same(json5::set_member(windows, {"b", std::size_t{0}}, "c", "5"), "{\r\n  a: 1, // one\r\n  b: [\r\n    { c: 5 }, // the first\r\n  ],\r\n}\r\n", "inside an item");
+    same(json5::set_member(windows, {"b", std::size_t{0}}, "d", "'x'"), "{\r\n  a: 1, // one\r\n  b: [\r\n    { c: 1, d: 'x' }, // the first\r\n  ],\r\n}\r\n",
+         "beside the others on a line");
+    same(json5::set_member("{}", {}, "a-b", "1"), "{ \"a-b\": 1 }", "into an empty object");
+    same(json5::set_member("{\n  // nothing yet\n}", {}, "a", "1"), "{\n  // nothing yet\n  a: 1,\n}", "under a comment");
+    same(json5::add_item("[ 1, 2, ]", {}, "3"), "[ 1, 2, 3, ]", "an item beside the others");
+    same(json5::remove_item("[ 1, 2, 3 ]", {}, 2), "[ 1, 2 ]", "the last of a line");
+    same(json5::remove_item("[ 1, 2, 3 ]", {}, 0), "[ 2, 3 ]", "the first of a line");
+    same(json5::remove_member("{ a: 1, /* two */ b: 2 }", {}, "b"), "{ a: 1, /* two */ }", "a comment before it stays");
+    same(json5::set_member("{ 'a': \"x, } // y\", a: { b: '\\'' } }", {"a"}, "b", "2"), "{ 'a': \"x, } // y\", a: { b: 2 } }", "strings, quotes and the last of a name");
+    check(!json5::set_member("{ a: ", {}, "a", "1") && !json5::set_member("[1]", {}, "a", "1") && !json5::add_item("{ a: 1 }", {"a"}, "1")
+              && !json5::remove_item("[1]", {}, 1) && !json5::set_member("{ a: 1 }", {}, "b", "}"),
+          "broken text, a wrong place, a wrong value: nothing");
+}
+
+// A shared material (a map editor's project's): its own fields, its file
+// changed in place, laid on a part of a model.
+void shared_material_checks() {
+    using namespace formats;
+    const auto plain = parse_material("{ format: \"undorts-material/1\", base_color: null, base_color_factor: [0.5, 0.1, 0.1] }", "Materials/red.material.json5", true);
+    check(plain.ok() && plain.warnings.empty() && plain.patch.base_color && plain.patch.base_color->path.empty(), "no picture, the colour alone");
+    const auto game = parse_material("{ format: \"undorts-material/1\", base_color: null }", "red.material.json5");
+    check(game.ok() && game.warnings.size() == 1 && !game.patch.base_color, "the game itself leaves it out, with a warning");
+    const auto whole = whole_material(plain.patch);
+    check(whole.roughness == 1.0f && whole.metallic == 0.0f && whole.specular == 1.0f && whole.reflectance == 0.04f && (*whole.base_color_factor)[3] == 1.0f,
+          "what it leaves out is said");
+    check(whole_material({.metallic_map = MaterialMap{.path = "m.png"}}).metallic == 1.0f, "a map's factor is 1");
+
+    const std::string hand = "// Steel, by hand.\n{\n  format: \"undorts-material/1\",\n  metallic: 1,       // bare metal\n  roughness: 0.300,  // brushed\n"
+                             "  ao: \"o.png\",\n  mine: 1,\n}\n";
+    auto steel = parse_material(hand, "", true).patch;
+    std::string error;
+    check(edit_material(hand, steel, error) == hand, "nothing changed, nothing written");
+    steel.roughness = 0.5f;
+    steel.normal = MaterialMap{.path = "n.png"};
+    steel.ao_map = MaterialMap{.path = "o2.png"};
+    const auto edited = edit_material(hand, steel, error);
+    check(edited == "// Steel, by hand.\n{\n  format: \"undorts-material/1\",\n  metallic: 1,       // bare metal\n  roughness: 0.5,  // brushed\n"
+                    "  ao: \"o2.png\",\n  mine: 1,\n  normal: \"n.png\",\n}\n",
+          "a number, a map in their places, a new one after them: " + edited.value_or(error));
+    if (edited) check(parse_material(*edited, "", true).patch == steel, "read back the same");
+    check(!edit_material("{ format: \"other/1\" }", steel, error) && !error.empty(), "not a material: refused");
+    const auto made = write_material(steel, "Steel");
+    check(made.starts_with("// Steel\n{\n") && parse_material(made, "", true).patch == steel, "a new file reads back the same: " + made);
+
+    // On a part.
+    const PrimitiveSelector wheel{.name = "Wheel"}, frame{.image = "body.png", .matrix = "MAIN"};
+    const auto first = assign_material("", wheel, "../Materials/steel.material.json5", error);
+    check(first.has_value(), "a new file: " + error);
+    if (!first) return;
+    auto read = parse_shape_material(*first, "Models/wagon.glb.material.json5", true);
+    check(read.ok() && read.warnings.empty() && read.primitives.size() == 1 && read.primitives[0].match == wheel && read.primitives[0].material
+              && read.primitives[0].material->path == "../Materials/steel.material.json5" && read.primitives[0].patch.empty(),
+          "its entry: " + *first);
+    check(parse_shape_material(*first, "x").warnings.size() == 1, "the game's own files name none: a warning");
+    const auto second = assign_material(*first, frame, "../Materials/red.material.json5", error);
+    const auto third = second ? assign_material(*second, wheel, "../Materials/red.material.json5", error) : std::nullopt;
+    read = parse_shape_material(third.value_or(""), "", true);
+    check(read.primitives.size() == 2 && read.primitives[0].match == frame && read.primitives[1].match == wheel
+              && read.primitives[1].material->path == "../Materials/red.material.json5",
+          "another material on the same part: one entry, the last: " + third.value_or(error));
+    const auto off = third ? assign_material(*third, wheel, "", error) : std::nullopt;
+    const auto none = off ? assign_material(*off, frame, "", error) : std::nullopt;
+    check(none && parse_shape_material(*none, "", true).primitives.empty(), "taken off again");
+    const std::string own = "{\n  format: \"undorts-shape-material/1\",\n  primitives: [\n    // The glass.\n    { match: { name: \"Glass\" }, roughness: 0.05 },\n"
+                            "    { match: { name: \"wheel\" }, roughness: 0.9 }, // by hand\n  ],\n}\n";
+    const auto kept = assign_material(own, wheel, "steel.material.json5", error);
+    check(kept && kept->find("// The glass.") != std::string::npos && kept->find("0.05") != std::string::npos, "the others and their comments stay: " + kept.value_or(error));
+    read = parse_shape_material(kept.value_or(""), "", true);
+    check(read.primitives.size() == 3 && read.primitives[2].material, "an entry that selects it otherwise stays under it");
+}
+
 void material_checks() {
     using namespace formats;
     const auto file = parse_material(R"({
@@ -97,6 +189,51 @@ void material_checks() {
         check(resolved.height && resolved.height_scale == 0.015f && resolved.height_reference == 0.11f, "the height resolved");
         check(Material{}.height_scale == 0.01f && Material{}.height_reference == 1.0f, "a height map's defaults: 1 cm, white the surface");
         check(!parse_material("{ format: 'undorts-material/1', height_scale: 0.5 }", "x").patch.height_scale, "a depth over 0.1 m left out");
+    }
+    {
+        // The mask and its layers (pbr-materials.md "Mask layers"), a map on
+        // the second UV set.
+        const auto masked = parse_material(R"({
+            format: "undorts-material/1",
+            mask: { texture: "wear.png", uv: 1 },
+            normal: { texture: "n.png", uv: 1 },
+            base_color: { texture: "b.png", uv: 1 },
+            layers: [
+                { name: "rust", channel: "r", colour: [0.36, 0.24, 0.14], roughness: 0.8, strength: 1.0 },
+                { channel: "g", colour: [0.42, 0.40, 0.38], blend: "multiply", strength: 0.7 },
+                { colour: [1, 0, 0] },
+                { channel: "q" },
+            ],
+        })", "M/x.material.json5");
+        const auto& p = masked.patch;
+        check(p.mask && p.mask->path == "wear.png" && p.mask->uv == 1, "a mask on the second UV set");
+        check(p.normal && p.normal->uv == 1, "a normal map on the second UV set");
+        check(p.base_color && p.base_color->uv == 0, "the base colour stays on the first set");
+        check(p.layers && p.layers->size() == 2, "two layers read, the ones without a good channel left out");
+        if (p.layers && p.layers->size() == 2) {
+            const auto& rust = (*p.layers)[0];
+            check(rust.name == "rust" && rust.channel == MaskChannel::r && rust.colour && (*rust.colour)[0] == 0.36f && rust.roughness == 0.8f
+                      && !rust.metallic && rust.blend == LayerBlend::mix,
+                  "the first layer");
+            const auto& dust = (*p.layers)[1];
+            check(dust.channel == MaskChannel::g && dust.blend == LayerBlend::multiply && dust.strength == 0.7f, "the second layer, multiplied");
+        }
+        check(masked.warnings.size() == 3, "warnings: the base colour's set, a layer without its channel, a bad channel ("
+                                               + std::to_string(masked.warnings.size()) + ")");
+        // Written back and read again: the same.
+        ShapeMaterialFile shape_file;
+        shape_file.primitives.push_back({.match = {.all = true}, .patch = p});
+        const auto written = write_shape_material(shape_file);
+        const auto again = parse_shape_material(written, "M/x.s.material.json5");
+        check(!again.primitives.empty() && again.primitives[0].patch.layers == p.layers && again.primitives[0].patch.mask
+                  && again.primitives[0].patch.mask->uv == 1,
+              "the mask and layers written and read back");
+        const auto resolved = resolve_material(Material{}, std::vector<MaterialPatch>{p});
+        check(resolved.mask && resolved.layers.size() == 2, "the mask and layers resolved");
+        MaterialPatch over;
+        over.layers = std::vector<MaskLayer>{};
+        const auto cleared = resolve_material(Material{}, std::vector<MaterialPatch>{p, over});
+        check(cleared.layers.empty(), "a later `layers` replaces the ones below as a whole");
     }
     check(file.warnings.size() == 2, "two warnings (" + std::to_string(file.warnings.size()) + ")");
     {
@@ -208,6 +345,35 @@ void material_checks() {
         check(shadow_caster(&own, true, false, 255).kind == Kind::solid, "auto with alpha_mode opaque: solid");
         own.alpha_mode = AlphaMode::mask;
         check(shadow_caster(&own, false, false, 100).kind == Kind::mask, "auto with alpha_mode mask: a mask");
+
+        // How the alpha is drawn: RTS's own, or the material's alpha_mode.
+        const DrawnAlpha solid{}, cutout{.alpha_test = true}, glass_alpha{.blend = true}, no_depth{.blend = true, .depth_write = false};
+        Material drawn;
+        for (const auto& rts : {solid, cutout, glass_alpha, no_depth, DrawnAlpha{.depth_write = false}}) {
+            check(drawn_alpha(nullptr, rts) == rts, "without a material: RTS's alpha");
+            drawn.alpha_mode.reset();
+            check(drawn_alpha(&drawn, rts) == rts, "a material without alpha_mode: RTS's alpha");
+            drawn.alpha_mode = AlphaMode::opaque;
+            check(drawn_alpha(&drawn, rts) == solid, "alpha_mode opaque: solid, its depth written");
+            drawn.alpha_mode = AlphaMode::mask;
+            check(drawn_alpha(&drawn, rts) == cutout, "alpha_mode mask: cut out, its depth written");
+            drawn.alpha_mode = AlphaMode::blend;
+            check(drawn_alpha(&drawn, rts) == DrawnAlpha{.blend = true, .depth_write = rts.depth_write}, "alpha_mode blend: blended, depth as the shape has it");
+        }
+        {
+            // Its cut-off and its ray shadow go by the alpha drawn.
+            drawn.alpha_mode = AlphaMode::mask;
+            const auto as = drawn_alpha(&drawn, solid);
+            check(shadow_caster(&drawn, as.alpha_test, as.blend, 255).cutoff == 0.3f, "a solid part cut out by alpha_mode: RTS's 0.3 without an alpha_cutoff");
+            drawn.alpha_mode = AlphaMode::blend;
+            const auto over = drawn_alpha(&drawn, cutout);
+            const auto cast = shadow_caster(&drawn, over.alpha_test, over.blend, 255);
+            check(cast.kind == Kind::mask && cast.cutoff == 0.9f, "a cut-out blended by alpha_mode: its nearly opaque part casts");
+        }
+        const auto alpha = parse_material("{ format: 'undorts-material/1', alpha_mode: 'blend' }", "x");
+        check(alpha.ok() && alpha.patch.alpha_mode == AlphaMode::blend && alpha.warnings.empty(), "alpha_mode read, no warning");
+        const auto wrong = parse_material("{ format: 'undorts-material/1', alpha_mode: 'glass' }", "x");
+        check(!wrong.patch.alpha_mode && wrong.warnings.size() == 1, "an unknown alpha_mode: a warning, RTS's alpha");
 
         const auto modes = parse_material("{ format: 'undorts-material/1', shadow_mode: 'none', alpha_cutoff: 0.4 }", "x");
         check(modes.ok() && modes.patch.shadow_mode == ShadowMode::none && modes.patch.alpha_cutoff == 0.4f && modes.warnings.empty(),
@@ -424,6 +590,46 @@ void loading_checks() {
               && std::find(keys.begin(), keys.end(), core::VirtualPath::parse("SHAPES/body_n.png")->key()) != keys.end(),
           "the material file and its maps are dependencies (hot reload)");
 
+    // For the RTS path (a renderer for it made): the base colours' maps
+    // alone, the model marked to be made again for the experimental path,
+    // the other maps' files dependencies all the same.
+    renderer::rts_path_material_maps();
+    check(!renderer::all_material_maps(), "the RTS path: the base colours' maps alone");
+    {
+        renderer::StreamedModelAsset rts;
+        rts.source_path = asset.source_path;
+        rts.model = quad_model(false);
+        rts.textures = asset.textures;
+        renderer::load_model_materials(vfs, rts);
+        check(rts.materials.size() == 1 && rts.materials[0].orm < 0 && rts.materials[0].normal < 0 && rts.material_maps.empty(),
+              "no ORM or normal map built for the RTS path");
+        check(!rts.all_material_maps, "the model marked as made without them");
+        check(rts.materials.size() == 1 && rts.materials[0].material.roughness == 0.5f, "its numbers read all the same");
+        const auto rts_keys = rts.dependency_keys();
+        check(std::find(rts_keys.begin(), rts_keys.end(), core::VirtualPath::parse("SHAPES/body_n.png")->key()) != rts_keys.end(),
+              "a map not built still a dependency");
+    }
+    // The experimental path chosen: all again, for good; a map decoded once
+    // while a model holds it (a rail's maps for hundreds of track shapes).
+    renderer::all_material_maps_wanted();
+    renderer::rts_path_material_maps();
+    check(renderer::all_material_maps(), "the experimental path once chosen: all the maps, a later renderer for the RTS path or not");
+    {
+        renderer::StreamedModelAsset first, second;
+        for (auto* each : {&first, &second}) {
+            each->source_path = asset.source_path;
+            each->model = quad_model(false);
+            each->textures = asset.textures;
+            renderer::load_model_materials(vfs, *each);
+        }
+        check(first.all_material_maps && second.all_material_maps, "made with all of them");
+        const bool shared = first.materials.size() == 1 && second.materials.size() == 1 && first.materials[0].normal >= 0
+                            && second.materials[0].normal >= 0
+                            && first.material_maps[static_cast<std::size_t>(first.materials[0].normal)].image
+                                   == second.material_maps[static_cast<std::size_t>(second.materials[0].normal)].image;
+        check(shared, "the second model takes the first one's decoded normal map");
+    }
+
     // A broken file keeps its last good reading.
     write("body.material.json5", "{ format: \"undorts-material/1\", roughness: }");
     vfs.build_index();
@@ -434,6 +640,37 @@ void loading_checks() {
     renderer::load_model_materials(vfs, again);
     check(again.materials.size() == 1 && again.materials[0].material.roughness == 0.5f, "a file with an error keeps its last good reading");
     fs::remove_all(work);
+
+    // A route's own switch texture with a material, and its winter image
+    // in SNOW\ (testers 2026-12-19, request 2026-12-19-1: in the winter the
+    // switches stayed summer). Drawn in the winter, the material beside the
+    // summer texture gives its numbers but never the summer's picture.
+    const auto seasons = fs::temp_directory_path() / "undorts-material-season-test";
+    fs::remove_all(seasons);
+    fs::create_directories(seasons / "TEXTURES" / "SNOW");
+    std::ofstream(seasons / "TEXTURES" / "rels_1.png", std::ios::binary) << formats::encode_png(1, 1, {200, 0, 200, 255});
+    std::ofstream(seasons / "TEXTURES" / "SNOW" / "rels_1.png", std::ios::binary) << formats::encode_png(1, 1, {240, 240, 250, 255});
+    std::ofstream(seasons / "TEXTURES" / "rels_1.material.json5", std::ios::binary)
+        << "{ format: \"undorts-material/1\", base_color: \"rels_1.png\", roughness: 0.9, metallic: 0 }";
+    core::Vfs season_vfs;
+    season_vfs.mount_directory(seasons, {});
+    season_vfs.build_index();
+    const auto load_rails = [&](const std::string& path, std::vector<std::string> folders) {
+        renderer::StreamedModelAsset rails;
+        rails.source_path = *core::VirtualPath::parse("SHAPES/switch.s");
+        rails.model = quad_model(false);
+        rails.textures.push_back({.image_name = "rels_1.ace", .source_path = core::VirtualPath::parse(path)});
+        rails.texture_folders = std::move(folders);
+        renderer::load_model_materials(season_vfs, rails);
+        return rails;
+    };
+    const auto summer = load_rails("TEXTURES/rels_1.png", {});
+    check(summer.materials.size() == 1 && summer.materials[0].base_color >= 0 && summer.materials[0].material.roughness == 0.9f,
+          "summer: the material's picture and numbers");
+    const auto winter = load_rails("TEXTURES/SNOW/rels_1.png", {"SNOW"});
+    check(winter.materials.size() == 1 && winter.materials[0].base_color < 0 && winter.materials[0].material.roughness == 0.9f,
+          "winter: the summer material's numbers, its picture not over the season's own image");
+    fs::remove_all(seasons);
 }
 
 // The SDK's templates and the demo mod read without errors or warnings.
@@ -464,7 +701,9 @@ void sdk_checks() {
 
 int main() {
     json5_checks();
+    json5_edit_checks();
     material_checks();
+    shared_material_checks();
     selector_checks();
     tangent_checks();
     loading_checks();

@@ -31,15 +31,36 @@ what the DLLs post play in the viewer (the sections below).
   voices took a third of a core at 48 kHz (9800X3D), 256 a tenth; held,
   1024 cost 0.3 %. One-shots play on.
 - **Viewer:**
-  - flags `--no-sound` and `--volume <0..1>` (default 0.5);
-    `--sound-offline` runs the sounds without a device (nothing is heard,
-    voices do not advance): with `UNDORTS_SOUND_TRACE` it shows which groups
-    go on;
+  - flags `--no-sound` and `--volume <0..1>` (default 0.5). PROBABLE: RTS
+    has no volume of its own (no sound key in its `config.ini`, no volume
+    set on DirectSound's primary buffer), so 1 is RTS's level and the
+    default plays everything 6 dB under it;
+  - `--sound-offline` runs the sounds without a device (nothing is heard;
+    since 2026-12-20 the mix is made all the same, the frame's time of it,
+    so voices play on and end as heard and the output's level is measured):
+    with `UNDORTS_SOUND_TRACE` it shows which groups go on, the volume each
+    voice starts at (`<file> at volume 3.000 (group 1.00, heard 1.00,
+    stream 3.000): 0.0 dB`: the group's, the share heard, the stream's with
+    its curve and sources, and what the mixer makes of it before the
+    master volume; since 2026-12-25), and what the САВПЭ says, at what
+    volume in the mixer and how loud the output is while it plays
+    (docs/savpe.md);
   - a volume slider and a voice count in the panel (all, and those heard);
   - world-sound counters in the route section.
   - Automated runs use `--no-sound`.
 - **Check tool:** `undorts-sound-check` prints what RTS ignores in the
   installed content.
+  - `undorts-sound-check --levels <root> <script> [--heard <share>]
+    [--volume <master>] [--channels <n>] [--seconds <s>] [--trace]
+    [code ...]` (2026-12-25) tells how loud a script's sounds are, without
+    listening: each discrete trigger's sound of the player's train's group
+    (or the codes given) played alone, in the cab, through the engine
+    without a device. A line a sound: the volume the script gives it
+    (group × stream × `<share>`), the mixer's factor in dB (v^1.5, times
+    `<master>`: 1 by default, as RTS), the output's peak and RMS in dB of
+    full scale (a one-shot's to its end, a loop's last second); with more
+    than two channels, each channel's RMS; with `--trace`, the script
+    runner's trace on stderr.
 
 ## Content (installed)
 
@@ -221,7 +242,18 @@ The action of a trigger is the first keyword found in this order:
     the end of the file.
 
   A loop started and released with a jump in the same frame therefore
-  plays almost nothing.
+  plays almost nothing. The new buffer plays once, with a `Fade` too (the
+  fade timers are set, the buffer is played without looping).
+- **Content (2ЭС4К, case 6 re-read 2026-12-20):** the cab's and the outside
+  typhon (`xES4k-cab.sms`, `xES4k-eng.sms`: 8 `HaltPlayback` and
+  `StartLoopRelease`, 9 `…WithJump`; 8 / 9 come as the horn, on Space, goes
+  on / off, once each). `Tifon.wav` has a `smpl` loop
+  at frames 5904–23183 of 93 292 (0.12–0.48 s of 1.94 s); after it come
+  0.57 s more of the horn and 0.9 s of its decay. By the code above the
+  jump lands in the file's last 0–0.48 s, 13–20 dB under the horn, yet
+  testers hear RTS play the horn out to its end (UNKNOWN why: rts1.exe has
+  no other path for it, and its wave loader converts nothing). UndoRTS
+  keeps the part after the loop whole ("Actions" below).
 - **Codes per frame** (`0x4A8284`): before the streams, the queue goes
   through the trigger pairs (`0x4A874C`). A sound object that takes 1700
   codes within 2000 updates stops taking codes ("Sound object generates too
@@ -508,6 +540,25 @@ for variables no owner sends: only its wheels were heard.
   of 1.78 s) sounded 1.7 s, in RTS a moment (testers).
   Started and released in one update, the sound stops at once (the ChS4t's
   auxiliary compressor above 7 atm: silent, as in RTS).
+  - **Let go inside its loop region** (2026-12-20), it never goes past the
+    region's end: the part after the loop plays whole. The 2ЭС4К's
+    `Tifon.wav` (region 0.12–0.48 s of 1.94 s, then 1.46 s of horn and its
+    decay) landed in its last half second, so the horn cut off at the
+    release (testers: RTS plays it out). Where the part after the loop is
+    no longer than the part before it (the ЭР9П: 0.36 s after, 0.49 s
+    before), every place stays RTS's.
+  - **Let go in its attack** (a tap; 2026-12-28), it goes on from the last
+    place of the part after the loop where it is as loud as at that moment
+    (within 3 dB, over 20 ms), never later than RTS's place. The ЭП2Д's
+    `x_tifon.wav` (attack 0.28 s, loop to 0.65 s, then 0.63 s of the horn
+    and its decay), tapped for 0.2 s, went by RTS's rule to the file's last
+    0.2 s, 23 dB quieter, and was cut off; in the cab the end is a file of
+    its own and was heard (testers: "cut off, from outside only", not so in
+    RTS). A short horn stays short (the ЭР9П: RTS's places). A part after
+    the loop longer than 4 s (a fan or a compressor running down): always
+    RTS's place.
+  - **After a jump** the rest plays once, with a `Fade` too (RTS case 6).
+    Until 2026-12-20 a jump with a `Fade` kept looping while it faded.
 - **`Fade`:** a started loop fades in, a released loop fades out and stops.
   A one-shot starts at its volume (CONFIRMED, `0x4A8C00`: `PlayOneShot`
   sets no fade timer, `StartLoop` and `StartLoopRelease` set both to the
@@ -576,6 +627,55 @@ for variables no owner sends: only its wheels were heard.
     Novokuznetsk's crossing bell (`sig_us_d.wav`, stereo 44.1 kHz) sounded
     as if inside the head.
   - **Not RTS:** RTS places no sound at all.
+- **A device with more than two channels (UndoRTS, 2026-12-25):** 5.1,
+  7.1; PROBABLE: also the 7.1 Windows shows a program while its spatial
+  sound for headphones is on. The voices are mixed in stereo, as on a
+  stereo device, and the mix is spread over the device's channels
+  (`SpreadNode` in `audio/src/audio_engine.cpp`): the left side into every
+  left channel, the right into every right one, half of each into the
+  centre ones and the subwoofer.
+  - **Before:** miniaudio turned each voice into the device's channels by
+    itself: a mono file into every channel at full level; a stereo file
+    into the front and the side pairs alone; nothing panned. Every voice
+    placed in space (mono, above) and every mono file came from 6 channels
+    of a 5.1 device and 8 of a 7.1 one, the stereo files heard at the
+    listener (a cab's motors and horn, the Brakes library's КЛУБ, 395 and
+    ЭПК) from 4: those were 1.5 to 2 times quieter than the rest (3.5 to
+    6 dB), and no direction was heard.
+  - **Now** a stereo file is in every channel too, as loud as a mono one:
+    1.5 times louder than it was on a 5.1 device, 2 times on a 7.1 one. A
+    mono file and a voice straight ahead stay as they were; a voice to one
+    side is panned as on a stereo device (the far side at 0.3).
+  - **A stereo or mono device:** nothing changes.
+  - **Not RTS:** that plays everything through the front pair (PROBABLE:
+    its DirectSound buffers have no 3-D, `0x4AA178`). UndoRTS keeps what it
+    played there so far.
+  - **Checked:** `undorts.sound` (eight channels and six against two: a
+    mono file and a stereo one heard at the listener, a voice placed ahead
+    and one to the right, the echo: every left channel as the left, every
+    right one as the right, the centre and the subwoofer half of each);
+    `undorts-sound-check --levels` with `--channels 8` on the Brakes
+    library's script: `KLUB_beep.wav` (stereo) at −13.4 dB RMS in each of
+    the 8 channels, before in 4 of them; `KLUB_BTN.wav` (mono) in all 8.
+    Not checked: a device (the engine without one, miniaudio's own places
+    for 6 and 8 channels).
+- **Resampling (UndoRTS):** a file whose rate is not the device's is
+  resampled as it plays, by miniaudio's linear interpolation without a
+  filter. A noise-like sound loses its highs and some level, a tone
+  nothing. On a 48 kHz device the 395's air sounds (44.1 kHz) come 1.5 to
+  2.3 dB under their files (`kran395poezd.wav`: its loop −24.9 dB RMS in
+  the file, −27.1 dB out), the КЛУБ's beep 0.1 dB. Measured with
+  `undorts-sound-check --levels` (2026-12-25); not changed. UNKNOWN: how
+  RTS's DirectSound resamples.
+- **The rate mixed at (UndoRTS, 2026-12-26):** the device's own, at most
+  48 kHz (`AudioEngineOptions::most_rate`); Windows turns the mix into the
+  device's rate. Before, a device set to 96 or 192 kHz was mixed at that:
+  every voice resampled to it, no sound of RTS being above 48 kHz. 1000
+  voices heard took 4.2 ms of each 10 at 48 kHz, 8.0 at 96 and 13.6 at 192
+  (9800X3D): more than there is, so that the output played in shreds. The
+  log tells the output at the start (the system, the rates, the periods,
+  no device's name) and, once a minute, that the mixing does not keep up
+  (`SoundWatch`, `AudioEngine::take_load`).
 - **UNKNOWN:**
   - whether RTS adds DirectSound 3D rolloff on top of the curves;
   - how RTS applies `Granularity`, `Priority` and the voice limits;
@@ -819,8 +919,12 @@ no room.
   passes from the listener's room to the open air. That covers trains,
   `.ws` sources, crossings, the weather and library sounds.
 - **A library sound placed in the locomotive** (`AuxLibrarySoundPosition`,
-  flag 0x40 from `0x56DC3C`) inside a room: what passes from its room to
-  the listener's instead.
+  flag 0x40 from `0x56DC3C`) is one of them and gets a second factor on
+  top: what passes from its room to the listener's (1 in the same room) or,
+  placed in no room, the outside share once more. CONFIRMED (group volume
+  × outside share × this factor). Until 2026-12-25 this page had the
+  rooms' share in place of the outside share: that is what UndoRTS does
+  (below), not RTS.
 - **The cab script** (`0x44B6B4`) is not one of these objects. It plays at
   its group volume while the player is in that locomotive.
   - Its `SoundSources ( n x y z volume … )` are points in the car; a turned
@@ -851,6 +955,17 @@ no room.
 - **The share** goes to every car's sound, the library sounds, the world
   sounds, crossings and the weather. The cab script gets its sources and
   the window rule.
+- **A library sound in a room of the engineer's car** plays at the rooms'
+  share alone, without the outside share (UndoRTS, as it was built; RTS
+  multiplies both). A valve or a КЛУБ in the listener's own cab is not
+  muffled by its shut windows. The ЭД9М's head cab (outside share 0.50,
+  the Brakes library in the cab's room): a stream of Volume 0.8 plays at
+  −2.9 dB where RTS has −11.9 dB, one of 1.8 at 0 dB against −1.4 dB; from
+  Volume 2 up (the КЛУБ's 3.0) both play in full. One placed in no room
+  gets the outside share once (RTS: twice). Its place is the car's as
+  written: the ЭД9М's rear head car has the library at +9.254 m with its
+  cab turned to −9.6 m, so there it sounds from the far vestibule (0.125),
+  in RTS too.
 - **Checked live:** the capture report's `trains:` line gives `listener
   room <name> outside <share>`. In the ChS4t's cab it is CABIN1, 0.50.
 - **Not traced:** where RTS's `pos_in_train` is while the head is out of the
@@ -862,16 +977,56 @@ Each has its checkbox in the sound settings (the launcher's and the
 panel's General tab), all on by default (`viewer_state.hpp`,
 `SoundExtras`).
 
+- **The САВПЭ's speaker** (2026-12-21). UndoRTS's САВПЭ announcements
+  heard through a loudspeaker (`audio/speaker_filter.hpp`, the
+  announcer's `set_speaker`): "clean" as the files are; "car speaker"
+  (the default) narrow (360-3400 Hz, the cone's honk at 1.7 kHz), a
+  little overdriven, the mains hum and hiss; "worn out" narrower
+  (520-2600 Hz), driven hard with one side clipping first, on a cheap
+  weak amplifier with no ground (testers): its supply sags on the file's
+  loudest parts (from its own 95th percentile, so on any file) and its
+  rails come down, a peak past them is cut flat and punches through with a
+  crackle; the mains buzz (the rectifier's 100 Hz spikes and a 50 Hz
+  imbalance, out of the cone's band, louder as it draws) heard in the
+  pauses too. A harder overload all along was tried and found too much.
+  The cone
+  rattling on the loud parts, a loose contact crackling and dropping the
+  sound for 15-60 ms now and then. Each file keeps its level (at most
+  4 times up) and length; a playback effect, the files are not changed.
+  Chosen by three buttons under the checkboxes, or Esc → "Settings" →
+  "Sound" → "САВПЭ speaker" (`sound_savpe_speaker`). An installed
+  Usavp.dll's own sounds are not touched.
 - **Rain and snow on the body inside.** In the cab or a salon of the
   player's train `rain_in.sms` / `snow_in.sms` play too (CabCam,
   PassengerCam: RTS never starts them for the weather), heard at the
   listener, by the dynamic weather's amount (`viewer_scene.cpp`,
   `update_weather_sound`).
 - **Doppler.** A voice placed in space has its pitch times
-  c / (c + v), v the speed its distance to the listener grows at, by the
-  wall clock between sets, smoothed over about 0.15 s, held within
-  ±90 m/s; a jump of more than 150 m/s (a camera put elsewhere) starts
-  over (`AudioEngine::set_doppler`, `doppler_pitch`). The listener is set
+  c / (c + v), v the speed its distance to the listener grows at, held
+  within ±90 m/s (`AudioEngine::set_doppler`, `doppler_pitch`). Since
+  2026-12-19 v comes from the simulation, not from the frames: the
+  source's velocity (a car's heading times its speed, `SoundInputs::velocity`,
+  `VoiceSink::set_velocity`; the wheel flats', squeal's and pantograph
+  arcs' by their car) less the listener's (`AudioEngine::set_listener`'s
+  third argument, `TrainView::listener_velocity`: the car the camera
+  rides with — his car in the cab or a salon, the car view's (F3), the
+  head of the train followed; standing for a free camera or a man on the
+  ground), along the line between them. A camera following the train
+  and swaying about it, or put a frame late, no longer shifts its
+  sounds, and the frames' times change nothing (the trains run on the
+  wall clock; the clock's speed ×2, ×10 moves only the time of day). A
+  dead zone takes off what is left of a curve's angles between the cars
+  and the couplers' slack: below 1 m/s none, from 3 m/s all of it, a
+  smoothstep between (`doppler_dead_zone`), so the pitch never jumps at
+  its edge. The result is smoothed over 0.1 s of the output's own clock
+  (it stops while the output is paused); a new voice starts at its own
+  value at once (its velocity and riding flag are given before its first
+  set), and the smoothing starts over when the listener is put 30 m away
+  or its velocity changes by 5 m/s at once (a camera switched,
+  `reset_doppler`). A voice never given a velocity (a mod's sound on a
+  car) has one from its own positions. `UNDORTS_DOPPLER_TRACE=1` prints
+  the factors once a second (testers 2026-12-19: the sounds wavered
+  heard from a camera at an almost steady distance). The listener is set
   where the camera is this frame before the trains' and the world's
   voices (`TrainView::update_sound`, `RouteScene`); the train the camera
   is in (its cab or a car) has no Doppler at all

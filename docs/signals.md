@@ -149,6 +149,23 @@ Each answer goes into `docs/reverse/signals.md` with its confidence.
   - signal shapes with sub-objects;
   - `ScriptFiles`, `RTS_ShuntingAutoMode`.
 
+  `ScriptFiles` may name scripts for each simulator:
+
+  ```
+  ScriptFiles (
+      ScriptFile ( sigscr.dat )
+      RTS_ScriptFile ( sigscr_RTS.dat )
+      ORTS_ScriptFile ( sigscr_UndoRTS.dat )
+  )
+  ```
+
+  UndoRTS takes one kind alone: `ORTS_ScriptFile` when there are any, else
+  `RTS_ScriptFile`, else `ScriptFile`. RTS takes `RTS_ScriptFile`, else
+  `ScriptFile` (`rts1.exe`, `0x486CF0`), and passes `ORTS_ScriptFile` over,
+  so one `sigcfg.dat` does for both. A kind may have several files. A file
+  named but not found is an error in the log; the other kinds are not taken
+  in its place. The language is the same in all three.
+
   Read with RTS semantics: keywords case-insensitive, unknown blocks
   skipped and reported.
 - **World `Signal`:** `SignalSubObj` mask and `SignalUnits`. A head is its
@@ -226,9 +243,16 @@ Each answer goes into `docs/reverse/signals.md` with its confidence.
     dark and the ALSN read К until the train moved on (testers). It stays
     so while the train stands. The player's train (`SignalSystem::set_player`, the
     keyboard-driven one in the viewer) also runs the pass ahead of its other
-    end every step, as RTS does for train types 1 and 4; with a path, that
-    pass runs with `enabled` 0. What the train obeys and passes comes from
-    the end it moves towards.
+    end every step, as RTS does for train types 1 and 4. What the train
+    obeys and passes comes from the end it moves towards.
+  - **A train with a path looks along it** (2026-12-25): its lead is the end
+    the path leads by, whichever it last moved towards, unless it is running
+    the other way now (0.1 m/s or more). The other end has nothing reserved
+    and runs with `enabled` 0. Before, the reserved way was given to the end
+    of the last movement: after a reverse point, or coupled to cars ahead,
+    the signals of the way out stayed at danger until the train had gone
+    half a metre towards them, and a player who waits for the exit signal
+    never moves (testers). A traffic train read the signals behind it.
   - **Free-running:** heads no train approaches run with no chain
     (`next_sig_*` gives STOP). They do not run every step: see
     "Update cost" below.
@@ -372,7 +396,9 @@ makes them visible.
 ## Paths and the reserved way (2026-11-01)
 
 - A train with a path has a movement authority (its reserved way,
-  `paths.md`); heads beyond it run with `enabled` 0 (RTS 0x508520).
+  `paths.md`); heads beyond it run with `enabled` 0 (RTS 0x508520). A path
+  ending on a stub track holds it to the buffer stop (2026-12-21), so the
+  stop signal there runs enabled and the entry signal lets the train in.
 - A pass is judged by the aspect shown while the train was still beyond the
   passing distance (RTS no longer runs an object being passed for the
   train); the train's own front reaching the signal no longer turns the pass

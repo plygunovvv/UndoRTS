@@ -19,6 +19,8 @@ inline constexpr WGPUTextureFormat depth_format = WGPUTextureFormat_Depth32Float
 inline constexpr float depth_clear_value = 0.0f;
 // "Nearer or equal" (GL_LEQUAL in RTS) under reversed Z.
 inline constexpr WGPUCompareFunction depth_nearer_or_equal = WGPUCompareFunction_GreaterEqual;
+// "Nearer": what is drawn already stays at the same depth.
+inline constexpr WGPUCompareFunction depth_nearer = WGPUCompareFunction_Greater;
 
 // Multisampling of the scene targets, chosen once before any renderer or
 // pipeline is created (the viewer's --msaa): 1, 2, 4 or 8, as the device
@@ -36,6 +38,29 @@ inline std::uint32_t& render_sample_count() {
 // the window sets it when the device is made.
 inline bool& models_made_off_thread() {
     static bool on = true;
+    return on;
+}
+
+// The experimental path can be chosen on this device. False on OpenGL:
+// wgpu's GLSL cannot read depth textures with textureLoad (its compute
+// passes), and older AMD drivers allow 8 storage buffers to a pipeline's
+// stages together, where its model shaders take 9 (testers' Radeon HD
+// 7520G: 32 model pipelines failed to link). Its pipelines are not made
+// then (ModelRenderer, SceneEffects). The window sets it when the device
+// is made, before the renderers.
+inline bool& experimental_path_possible() {
+    static bool on = true;
+    return on;
+}
+
+// OpenGL: wgpu makes each texture 2D, a 2D array or a cube by its layers
+// alone (one: 2D; six of a square: a cube), and a view of another kind
+// reads nothing there ("wgpu-hal heuristics assumed that the view dimension
+// will be equal to `D2` rather than `D2Array`"). A texture viewed as an
+// array is then made with a layer more where it would be taken for another
+// (SceneEffects' stand-ins of one layer). The window sets it with the device.
+inline bool& texture_kinds_by_layers() {
+    static bool on = false;
     return on;
 }
 
@@ -109,9 +134,11 @@ inline float& night_ambient_scale() {
     return scale;
 }
 
-// The experimental path's light range (m): scenery lamps light the scene
-// while their object is this near (each lamp's own Distance stretched alike);
-// 0 keeps RTS's MaxLightDistance.
+// The experimental path's light range (m), «Фонари светят в пределах»:
+// scenery lamps light the scene while their object is this near; each lamp
+// keeps its own Distance and reach (until 2026-12-21 its Distance was
+// stretched by the range over RTS's limit too). 0 keeps RTS's
+// MaxLightDistance.
 inline float& light_range() {
     static float range = 0.0f;
     return range;
@@ -129,6 +156,15 @@ inline float& headlight_reach() {
 // light painted in, which the lamps then light again). Read each frame.
 inline bool& night_textures() {
     static bool on = true;
+    return on;
+}
+
+// The experimental path's way with them: over the day's textures, only what
+// shines in them given (renderer/night_glow.hpp), the walls lit as the rest;
+// off: instead of the day's and unlit, all of the shape, as RTS. Read each
+// frame, with night_textures() on.
+inline bool& night_over_day() {
+    static bool on = false;
     return on;
 }
 

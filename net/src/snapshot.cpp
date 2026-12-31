@@ -946,6 +946,10 @@ Bytes encode_undorts_motion(const UndoRTSMotion& m) {
     w.f32(m.acceleration);
     w.u8(m.rear_cab);
     w.u16(m.cab_car);
+    if (m.server_us != 0) {
+        w.u32(static_cast<std::uint32_t>(m.server_us));
+        w.u32(static_cast<std::uint32_t>(m.server_us >> 32));
+    }
     return w.take();
 }
 
@@ -961,6 +965,10 @@ std::optional<UndoRTSMotion> decode_undorts_motion(const ByteView body) {
     m.acceleration = r.f32();
     if (r.ok() && !r.at_end()) m.rear_cab = r.u8();
     if (r.ok() && !r.at_end()) m.cab_car = r.u16();
+    if (r.ok() && !r.at_end()) {
+        const std::uint64_t low = r.u32();
+        m.server_us = low | (std::uint64_t{r.u32()} << 32);
+    }
     if (!r.ok() || !std::isfinite(m.offset) || !std::isfinite(m.speed) || !std::isfinite(m.acceleration)) return std::nullopt;
     return m;
 }
@@ -1201,6 +1209,26 @@ Bytes encode_undorts_car_view(const UndoRTSCarView& view) {
     return w.take();
 }
 
+Bytes undorts_car_view_turned(const ByteView body) {
+    Bytes out(body.begin(), body.end());
+    WireReader r(body);
+    r.u32();
+    r.u32();
+    r.u8();
+    const auto lights = r.u16();
+    if (!r.ok() || lights > 8192) return out;
+    for (std::size_t byte = 0; byte < (lights + 7u) / 8u && r.ok(); ++byte) r.u8();
+    const auto streams = r.u16();
+    if (!r.ok() || streams > 1024) return out;
+    for (std::size_t k = 0; k < streams && r.ok(); ++k) r.u16();
+    if (!r.ok() || r.remaining() < 1) return out;
+    // The hoses, the charging hoses, the EP cables, the end cocks: a front
+    // bit and the rear one after it each (simulation's pipe_hose_front...).
+    auto& ends = out[body.size() - r.remaining()];
+    ends = static_cast<std::uint8_t>(((ends & 0x55u) << 1) | ((ends & 0xAAu) >> 1));
+    return out;
+}
+
 std::optional<UndoRTSCarView> decode_undorts_car_view(const ByteView body) {
     WireReader r(body);
     UndoRTSCarView v;
@@ -1321,6 +1349,14 @@ Bytes encode_undorts_car_cargo(const UndoRTSCarCargo& cargo) {
         for (const float v : load.position) w.f32(v);
         for (const float v : load.extent) w.f32(v);
     }
+    if (cargo.own) {
+        w.u8('f');
+        w.u8(1);
+        w.u16(cargo.own->cargo);
+        w.f32(cargo.own->volume);
+        w.f32(cargo.own->mass);
+        w.f32(cargo.own->whole);
+    }
     return w.take();
 }
 
@@ -1345,7 +1381,30 @@ std::optional<UndoRTSCarCargo> decode_undorts_car_cargo(const ByteView body) {
         cargo.loads.push_back(std::move(load));
     }
     if (!r.ok()) return std::nullopt;
+    if (r.remaining() >= 16 && r.u8() == 'f' && r.u8() == 1) {
+        UndoRTSCarCargo::Own own;
+        own.cargo = r.u16();
+        own.volume = r.f32();
+        own.mass = r.f32();
+        own.whole = r.f32();
+        // No numbers in it: as if not said.
+        if (r.ok() && std::isfinite(own.volume) && std::isfinite(own.mass) && std::isfinite(own.whole) && own.whole > 0.0f) {
+            own.volume = (std::max)(own.volume, 0.0f);
+            own.mass = std::clamp(own.mass, 0.0f, own.whole);
+            cargo.own = own;
+        }
+    }
     return cargo;
+}
+
+Bytes with_own_cargo(const ByteView body, const ByteView kept) {
+    Bytes out(body.begin(), body.end());
+    auto now = decode_undorts_car_cargo(body);
+    if (!now || now->own) return out;
+    const auto before = decode_undorts_car_cargo(kept);
+    if (!before || !before->own) return out;
+    now->own = before->own;
+    return encode_undorts_car_cargo(*now);
 }
 
 Bytes encode_undorts_cab_doors(const UndoRTSCabDoors& doors) {
@@ -1727,6 +1786,15 @@ Bytes encode_section_source(const SectionSource& source) {
     WireWriter w;
     w.u32(source.section);
     w.i16(source.source);
+    return w.take();
+}
+
+Bytes encode_piece_supply(const PieceSupply& supply) {
+    WireWriter w;
+    w.u32(supply.node);
+    w.u32(supply.piece);
+    w.i16(supply.source);
+    w.u8(supply.keep);
     return w.take();
 }
 
@@ -2193,6 +2261,32 @@ std::optional<ConsoleNextAsk> decode_console_next_ask(const ByteView body) {
     return ask;
 }
 
+namespace {
+// A route of a console_next_reply, of a console_standing.
+void write_route_choice(WireWriter& w, const ConsoleRouteChoice& c) {
+    w.u32(c.route);
+    w.u8(static_cast<std::uint8_t>((c.reverse ? 1 : 0) | (c.main_track ? 2 : 0) | (c.wrong_way ? 4 : 0) | (c.platform ? 8 : 0)));
+    w.f32(c.track_length);
+    w.f32(c.distance);
+    w.text_u32(c.station);
+    w.text_u32(c.name);
+}
+ConsoleRouteChoice read_route_choice(WireReader& r) {
+    ConsoleRouteChoice c;
+    c.route = r.u32();
+    const auto f = r.u8();
+    c.reverse = (f & 1) != 0;
+    c.main_track = (f & 2) != 0;
+    c.wrong_way = (f & 4) != 0;
+    c.platform = (f & 8) != 0;
+    c.track_length = r.f32();
+    c.distance = r.f32();
+    c.station = r.text_u32();
+    c.name = r.text_u32();
+    return c;
+}
+} // namespace
+
 Bytes encode_console_next(const ConsoleNext& n) {
     WireWriter w;
     w.u32(n.train);
@@ -2200,14 +2294,7 @@ Bytes encode_console_next(const ConsoleNext& n) {
     w.u32(n.after);
     w.text_u32(n.after_name);
     w.u32(static_cast<std::uint32_t>(n.routes.size()));
-    for (const auto& c : n.routes) {
-        w.u32(c.route);
-        w.u8(static_cast<std::uint8_t>((c.reverse ? 1 : 0) | (c.main_track ? 2 : 0) | (c.wrong_way ? 4 : 0) | (c.platform ? 8 : 0)));
-        w.f32(c.track_length);
-        w.f32(c.distance);
-        w.text_u32(c.station);
-        w.text_u32(c.name);
-    }
+    for (const auto& c : n.routes) write_route_choice(w, c);
     return w.take();
 }
 
@@ -2222,26 +2309,72 @@ std::optional<ConsoleNext> decode_console_next(const ByteView body) {
         n.after = r.u32();
         n.after_name = r.text_u32();
         const auto count = r.u32();
-        for (std::uint32_t i = 0; i < count && r.ok() && i < 65536; ++i) {
-            ConsoleRouteChoice c;
-            c.route = r.u32();
-            const auto f = r.u8();
-            c.reverse = (f & 1) != 0;
-            c.main_track = (f & 2) != 0;
-            c.wrong_way = (f & 4) != 0;
-            c.platform = (f & 8) != 0;
-            c.track_length = r.f32();
-            c.distance = r.f32();
-            c.station = r.text_u32();
-            c.name = r.text_u32();
-            n.routes.push_back(std::move(c));
-        }
+        for (std::uint32_t i = 0; i < count && r.ok() && i < 65536; ++i) n.routes.push_back(read_route_choice(r));
     });
     if (!ok) return std::nullopt;
     return n;
 }
 
-Bytes encode_console_place(const ConsolePlace& p) {
+Bytes encode_console_standing(const ConsoleNext& n) {
+    const auto marked = std::count_if(n.routes.begin(), n.routes.end(), [](const ConsoleRouteChoice& c) { return c.standing != 0; });
+    if (marked == 0 && n.chain.empty()) return {};
+    WireWriter w;
+    w.u32(n.train);
+    w.u8(n.back ? 1 : 0);
+    w.u32(static_cast<std::uint32_t>(marked));
+    for (const auto& c : n.routes) {
+        if (c.standing == 0) continue;
+        w.u32(c.route);
+        w.u8(c.reverse ? 1 : 0);
+        w.u8(c.standing);
+    }
+    for (const auto* list : {&n.chain, &n.onward}) {
+        w.u32(static_cast<std::uint32_t>(list->size()));
+        for (const auto& c : *list) {
+            write_route_choice(w, c);
+            w.u8(c.standing);
+        }
+    }
+    return w.take();
+}
+
+std::optional<ConsoleNext> decode_console_standing(const ByteView body) {
+    ConsoleNext n;
+    const bool ok = parse_body(body, [&](WireReader& r) {
+        n.train = r.u32();
+        n.back = r.u8() != 0;
+        const auto marks = r.u32();
+        for (std::uint32_t i = 0; i < marks && r.ok() && i < 65536; ++i) {
+            ConsoleRouteChoice c;
+            c.route = r.u32();
+            c.reverse = r.u8() != 0;
+            c.standing = r.u8();
+            n.routes.push_back(std::move(c));
+        }
+        for (auto* list : {&n.chain, &n.onward}) {
+            const auto count = r.u32();
+            for (std::uint32_t i = 0; i < count && r.ok() && i < 65536; ++i) {
+                auto c = read_route_choice(r);
+                c.standing = r.u8();
+                list->push_back(std::move(c));
+            }
+        }
+        (void)r.rest(); // a later version's
+    });
+    if (!ok) return std::nullopt;
+    return n;
+}
+
+void take_console_standing(ConsoleNext& answer, ConsoleNext standing) {
+    if (answer.train != standing.train || answer.back != standing.back) return;
+    for (auto& c : answer.routes)
+        for (const auto& mark : standing.routes)
+            if (mark.route == c.route && mark.reverse == c.reverse) c.standing = mark.standing;
+    answer.chain = std::move(standing.chain);
+    answer.onward = std::move(standing.onward);
+}
+
+Bytes encode_console_place(const ConsolePlace& p, const bool loads) {
     WireWriter w;
     w.text_u32(p.consist);
     w.f32(p.max_velocity);
@@ -2261,6 +2394,23 @@ Bytes encode_console_place(const ConsolePlace& p) {
     w.u16(p.kind);
     w.u8(p.state);
     w.text_u32(p.notes);
+    if (!loads) return w.take();
+    // Revision 5: each car's loads, by car.
+    w.u32(static_cast<std::uint32_t>(p.cars.size()));
+    for (const auto& car : p.cars) {
+        w.u32(static_cast<std::uint32_t>(car.freight.size()));
+        for (const auto& f : car.freight) {
+            w.text_u32(from_utf8(f.cargo_type));
+            w.text_u32(from_utf8(f.cargo_object));
+            w.f32(f.mass);
+            w.f32(f.volume);
+            w.i32(f.area);
+            w.u8(f.placed ? 1 : 0);
+            for (const auto v : f.position) w.f32(v);
+        }
+        w.u32(static_cast<std::uint32_t>(car.cargo.size()));
+        w.bytes(car.cargo);
+    }
     return w.take();
 }
 
@@ -2295,6 +2445,33 @@ std::optional<UndoRTSClock> decode_undorts_clock(const ByteView body) {
     });
     if (!ok || !(c.speed >= 0.0f && c.speed <= 3600.0f) || c.season > 3) return std::nullopt;
     return c;
+}
+
+Bytes encode_undorts_weather_effects(const UndoRTSWeatherEffects& e) {
+    WireWriter out;
+    out.u8(e.strength);
+    out.f32(e.amount);
+    out.u8(e.wind);
+    out.f32(e.wind_speed);
+    out.f32(e.wind_from);
+    return out.take();
+}
+
+std::optional<UndoRTSWeatherEffects> decode_undorts_weather_effects(const ByteView body) {
+    // Read as far as this build knows: a later one's fields after them left.
+    WireReader r(body);
+    UndoRTSWeatherEffects e;
+    e.strength = r.u8();
+    e.amount = r.f32();
+    e.wind = r.u8();
+    e.wind_speed = r.f32();
+    e.wind_from = r.f32();
+    if (!r.ok() || e.strength > 5 || e.wind > 1 || !std::isfinite(e.amount) || !std::isfinite(e.wind_speed) || !std::isfinite(e.wind_from))
+        return std::nullopt;
+    e.amount = std::clamp(e.amount, 0.1f, 3.0f);
+    e.wind_speed = std::clamp(e.wind_speed, 0.0f, 40.0f);
+    e.wind_from = std::fmod(std::fmod(e.wind_from, 360.0f) + 360.0f, 360.0f);
+    return e;
 }
 
 std::optional<UndoRTSWeather> decode_undorts_weather(const ByteView body) {
@@ -2345,6 +2522,35 @@ std::optional<ConsolePlace> decode_console_place(const ByteView body) {
             p.kind = r.u16();
             p.state = r.u8();
             if (!r.at_end()) p.notes = r.text_u32();
+        }
+        // Revision 5: each car's loads (a FreightAnim's fields, the loads a
+        // placement kept); for other cars than those above: broken.
+        if (r.ok() && !r.at_end()) {
+            if (r.u32() != p.cars.size()) return r.fail();
+            for (auto& car : p.cars) {
+                const auto blocks = r.u32();
+                if (blocks > console_freight_most) return r.fail();
+                for (std::uint32_t k = 0; k < blocks && r.ok(); ++k) {
+                    ConsoleFreight f;
+                    f.cargo_type = to_utf8(r.text_u32());
+                    f.cargo_object = to_utf8(r.text_u32());
+                    f.mass = r.f32();
+                    f.volume = r.f32();
+                    f.area = r.i32();
+                    f.placed = r.u8() != 0;
+                    for (auto& v : f.position) v = r.f32();
+                    // No number for a mass would weigh the train so for good.
+                    if (!std::isfinite(f.mass) || !std::isfinite(f.volume) ||
+                        !std::all_of(f.position.begin(), f.position.end(), [](const float v) { return std::isfinite(v); }))
+                        return r.fail();
+                    car.freight.push_back(std::move(f));
+                }
+                const auto size = r.u32();
+                if (size > r.remaining()) return r.fail();
+                const auto bytes = r.bytes(size);
+                car.cargo.assign(bytes.begin(), bytes.end());
+                if (!r.ok()) return;
+            }
         }
     });
     if (!ok || p.cars.empty()) return std::nullopt;

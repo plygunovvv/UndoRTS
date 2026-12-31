@@ -8,8 +8,7 @@
 #include <undorts/simulation/driver_valve.hpp>
 
 // UndoRTS's own cab brake devices in place of MaDaDev's Brakes.dll's
-// (docs/brakes-dll-replacement.md, step 2; what Brakes.dll does:
-// docs/reverse/brakes-dll.md §10): the driver's valve (395, 130), the
+// (docs/brakes-dll-replacement.md, step 2): the driver's valve (395, 130), the
 // independent brake (254, 224, 4ВК), the 367 and the cocks, the ЭПТ's
 // commands, the cab's air gauges and lamps. They work the realistic air:
 // the УР the pipe follows, the ЭПТ's command to the cars' ЭВР, the
@@ -135,11 +134,18 @@ struct CabBrakeControls {
     float charging = 5.0f;
     // The valve off the pipe: the 367 out of its working state, the
     // combined valve in double traction, the separating cock shut. Its УР
-    // stays as it was.
+    // stays as it was; its handle's controller still commands the ЭПТ (the
+    // cocks are pneumatic, the controller's wires are not).
     bool cut_off = false;
     // The 367 out of its working state also cuts the valve off its feed (the
     // main reservoir's line): its УР may fall (V, VI) but nothing raises it
     // (testers 2026-11-23: the ВЛ10's УР charged in I / II, the 367 shut).
+    // It falls because the valve lets its УР out through its own ports in
+    // VЭ, V and VI (Крылов 1983, pp. 101-102), and none of the 367's three
+    // valves (the feed, the pipe, the independent brake's line; §28, p. 117)
+    // nor the cocks under the valve stand on the УР's pipe. The 367 also
+    // shuts the independent brake valves off the cylinders: the caller
+    // gives none then (trainplugin::cab_brake_controls).
     bool unfed = false;
     // The pipe opened at the engine: the combined valve in emergency, ЭТ, a
     // stop valve, Brakes.dll's ЭПК tripped.
@@ -150,8 +156,14 @@ struct CabBrakeControls {
     bool epk = false;
     // The train's DLL keeps the УР where it was this step (var + 32 0x4000).
     bool keep_equalising = false;
-    // The independent brake valves (the higher one counts), the 4ВК.
+    // The independent brake valves (the higher one counts), the 4ВК. None:
+    // not fitted or shut off (its cock, the 367 off): the independent
+    // brake's target stays where it was.
     std::optional<IndependentPosition> independent, independent2;
+    // The first one's handle between two steps, in positions from `running`
+    // (0 .. 4: 1.5 is halfway from step1 to step2); below 0: at a position
+    // (set_independent_between).
+    float independent_between = -1.0f;
     std::optional<Vk4Position> vk4;
     bool buffer_kvt = false;          // BR_BUFERKVT
     bool release_train_brake = false; // ОТ (BR_OTID) on
@@ -162,19 +174,19 @@ struct CabBrakeControls {
     bool ep_apply_button = false, ep_release_button = false;
     bool ep_hold_controller = false, ep_apply_controller = false;
     bool ep_hold_asked = false, ep_apply_asked = false;
-    // The driver's valve's handle commands the ЭПТ (III, IV hold; VЭ, V
+    // The driver's valve's handle commands the ЭПТ (III, IV hold; VЭ, V, VI
     // apply): the 395's controller does (Крылов 1983, §25, pp. 108-110).
     // False for a 394, which has no controller: its Va, V, III, IV work the
     // pipe alone (§24, pp. 98-103); and where the cab has a КПТ (BR_KPTID),
-    // as Brakes.dll gives the ЭПТ to the КПТ alone there
-    // (docs/reverse/brakes-dll.md §10). The ЭПТ then goes by the КПТ, the
+    // as Brakes.dll gives the ЭПТ to the КПТ alone there.
+    // The ЭПТ then goes by the КПТ, the
     // buttons and the train's DLL, and the lamps and gauges show what it is
     // commanded. The 334's own (valve334) is not affected.
     bool valve_ep = true;
     // BR_MODE 1 (a multiple unit): the П lamp in III .. VI. Each car's
     // Brakes.dll builds its own EP pressure: the cab's devices command
-    // every car, the train's DLL's requests only the car they are made on
-    // (docs/reverse/brakes-dll.md §10). The line's command (ep_value,
+    // every car, the train's DLL's requests only the car they are made on.
+    // The line's command (ep_value,
     // ep_command) is then the devices' alone; this car's own ЭПТ, the
     // requests on top, is CabBrakeOutput::ep_own_*.
     bool multiple_unit = false;
@@ -198,6 +210,12 @@ struct CabBrakeAir {
     float main_reservoir{};
     float cylinder{};    // the train brake's
     float independent{}; // the independent brake's
+    // The engine's ЭВР 305's working chamber (the realistic air's
+    // CarState::ep_pressure; < 0: none): the ЭПТ's own air, which its
+    // apply and release sounds go by. The cylinder may be let off under it
+    // (the ОТ button, the 254's I) while the ЭПТ goes on braking the train;
+    // without the chamber they go by the cylinder.
+    float ep_chamber = -1.0f;
     // How fast the valve's relay fed the pipe at the engine over the last
     // step, atm/s (Train: CarState::valve_feed); Brakes.dll's air sounds
     // take it for its TrainPipeRate.
@@ -223,6 +241,11 @@ struct CabBrakeAir {
     // The УР's own leaks, atm/min at 5 atm (the brakes' condition; Train:
     // EngineInputs::equalising_leak): made up in I and II only.
     float equalising_leak{};
+    // The air of parts: the УР its 395 keeps by its own channels, atm, and
+    // the ЭПК's valve back on its seat (EngineInputs::equalising,
+    // epk_seated). < 0: the devices here keep the УР.
+    float equalising = -1.0f;
+    bool epk_seated = false;
 };
 
 // What the devices keep between steps.
@@ -235,8 +258,15 @@ struct CabBrakeState {
     bool sensor418 = false;
     float last_pipe = -1.0f;
     bool started = false;
-    std::uint32_t sounds{}; // the air sounds playing, a bit each (docs/reverse/brakes-dll.md §10)
+    std::uint32_t sounds{}; // the air sounds playing, a bit each (docs/reverse/brakes-dll.md §7)
     float pipe_rise{};      // the pipe's rise at the engine, atm/s, smoothed over about a second
+    // The ЭПТ's air at the engine (its ЭВР's chamber, else its train brake
+    // cylinder: CabBrakeAir::ep_chamber): as last seen (< 0: not yet) and
+    // how fast it fills (> 0) or empties, atm/s, smoothed over some 0.1 s.
+    // The ЭПТ's sounds go by it: by the air, not by its command alone.
+    float last_cylinder = -1.0f;
+    float cylinder_rate{};
+    bool rate_by_chamber = false; // which of the two it was last
 };
 
 struct CabBrakeOutput {
@@ -249,6 +279,11 @@ struct CabBrakeOutput {
     bool braking = false;  // the 395 in a braking position (V, VЭ), for the train's DLL
     bool feed = true;       // the relay may feed the pipe (not in III)
     bool direct = false;    // I: the main reservoir straight into the pipe (ValveOutput::direct)
+    // The 395's handle for the air of parts and its feed valve's setting
+    // (EngineDemands::valve_395); -1: the УР above is the devices' own.
+    int valve_395 = -1;
+    float valve_395_charging{};
+    float valve_395_reservoir{};
     float running = -1.0f;  // I: the УР II's relay would follow now (ValveOutput::running)
     // The ЭПТ: its level (>= 0 while on) and its command to the cars' ЭВР;
     // BrakeSystemsEngaged.
@@ -291,6 +326,10 @@ CabBrakeOutput step_cab_brakes(CabBrakeState& state, const CabBrakeControls& con
 // way). Out of range: none.
 [[nodiscard]] std::optional<ValvePosition> valve_position_of(int state, bool flipped);
 [[nodiscard]] std::optional<IndependentPosition> independent_position_of(int state, bool flipped);
+// The independent brake valve's handle at `position` between two (0 the
+// release, 1 running, 2 .. 5 the steps): a real one's on the player's own
+// control desk.
+void set_independent_between(CabBrakeControls& controls, float position);
 [[nodiscard]] std::optional<Vk4Position> vk4_position_of(int state, bool flipped = true);
 
 } // namespace undorts::simulation

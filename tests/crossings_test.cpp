@@ -1,10 +1,15 @@
 // Level crossings: UndoRTS's approach section and RTS's own distance / speed,
 // side by side on a synthetic track. The crossing has one rail item at 1000 m
 // of a straight 5 km track; the train is placed by its front.
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <undorts/formats/rolling_stock.hpp>
 #include <undorts/formats/route_world.hpp>
@@ -147,6 +152,174 @@ void test_rts(const formats::WagonDefinition& engine, simulation::TrackNetwork& 
     check(system.closed(7), "backing towards it: closed from the rear's distance");
 }
 
+// A straight train at a stand: its speed trembles, or its front is thrown
+// back by the couplers. `front` is where its front stands.
+struct Standing {
+    simulation::Train train;
+    const simulation::Train* trains[1];
+    simulation::CrossingSystem system;
+    int changes = 0; // of closed, over the time
+    int closed_steps = 0;
+
+    Standing(std::vector<simulation::CarSetup> cars, simulation::TrackNetwork& network, const simulation::CrossingMode mode, const double front)
+        : train(std::move(cars), {}), trains{&train}, system(network, {.mode = mode}) {
+        system.add(crossing_object());
+        std::string error;
+        check(train.place(network, 1, front, true, &error), "placed: " + error);
+    }
+    void update(const double elapsed) {
+        const bool was = system.closed(7);
+        system.update(trains, elapsed);
+        changes += system.closed(7) != was ? 1 : 0;
+        closed_steps += system.closed(7) ? 1 : 0;
+    }
+    // `speeds` in turn, one a step of 1/30 s.
+    void tremble(const std::vector<float>& speeds, const int steps) {
+        for (int i = 0; i < steps; ++i) {
+            train.add_velocity(speeds[static_cast<std::size_t>(i) % speeds.size()] - train.cars().front().velocity);
+            update(1.0 / 30.0);
+        }
+    }
+};
+
+void test_trembling(const formats::WagonDefinition& engine, simulation::TrackNetwork& network) {
+    using Mode = simulation::CrossingMode;
+    const std::vector<std::vector<float>> trembles{{0.06f, -0.06f}, {0.3f, -0.3f}, {0.06f, 0.0f, -0.06f, 0.0f}};
+    for (const auto mode : {Mode::approach, Mode::rts}) {
+        const std::string name = mode == Mode::rts ? "RTS: " : "approach: ";
+        for (const auto& speeds : trembles) {
+            // 15 m before it, never moved: nothing ahead.
+            Standing fresh({{.definition = &engine}}, network, mode, 985.0);
+            fresh.tremble(speeds, 3000);
+            check(fresh.changes == 0 && !fresh.system.warned(7), name + "a trembling train that has never moved closes nothing");
+            // Its whole length past it, stopped: the crossing it left opens
+            // and stays open.
+            Standing past({{.definition = &engine}}, network, mode, 1060.0);
+            past.tremble({5.0f}, 30);
+            past.tremble({0.0f}, 300);
+            past.changes = 0;
+            check(!past.system.warned(7), name + "the crossing behind a stopped train is open");
+            past.tremble(speeds, 3000);
+            check(past.changes == 0 && !past.system.warned(7), name + "a trembling train leaves the crossing behind it open");
+        }
+    }
+    // Stopped 15 m before it and trembling: UndoRTS's holds it closed, RTS's
+    // leaves it open, neither swings.
+    for (const auto& speeds : trembles) {
+        Standing before({{.definition = &engine}}, network, Mode::approach, 985.0);
+        before.tremble({5.0f}, 30);
+        before.changes = 0;
+        before.tremble(speeds, 3000);
+        check(before.changes <= 1 && before.system.closed(7), "approach: a trembling train holds the crossing ahead closed");
+    }
+    // About the limit of standing: one change at most.
+    for (const auto mode : {Mode::approach, Mode::rts}) {
+        Standing creeping({{.definition = &engine}}, network, mode, 970.0);
+        creeping.tremble({5.0f}, 30);
+        creeping.changes = 0;
+        creeping.tremble({0.045f, 0.055f}, 3000);
+        check(creeping.changes <= 1, "a speed about the limit does not swing the gates: " + std::to_string(creeping.changes));
+    }
+    // A train that really backs: the crossing behind closes, a metre later.
+    Standing backing({{.definition = &engine}}, network, Mode::approach, 1060.0);
+    backing.tremble({5.0f}, 30);
+    backing.tremble({-1.0f}, 25);
+    check(!backing.system.warned(7), "backing, 0.8 m gone: not yet");
+    backing.tremble({-1.0f}, 10);
+    check(backing.system.warned(7), "backing, over a metre gone: the crossing behind closes");
+}
+
+// The trains told by their places (a server's, a trainer's): the same rule.
+void test_places(simulation::TrackNetwork& network) {
+    using End = simulation::CrossingTrain::End;
+    const auto after = [&](const simulation::CrossingTrain& train, const int seconds) {
+        simulation::CrossingSystem system(network);
+        system.add(crossing_object());
+        for (int i = 0; i < seconds; ++i) system.step(std::span(&train, 1), 1.0);
+        return system.state(7);
+    };
+    using State = simulation::CrossingState;
+    simulation::CrossingTrain train{.id = 1, .speed = 10.0f, .length = 20.0, .front = End{1, 500.0, true}, .rear = End{1, 480.0, true}};
+    check(after(train, 1) == State::warned && after(train, 14) == State::closed, "a place 500 m before it, running to it: warned, then closed");
+    train.speed = -10.0f;
+    check(after(train, 14) == State::open, "backing away from it: open");
+    train = {.id = 1, .speed = -10.0f, .length = 20.0, .front = End{1, 480.0, false}, .rear = End{1, 500.0, false}};
+    check(after(train, 14) == State::closed, "backing to it, its front away: closed");
+    train = {.id = 1, .speed = 0.0f, .length = 20.0, .front = End{1, 1010.0, true}, .rear = End{1, 990.0, true}};
+    check(after(train, 1) == State::closed, "standing on it: closed");
+    train = {.id = 1, .speed = 10.0f, .length = 20.0, .front = std::nullopt, .rear = std::nullopt};
+    check(after(train, 14) == State::open, "a train off the track holds nothing");
+}
+
+// The states an interlocking gives (set_commands), in place of the rule above: by the crossing's rail item.
+void test_commands(simulation::TrackNetwork& network) {
+    using End = simulation::CrossingTrain::End;
+    using State = simulation::CrossingState;
+    for (const auto mode : {simulation::CrossingMode::approach, simulation::CrossingMode::rts}) {
+        simulation::CrossingSystem system(network, {.mode = mode});
+        system.add(crossing_object());
+        simulation::CrossingSystem::Commands told{{0, State::open}};
+        system.set_commands(&told);
+        const simulation::CrossingTrain near{.id = 1, .speed = 10.0f, .length = 20.0, .front = End{1, 800.0, true}, .rear = End{1, 780.0, true}};
+        const simulation::CrossingTrain over{.id = 1, .speed = 10.0f, .length = 20.0, .front = End{1, 1010.0, true}, .rear = End{1, 990.0, true}};
+        const auto after = [&](const simulation::CrossingTrain* train, const int seconds) {
+            for (int i = 0; i < seconds; ++i) system.step(train ? std::span(train, 1) : std::span<const simulation::CrossingTrain>{}, 1.0);
+            return system.state(7);
+        };
+        check(after(&near, 30) == State::open, "told open: a train near it does not close it");
+        check(after(&over, 1) == State::closed && system.info(42)->warned, "a train on it does, whatever is told");
+        check(after(nullptr, 1) == State::open, "and off it, it is open at once");
+        told[0] = State::warned;
+        check(after(nullptr, 1) == State::warned && system.info(42)->warned && !system.info(42)->closed, "told closing: the lights");
+        check(after(nullptr, 12) == State::warned && after(nullptr, 1) == State::closed, "the barriers after 14 s");
+        check(after(nullptr, 60) == State::closed, "and it stays so");
+        told[0] = State::open;
+        check(after(nullptr, 1) == State::open && !system.info(42)->warned, "told open: open");
+        told[0] = State::closed;
+        check(after(nullptr, 1) == State::closed, "told closed (one who has just joined): closed at once");
+        told.clear();
+        told[5] = State::closed;
+        check(after(nullptr, 20) == State::open, "another's item: by its own rule again");
+        check(after(&near, 1) != State::open, "which a train closes");
+    }
+}
+
+// The couplers at work: stopped by the train's brake with the engine's own
+// weak, the front is thrown back some centimetres at 0.17..0.34 m/s.
+void test_stop_by_couplers(simulation::TrackNetwork& network) {
+    auto loose = engine_text;
+    loose.replace(loose.find("MaxBrakeForce ( 100kN )"), 23, "MaxBrakeForce ( 1kN )");
+    auto car = engine_text.substr(0, engine_text.find("Engine ( loco"));
+    car.replace(car.find("Type ( Engine )"), 15, "Type ( Freight )");
+    const auto engine = formats::parse_wagon(loose);
+    const auto wagon = formats::parse_wagon(car);
+    check(engine.ok() && wagon.ok(), "the loose engine and its wagons parse");
+    float back = 0.0f;
+    for (const int wagons : {1, 10, 30}) {
+        for (const auto mode : {simulation::CrossingMode::approach, simulation::CrossingMode::rts}) {
+            std::vector<simulation::CarSetup> cars{{.definition = &engine}};
+            for (int i = 0; i < wagons; ++i) cars.push_back({.definition = &wagon});
+            // Its rear past the crossing by 10 m.
+            Standing r(std::move(cars), network, mode, 1000.0 + (wagons + 1) * 20.0 + 10.0);
+            const auto driver = simulation::attach_keyboard_driver(r.train);
+            check(driver != nullptr, "a driver");
+            if (!driver) return;
+            r.train.add_velocity(5.0f);
+            driver->brake = simulation::DriverHandles::BrakeHandle::service;
+            for (int i = 0; i < static_cast<int>(120.0 / simulation::train_step); ++i) {
+                r.train.step();
+                back = (std::min)(back, r.train.cars().front().velocity);
+                r.update(simulation::train_step);
+            }
+            check(std::abs(r.train.speed()) < 0.01, "stopped");
+            check(r.closed_steps == 0 && !r.system.warned(7),
+                  "the crossing left behind stays open at a stop, " + std::to_string(wagons) + " wagons: closed for "
+                      + std::to_string(r.closed_steps * simulation::train_step) + " s");
+        }
+    }
+    check(back < -0.05f, "the front was thrown back: " + std::to_string(back) + " m/s");
+}
+
 } // namespace
 
 int main() {
@@ -159,6 +332,10 @@ int main() {
 
     test_approach(engine, *network);
     test_rts(engine, *network);
+    test_trembling(engine, *network);
+    test_places(*network);
+    test_commands(*network);
+    test_stop_by_couplers(*network);
 
     if (failures == 0) std::cout << "crossings: all checks passed\n";
     return failures == 0 ? 0 : 1;

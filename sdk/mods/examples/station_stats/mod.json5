@@ -1,0 +1,15 @@
+// An example mod for docs/mods-api.md: what the stations did, for the
+// players and for an event's site. Stage 2's example: it runs since
+// 2026-12-18 (trains, track, players, net, storage); its cargo counts wait
+// for trains.CargoChanged, planned.
+{
+  id: "station_stats",
+  name: "Статистика станций",
+  version: "1.0.0",
+  api: "1.0",
+  description: "Считает по станциям прибытия, отправления, стоянки и погрузку; шлёт игрокам и пишет в файл для сайта мероприятия.",
+  license: "GPL-3.0-or-later",
+
+  //   files: stats.json and stations.csv in the server's folder of the mod
+  permissions: ["files"],
+}

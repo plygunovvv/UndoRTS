@@ -49,6 +49,13 @@ int main() {
     check(rts::texture_filter_from_name("MipLinear") == rts::TextureFilter::linear_mip_linear, "MipLinear");
     check(rts::texture_filter_from_name("mipnearest") == rts::TextureFilter::linear_mip_nearest, "mipnearest");
 
+    // The Animate flag: a crossing's lights (40 frames at 30 a second) go
+    // round; gates of one frame stand shut whatever the clock says.
+    check(rts::looped_frame(40, 30, 1.0) == 30.0f && rts::looped_frame(40, 30, 1.5) == 5.0f, "40 frames go round");
+    bool stands = true;
+    for (int i = 0; i < 2000; ++i) stands = stands && rts::looped_frame(1, 30, 43200.0 + i * 0.0101) == 0.0f;
+    check(stands && rts::looped_frame(0, 30, 5.0) == 0.0f, "an animation of one frame stands at frame 0");
+
     // Lit TexDiff keeps its shader; HalfBright, Tex and prim flag 0x100 go unlit.
     const auto lit = model_with("TexDiff", -5);
     const auto lit_material = classify(lit, state(0, 1));

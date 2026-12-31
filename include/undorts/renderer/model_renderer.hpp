@@ -151,6 +151,8 @@ struct ModelPortal {
     float door_half_across{}, door_half_up{};
 };
 inline constexpr std::size_t max_portals = 2;
+// Instances a frame with a script mod's colours (ModelRenderer::set_material).
+inline constexpr std::size_t mod_material_slots = 64;
 // The cab's or salon's lamps lit at once (RTS LightsInt): RTS takes
 // config.ini's Shader.NumLightsInt (64 without it, at most 1024; the MDD
 // build's 16); UndoRTS's frame holds 64. Until 2026-11-15 8: the 2ES6's
@@ -289,6 +291,7 @@ struct ModelFrameContext {
     glm::mat4 view_projection{1.0f};
     glm::vec3 camera_position{};
     ModelLighting lighting{};
+    bool cull_ranges = false;
 };
 
 using ModelTransform = glm::mat4;
@@ -363,6 +366,17 @@ struct ModelAnimationInfo {
     std::uint32_t frame_rate{};
 };
 
+// The benchmark's study of the cut-outs (benchmark_cutout_study): the
+// alpha-tested primitives made since the start and of them those whose
+// texture never goes below the cut-off (drawn as opaque with
+// benchmark_cutouts_as_opaque); in the last main pass, the alpha-tested
+// draws and their instances, and of them the never cut ones'.
+struct CutoutStats {
+    std::uint64_t made = 0, never_cut_made = 0;
+    std::uint64_t batches = 0, never_cut_batches = 0;
+    std::uint64_t instances = 0, never_cut_instances = 0;
+};
+
 struct ModelRendererStats {
     std::size_t cached_textures{};
     std::uint64_t texture_bytes{};       // the cached textures' levels on the GPU
@@ -376,8 +390,16 @@ struct ModelRendererStats {
     // Last rendered frame.
     std::size_t instances{};  // submitted model instances
     std::size_t primitives{}; // instance primitives drawn
+    std::size_t plain_primitives{}; // of them, by the short shader (plain_shaders)
     std::size_t draw_calls{};    // primitives drawn, each with its instances
     std::size_t draw_commands{}; // calls issued in the main pass (a multi-draw counts once)
+};
+// The last rendered frame's alone (ModelRenderer::frame_counts).
+struct ModelFrameCounts {
+    std::size_t instances{};
+    std::size_t primitives{};
+    std::size_t draw_calls{};
+    std::size_t draw_commands{};
 };
 
 #ifdef UNDORTS_HAS_WGPU
@@ -392,6 +414,12 @@ public:
     [[nodiscard]] explicit operator bool() const noexcept;
     [[nodiscard]] ModelBounds bounds() const noexcept;
     [[nodiscard]] const core::VirtualPath& source() const noexcept;
+    // Made with the experimental path's maps and ray data
+    // (ModelRenderer::experimental_resources() was on).
+    [[nodiscard]] bool made_for_experimental() const noexcept;
+    // Made with the meshes the inspector and the editor choose by
+    // (ModelRenderer::editor_resources() was on): ray_hit finds nothing else.
+    [[nodiscard]] bool made_for_editor() const noexcept;
     // Keys of the files this generation was built from (shape, .sd, texture
     // candidates), for hot reload.
     [[nodiscard]] std::vector<std::string> dependency_keys() const;
@@ -399,6 +427,8 @@ public:
     [[nodiscard]] ModelAnimationInfo animation() const noexcept;
     // Matrices (with names), hierarchy and animations of the shape.
     [[nodiscard]] const assets::Model* rig() const noexcept;
+    // Where a car's shape would carry the shared tail disc (assets/tail_disc.hpp).
+    [[nodiscard]] assets::TailDiscPlaces tail_discs() const noexcept;
     // Choosing it by its mesh: where a ray (in the shape's space; `direction`
     // need not be of length 1, the answer is in its steps) first meets a
     // triangle of the nearest distance level at rest, either face; nullopt
@@ -436,9 +466,21 @@ private:
     friend class ModelRenderer;
 };
 
+struct StillRun; // renderer/still_runs.hpp
+
+// A still object of the world (ModelRenderer::set_still): its model, where it
+// stands, and what set_world_object() and set_forest() say of an instance.
+struct StillObject {
+    RenderModel* model = nullptr; // none: not in yet, nothing drawn of it
+    ModelTransform transform{1.0f};
+    std::uint32_t static_flags = 0;
+    bool transfer = false;
+    bool forest = false;
+};
+
 class ModelRenderer {
 public:
-    ModelRenderer(WGPUDevice device, WGPUTextureFormat target_format, bool allow_experimental = true);
+    ModelRenderer(WGPUDevice device, WGPUTextureFormat target_format);
     ~ModelRenderer();
     ModelRenderer(const ModelRenderer&) = delete;
     ModelRenderer& operator=(const ModelRenderer&) = delete;
@@ -447,6 +489,15 @@ public:
 
     [[nodiscard]] bool ready() const noexcept;
     void set_shading_path(ShadingPath path) noexcept;
+    // The experimental path was chosen in this run: models made from then on
+    // have its maps and ray data (on the RTS path alone they are not made;
+    // ModelLibrary makes its models again when this turns on).
+    [[nodiscard]] bool experimental_resources() const noexcept;
+    // The inspector or the editor wants to choose models by their meshes:
+    // models made from then on keep them (in memory, ray_hit), and
+    // ModelLibrary makes the ones without them again. Stays on for the run.
+    void want_editor_resources() noexcept;
+    [[nodiscard]] bool editor_resources() const noexcept;
     [[nodiscard]] ShadingPath shading_path() const noexcept;
     // Back faces culled as RTS draws shapes (on by default); off draws both
     // sides, for comparison.
@@ -467,6 +518,29 @@ public:
     // Uploads a model; textures already uploaded for the same virtual path are
     // shared.
     [[nodiscard]] RenderModel create_model(StreamedModelAsset&& asset);
+    // The last create_model on this thread, by its parts (the perf log's
+    // "perf models" line: where the render thread's making goes on OpenGL).
+    struct MakingSplit {
+        double geometry_ms{}; // vertices, indices, tangents into buffers
+        double textures_ms{}; // its textures found or uploaded
+        double draws_ms{};    // its draws, materials and bind groups
+        // Of draws_ms: its material maps found or uploaded, its labels
+        // marked (mark_labels), its bind groups.
+        double maps_ms{};
+        double labels_ms{};
+        double bindings_ms{};
+        // Its texels looked at (how opaque each draw is, a cut-out's kept
+        // share) and, of that, a train's cut-outs' far levels (mip_cut).
+        double texels_ms{};
+        double mip_cut_ms{};
+    };
+    [[nodiscard]] static MakingSplit last_making_split() noexcept;
+    // The CPU half of create_model's textures, for a model made later on
+    // another thread (OpenGL makes them on the render thread): each raw
+    // texture not on the GPU yet encoded as create_model would (BC7, from
+    // the disk cache when there; a train's DXT1 smoothed) and kept as its
+    // image's blocks, which create_model then takes as they are. Any thread.
+    void prepare_textures(StreamedModelAsset& asset) const;
 
     // Hot reload. replace_texture() uploads a new generation of a texture into
     // the cache (models created afterwards use it) and returns a handle that
@@ -489,7 +563,11 @@ public:
     // Call after each queue submit, then collect_retired() once per frame.
     void frame_submitted(WGPUQueue queue);
     std::size_t collect_retired();
+    // Walks the texture cache under its lock (the loading threads take it
+    // too): for a report, not for every frame.
     [[nodiscard]] ModelRendererStats stats() const;
+    [[nodiscard]] ModelFrameCounts frame_counts() const noexcept;
+    [[nodiscard]] CutoutStats cutout_stats() const;
     // The last frame's draw calls by model, the most first (`top` lines):
     // calls, instances drawn, calls of one instance (not merged), the shape.
     [[nodiscard]] std::string draw_report(std::size_t top) const;
@@ -523,6 +601,24 @@ public:
     // Unorm, display-encoded colour), held while the texture is.
     [[nodiscard]] std::shared_ptr<const GpuTexture> wrap_texture(WGPUTextureView view) const;
     void submit(RenderModel& model);
+    // The world's still objects, `count` of them in place of those before:
+    // `kept` of the list there was, moved to where they are now, and in the
+    // places left, one after another, `fresh`. Worked out here and sent to
+    // the card once, not every frame, and drawn by submit_still(). Between
+    // begin_frame() and the frame's first submit. An object's tag
+    // (set_owner()) is its place + 1. A model made again (ModelLibrary's
+    // reload) is seen; one let go must not be submitted.
+    void set_still(std::size_t count, std::span<const StillRun> kept, std::span<const StillObject> fresh);
+    // One of them in place of what it was (its model came in).
+    void set_still(std::size_t index, const StillObject& object);
+    // One of them at another place, turned as it was (the scene's origin
+    // moved): its transform's last column. After those set anew.
+    void move_still(std::size_t index, const glm::vec4& place);
+    // One of them drawn this frame, by its place in the list: at rest, with
+    // nothing of its own (one that has goes by submit()); `shadow_only`: out
+    // of view, as submit_shadow_caster(). What follows about the instance
+    // submitted last (set_owner(), set_material(), ...) is not for it.
+    void submit_still(std::size_t index, bool shadow_only = false);
     // The world object behind the instance submitted last: its StaticFlags
     // (.w) and whether it is a transfer, which decide its RTS object pass
     // (rts::object_pass; Terrain -1, Global 0, a transfer -2).
@@ -530,6 +626,15 @@ public:
     // A tag of the instance submitted last (0: none), the one its lamps carry
     // as ModelExtraLight::owner.
     void set_owner(std::uint32_t owner);
+    // The instance submitted last is a Forest object's trees (the main
+    // pass's split: GpuGroup::forests).
+    void set_forest(bool forest);
+    // The instance submitted last with its colours changed by a script mod
+    // (render.MaterialParam): its base colour times `tint`, `emission` (in
+    // linear light) added, lit or not; the ray-traced passes see it as
+    // authored. At most mod_material_slots instances a frame; the rest are
+    // drawn as they are.
+    void set_material(const glm::vec3& tint, const glm::vec3& emission);
     // The instance submitted last seen through a portal of the frame
     // (ModelLighting::portals): +k only through portal k - 1, -k everywhere
     // but through it beyond its far cut, 8 + k only through it between its
@@ -554,6 +659,14 @@ public:
     // smaller size than the window's wants log2(that size / the window's)
     // (DLSS's guide), the textures as sharp as at the window's size.
     void set_texture_lod_bias(float bias) noexcept;
+    // Thin wires no thinner than a pixel (renderer/thin_wires.hpp): the half
+    // width a wire is drawn at least per metre of depth (thin_wire_half_width;
+    // 0: as they are), in the main pass and the camera's depth pre-pass, not
+    // in the shadows. The experimental path's; the RTS path's for UndoRTS's
+    // own contact line alone. Widened, a wire is drawn blended by its real
+    // width's share of the drawn one, after the opaque models, the sky and
+    // the water, before the glass.
+    void set_thin_wires(float half_width_per_metre) noexcept;
     // After prepare(): a hash of this frame's moving instances (set_moving):
     // their models, distance levels, places and node poses, to a millimetre
     // and a ten-thousandth. The same as last frame: nothing moving moved
@@ -567,8 +680,22 @@ public:
     // hide behind solid models; `before_last` once after the translucent pass
     // and before the cab (RTS pass 3: its light loop sits there, 0x408574).
     // Each is called at the end when there is nothing after its place.
+    // `after_solids`, if any, first of all: once after the opaque geometry
+    // that writes depth and, on the experimental path, the alpha-tested
+    // one's depth (cutout_depth_first), for the ground: it shows only where
+    // they leave it. What writes no depth (MSTS's z_buf_mode 3: roads, marks
+    // laid on the ground) comes after it.
     void render(WGPURenderPassEncoder pass, const std::function<void()>& before_translucent = {},
-                const std::function<void()>& before_last = {});
+                const std::function<void()>& before_last = {}, const std::function<void()>& after_solids = {});
+    // The new renderer's cab depth first (cab_depth_first(),
+    // benchmark_overrides.hpp): the depth of the cab's opaque and
+    // alpha-tested primitives (RTS's last pass; its alpha test the same as
+    // their shading's), no colour, in `pass` before anything else is drawn
+    // in it. render() in the same pass then shades the cab's alpha-tested
+    // primitives with the depth test EQUAL, no alpha test; the world and the
+    // cab's own layers behind them fail the depth test before their
+    // shading. Nothing without a cab or on the RTS path.
+    void render_cab_depth(WGPURenderPassEncoder pass);
     // Builds the frame's draws and uploads its data once a frame (render()
     // and render_depth() call it when it was not called).
     void prepare();
@@ -598,8 +725,9 @@ public:
     // An instance out of view that casts a shadow into it: shadow passes only.
     void submit_shadow_caster(RenderModel& model, const ModelTransform& transform);
     // Group 2 of the experimental path (SceneEffects::bind_group); nullptr: a
-    // built-in one with every effect off.
-    void set_effects(WGPUBindGroup effects);
+    // built-in one with every effect off. `ordinary`: SceneEffects::ordinary,
+    // without which nothing is drawn by the short shader (plain_shaders).
+    void set_effects(WGPUBindGroup effects, bool ordinary = false);
     // Whether this frame has depth passes (render_depth): without them
     // prepare() does not build their draws.
     void set_depth_passes(bool wanted);
@@ -614,6 +742,7 @@ public:
     void draw(WGPURenderPassEncoder pass, RenderModel& model, const ModelFrameContext& frame);
 
 private:
+    void work_out_still(std::size_t index, const StillObject& object);
     void submit_posed(RenderModel& model, const ModelTransform& transform, std::span<const NodeAdjustment> adjustments);
 
     struct Impl;

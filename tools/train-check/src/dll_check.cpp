@@ -33,6 +33,7 @@
 //   0    line_signal S1 1500 3  # name, metres, RTS aspect [limit km/h]
 //   0    line_post 2500 80      # metres, km/h
 //   90   line_aspect S1 7       # the signal cleared
+//   0    line_train 40          # another train's cars standing from there on (off: gone)
 //   0    when 2650 switch 2 5   # a command once the front is that far
 //   0    then 3 switch 2 2      # so many seconds after the `when` above
 //
@@ -386,6 +387,12 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
             // none: Brakes.dll not loaded where every part of it is UndoRTS's
             // (docs/brakes-dll-replacement.md "The rest", 7).
             trainplugin::LegacyConsist::set_without_brakes_dll(args[++i] == "none");
+        } else if (args[i] == "--own-savpe") {
+            // UndoRTS's САВПЭ chosen: Usavp.dll not loaded, unless it runs
+            // the train's ИТП or roller route board too
+            // (LegacyConsist::savpe_runs_other_devices) or the
+            // train has no САВПЭ (LegacyConsist::has_savpe: the ПМУ alone).
+            trainplugin::LegacyConsist::set_own_savpe(true);
         } else if (args[i] == "--dll64") {
             // The DLLs' 64-bit builds (name_64.dll) on undorts-dllhost64.
             trainplugin::LegacyConsist::set_prefer_64bit_dlls(true);
@@ -562,6 +569,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         double at{};
         std::uint32_t aspect{};
         float limit = -1.0f; // m/s, -1 none
+        bool shunting = false;
     };
     struct LinePost {
         double at{};
@@ -573,11 +581,13 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
     double front = 0.0, last_front = 0.0; // the train's front along the line, m
     float line_limit = 120.0f / 3.6f;     // before the first post
     float signal_limit = -1.0f;           // the last signal passed's
+    std::optional<double> line_train;     // another train's nearest car on the line, m
     const auto fill_line = [&] {
         if (!line) return;
         world.alsn_ahead.clear();
         world.alsn_passing.clear();
         world.signals_ahead.clear();
+        world.shunting_ahead.clear();
         std::sort(line_signals.begin(), line_signals.end(), [](const auto& a, const auto& b) { return a.at < b.at; });
         std::sort(line_posts.begin(), line_posts.end(), [](const auto& a, const auto& b) { return a.at < b.at; });
         for (const auto& s : line_signals) {
@@ -588,12 +598,14 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
             in.speed_limit = s.limit;
             if (s.at > front) {
                 if (world.alsn_ahead.size() < 16) world.alsn_ahead.push_back(in);
+                if (s.shunting) world.shunting_ahead.push_back(in.distance);
             } else if (s.at > last_front) {
                 world.alsn_passing.push_back(in);
                 signal_limit = s.limit;
             }
         }
         if (!world.alsn_ahead.empty()) world.signals_ahead.push_back(world.alsn_ahead.front());
+        world.other_train_ahead = line_train && *line_train >= front ? static_cast<float>(*line_train - front) : -1.0f;
         float limit = line_limit;
         const LinePost* next = nullptr;
         for (const auto& p : line_posts) {
@@ -603,6 +615,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         world.next_limit = next ? next->limit : -1.0f;
         world.next_limit_distance = next ? static_cast<float>(next->at - front) : -1.0f;
         world.route = {limit, world.next_limit, world.next_limit_distance};
+        world.route_head_limit = limit; // the front's, as the game's (SpeedLimit::at_head)
         world.signal = {signal_limit, -1.0f, -1.0f};
     };
     // press: the keys still to go, and the one down this step.
@@ -638,7 +651,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
     bool klub_799_settling = false; // command 799's speed entered, the screen not redrawn since
     bool klub_track_settling = false; // a track's sign entered, the screen not redrawn since
     bool klub_length_settling = false; // Brakes.dll's rising limit still waits out 25 m cars, ours not
-    float klub_last_ur = 0.0f, klub_last_gauge = 0.0f; // the last step's (updateKLUB draws before the brakes run)
+    float klub_last_ur = 0.0f, klub_last_gauge = 0.0f; // the last step's (the КЛУБ draws before the brakes run)
     std::vector<simulation::KlubPress> klub_keys;
     std::vector<simulation::SautKey> saut_keys; // САУТ's, the working cab's
     std::uint32_t saut_last_var4 = 0;          // as the step before left it (САУТ reads it first)
@@ -663,7 +676,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
     const auto operated = [&](const std::uint32_t id, const std::uint32_t state) {
         if (!klub_shadow) return;
         const auto i = static_cast<std::int32_t>(id);
-        // The working cab's keys only (Brakes.dll's SwitchKLUB).
+        // The working cab's keys only (as Brakes.dll's КЛУБ takes them).
         const auto* now = consist->output(player);
         const int cab = now ? klub.working_cab(now->switches) : 0;
         if (state != 0 && cab >= 0) {
@@ -863,7 +876,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
         for (std::size_t c = 0; c < klub.cabs.size(); ++c) tskbm_on[c] = on(klub.cabs[c].tskbm);
         klub_switches = out->switches;
         ++shadow_steps;
-        // Set against Brakes.dll's (docs/reverse/brakes-dll.md §11's offsets).
+        // Set against Brakes.dll's (docs/reverse/brakes-dll.md §6's offsets).
         // While command 799 waits for its speed UndoRTS's КЛУБ is not on
         // white yet and Brakes.dll's is (KlubState::white_799_entry), and
         // once it is entered until its screen redraws (the lamps, the beep
@@ -980,7 +993,7 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
             differ("saut_clock", at(288), s.saut_clock, 0.001);
         }
         // The screens, drawn from the КЛУБ's state, against Brakes.dll's
-        // (simulation/klub_screen.hpp): each cab's (updateKLUB draws them
+        // (simulation/klub_screen.hpp): each cab's (the КЛУБ draws them
         // all), named c<n>. when there are more.
         for (std::size_t c = 0; c < klub.cabs.size(); ++c) {
             const auto& ids = klub.cabs[c];
@@ -1378,11 +1391,16 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
                     world.alsn_ahead.push_back(signal);
                 }
             } else if (c.verb == "line_signal" && c.args.size() >= 3) {
-                // line_signal <name> <metres> <aspect> [limit km/h]: a signal on the line
+                // line_signal <name> <metres> <aspect> [limit km/h, -1 none] [shunting]: a signal
+                // on the line; shunting: with the lamps of a shunting signal alone
                 line = true;
                 line_signals.push_back({c.args[0], std::atof(c.args[1].c_str()),
                                         static_cast<std::uint32_t>(std::atoi(c.args[2].c_str())),
-                                        c.args.size() > 3 ? static_cast<float>(std::atof(c.args[3].c_str()) / 3.6) : -1.0f});
+                                        c.args.size() > 3 ? static_cast<float>(std::atof(c.args[3].c_str()) / 3.6) : -1.0f,
+                                        c.args.size() > 4 && c.args[4] == "shunting"});
+            } else if (c.verb == "line_train" && !c.args.empty()) {
+                // line_train <metres>|off: another train's cars standing on the line from there on
+                line_train = c.args[0] == "off" ? std::nullopt : std::optional{std::atof(c.args[0].c_str())};
             } else if (c.verb == "line_aspect" && c.args.size() >= 2) {
                 // line_aspect <name> <aspect>: the signal cleared or put back
                 for (auto& s : line_signals)
@@ -1776,15 +1794,15 @@ int dll_check(const core::Vfs& vfs, const std::filesystem::path& root, const std
                 // The УР: the valve working the pipe (realistic air), else the DLL's.
                 const auto* asked = train.demands_of(player);
                 const float ur = asked && asked->equalising >= 0.0f ? asked->equalising : e.equalising;
-                std::printf("%6.1f %7.2f %9.1f %5u %4d %5u %3u %6.2f %6.2f %6.2f %6.2f %8.1f %5llu  tail %.2f/%.2f\n", time,
+                std::printf("%6.1f %7.2f %9.1f %5u %4d %5u %3u %6.2f %6.2f %6.2f %6.2f %8.1f %5llu  tail %.2f/%.2f  РК %.2f\n", time,
                             train.speed() * 3.6, e.force / 1000.0, e.throttle, e.reverse, e.panto, e.main_switch,
                             s.pipe, ur, s.main_reservoir, (std::max)(s.cylinder, s.independent),
                             brake / 1000.0, static_cast<unsigned long long>(triggers), train.cars().back().pipe,
-                            train.cars().back().cylinder);
+                            train.cars().back().cylinder, s.control);
                 if (line) {
                     // On the line: where the front is, the next signal, and
                     // what BRAKES' КЛУБ makes of it (its limit, target,
-                    // permitted speed, flags; docs/reverse/brakes-dll.md §11).
+                    // permitted speed, flags; docs/reverse/brakes-dll.md §6).
                     const auto v = [&](const char* name) { return field(name, *consist, player, train); };
                     std::printf("       line %.0f m, next signal %s, aspect %.0f, limit %.0f, target %.0f at %.0f, permitted %.0f, "
                                 "flags 0x%08llX, timer %.2f\n",

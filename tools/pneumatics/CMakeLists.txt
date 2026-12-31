@@ -1,0 +1,7 @@
+add_executable(undorts_pneumatics_tool src/main.cpp src/catalogue.cpp src/stock.cpp)
+set_target_properties(undorts_pneumatics_tool PROPERTIES OUTPUT_NAME undorts-pneumatics)
+undorts_configure_target(undorts_pneumatics_tool)
+target_link_libraries(undorts_pneumatics_tool PRIVATE undorts_simulation undorts_formats undorts_core)
+if(WIN32)
+    target_link_libraries(undorts_pneumatics_tool PRIVATE shell32)
+endif()

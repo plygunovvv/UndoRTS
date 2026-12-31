@@ -12,7 +12,34 @@ struct Settings {
     hdr_scale: f32,  // HDR output: the paper white over 80 nits (scRGB out); 0: SDR
     hdr_peak: f32,   // the display's peak over the paper white
     dither: f32,     // the SDR output's step (one code of an 8 or 10 bit target); 0: no dither
+    // The script mods' post effects (render.PostEffect): contrast round mid
+    // grey, a vignette's strength and its radius (1: the corners), 1: any.
+    contrast: f32,
+    vignette: f32,
+    vignette_radius: f32,
+    mods: f32,
+    tint_r: f32, tint_g: f32, tint_b: f32,
+    scene_scale_x: f32, // the scene's pixels an output pixel (the benchmark's fixed render size); 0: 1 to 1
+    vignette_r: f32, vignette_g: f32, vignette_b: f32,
+    scene_scale_y: f32,
 };
+
+// The script mods' grade and vignette on the display picture (or the HDR
+// output's light over its paper white).
+fn mods_graded(c: vec3<f32>, position: vec2<f32>) -> vec3<f32> {
+    var v = c * vec3<f32>(settings.tint_r, settings.tint_g, settings.tint_b);
+    if (settings.contrast != 1.0) {
+        v = max((v - vec3<f32>(0.5)) * settings.contrast + vec3<f32>(0.5), vec3<f32>(0.0));
+    }
+    if (settings.vignette > 0.0) {
+        let size = vec2<f32>(textureDimensions(scene));
+        // 0 at the centre, 1 at a corner.
+        let r = length((position / size - vec2<f32>(0.5)) * 2.0) / sqrt(2.0);
+        let edge = smoothstep(settings.vignette_radius, settings.vignette_radius + 0.6, r) * settings.vignette;
+        v = mix(v, vec3<f32>(settings.vignette_r, settings.vignette_g, settings.vignette_b), edge);
+    }
+    return v;
+}
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> settings: Settings;
 @group(0) @binding(2) var bloom_image: texture_2d<f32>; // scene-linear (BloomRenderer), or 1 x 1 black
@@ -247,21 +274,31 @@ fn dithered(display: vec3<f32>, pixel: vec2<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
-    let encoded = textureLoad(scene, vec2<i32>(position.xy), 0).rgb;
+    // The scene's pixel: the same one, or the nearest one of a scene drawn at
+    // another size (the benchmark's A/B parts at 720p, 1080p, 1440p).
+    var at = position.xy;
+    if (settings.scene_scale_x > 0.0) {
+        at = (floor(position.xy) + vec2<f32>(0.5)) * vec2<f32>(settings.scene_scale_x, settings.scene_scale_y);
+    }
+    let last = vec2<i32>(textureDimensions(scene)) - vec2<i32>(1);
+    let encoded = textureLoad(scene, clamp(vec2<i32>(at), vec2<i32>(0), last), 0).rgb;
     var bloom = vec3<f32>(0.0);
     if (settings.bloom > 0.0) {
         let size = vec2<f32>(textureDimensions(scene));
-        bloom = textureSampleLevel(bloom_image, bloom_sampler, position.xy / size, 0.0).rgb * settings.bloom;
+        bloom = textureSampleLevel(bloom_image, bloom_sampler, at / size, 0.0).rgb * settings.bloom;
     }
     if (settings.shafts > 0.0) {
         let size = vec2<f32>(textureDimensions(scene));
-        bloom = bloom + textureSampleLevel(shafts_image, bloom_sampler, position.xy / size, 0.0).rgb;
+        bloom = bloom + textureSampleLevel(shafts_image, bloom_sampler, at / size, 0.0).rgb;
     }
     if (settings.hdr_scale > 0.0) {
         var light = hdr_curved(encoded, bloom);
         if (settings.saturation != 1.0) {
             let luma = dot(light, vec3<f32>(0.2126, 0.7152, 0.0722));
             light = max(vec3<f32>(luma) + (light - vec3<f32>(luma)) * settings.saturation, vec3<f32>(0.0));
+        }
+        if (settings.mods > 0.5) {
+            light = mods_graded(light, at);
         }
         return vec4<f32>(min(light, vec3<f32>(settings.hdr_peak)) * settings.hdr_scale, 1.0);
     }
@@ -270,6 +307,9 @@ fn fs_main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
         // Saturation around the pixel's own luma, as a display adjusts it.
         let luma = dot(display, vec3<f32>(0.2126, 0.7152, 0.0722));
         display = clamp(vec3<f32>(luma) + (display - vec3<f32>(luma)) * settings.saturation, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    if (settings.mods > 0.5) {
+        display = clamp(mods_graded(display, at), vec3<f32>(0.0), vec3<f32>(1.0));
     }
     // Not the curve none: the RTS look as drawn.
     if (settings.dither > 0.0 && settings.curve != 0u) {

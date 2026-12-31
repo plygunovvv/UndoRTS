@@ -367,6 +367,7 @@ int main(int argc, char** argv) {
     run({.forward = true}, 2.0f);
     where("at the side door");
     check(engineer.mode() == Engineer::Mode::standing && camera.position.x > -1.5f, "the closed side door stops him");
+    const float floor_y = engineer.feet().y; // the floor inside the side door
 
     run({.action = true}, 1.3f);
     // Walking out at an angle: sliding along the wall used to keep him in
@@ -388,9 +389,33 @@ int main(int argc, char** argv) {
     run({.back = true}, 1.4f);
     run({.forward = true}, 0.3f);
     where("next to the door");
+    check(engineer.mode() == Engineer::Mode::outside, "from the ground walking up to the door does not take him in");
     run({.action = true, .action_ctrl = true}, 0.2f); // Enter would only open or close the door
     where("climbed in");
     check(engineer.mode() == Engineer::Mode::standing, "Enter at the door climbs back in");
+
+    // From a platform a step under the doors' floor he walks in through the
+    // open side door, no Ctrl+Enter (2026-12-21). From the ground (above)
+    // walking into it did not: the floor is far up there.
+    {
+        std::optional<glm::vec3> spot;
+        for (const auto& [door, at] : Engineer::get_on_points(*cab))
+            if (at.x < 0.0f && cab->door_open(door)) spot = at;
+        check(spot.has_value(), "the open left side door has a spot outside");
+        const float platform = floor_y - 0.25f;
+        const viewer::Outdoors high{.floor = [platform](const glm::vec3&) -> std::optional<float> { return platform; }};
+        Engineer walker;
+        walker.configure("engineer.Height = 1.81\r\nengineer.Height1 = 0.81\r\n");
+        viewer::ViewerCamera view;
+        view.fly = true;
+        view.yaw = -3.14159265f * 0.5f; // +X: toward the car
+        if (spot) walker.stand_outside({spot->x, platform, spot->z});
+        for (int i = 0; i < 180 && walker.mode() == Engineer::Mode::outside; ++i) walker.update(*cab, {.forward = true}, car, high, dt, view);
+        std::printf("  %-28s %-8s feet (%.2f %.2f %.2f), floor %.2f\n", "walked in off a platform", mode_name(walker.mode()), walker.feet().x,
+                    walker.feet().y, walker.feet().z, floor_y);
+        check(walker.mode() == Engineer::Mode::standing && std::abs(walker.feet().y - floor_y) < 0.3f,
+              "from a platform at the doors' height he walks in without Ctrl+Enter");
+    }
 
     // Through the machine room to the back door, into the next section.
     // He stands in the corridor along the left side (the side door behind him is open).
@@ -946,6 +971,43 @@ int main(int argc, char** argv) {
             out.clear();
             cab7->adjustments(&state, out);
             check(!hidden(out), "EP2K: the gauge dials lit with their light on, though LAMP 18 is at 0");
+            // A handle drawn by the player's own control desk
+            // (CabView::DrawnSwitch): between two positions, wherever the
+            // DLL has it; the others as they were.
+            const auto& all = cab7->description();
+            state.switches.resize(600);
+            std::uint32_t handle = UINT32_MAX;
+            std::int32_t node = -1;
+            for (const auto& s : all.switches) {
+                if (handle != UINT32_MAX) break;
+                if (s.num_states < 3 || (s.flags & formats::cab_key) != 0 || all.root_switch(s.id) != s.id || s.id >= state.switches.size()) continue;
+                for (std::size_t m = 0; m < rig.nodes.size(); ++m) {
+                    if (core::fold_case(rig.nodes[m].name) != core::fold_case(s.name)) continue;
+                    if (assets::last_key_frame(rig, 0, m) > assets::first_key_frame(rig, 0, m)) {
+                        handle = s.id;
+                        node = static_cast<std::int32_t>(m);
+                    }
+                    break;
+                }
+            }
+            check(handle != UINT32_MAX, "EP2K: a handle of three positions or more in the cab shape");
+            if (handle != UINT32_MAX) {
+                const auto frame_at = [&](const std::uint32_t position, const std::vector<viewer::CabView::DrawnSwitch>& drawn) {
+                    auto& s = state.switches[handle];
+                    s.state = s.set_state = position;
+                    s.current_frame = static_cast<float>(position);
+                    out.clear();
+                    cab7->adjustments(&state, out, 0, nullptr, nullptr, drawn);
+                    float frame = -1.0f;
+                    for (const auto& a : out)
+                        if (a.matrix == node) frame = (std::max)(frame, a.frame);
+                    return frame;
+                };
+                const float first = frame_at(1, {}), second = frame_at(2, {});
+                check(first != second && std::abs(frame_at(1, {{.id = handle, .state = 1.5f}}) - (first + second) * 0.5f) < 0.001f,
+                      "EP2K: the handle drawn half way between two positions, its State the first");
+                check(frame_at(1, {{.id = handle + 1, .state = 1.5f}}) == first, "EP2K: another handle's picture is not its own");
+            }
         } else {
             check(false, "EP2K: its cab and shape load");
         }
@@ -1259,6 +1321,53 @@ int main(int argc, char** argv) {
         }
     } else {
         std::printf("no rcLoco_M62-1397 here: its cab's doors not checked\n");
+    }
+
+    // The ЭП20's one shape with two desks, the headlight's switches 25 and 225
+    // both on H and G (testers 2026-12-26: H seen from outside lit both ends):
+    // where the keys are worked from, in the cab and with a free camera.
+    if (const auto ep20 = formats::load_wagon(vfs, "mdd_EP20-068", "mdd_EP20-068", true); ep20.ok()) {
+        if (auto two = viewer::CabView::create(vfs, ep20, formats::wagon_path("mdd_EP20-068", "mdd_EP20-068", true))) {
+            const auto* front = two->description().find_switch(25u);
+            const auto* rear = two->description().find_switch(225u);
+            const auto& chairs = two->description().chairs;
+            check(front && rear && chairs.size() >= 3, "ЭП20: headlight switches 25 and 225, a chair at each desk");
+            if (front && rear && chairs.size() >= 3) {
+                const auto within = [](const formats::CabSwitch& s, const glm::vec3& eye) {
+                    const float x = eye.x - s.position[0], y = eye.y - s.position[1], z = eye.z - s.position[2];
+                    return std::sqrt(x * x + y * y + z * z) <= s.radius;
+                };
+                const auto desk_of = [&](const Engineer& man) {
+                    const glm::vec3 eye = man.eye_in(*two);
+                    return (within(*front, eye) ? 1 : 0) + (within(*rear, eye) ? 2 : 0);
+                };
+                const int at_first = chairs[0].position[2] * front->position[2] > 0.0f ? 1 : 2, at_other = 3 - at_first;
+                std::size_t other = 0;
+                while (other < chairs.size() && chairs[other].position[2] * chairs[0].position[2] > 0.0f) ++other;
+                check(other < chairs.size(), "ЭП20: chairs at both ends");
+                Engineer man;
+                man.configure("engineer.Height = 1.81\r\nengineer.Height1 = 0.81\r\n");
+                man.sit(0);
+                check(desk_of(man) == at_first, "ЭП20: seated at a desk, its headlight switch only within reach");
+                man.off();
+                check(desk_of(man) == at_first, "ЭП20: then a free camera, the same desk's");
+                man.take_chair(other);
+                check(desk_of(man) == at_other, "ЭП20: not been in the cab, the leading desk's");
+                // Over at the other desk, the chair last taken at the first one.
+                viewer::ViewerCamera camera;
+                const viewer::Outdoors none{.floor = [](const glm::vec3&) -> std::optional<float> { return -0.3f; },
+                                            .blocked = [](const glm::vec3&, const glm::vec3&) { return false; }};
+                man.sit(other);
+                man.update(*two, {}, glm::mat4{1.0f}, none, 1.0f / 60.0f, camera);
+                man.sit(0);
+                man.off();
+                check(desk_of(man) == at_other, "ЭП20: a free camera after the other desk, that desk's");
+            }
+        } else {
+            check(false, "ЭП20: its cab");
+        }
+    } else {
+        std::printf("no mdd_EP20-068 here: its two desks not checked\n");
     }
 
     std::printf("%s\n", failures ? "FAILED" : "passed");

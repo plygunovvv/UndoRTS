@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <undorts/net/placement.hpp>
@@ -16,6 +17,12 @@
 // server (docs/server.md), until the dispatcher console of its own
 // (roadmap step 6, stage 5).
 namespace undorts::server {
+
+// The cars made a train, its subtype from them: passenger cars make it
+// "Пассажирский", else freight cars "Грузовой", else "Прочий"; a number of
+// a passenger or freight range decides first (category_by_number, testers
+// 2026-12-21).
+[[nodiscard]] NewTrain made_train(ConsistTrain made, std::uint32_t number);
 
 // A train from a consist, standing with its rear at a path's start; `slot`
 // n > 0 puts it n of its lengths and 30 m each further back (the next place
@@ -65,6 +72,14 @@ struct GenerateRules {
                                         std::uint32_t* placed = nullptr);
 // The chocks under a train's ends as replace_train takes them (1 head, 2 tail).
 [[nodiscard]] std::uint8_t train_chocks(const GameServer& server, std::uint32_t train);
+// A train's state reset (testers 2026-12-21; the console's "resetstate"):
+// what was kept of it dropped, `state` (0 cold, 1 on, 2 running) for its
+// next driver, its number and place kept (GameServer::reset_state); a train
+// the server runs is put again (replace_train: a new id, `placed`) and run
+// by the server anew, its owners back at its controls. Not a train a
+// player's UndoRTS runs (take it back first).
+[[nodiscard]] std::string reset_train_state(GameServer& server, ServerRoute& route, std::uint32_t train, std::uint8_t state,
+                                            std::uint32_t* placed = nullptr);
 
 // Trains lifted off the track (2026-12-12, the organiser): taken off and
 // kept with everything a placement keeps (its cars, number, names, kind,
@@ -148,6 +163,19 @@ void keep_previous_autosave(ServerRoute& route);
 // 3 (storm, гроза) is UndoRTS's thunderstorm: rain with lightning.
 [[nodiscard]] std::optional<std::uint8_t> parse_season(std::string_view text);
 [[nodiscard]] std::optional<std::uint8_t> parse_weather(std::string_view text);
+// The rain's and snow's strength (net::UndoRTSWeatherEffects::strength, and
+// `amount` for 4) from a word (weather, drizzle, rain, downpour, blizzard)
+// or RTS's density times a number, 0.1 .. 3.
+[[nodiscard]] std::optional<std::pair<std::uint8_t, float>> parse_precipitation(std::string_view text);
+// A compass bearing the wind blows from: degrees (0 north, 90 east) or a
+// point (n, ne, e, se, s, sw, w, nw; с, св, в, юв, ю, юз, з, сз).
+[[nodiscard]] std::optional<float> parse_bearing(std::string_view text);
+// The weather's effects in words, in the interface language (the log, the
+// console's answers, the window): the strength ("as the weather",
+// "drizzle"...), the wind ("the route's environment's", "calm", or where it
+// blows from and how strong).
+[[nodiscard]] std::string weather_strength_text(const net::UndoRTSWeatherEffects& effects);
+[[nodiscard]] std::string wind_text(const net::UndoRTSWeatherEffects& effects);
 // "Маршрут: <id>\r\nСезон: <season>", as rts_server.exe describes its game.
 [[nodiscard]] std::u16string game_description(std::string_view route_id, std::uint8_t season);
 

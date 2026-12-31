@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 #include <tuple>
+#include <utility>
 
 #include <undorts/core/core.hpp>
 #include <undorts/simulation/track_traveller.hpp>
@@ -24,6 +26,7 @@ constexpr std::uint32_t no_index = 0xFFFFFFFFu;
 struct Interval {
     double low{};
     double high{};
+    std::uint64_t train{}; // whose cars (Train::id)
 };
 
 // One object of a train's chain (RTS 56-byte chain node).
@@ -35,6 +38,7 @@ struct ChainNode {
     float aspect{}; // obeyed aspect, filled from the far end
     float speed = -1.0f;
     float mode{};   // the object's signal mode (RTS chain node +12)
+    std::uint32_t head = SignalAhead::no_head; // the obeyed head giving `aspect`
 };
 
 struct TrainState {
@@ -45,6 +49,28 @@ struct TrainState {
     std::uint32_t nearest_object = no_index;
     double nearest_distance{};
     float nearest_aspect{};
+};
+
+// The nodes (each way) a walk has been on: a mark each, good for one walk, so
+// a walk takes no memory of its own.
+class Visited {
+public:
+    void begin(const std::size_t nodes) {
+        if (marks_.size() != nodes * 2) marks_.assign(nodes * 2, 0);
+        if (++walk_ == 0) {
+            std::fill(marks_.begin(), marks_.end(), 0u);
+            walk_ = 1;
+        }
+    }
+    // Whether the walk comes here the first time.
+    [[nodiscard]] bool insert(const std::uint32_t node, const bool forward) {
+        auto& mark = marks_[std::size_t{node} * 2 + (forward ? 1 : 0)];
+        return std::exchange(mark, walk_) != walk_;
+    }
+
+private:
+    std::vector<std::uint32_t> marks_;
+    std::uint32_t walk_ = 0;
 };
 
 [[nodiscard]] bool same(const std::vector<Interval>& a, const std::vector<Interval>& b) {
@@ -86,12 +112,22 @@ formats::SignalAspect SignalHead::aspect() const noexcept {
 struct SignalSystem::Impl {
     TrackNetwork* network = nullptr;
     std::vector<std::vector<std::uint32_t>> node_heads; // by node: heads sorted by offset
+    std::vector<char> shunting;                         // by object: shunting_signal()
     std::map<const formats::SignalScript*, std::vector<float>> locals;
     std::map<std::uint32_t, std::vector<Interval>> occupancy, previous_occupancy;
     std::vector<std::pair<std::uint32_t, bool>> junctions; // by node: selected, occupied
+    // By node (a vector node, a junction): the heads whose runs have looked at
+    // it. A head stays listed; its last run's own lists (dep_nodes,
+    // dep_junctions) say whether it still does.
+    std::vector<std::vector<std::uint32_t>> looked_at_by;
+    // Of the walks and runs, their memory used again.
+    Visited visited;
+    NodeStep step;
+    std::vector<std::uint32_t> had_nodes, had_junctions;
+    std::vector<char> written;
     std::vector<std::vector<std::uint32_t>> dep_nodes, dep_junctions;
     std::vector<char> dirty, in_chain, was_in_chain, always, stale;
-    std::function<std::optional<double>(const Train&)> authority;
+    std::function<std::optional<ReservedWay>(const Train&)> authority;
     std::function<bool(const Train&)> player;
     std::map<std::uint32_t, SignalOverride> overrides;            // by head
     std::map<std::uint64_t, TrainSignalSettings> train_settings;  // by train id
@@ -110,8 +146,10 @@ struct SignalSystem::Impl {
         std::vector<UnitMode> mode;
         std::vector<int> aspect;   // RTS object +0
         std::vector<char> pinned;  // +17: the dispatcher picked the aspect
+        std::vector<char> held;    // an aspect is held on it (hold_aspect), till its next mode
         std::vector<std::optional<UnitDefaults>> defaults;
         std::vector<int> lowest;   // +2: the lowest function of its heads
+        std::vector<char> shunting; // shunting_signal() of its heads
         // [0] the unit itself, then the units ahead of its first head as
         // the junctions stand (its next signal +48 and theirs, 0x40D1D8).
         std::vector<std::vector<ChainNode>> chains;
@@ -200,7 +238,15 @@ SignalSystem::SignalSystem(TrackNetwork& network, std::shared_ptr<const formats:
         impl.locals.try_emplace(script, std::vector<float>(script->locals.size(), 0.0f));
     }
     impl.junctions.assign(network.node_count(), {no_index, false});
+    impl.looked_at_by.resize(network.node_count());
     stats_.heads = n;
+    impl.shunting.assign(objects_.size(), char{0});
+    for (std::size_t o = 0; config_ && o < objects_.size(); ++o) {
+        std::vector<const formats::SignalType*> types;
+        for (const auto h : objects_[o].heads)
+            if (h < n) types.push_back(heads_[h].type);
+        impl.shunting[o] = shunting_signal(types, *config_);
+    }
 }
 
 SignalSystem::~SignalSystem() = default;
@@ -213,6 +259,8 @@ struct Walker {
     const std::vector<SignalHead>& heads;
     const std::vector<std::vector<std::uint32_t>>& node_heads;
     const std::map<std::uint32_t, std::vector<Interval>>& occupancy;
+    Visited& visited;
+    NodeStep& step;
     std::vector<std::uint32_t>* nodes = nullptr;
     std::vector<std::uint32_t>* junctions = nullptr;
 
@@ -264,10 +312,10 @@ struct Walker {
         bool first = true;
         bool found_train = false;
         double walked = 0.0;
-        std::set<std::pair<std::uint32_t, bool>> visited;
+        visited.begin(network.node_count());
         while (true) {
             const auto* info = network.node(node);
-            if (!info || !visited.insert({node, forward}).second) return found_train ? 1 : 0;
+            if (!info || !visited.insert(node, forward)) return found_train ? 1 : 0;
             record_node(node);
             double low = -1.0;
             double high = info->length + 1.0;
@@ -294,10 +342,11 @@ struct Walker {
             walked += first ? (forward ? info->length - head.offset : head.offset) : info->length;
             if (walked > walk_limit) return found_train ? 1 : 0;
             MoveStop result = MoveStop::completed;
-            const auto step = next_vector_node(network, node, forward, result, junctions);
-            if (!step) return result == MoveStop::junction_obstructed ? 2 : (found_train ? 1 : 0);
-            node = step->node;
-            forward = step->forward;
+            if (!next_vector_node(network, node, forward, result, junctions, step)) {
+                return result == MoveStop::junction_obstructed ? 2 : (found_train ? 1 : 0);
+            }
+            node = step.node;
+            forward = step.forward;
             first = false;
         }
     }
@@ -312,10 +361,10 @@ struct Walker {
         bool found = false;
         int count = 0;
         double walked = 0.0;
-        std::set<std::pair<std::uint32_t, bool>> visited;
+        visited.begin(network.node_count());
         while (true) {
             const auto* info = network.node(node);
-            if (!info || !visited.insert({node, forward}).second) return count;
+            if (!info || !visited.insert(node, forward)) return count;
             record_node(node);
             double low = -1.0;
             double high = info->length + 1.0;
@@ -334,12 +383,11 @@ struct Walker {
             walked += first ? (forward ? info->length - head.offset : head.offset) : info->length;
             if (walked > walk_limit) return count;
             MoveStop result = MoveStop::completed;
-            const auto step = next_vector_node(network, node, forward, result, junctions);
-            if (!step) {
+            if (!next_vector_node(network, node, forward, result, junctions, step)) {
                 if (result == MoveStop::junction_obstructed) return 0;
                 return head.links.empty() ? count + 1 : count;
             }
-            for (const auto& pass : step->junctions) {
+            for (const auto& pass : step.junctions) {
                 const auto* state = network.junction(pass.junction);
                 if (!state) continue;
                 for (const auto& [junction, branch] : head.links) {
@@ -349,8 +397,8 @@ struct Walker {
                     }
                 }
             }
-            node = step->node;
-            forward = step->forward;
+            node = step.node;
+            forward = step.forward;
             first = false;
         }
     }
@@ -360,13 +408,13 @@ struct Walker {
 
 int SignalSystem::block_state(const std::uint32_t head, const int mask) const {
     if (head >= heads_.size()) return 0;
-    Walker walker{*impl_->network, heads_, impl_->node_heads, impl_->occupancy};
+    Walker walker{*impl_->network, heads_, impl_->node_heads, impl_->occupancy, impl_->visited, impl_->step};
     return walker.block_state(heads_[head], mask, false);
 }
 
 int SignalSystem::route_set(const std::uint32_t head, const int mask) const {
     if (head >= heads_.size()) return 0;
-    Walker walker{*impl_->network, heads_, impl_->node_heads, impl_->occupancy};
+    Walker walker{*impl_->network, heads_, impl_->node_heads, impl_->occupancy, impl_->visited, impl_->step};
     return walker.route_set(heads_[head], mask);
 }
 
@@ -443,7 +491,8 @@ static bool run_head(SignalSystem::Impl& impl, std::vector<SignalHead>& heads, c
         return false;
     }
     auto& locals = impl.locals[head.script];
-    std::vector<char> written(locals.size(), 0);
+    auto& written = impl.written;
+    written.assign(locals.size(), 0);
     bool stale = false;
     const auto read = [&](const formats::SignalOperand& o) {
         if (o.kind == SignalOperandKind::local && o.index < written.size() && !written[o.index]) stale = true;
@@ -451,6 +500,8 @@ static bool run_head(SignalSystem::Impl& impl, std::vector<SignalHead>& heads, c
     const auto write = [&](const formats::SignalOperand& o) {
         if (o.kind == SignalOperandKind::local && o.index < written.size()) written[o.index] = 1;
     };
+    std::swap(impl.dep_nodes[index], impl.had_nodes);
+    std::swap(impl.dep_junctions[index], impl.had_junctions);
     impl.dep_nodes[index].clear();
     impl.dep_junctions[index].clear();
     Walker walker = walker_template;
@@ -661,6 +712,17 @@ static bool run_head(SignalSystem::Impl& impl, std::vector<SignalHead>& heads, c
         }
         ++pc;
     }
+    // Listed with what it looked at this time and not the last.
+    const auto list = [&](const std::vector<std::uint32_t>& now, const std::vector<std::uint32_t>& had) {
+        if (now == had) return;
+        for (const auto n : now) {
+            if (n >= impl.looked_at_by.size()) continue;
+            auto& by = impl.looked_at_by[n];
+            if (std::find(by.begin(), by.end(), index) == by.end()) by.push_back(index);
+        }
+    };
+    list(impl.dep_nodes[index], impl.had_nodes);
+    list(impl.dep_junctions[index], impl.had_junctions);
     if (node) {
         node->mode = head.mode;
         // A mode the script set spreads to the objects beyond (0x50B6F4),
@@ -715,7 +777,7 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
             if (!info) break;
             const double available = forward ? info->length - offset : offset;
             const double take = (std::min)(available, remaining);
-            impl.occupancy[node].push_back(forward ? Interval{offset, offset + take} : Interval{offset - take, offset});
+            impl.occupancy[node].push_back(forward ? Interval{offset, offset + take, train->id()} : Interval{offset - take, offset, train->id()});
             remaining -= take;
             if (remaining <= 1e-6) break;
             MoveStop stop = MoveStop::completed;
@@ -730,38 +792,27 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
     for (auto& [node, intervals] : impl.occupancy) {
         std::sort(intervals.begin(), intervals.end(), [](const Interval& a, const Interval& b) { return a.low < b.low; });
     }
-    std::set<std::uint32_t> changed_nodes;
+    // The heads whose last run looked at what changed run again.
+    const auto changed = [&](const std::uint32_t n, const std::vector<std::vector<std::uint32_t>>& looked_at) {
+        if (n >= impl.looked_at_by.size()) return;
+        for (const auto h : impl.looked_at_by[n]) {
+            if (!impl.dirty[h] && std::find(looked_at[h].begin(), looked_at[h].end(), n) != looked_at[h].end()) impl.dirty[h] = 1;
+        }
+    };
     for (const auto& [node, intervals] : impl.occupancy) {
         const auto it = impl.previous_occupancy.find(node);
-        if (it == impl.previous_occupancy.end() || !same(it->second, intervals)) changed_nodes.insert(node);
+        if (it == impl.previous_occupancy.end() || !same(it->second, intervals)) changed(node, impl.dep_nodes);
     }
     for (const auto& [node, intervals] : impl.previous_occupancy) {
-        if (!impl.occupancy.contains(node)) changed_nodes.insert(node);
+        if (!impl.occupancy.contains(node)) changed(node, impl.dep_nodes);
     }
-    std::set<std::uint32_t> changed_junctions;
     for (std::uint32_t n = 1; n < network.node_count(); ++n) {
         const auto* state = network.junction(n);
         if (!state) continue;
         const std::pair now{state->selected, state->occupied};
         if (impl.junctions[n] != now) {
-            changed_junctions.insert(n);
+            changed(n, impl.dep_junctions);
             impl.junctions[n] = now;
-        }
-    }
-    for (std::size_t h = 0; h < heads_.size(); ++h) {
-        if (impl.dirty[h]) continue;
-        for (const auto node : impl.dep_nodes[h]) {
-            if (changed_nodes.contains(node)) {
-                impl.dirty[h] = 1;
-                break;
-            }
-        }
-        if (impl.dirty[h]) continue;
-        for (const auto junction : impl.dep_junctions[h]) {
-            if (changed_junctions.contains(junction)) {
-                impl.dirty[h] = 1;
-                break;
-            }
         }
     }
 
@@ -845,12 +896,15 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
             for (auto& c : chain) {
                 c.aspect = 0.0f;
                 c.speed = -1.0f;
+                c.head = SignalAhead::no_head;
                 for (const auto h : c.heads) {
                     const auto& head = heads_[h];
                     const int fn = head.type ? static_cast<int>(head.type->function) : 0;
                     if (fn != 1 && fn != c.min_function) continue;
+                    if (c.head == SignalAhead::no_head) c.head = h;
                     if (c.aspect < head.state) {
                         c.aspect = static_cast<float>(static_cast<std::int64_t>(head.state));
+                        c.head = h;
                         if (head.speed > c.speed || head.speed < 0.0f) c.speed = head.speed;
                     }
                 }
@@ -879,7 +933,8 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
                                .object = c.object,
                                .distance = c.distance,
                                .aspect = static_cast<formats::SignalAspect>(std::clamp(static_cast<int>(c.aspect), 0, 9)),
-                               .speed = c.speed};
+                               .speed = c.speed,
+                               .head = c.head};
                 break;
             }
         }
@@ -887,7 +942,7 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
         return;
     }
 
-    const Walker walker{network, heads_, impl.node_heads, impl.occupancy};
+    const Walker walker{network, heads_, impl.node_heads, impl.occupancy, impl.visited, impl.step};
     std::swap(impl.in_chain, impl.was_in_chain);
     std::fill(impl.in_chain.begin(), impl.in_chain.end(), char{0});
 
@@ -1000,6 +1055,7 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
             auto& chain_node = chain[k];
             chain_node.aspect = 0.0f;
             chain_node.speed = -1.0f;
+            chain_node.head = SignalAhead::no_head;
             float enabled = 2.0f;
             if (chain_node.min_function == 1) {
                 if (!seen_normal && count_reached) enabled = 0.0f;
@@ -1016,8 +1072,10 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
                 impl.dirty[h] = 0;
                 const int fn = head.type ? static_cast<int>(head.type->function) : 0;
                 const bool obeyed = fn == 1 || (fn == chain_node.min_function && obeys(settings, fn));
+                if (obeyed && chain_node.head == SignalAhead::no_head) chain_node.head = h;
                 if (obeyed && chain_node.aspect < head.state) {
                     chain_node.aspect = static_cast<float>(static_cast<std::int64_t>(head.state));
+                    chain_node.head = h;
                     if (head.speed > chain_node.speed || head.speed < 0.0f) chain_node.speed = head.speed;
                 }
             }
@@ -1031,8 +1089,10 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
         auto& state = impl.trains[train->id()];
         state.chain.clear();
         state.other_chain.clear();
-        const auto lead = train->leading_end();
+        auto lead = train->leading_end();
         if (!lead) continue;
+        auto other = train->trailing_end();
+        const bool was_front = state.lead_is_front;
         {
             const auto front = train->front_end();
             state.lead_is_front = !front || (front->node() == lead->node() && std::abs(front->offset() - lead->offset()) < 1e-3
@@ -1040,19 +1100,36 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
         }
         const double passing = std::abs(train->speed()) * dt * 1.5;
         const auto authority = impl.authority ? impl.authority(*train) : std::nullopt;
+        // A train on a path looks along it, unless it runs the other way now.
+        // Given to the end it last moved by, the way back from a reverse
+        // point opened no signal while the train stood (testers 2026-12-25:
+        // an exit signal a scenario tells the player to wait for stayed at
+        // danger), and a traffic train saw the signals behind it.
+        bool on_way = !authority || authority->front_leads == state.lead_is_front;
+        if (!on_way && other) {
+            const double speed = train->speed();
+            const bool runs_against = std::abs(speed) >= 0.1 && (speed > 0.0) == state.lead_is_front;
+            if (!runs_against) {
+                std::swap(lead, other);
+                state.lead_is_front = !state.lead_is_front;
+                on_way = true;
+            }
+        }
+        // The other end leads: its signals are not the ones the last step
+        // watched, and none of those was passed.
+        if (state.lead_is_front != was_front) state.nearest_object = no_index;
         const auto flags = impl.train_settings.find(train->id());
         const TrainSignalSettings* settings = flags == impl.train_settings.end() ? nullptr : &flags->second;
-        run_pass(*lead, state.chain, authority, false, passing, settings);
+        const auto reserved = authority ? std::optional{authority->ahead} : std::nullopt;
+        run_pass(*lead, state.chain, on_way ? reserved : std::nullopt, !on_way, passing, settings);
         // The player's train: the other end too, also when it stands or
         // backs off (0x508520 runs both passes for train types 1 and 4). A
-        // train with a path has nothing reserved that way. Other trains run
+        // train with a path has its way at one end only. Other trains run
         // the front pass when moving forward or flag +4 bit 0x80 is clear,
         // the rear one when moving back or it is set; what the flag is is
         // UNKNOWN, so they keep the end they last moved towards.
         if (impl.player && impl.player(*train)) {
-            if (const auto other = train->trailing_end()) {
-                run_pass(*other, state.other_chain, std::nullopt, authority.has_value(), passing, settings);
-            }
+            if (other) run_pass(*other, state.other_chain, on_way ? std::nullopt : reserved, authority && on_way, passing, settings);
         }
         // What the train sees, and passes.
         state.ahead = {};
@@ -1062,7 +1139,8 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
                            .object = chain_node.object,
                            .distance = chain_node.distance,
                            .aspect = static_cast<formats::SignalAspect>(std::clamp(static_cast<int>(chain_node.aspect), 0, 9)),
-                           .speed = chain_node.speed};
+                           .speed = chain_node.speed,
+                           .head = chain_node.head};
             break;
         }
         const auto nearest = state.ahead.valid ? state.ahead.object : no_index;
@@ -1105,7 +1183,7 @@ void SignalSystem::update(const std::span<const Train* const> trains, const doub
     flash();
 }
 
-void SignalSystem::set_authority(std::function<std::optional<double>(const Train&)> authority) {
+void SignalSystem::set_authority(std::function<std::optional<ReservedWay>(const Train&)> authority) {
     impl_->authority = std::move(authority);
 }
 
@@ -1163,6 +1241,7 @@ std::vector<SignalPosition> SignalSystem::positions(const Train& train, const bo
         p.object = node.object;
         p.distance = node.distance;
         p.speed = node.speed;
+        p.shunting = node.object < impl_->shunting.size() && impl_->shunting[node.object];
         // 0x508520: NORMAL -> Aspect[0] (flag 1), DISTANCE -> [1] (2),
         // SHUNTING -> [2] (4), INFO -> [3] (8); the highest state of each.
         for (const auto h : node.heads) {
@@ -1183,6 +1262,44 @@ std::vector<SignalPosition> SignalSystem::positions(const Train& train, const bo
         out.push_back(p);
     }
     return out;
+}
+
+std::optional<double> SignalSystem::other_train(const Train& train, const bool front, const double reach) const {
+    const auto& impl = *impl_;
+    if (!impl.network) return std::nullopt;
+    const auto& network = *impl.network;
+    // Both ends face the train's front: behind the rear is the other way.
+    const auto end = front ? train.front_end() : train.rear_end();
+    if (!end) return std::nullopt;
+    auto node = end->node();
+    double offset = end->offset();
+    bool forward = front ? end->forward() : !end->forward();
+    constexpr double touch = 0.01; // a car only touching the end: coupled up, not ahead
+    double walked = 0.0;
+    std::set<std::pair<std::uint32_t, bool>> visited;
+    while (walked <= reach) {
+        const auto* info = network.node(node);
+        if (!info || !visited.insert({node, forward}).second) break;
+        std::optional<double> nearest;
+        if (const auto it = impl.occupancy.find(node); it != impl.occupancy.end()) {
+            for (const auto& interval : it->second) {
+                if (interval.train == train.id()) continue;
+                if (forward ? interval.high <= offset + touch : interval.low >= offset - touch) continue;
+                const double at = forward ? (std::max)(interval.low, offset) - offset : offset - (std::min)(interval.high, offset);
+                if (!nearest || at < *nearest) nearest = at;
+            }
+        }
+        if (nearest) return walked + *nearest <= reach ? std::optional{walked + *nearest} : std::nullopt;
+        walked += forward ? info->length - offset : offset;
+        MoveStop stop = MoveStop::completed;
+        const auto step = next_vector_node(network, node, forward, stop);
+        if (!step) break;
+        node = step->node;
+        forward = step->forward;
+        const auto* next = network.node(node);
+        offset = forward ? 0.0 : (next ? next->length : 0.0);
+    }
+    return std::nullopt;
 }
 
 std::vector<SignalPosition> SignalSystem::positions_ahead(const Train& train) const {
@@ -1222,6 +1339,188 @@ bool head_dark(const SignalHead& head) {
     for (const auto& state : head.type->draw_states)
         if (state.index == draw) return state.lights.empty() && state.semaphore_position < 0.0f;
     return true;
+}
+
+// By hue, a light far from white; whitish ones (a route light's 255 215 183,
+// a white's 215 243 255) are white. The test install's LightsTabs: red
+// 255 20 28 .. 255 60 60, yellow 255 142 13 .. 255 220 0, green 0 255 130
+// and 60 255 60, blue 31 117 254 and 75 75 255 (2026-12-21).
+std::optional<LightColour> light_colour(const std::array<std::uint8_t, 4>& argb) {
+    const float r = argb[1], g = argb[2], b = argb[3];
+    const float high = (std::max)({r, g, b}), low = (std::min)({r, g, b});
+    if (argb[0] == 0 || high < 16.0f) return std::nullopt;
+    const float chroma = high - low;
+    if (chroma / high < 0.35f) return LightColour::white;
+    float hue;
+    if (high == r) hue = 60.0f * std::fmod((g - b) / chroma, 6.0f);
+    else if (high == g) hue = 60.0f * ((b - r) / chroma + 2.0f);
+    else hue = 60.0f * ((r - g) / chroma + 4.0f);
+    if (hue < 0.0f) hue += 360.0f;
+    if (hue < 18.0f || hue >= 320.0f) return LightColour::red;
+    if (hue < 75.0f) return LightColour::yellow;
+    if (hue < 175.0f) return LightColour::green;
+    if (hue < 265.0f) return LightColour::blue;
+    return LightColour::other;
+}
+
+namespace {
+float lens_size(const formats::SignalType& type, const formats::SignalConfig& config);
+} // namespace
+
+std::vector<LitLight> head_lights(const SignalHead& head, const formats::SignalConfig& config) {
+    std::vector<LitLight> out;
+    if (!head.type || head.draw_state < 0.0f) return out;
+    const auto draw = static_cast<std::uint32_t>(head.draw_state);
+    const formats::SignalDrawState* state = nullptr;
+    for (const auto& candidate : head.type->draw_states)
+        if (candidate.index == draw) state = &candidate;
+    if (!state) return out;
+    const float lens = lens_size(*head.type, config);
+    for (const auto& lit : state->lights) {
+        const formats::SignalLight* light = nullptr;
+        for (const auto& candidate : head.type->lights)
+            if (candidate.index == lit.light) light = &candidate;
+        if (!light) continue;
+        const auto* colour = config.find_colour(light->colour);
+        if (!colour) continue;
+        const auto seen = light_colour(colour->argb);
+        if (!seen || (*seen == LightColour::white && light->radius < 0.5f * lens)) continue;
+        out.push_back({.colour = *seen, .argb = colour->argb, .flashing = lit.flashing, .height = light->position[1]});
+    }
+    std::stable_sort(out.begin(), out.end(), [](const LitLight& a, const LitLight& b) { return a.height > b.height; });
+    // The green stripes (every NORMAL head of the test installs with three greens lit has them
+    // 0.22 m apart in a row; the second stripe's row 0.3 m under the first).
+    for (std::size_t k = 0; k < out.size(); ++k) {
+        std::size_t end = k + 1;
+        while (end < out.size() && out[end].colour == out[k].colour && out[end].flashing == out[k].flashing
+               && out[k].height - out[end].height < 0.05f)
+            ++end;
+        if (out[k].colour != LightColour::green || end - k < 3) continue;
+        out[k].stripe = true;
+        out.erase(out.begin() + static_cast<std::ptrdiff_t>(k) + 1, out.begin() + static_cast<std::ptrdiff_t>(end));
+    }
+    return out;
+}
+
+namespace {
+
+std::optional<LightColour> lamp_colour(const formats::SignalLight& light, const formats::SignalConfig& config) {
+    const auto* colour = config.find_colour(light.colour);
+    return colour ? light_colour(colour->argb) : std::nullopt;
+}
+
+// A lens's size on a head: its largest red, yellow, green or blue lamp (the test installs' white
+// lenses are 0.8 of it or more, a route indicator's lamps under 0.25: 2026-12-25).
+float lens_size(const formats::SignalType& type, const formats::SignalConfig& config) {
+    float size = 0.0f;
+    for (const auto& light : type.lights) {
+        const auto colour = lamp_colour(light, config);
+        if (colour == LightColour::red || colour == LightColour::yellow || colour == LightColour::green || colour == LightColour::blue)
+            size = (std::max)(size, light.radius);
+    }
+    return size;
+}
+
+// Does a head of the type show this aspect by a white lens, no coloured one lit with it? `mast`: the
+// lenses' size of its mast, for a head of white lamps alone.
+bool lights_white(const formats::SignalType& type, const int aspect, const float mast, const formats::SignalConfig& config) {
+    const int draw = aspect_entry(type, aspect).first;
+    const auto state = std::find_if(type.draw_states.begin(), type.draw_states.end(), [&](const auto& s) { return static_cast<int>(s.index) == draw; });
+    if (state == type.draw_states.end()) return false;
+    float size = lens_size(type, config);
+    if (size <= 0.0f) size = mast;
+    bool white = false;
+    for (const auto& lit : state->lights)
+        for (const auto& light : type.lights) {
+            if (light.index != lit.light) continue;
+            const auto colour = lamp_colour(light, config);
+            if (!colour || *colour == LightColour::other) continue;
+            if (*colour != LightColour::white) return false;
+            white = white || light.radius >= 0.5f * size;
+        }
+    return white;
+}
+
+// The same of a mast: the largest of its heads'.
+float lens_size(const std::span<const formats::SignalType* const> types, const formats::SignalConfig& config) {
+    float size = 0.0f;
+    for (const auto* type : types)
+        if (type) size = (std::max)(size, lens_size(*type, config));
+    return size;
+}
+
+} // namespace
+
+InvitationLamps invitation_lamps(const std::span<const formats::SignalType* const> types, const formats::SignalConfig& config) {
+    InvitationLamps out;
+    const float mast = lens_size(types, config);
+    for (const auto* type : types) {
+        if (!type) continue;
+        float size = lens_size(*type, config);
+        if (size <= 0.0f) size = mast; // a head of white lamps alone: by the mast's lenses
+        for (const auto& light : type->lights) {
+            const auto colour = lamp_colour(light, config);
+            if (type->function == formats::SignalFunction::normal && (colour == LightColour::yellow || colour == LightColour::green)) out.train = true;
+            if (colour == LightColour::white && light.radius >= 0.5f * size) out.white = true;
+        }
+    }
+    return out;
+}
+
+bool shunting_signal(const std::span<const formats::SignalType* const> types, const formats::SignalConfig& config) {
+    const float size = lens_size(types, config);
+    bool white = false;
+    for (const auto* type : types) {
+        if (!type) continue;
+        // The white and red signal covering a bridge or a crossing opens to trains with its white (CLEAR_2).
+        const bool opens = std::any_of(type->aspects.begin(), type->aspects.end(), [](const formats::SignalAspectEntry& entry) {
+            return entry.aspect == formats::SignalAspect::clear_1 || entry.aspect == formats::SignalAspect::clear_2;
+        });
+        for (const auto& light : type->lights) {
+            const auto colour = lamp_colour(light, config);
+            if (colour == LightColour::yellow || colour == LightColour::green) return false;
+            if (colour == LightColour::white && light.radius >= 0.5f * size && !opens) white = true;
+        }
+    }
+    return white && size > 0.0f; // with a red or a blue lens: a white one alone is a marker
+}
+
+bool white_lens_apart(const std::span<const formats::SignalType* const> mast, const std::span<const formats::SignalType* const> apart,
+                      const formats::SignalConfig& config) {
+    const float size = lens_size(mast, config);
+    if (size <= 0.0f || lens_size(apart, config) > 0.0f) return false;
+    for (const auto* type : apart) {
+        if (!type) continue;
+        for (const auto& light : type->lights)
+            if (lamp_colour(light, config) == LightColour::white && light.radius >= 0.5f * size) return true;
+    }
+    return false;
+}
+
+InvitationLamps invitation_lamps(const std::span<const SignalHead> all, const std::span<const std::uint32_t> heads, const formats::SignalConfig& config) {
+    std::vector<const formats::SignalType*> types;
+    types.reserve(heads.size());
+    const SignalHead* at = nullptr; // the mast's place: its first placed head
+    for (const auto h : heads) {
+        if (h >= all.size()) continue;
+        if (all[h].type) types.push_back(all[h].type);
+        if (!at && all[h].placed) at = &all[h];
+    }
+    auto out = invitation_lamps(types, config);
+    if (!out.missing() || !at) return out;
+    // Its white lens standing apart: the heads of another signal on the mast's node, facing its way,
+    // within the reach; those at one offset are one signal's.
+    std::map<double, std::vector<const formats::SignalType*>> beside;
+    for (std::uint32_t h = 0; h < all.size(); ++h) {
+        const auto& head = all[h];
+        if (!head.placed || !head.type || head.node != at->node || head.forward != at->forward) continue;
+        if (std::abs(head.offset - at->offset) > invitation_head_reach) continue;
+        if (std::find(heads.begin(), heads.end(), h) != heads.end()) continue;
+        beside[head.offset].push_back(head.type);
+    }
+    for (const auto& group : beside)
+        if (white_lens_apart(types, group.second, config)) out.white = true;
+    return out;
 }
 
 // 0x402F80: per vector node in TDB order, per signal item in TrItemRefs
@@ -1328,7 +1627,7 @@ void SignalSystem::run_unit(const std::uint32_t unit, const bool step) {
     auto& impl = *impl_;
     auto& d = impl.dispatch;
     if (unit >= d.chains.size()) return;
-    const Walker walker{*impl.network, heads_, impl.node_heads, impl.occupancy};
+    const Walker walker{*impl.network, heads_, impl.node_heads, impl.occupancy, impl.visited, impl.step};
     auto& chain = d.chains[unit];
     for (std::size_t k = 0; k < chain.size(); ++k) {
         chain[k].aspect = k == 0 ? 0.0f : static_cast<float>(d.aspect[chain[k].object]);
@@ -1336,6 +1635,8 @@ void SignalSystem::run_unit(const std::uint32_t unit, const bool step) {
         chain[k].mode = 0.0f;
     }
     const auto enabled = static_cast<float>(static_cast<int>(d.mode[unit]));
+    const bool closed = d.mode[unit] == UnitMode::manual && d.shunting[unit] != 0;
+    constexpr int white_aspect = static_cast<int>(formats::SignalAspect::restricting);
     int best = 0;
     for (const auto h : d.heads[unit]) {
         auto& head = heads_[h];
@@ -1343,6 +1644,21 @@ void SignalSystem::run_unit(const std::uint32_t unit, const bool step) {
         impl.stale[h] = run_head(impl, heads_, h, &chain, 0, *config_, walker);
         impl.dirty[h] = 0;
         ++stats_.free_runs;
+        // A closed shunting signal shows its closing aspect, never the white: the scripts of the white and
+        // blue ones (T_Small_WBW and its like) do not read `enabled`, they turn white wherever the switches
+        // lead to a signal at red, set by nobody (testers 2026-12-26: Kuban's Староминская-Тимашевская,
+        // М10 and М6 white after a cancel, М8 with the switches thrown). rts_server.exe keeps what the one
+        // run gave.
+        if (closed && head.type && static_cast<int>(static_cast<std::int64_t>(head.state)) == white_aspect) {
+            for (const auto aspect : {formats::SignalAspect::stop_and_proceed, formats::SignalAspect::stop}) {
+                if (!type_has(*head.type, static_cast<int>(aspect))) continue;
+                const auto [draw, speed] = aspect_entry(*head.type, static_cast<int>(aspect));
+                head.state = static_cast<float>(static_cast<int>(aspect));
+                head.draw_state = static_cast<float>(draw);
+                head.speed = speed;
+                break;
+            }
+        }
         // 0x40CBB4 also counts a type shown as normal (flag 0x100); 0x40CD40 not.
         if (head.type && (static_cast<int>(head.type->function) == d.lowest[unit] ||
                           (step && impl.shown_as_normal.contains(head.type->name)))) {
@@ -1420,16 +1736,24 @@ void SignalSystem::dispatch_step(const std::span<const Train* const> trains, con
     }
     // Every open or automatic unit (0x40CBB4), when something it reads
     // changed: its track (block_state, route_set), the junctions, the aspect
-    // of a unit ahead.
+    // of a unit ahead. A manual unit that only repeats (no train or shunting
+    // head: a repeater, a distance signal) runs so too, with `enabled` 0,
+    // unless an aspect is held on it. Its script, not reading `enabled`,
+    // gives what the signal ahead shows, and run once at its closing it
+    // kept that whatever that signal did later (testers 2026-12-12:
+    // Uspensk's Богурово, a train received on track 1, the exit signal red
+    // and its repeater green: the train's head had closed the repeater
+    // while the exit was still open). rts_server.exe runs no manual unit.
     for (std::uint32_t u = 0; u < d.heads.size(); ++u) {
-        if (d.mode[u] == UnitMode::manual) continue;
+        const bool manual = d.mode[u] == UnitMode::manual;
+        if (manual && (d.held[u] || d.lowest[u] < static_cast<int>(formats::SignalFunction::distance))) continue;
         bool due = full_evaluation_ || d.rerun[u];
         for (const auto h : d.heads[u]) due = due || impl.dirty[h] || impl.always[h] || impl.stale[h];
         const auto& chain = d.chains[u];
         for (std::size_t k = 1; k < chain.size() && !due; ++k) {
             due = d.changed[chain[k].object] || d.changed_before[chain[k].object];
         }
-        if (due) run_unit(u, true);
+        if (due) run_unit(u, !manual);
     }
 }
 
@@ -1447,16 +1771,23 @@ void SignalSystem::set_dispatched(const bool on) {
     d.mode.assign(n, UnitMode::manual);
     d.aspect.assign(n, 0);
     d.pinned.assign(n, char{0});
+    d.held.assign(n, char{0});
     d.defaults.assign(n, std::nullopt);
     d.lowest.assign(n, 5);
+    d.shunting.assign(n, char{0});
     d.rerun.assign(n, char{1});
     d.changed.assign(n, char{0});
     d.changed_before.assign(n, char{0});
     d.closed.clear();
+    std::vector<const formats::SignalType*> types;
     for (std::uint32_t u = 0; u < n; ++u) {
+        types.clear();
         for (const auto h : d.heads[u]) {
-            if (heads_[h].type) d.lowest[u] = (std::min)(d.lowest[u], static_cast<int>(heads_[h].type->function));
+            if (!heads_[h].type) continue;
+            d.lowest[u] = (std::min)(d.lowest[u], static_cast<int>(heads_[h].type->function));
+            types.push_back(heads_[h].type);
         }
+        d.shunting[u] = shunting_signal(types, *config_) ? 1 : 0;
     }
     impl.trains.clear();
     impl.passes.clear();
@@ -1487,8 +1818,10 @@ std::vector<TrackPoint> SignalSystem::unit_places(const std::uint32_t unit) cons
     return {};
 }
 
-std::optional<TrackPoint> rts_moved_place(const TrackNetwork& network, const std::uint32_t node_index, const formats::TrackItem& item,
-                                          TrackNetwork* const walk_on) {
+namespace {
+
+// Where 0x429BB4 finds an item on its node, metres from the node's start (rts_moved_place).
+std::optional<double> found_on_node(const TrackNetwork& network, const std::uint32_t node_index, const formats::TrackItem& item) {
     if (!item.has_position) return std::nullopt;
     const TrackPoint at{.tile_x = item.tile_x, .tile_z = item.tile_z, .x = item.x, .y = item.y, .z = item.z};
     // 0x402F80 moves it from where 0x429BB4 finds it on its node: the
@@ -1498,23 +1831,69 @@ std::optional<TrackPoint> rts_moved_place(const TrackNetwork& network, const std
     // node for direction 0, along it for 1 (as the route databases have it).
     const auto* node = network.node(node_index);
     if (!node) return std::nullopt;
-    std::optional<double> found;
     for (const auto& section : node->sections) {
         const auto start = network.point(node_index, section.start);
         if (!start || distance(*start, at) > section.length + 0.1) continue;
-        for (double along = 0.0; along < section.length && !found; along += 5.0) {
+        for (double along = 0.0; along < section.length; along += 5.0) {
             const auto p = network.point(node_index, section.start + along);
-            if (p && distance(*p, at) < 2.6) found = section.start + along;
+            if (p && distance(*p, at) < 2.6) return section.start + along;
         }
-        if (found) break;
     }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<TrackPoint> rts_moved_place(const TrackNetwork& network, const std::uint32_t node_index, const formats::TrackItem& item,
+                                          TrackNetwork* const walk_on) {
+    const auto found = found_on_node(network, node_index, item);
     if (!found) return std::nullopt;
+    const auto* node = network.node(node_index);
     const double to = *found + (item.signal_direction != 0 ? 20.0 : -20.0);
     if (to >= 0.0 && to <= node->length) return network.point(node_index, to);
     if (!walk_on) return std::nullopt;
     TrackTraveller walk(*walk_on, node_index, *found, item.signal_direction != 0);
     if (!walk.move(20.0).ok()) return std::nullopt;
     return walk.pose();
+}
+
+std::vector<TrackPoint> rts_moved_places(const TrackNetwork& network, const std::uint32_t node_index, const formats::TrackItem& item) {
+    std::vector<TrackPoint> places;
+    const auto found = found_on_node(network, node_index, item);
+    if (!found) return places;
+    struct Walk {
+        std::uint32_t node;
+        double offset;
+        bool forward;
+        double left;
+    };
+    std::vector<Walk> walks{{node_index, *found, item.signal_direction != 0, 20.0}};
+    // 20 m have few switches in them; the bound is for a broken database.
+    for (std::size_t i = 0; i < walks.size() && walks.size() < 64; ++i) {
+        const auto w = walks[i];
+        const auto* node = network.node(w.node);
+        const double room = w.forward ? node->length - w.offset : w.offset;
+        if (w.left <= room) {
+            if (const auto p = network.point(w.node, w.offset + (w.forward ? w.left : -w.left))) places.push_back(*p);
+            continue;
+        }
+        // Through the junctions there: a branch onto the trunk, the trunk onto every branch (a pin's
+        // direction to a junction: 1 its trunk; to a vector node: 1 its start).
+        if (node->pins.size() < 2) continue;
+        std::vector<formats::TrackPin> pins{node->pins[w.forward ? 1 : 0]};
+        for (std::size_t k = 0; k < pins.size() && pins.size() < 64; ++k) {
+            const auto pin = pins[k];
+            const auto* next = network.node(pin.node);
+            if (!next) continue;
+            if (next->kind == formats::TrackNodeKind::vector) {
+                walks.push_back({pin.node, pin.direction == 1 ? 0.0 : next->length, pin.direction == 1, w.left - room});
+            } else if (next->kind == formats::TrackNodeKind::junction && next->pins.size() > 1) {
+                if (pin.direction == 1) pins.insert(pins.end(), next->pins.begin() + 1, next->pins.end());
+                else pins.push_back(next->pins.front());
+            }
+        }
+    }
+    return places;
 }
 
 std::vector<RtsSignalObject> rts_signal_objects(const formats::TrackDatabase& db) {
@@ -1601,30 +1980,46 @@ std::vector<std::int32_t> rts_signal_records(const std::vector<RtsSignalObject>&
     return records;
 }
 
-std::vector<std::vector<std::uint32_t>> rts_signal_name_items(const TrackNetwork& network, const formats::RouteDatabase& database,
-                                                              TrackNetwork* const walk_on) {
-    const auto objects = rts_signal_objects(network.database());
-    std::vector<std::optional<TrackPoint>> places(objects.size());
+RtsObjectUnits rts_object_units(const TrackNetwork& network, const formats::RouteDatabase& database, TrackNetwork* const walk_on) {
+    RtsObjectUnits out;
+    out.objects = rts_signal_objects(network.database());
+    const auto& objects = out.objects;
+    auto& places = out.places;
+    places.resize(objects.size());
     for (std::size_t o = 0; o < objects.size(); ++o) places[o] = rts_object_place(network, objects[o], walk_on);
-    const auto records = rts_signal_records(objects, places, database);
-    std::vector<std::vector<std::uint32_t>> out(database.signal_units.size());
+    out.units = rts_signal_records(objects, places, database);
+    auto& records = out.units;
     std::vector<char> done(database.signal_units.size(), 0);
-    for (std::size_t o = 0; o < objects.size(); ++o) {
-        const auto r = records[o];
-        if (r < 0 || static_cast<std::size_t>(r) >= out.size()) continue;
-        done[static_cast<std::size_t>(r)] = 1;
-        if (!database.signal_units[static_cast<std::size_t>(r)].name.empty()) out[static_cast<std::size_t>(r)] = objects[o].items;
-    }
+    for (const auto r : records)
+        if (r >= 0 && static_cast<std::size_t>(r) < done.size()) done[static_cast<std::size_t>(r)] = 1;
     // UndoRTS: a named unit still without an object (its place computed a
     // little off RTS's, or past the objects' count) takes the nearest object
     // no unit has whose place is within 3 m: never a neighbour's, the other
-    // way's object of a mast standing 20 m off.
+    // way's object of a mast standing 20 m off. A moved object's 20 m may run
+    // over a switch: by whichever branch the unit's place lies on, the switch
+    // where it lay when RTS wrote the file or not (testers 2026-12-28:
+    // Pavlovsk's Немцово, М6 14 m past a switch, had no name and was on no
+    // console).
     std::vector<std::tuple<double, std::size_t, std::size_t>> candidates; // metres, unit, object
+    std::vector<std::vector<TrackPoint>> free_places(objects.size());
+    for (std::size_t o = 0; o < objects.size(); ++o) {
+        if (records[o] >= 0 || objects[o].items.empty()) continue;
+        const auto first = objects[o].items.front();
+        if (objects[o].moved && first < network.database().items.size())
+            free_places[o] = rts_moved_places(network, objects[o].node, network.database().items[first]);
+        if (places[o]) free_places[o].push_back(*places[o]);
+    }
     for (std::size_t u = 0; u < database.signal_units.size(); ++u) {
         if (done[u] || database.signal_units[u].name.empty()) continue;
         for (std::size_t o = 0; o < objects.size(); ++o) {
-            if (records[o] >= 0 || !places[o] || objects[o].items.empty()) continue;
-            if (const double d = metres_between(*places[o], database.signal_units[u]); d <= 3.0) candidates.emplace_back(d, u, o);
+            double nearest = 3.0;
+            bool there = false;
+            for (const auto& p : free_places[o])
+                if (const double d = metres_between(p, database.signal_units[u]); d <= nearest) {
+                    nearest = d;
+                    there = true;
+                }
+            if (there) candidates.emplace_back(nearest, u, o);
         }
     }
     std::sort(candidates.begin(), candidates.end());
@@ -1633,7 +2028,18 @@ std::vector<std::vector<std::uint32_t>> rts_signal_name_items(const TrackNetwork
         if (done[u] || taken[o]) continue;
         done[u] = 1;
         taken[o] = 1;
-        out[u] = objects[o].items;
+        records[o] = static_cast<std::int32_t>(u);
+    }
+    return out;
+}
+
+std::vector<std::vector<std::uint32_t>> rts_signal_name_items(const TrackNetwork& network, const formats::RouteDatabase& database,
+                                                              TrackNetwork* const walk_on) {
+    const auto on = rts_object_units(network, database, walk_on);
+    std::vector<std::vector<std::uint32_t>> out(database.signal_units.size());
+    for (std::size_t o = 0; o < on.objects.size(); ++o) {
+        const auto r = static_cast<std::size_t>(on.units[o]);
+        if (on.units[o] >= 0 && r < out.size() && !database.signal_units[r].name.empty()) out[r] = on.objects[o].items;
     }
     return out;
 }
@@ -1696,11 +2102,26 @@ bool SignalSystem::unit_pinned(const std::uint32_t unit) const {
     return dispatched_ && unit < d.pinned.size() && d.pinned[unit];
 }
 
+bool SignalSystem::unit_held(const std::uint32_t unit) const {
+    const auto& d = impl_->dispatch;
+    return dispatched_ && unit < d.held.size() && d.held[unit] != 0;
+}
+
+std::optional<std::uint32_t> SignalSystem::unit_next(const std::uint32_t unit) const {
+    const auto& d = impl_->dispatch;
+    if (!dispatched_ || unit >= d.chains.size()) return std::nullopt;
+    const auto& chain = d.chains[unit];
+    for (std::size_t k = 1; k < chain.size(); ++k)
+        if (chain[k].min_function == static_cast<int>(formats::SignalFunction::normal)) return chain[k].object;
+    return std::nullopt;
+}
+
 void SignalSystem::set_unit_mode(const std::uint32_t unit, const UnitMode mode) {
     auto& d = impl_->dispatch;
     if (!dispatched_ || unit >= d.mode.size()) return;
     d.mode[unit] = mode;
     d.pinned[unit] = 0;
+    d.held[unit] = 0;
     run_unit(unit);
 }
 
@@ -1711,6 +2132,7 @@ void SignalSystem::hold_aspect(const std::uint32_t unit, const formats::SignalAs
     run_unit(unit);
     int wanted = static_cast<int>(aspect);
     d.pinned[unit] = pinned ? 1 : 0;
+    d.held[unit] = 1;
     d.changed[unit] = 1;
     // The head of the unit's lowest function whose type has it, on the way
     // the junctions are set: a signal of several heads (one per way out, by
@@ -1720,7 +2142,21 @@ void SignalSystem::hold_aspect(const std::uint32_t unit, const formats::SignalAs
     // Until 2026-12-06 the first that had it, whatever its way: on
     // Pavlovsk's station signals a shunting order's white went to a head of
     // another way, dark or red (testers).
-    const Walker walker{*impl_->network, heads_, impl_->node_heads, impl_->occupancy};
+    // A shunting white goes to a head that lights a white lens for it, when the mast has one: Kuban's exit
+    // signals have heads whose RESTRICTING is drawn "White" and lights their red lens, and one of those,
+    // its way set, was picked: red on the track, white on the console (testers 2026-12-26: Ч3, ЧII, ЧIV of
+    // Староминская-Тимашевская, НМI and НМII of Краснодар-1).
+    bool by_lens = false;
+    std::vector<const formats::SignalType*> types;
+    for (const auto h : d.heads[unit]) types.push_back(heads_[h].type);
+    const float mast = lens_size(types, *config_);
+    const auto white_lit = [&](const formats::SignalType& type) { return lights_white(type, wanted, mast, *config_); };
+    if (wanted == static_cast<int>(formats::SignalAspect::restricting))
+        for (const auto h : d.heads[unit]) {
+            const auto* type = heads_[h].type;
+            by_lens = by_lens || (type && static_cast<int>(type->function) == d.lowest[unit] && type_has(*type, wanted) && white_lit(*type));
+        }
+    const Walker walker{*impl_->network, heads_, impl_->node_heads, impl_->occupancy, impl_->visited, impl_->step};
     std::optional<std::uint32_t> chosen, first, on_way;
     int chosen_links = -1, way_links = -1;
     for (const auto h : d.heads[unit]) {
@@ -1732,7 +2168,7 @@ void SignalSystem::hold_aspect(const std::uint32_t unit, const formats::SignalAs
             on_way = h;
             way_links = links;
         }
-        if (!type_has(*head.type, wanted)) continue;
+        if (!type_has(*head.type, wanted) || (by_lens && !white_lit(*head.type))) continue;
         if (!first) first = h;
         if (set <= 0) continue;
         if (links > chosen_links) {

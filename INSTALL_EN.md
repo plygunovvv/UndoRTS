@@ -248,8 +248,8 @@ UndoRTS gives ReShade the scene depth. Effects such as depth of field
    OpenGL.
 2. Install ReShade on `undorts_viewer.exe`: that is the game,
    `undorts_game.exe` is only the menu. In the installer choose the same
-   API as the game. Automatic usually means Vulkan; the UndoRTS panel shows
-   it next to "Graphics API".
+   API as the game. Automatic usually means Vulkan (DirectX 12 on Intel's
+   integrated graphics); the UndoRTS panel shows it next to "Graphics API".
 3. In ReShade, under "Edit global preprocessor definitions", set:
 
    | Setting | Value | Why |
@@ -288,7 +288,7 @@ If that does not help, open an issue: say what you did and attach
 
 ## Building from source
 
-You need Visual Studio 2022 with C++, CMake 3.24+, Git and the wgpu-native
+You need Visual Studio 2022 with C++, CMake 3.24+, Rust stable x64 MSVC, Git and the wgpu-native
 SDK; the steps are in the [README](README_EN.md#building). After the build the start
 menu is `build\game\Release\undorts_game.exe`; it finds the viewer in
 `build\viewer\Release` by itself.

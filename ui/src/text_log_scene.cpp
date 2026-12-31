@@ -9,6 +9,23 @@ namespace undorts::ui {
 namespace {
 
 constexpr TextPair texts[] = {
+    // viewer/src/missing_models.cpp
+    {"models check: the list was not written: %s", "проверка моделей: список не записан: %s"},
+    {"Route %s: objects whose model is found nowhere: %zu (models: %zu).", "Маршрут %s: объектов без модели: %zu (моделей: %zu)."},
+    {"Neither RTS nor UndoRTS draws such an object. Copy its model (.s and .sd) into the route's SHAPES folder and the "
+     "model's textures into its TEXTURES folder.",
+     "Такие объекты не рисуют ни RTS, ни UndoRTS. Скопируйте модель (.s и .sd) в папку SHAPES маршрута, а её текстуры — в папку TEXTURES."},
+    {"%s: objects: %zu", "%s: объектов: %zu"},
+    {"  found in no installed route", "  нет ни в одном установленном маршруте"},
+    {"  found in: %s", "  есть в: %s"},
+    {"%s (in %s)", "%s (есть в %s)"},
+    {"%s (nowhere)", "%s (нигде нет)"},
+    {"  textures the route lacks: %s", "  текстур нет в маршруте: %s"},
+    {"  tile %d %d, UiD %u, x %.1f y %.1f z %.1f", "  тайл %d %d, UiD %u, x %.1f y %.1f z %.1f"},
+    {"  ... and %zu more", "  … и ещё %zu"},
+    {"route %s: objects without a model: %zu (models: %zu); the list: %s", "маршрут %s: объектов без модели: %zu (моделей: %zu); список: %s"},
+    {"models check: %s", "проверка моделей: %s"},
+    {"models check: an exception of an unknown type", "проверка моделей: исключение неизвестного типа"},
     // viewer/src/viewer_scene.cpp
     {", %zu do not fit (%s)", ", не подошли: %zu (%s)"},
     {"snapshot: %zu junctions set", "снимок: переведено стрелок: %zu"},
@@ -18,6 +35,8 @@ constexpr TextPair texts[] = {
     {"shape: %s ready", "модель: %s готова"},
     {"shape: loading %s and its textures", "модель: загрузка %s с её текстурами"},
     {"forest clearance: %zu pieces of track and road, %lld ms", "просеки в лесу: участков путей и дорог %zu, %lld мс"},
+    {"environment: the route has none of its own, UndoRTS's sun and sky are used",
+     "окружение: у маршрута нет своего, взяты солнце и небо UndoRTS"},
     {"train: %s", "поезд: %s"},
     {"train: no path '%s' on the route", "поезд: на маршруте нет пути '%s'"},
     {"route streaming: 3x3 tiles, async world/shape/ACE jobs", "подгрузка маршрута: 3x3 тайла, мир, модели и ACE грузятся в фоне"},
@@ -42,6 +61,10 @@ constexpr TextPair texts[] = {
     {"loading: given up after %g s, %zu still loading (train settled %s, %zu of its shapes; tiles %zu, models %zu, uploads %zu, terrain %zu)",
      "загрузка: ожидание прервано через %g с, ещё грузится %zu (поезд на месте: %s, его моделей ещё %zu; тайлов %zu, моделей %zu, "
      "загрузок на видеокарту %zu, земли %zu)"},
+    {"loading: the world around the camera is behind (%zu to load for %d s); the loaders take the loading's threads till it is in",
+     "загрузка: мир вокруг камеры отстаёт (ещё грузится %zu уже %d с); загрузчики берут потоки загрузки, пока не догрузится"},
+    {"loading: the world around the camera is in; the loaders keep to the game's threads again",
+     "загрузка: мир вокруг камеры догружен; загрузчики снова в потоках игры"},
     {"lightning: a test strike %d m ahead", "молния: пробный удар в %d м впереди"},
     {"speed post digits %s: %s", "цифры знаков скорости %s: %s"},
     {"activity: reported %s: %s", "сценарий: доклад %s: %s"},
@@ -84,6 +107,7 @@ constexpr TextPair texts[] = {
      "груз: видов %zu (своих UndoRTS %zu), типов вагонов %zu, грузовых объектов %zu"},
     {"cargo model '%s': %s", "модель груза '%s': %s"},
     {"cargo: Num3 on pickup %u: %s", "груз: Num3 у пункта погрузки %u: %s"},
+    {"cargo: %s: no poured cargo is called %s, left out of what is unloaded here", "груз: %s: насыпного груза %s нет, в списке выгружаемых он пропущен"},
 
     // viewer/src/signal_view.cpp
     {"signals: %s", "светофоры: %s"},
@@ -113,6 +137,11 @@ constexpr TextPair texts[] = {
     {"texture '%s': %s: %s; decoded", "текстура '%s': %s: %s; взята распакованной"},
     {"texture '%s': smoothed BC7 in %d ms", "текстура '%s': сглаженная BC7 за %d мс"},
     {"model '%s': not made: %s", "модель '%s': не создана: %s"},
+    {"model '%s': textures not encoded ahead: %s", "модель '%s': текстуры не сжаты заранее: %s"},
+    {"fonts: the interface's font is %s", "шрифты: шрифт интерфейса — %s"},
+    {"fonts: no system font with Cyrillic found (Consolas, Segoe UI, Arial...); Russian letters show as question marks",
+     "шрифты: системный шрифт с кириллицей не найден (Consolas, Segoe UI, Arial...); русские буквы будут знаками вопроса"},
+    {"model '%s': not made (no geometry, or the video memory is full)", "модель '%s': не создана (нет геометрии или кончилась видеопамять)"},
     {"texture '%s': as BC7: %s; as BC1", "текстура '%s': в BC7: %s; взята BC1"},
     {"texture '%s': as BC1: %s; as RGBA8", "текстура '%s': в BC1: %s; взята RGBA8"},
     {"texture '%s': %ux%u %s in %d ms", "текстура '%s': %ux%u %s за %d мс"},
@@ -130,6 +159,18 @@ constexpr TextPair texts[] = {
      "(больше освободят меньшее сглаживание, качество теней пониже или выключенные тени лучами)"},
     {"a texture or buffer not made", "не создалась текстура или буфер"},
     {"its budget nearly used", "её бюджет почти исчерпан"},
+    // 2026-12-21: a small card steps earlier, the player told; the floods
+    // of lines counted (renderer/src/video_memory.cpp, window_viewer.cpp).
+    {"more in use than its budget", "занято больше её бюджета"},
+    {"it fills fast while loading", "она быстро заполняется при загрузке"},
+    {"Not enough video memory: the textures are made smaller (at most %u points a side) so the game goes on "
+     "without errors. Lower graphics settings or compressed textures keep them sharp.",
+     "Не хватает видеопамяти: текстуры уменьшены (не больше %u точек по стороне), чтобы игра шла без ошибок. "
+     "Сохранить их чёткими помогут настройки графики пониже или сжатие текстур."},
+    {"video memory short: %llu out-of-memory errors so far", "не хватает видеопамяти: ошибок нехватки памяти уже %llu"},
+    {"video memory short: %llu models not made so far", "не хватает видеопамяти: не создано моделей уже %llu"},
+    {"video memory short: %llu textures not loaded so far", "не хватает видеопамяти: не загружено текстур уже %llu"},
+    {"video memory short: %llu models kept at their old version so far", "не хватает видеопамяти: моделей оставлено в прежней версии уже %llu"},
     {"texture '%s': %s", "текстура '%s': %s"},
 
     // renderer/src/model_library.cpp
@@ -138,6 +179,18 @@ constexpr TextPair texts[] = {
     {"hot reload: %s", "горячая перезагрузка: %s"},
     {"hot reload: %zu model(s), %zu texture(s)", "горячая перезагрузка: моделей %zu, текстур %zu"},
     {"textures: %s, season %d, weather %d: %zu model(s) to reload", "текстуры: %s, сезон %d, погода %d: моделей к перезагрузке %zu"},
+    {"the experimental path chosen: %zu model(s) to reload with its maps and ray data",
+     "выбран новый рендер: моделей к перезагрузке %zu (его карты материалов и данные лучей)"},
+    {"loading threads: %zu logical processors; UNDORTS_LOAD_THREADS=legacy: each loader by its old limits",
+     "потоки подгрузки: логических процессоров %zu; UNDORTS_LOAD_THREADS=legacy: у каждого загрузчика прежние пределы"},
+    {"loading threads: %zu logical processors; %zu jobs at once while loading, %zu in the game (below normal priority)",
+     "потоки подгрузки: логических процессоров %zu; задач сразу: %zu при загрузке, %zu в игре (с пониженным приоритетом)"},
+    {"loading threads: %zu logical processors; %zu jobs at once while loading, %zu in the game (normal priority: "
+     "too few processors to lower it)",
+     "потоки подгрузки: логических процессоров %zu; задач сразу: %zu при загрузке, %zu в игре (обычный приоритет: "
+     "процессоров слишком мало, чтобы его снижать)"},
+    {"the inspector or the editor opened: %zu model(s) to reload with the meshes to choose by",
+     "открыт инспектор или редактор: моделей к перезагрузке %zu (сетки для выбора)"},
     {"textures: largest side %u (0: as the files): %zu model(s) to reload",
      "текстуры: наибольшая сторона %u (0: как в файлах): моделей к перезагрузке %zu"},
 

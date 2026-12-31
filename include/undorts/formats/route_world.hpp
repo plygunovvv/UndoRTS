@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -24,6 +25,21 @@ struct RoutePosition {
     double x{};
     double y{};
     double z{};
+};
+
+// A route point tied to its place on the globe (route_geo.hpp): the route's
+// map lies round it, undistorted near it. A route without one lies on
+// MSTS's map of the world (msts_geo.hpp).
+struct GeoAnchor {
+    std::int32_t tile_x{};
+    std::int32_t tile_z{};
+    double x{}; // metres from the tile's centre, east and north
+    double z{};
+    double latitude{}; // degrees (WGS 84), + north
+    double longitude{}; // + east
+    static constexpr double most_latitude = 85.0;
+    [[nodiscard]] bool valid() const noexcept;
+    bool operator==(const GeoAnchor&) const = default;
 };
 
 // One entry of the .trk Environment block, e.g. SummerClear -> sun.env.
@@ -54,6 +70,9 @@ struct RouteDefinition {
     // converter's shared ZDS_General: the game's library converted once;
     // routes that do not mount it never see it). RTS skips the token.
     std::vector<std::string> mounted_routes;
+    // ORTSGeoAnchor ( tile_x tile_z x z latitude longitude ), UndoRTS's own:
+    // where the route is on the globe. None: MSTS's map. RTS skips the token.
+    std::optional<GeoAnchor> geo_anchor;
     std::string error;
     [[nodiscard]] bool ok() const noexcept { return error.empty(); }
 };
@@ -92,6 +111,94 @@ struct DynamicTrackSection {
     float a{}, b{};
     [[nodiscard]] bool used() const noexcept { return section != 0xFFFFFFFFu; }
     [[nodiscard]] float length() const noexcept { return curved ? (a < 0.0f ? -a : a) * b : a; }
+};
+
+// UndoRTS's own: track laid along any curve (the editor's track scene,
+// docs/editor.md stage 4: clothoids, vertical curves, cant), its centre
+// line sampled. Each sample: its distance along, its place from the
+// object's origin in the route's axes (x east, y up, z north; such an
+// object is not turned), its heading (radians from north towards east),
+// its grade (rise per metre) and its roll (radians, + the left rail up).
+// `hash` tells one curve from another (the model made once a curve).
+struct TrackCurveSample {
+    float s{};
+    std::array<float, 3> position{};
+    float heading{};
+    float grade{};
+    float roll{};
+};
+struct TrackCurve {
+    std::vector<TrackCurveSample> samples;
+    std::uint64_t hash{};
+};
+
+// UndoRTS's own: the overhead contact line over a stretch of track, and its
+// masts (the editor's track scene, track/catenary.hpp): round bars along
+// their points, in the object's space (the route's axes from its place;
+// such an object is not turned). A bar's radius runs evenly from its first
+// point to its last. `hash` tells one from another (the model made once).
+enum class CatenaryStuff : std::uint8_t { contact, messenger, dropper, concrete, steel, insulator };
+struct CatenaryBar {
+    CatenaryStuff stuff{};
+    float radius_from{}, radius_to{}; // m
+    std::uint32_t first{}, count{};   // of CatenaryShape::points
+};
+struct CatenaryShape {
+    std::vector<std::array<float, 3>> points;
+    std::vector<CatenaryBar> bars;
+    std::uint64_t hash{};
+};
+
+// UndoRTS's own: a road, a platform or a fence of the editor's track scene
+// (track/road.hpp): a mesh made of it, in the object's space, its parts by
+// what they are made of and by the distance they are seen from (`level` 0
+// the nearest; `level_distances` how far each is drawn). A vertex's `uv` is
+// metres over the surface (the picture's scale is the renderer's), `across`
+// its place in the wear over the whole surface: 0..1 across it, one 64 m
+// along. A part with a `material` (from 1: of `materials`, files of the
+// route) is drawn with it. `footprint`: the ground it covers, boxes in
+// plan. `hash` tells one from another (the model made once).
+enum class StructureStuff : std::uint8_t {
+    asphalt, slabs, gravel, dirt, // a road's own surface
+    shoulder,                     // beside it, and its slopes
+    paint,                        // white lines
+    concrete, planks,             // a level crossing's deck
+    platform_asphalt, platform_slabs, paving, // a platform's top
+    edging,                       // its coping, its steps
+    yellow, tactile,              // the line and the strip along its edge
+    wall, steel,                  // under it, its railing
+    fence_panel, fence_mesh,      // a fence's concrete, its wires (one sees through them)
+    sheet_green, sheet_brown, sheet_grey // its corrugated sheets
+};
+struct StructureVertex {
+    std::array<float, 3> position{};
+    std::array<float, 3> normal{};
+    std::array<float, 2> uv{};
+    std::array<float, 2> across{};
+};
+struct StructurePart {
+    StructureStuff stuff{};
+    std::uint8_t level{};
+    std::uint8_t material{}; // 0: the stuff's own look
+    std::uint32_t first{}, count{}; // of StructureShape::indices
+};
+struct StructureMaterial {
+    std::string file; // from the route's folder
+    float metres = 4.0f; // its picture covers
+};
+struct StructureBox {
+    std::array<float, 2> centre{}; // x, z
+    std::array<float, 2> along{0.0f, 1.0f};
+    float half_length{}, half_width{};
+};
+struct StructureShape {
+    std::vector<StructureVertex> vertices;
+    std::vector<std::uint32_t> indices;
+    std::vector<StructurePart> parts;
+    std::vector<StructureMaterial> materials;
+    std::vector<float> level_distances; // m
+    std::vector<StructureBox> footprint;
+    std::uint64_t hash{};
 };
 
 struct WorldObjectPlacement {
@@ -145,6 +252,11 @@ struct WorldObjectPlacement {
     std::string speed_digit_texture;
     std::vector<std::array<float, 4>> speed_signs;
     std::array<float, 3> speed_text_size{};
+    // UndoRTS's (no world file has it): each plate's text in
+    // Speed_Sign_Shape's order, a two-sided post's (a kilometre post's
+    // kilometre that ends on each side); none: the game writes its item's
+    // number on every plate, as RTS does.
+    std::vector<std::string> speed_sign_texts;
     // Pickup (MSTS): PickupType ( type value ), SpeedRange ( min max ) m/s,
     // PickupCapacity ( stock rate ).
     std::uint16_t pickup_type{};
@@ -154,6 +266,14 @@ struct WorldObjectPlacement {
     // Dyntrack: its sections in order (the used ones), Elevation (read).
     std::vector<DynamicTrackSection> dynamic_track;
     float elevation{};
+    // A Dyntrack of UndoRTS's own: laid along this curve instead of the
+    // sections (never in a .w; the editor's live world).
+    std::shared_ptr<const TrackCurve> track_curve;
+    // A Gantry of UndoRTS's own: this contact line, no shape file (never in
+    // a .w either).
+    std::shared_ptr<const CatenaryShape> catenary;
+    // UndoRTS's own: a road's, a platform's or a fence's mesh (StructureShape).
+    std::shared_ptr<const StructureShape> structure;
     // The object's fields UndoRTS does not read (VDbId, StaticDetailLevel,
     // ...), as the file has them: kept by the converter's scenes.
     std::vector<std::string> other_fields;

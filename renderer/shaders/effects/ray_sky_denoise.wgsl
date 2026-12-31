@@ -37,8 +37,23 @@ override last: bool = false;
 const luma = vec3<f32>(0.2126, 0.7152, 0.0722);
 
 // The world point (the effects' space) of pixel `p` at depth `d`.
-fn denoise_world_at(p: vec2<i32>, d: f32, size: vec2<f32>) -> vec3<f32> {
-    let uv = (vec2<f32>(p) + vec2<f32>(0.5)) / size;
+// The rays' grid (SceneEffectSettings::ray_sky_half, effects.light.y): the
+// frame's pixels, or every second one on each axis; a pixel of it stands for
+// the frame's pixel at its 2 x 2 block's top left corner (the one
+// effects/radiance_keep reads too).
+fn sky_step() -> i32 {
+    return max(i32(effects.light.y + 0.5), 1);
+}
+fn frame_pixel(p: vec2<i32>) -> vec2<i32> {
+    return min(p * sky_step(), vec2<i32>(textureDimensions(scene_depth)) - vec2<i32>(1));
+}
+fn frame_size() -> vec2<f32> {
+    return vec2<f32>(textureDimensions(scene_depth));
+}
+
+// The world point (the effects' space) of the grid's pixel `p` at depth `d`.
+fn denoise_world_at(p: vec2<i32>, d: f32) -> vec3<f32> {
+    let uv = (vec2<f32>(frame_pixel(p)) + vec2<f32>(0.5)) / frame_size();
     let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, d, 1.0);
     let v = effects.inv_projection * ndc;
     let view_point = v.xyz / v.w;
@@ -46,12 +61,14 @@ fn denoise_world_at(p: vec2<i32>, d: f32, size: vec2<f32>) -> vec3<f32> {
     return transpose(r) * (view_point - effects.view[3].xyz);
 }
 
-// The variance at `q`: x the sky seen's, y the light's brightness's.
+// The variance at `q`: x the sky seen's, y the light's brightness's (from the
+// moments of a frame's rays: that of the frames' average, so many times less).
 fn variance_at(q: vec2<i32>) -> vec2<f32> {
     let a = textureLoad(filtered, q, 0, 0);
     if (first) {
-        let light = dot(textureLoad(filtered, q, 1, 0).rgb, luma);
-        return max(vec2<f32>(a.b - a.g * a.g, a.a - light * light), vec2<f32>(0.0));
+        let b = textureLoad(filtered, q, 1, 0);
+        let light = dot(b.rgb, luma);
+        return max(vec2<f32>(a.b - a.g * a.g, a.a - light * light), vec2<f32>(0.0)) / max(b.a, 1.0);
     }
     return a.ba;
 }
@@ -62,7 +79,7 @@ fn sky_pixel(d: f32) -> bool {
 
 fn write_out(p: vec2<i32>, seen: f32, thrown: vec3<f32>, variance: vec2<f32>, frames: f32) {
     if (last) {
-        let ao = select(1.0, textureLoad(occlusion, p, 0).r, effects.flags.y != 0u);
+        let ao = select(1.0, textureLoad(occlusion, frame_pixel(p), 0).r, effects.flags.y != 0u);
         textureStore(filtered_out, p, 0, vec4<f32>(ao, seen, 0.0, 1.0));
         textureStore(filtered_out, p, 1, vec4<f32>(thrown, 1.0));
     } else {
@@ -82,7 +99,7 @@ fn ray_sky_denoise(@builtin(global_invocation_id) id: vec3<u32>) {
     let seen = centre0.g;
     let thrown = centre1.rgb;
     let frames = centre1.a;
-    let d = textureLoad(scene_depth, p, 0);
+    let d = textureLoad(scene_depth, frame_pixel(p), 0);
     let n = textureLoad(guide, p, 0).xyz;
     // The sky, past the rays' reach, or the filter off
     // (SceneEffectSettings::ray_sky_denoise: the frames' average alone): as
@@ -91,7 +108,7 @@ fn ray_sky_denoise(@builtin(global_invocation_id) id: vec3<u32>) {
         write_out(p, seen, thrown, vec2<f32>(0.0), frames);
         return;
     }
-    let world = denoise_world_at(p, d, size);
+    let world = denoise_world_at(p, d);
     let far = distance(world, effects.eye.xyz);
     // A pixel's width in metres there.
     let pixel = far * 2.0 * abs(effects.inv_projection[1][1]) / size.y;
@@ -118,10 +135,10 @@ fn ray_sky_denoise(@builtin(global_invocation_id) id: vec3<u32>) {
             for (var x = -3; x <= 3; x = x + 1) {
                 let q = p + vec2<i32>(x, y);
                 if (any(q < vec2<i32>(0)) || any(q >= dims)) { continue; }
-                let dq = textureLoad(scene_depth, q, 0);
+                let dq = textureLoad(scene_depth, frame_pixel(q), 0);
                 if (sky_pixel(dq)) { continue; }
                 let nq = textureLoad(guide, q, 0).xyz;
-                let off_plane = abs(dot(n, denoise_world_at(q, dq, size) - world));
+                let off_plane = abs(dot(n, denoise_world_at(q, dq) - world));
                 let w = exp(-off_plane / (pixel * length(vec2<f32>(f32(x), f32(y))) + 0.001)) * pow(max(dot(n, nq), 0.0), 32.0);
                 let v = vec2<f32>(textureLoad(filtered, q, 0, 0).g, dot(textureLoad(filtered, q, 1, 0).rgb, luma));
                 sum = sum + v * w;
@@ -164,11 +181,11 @@ fn ray_sky_denoise(@builtin(global_invocation_id) id: vec3<u32>) {
             let offset = vec2<i32>(x, y) * spacing;
             let q = p + offset;
             if (any(q < vec2<i32>(0)) || any(q >= dims)) { continue; }
-            let dq = textureLoad(scene_depth, q, 0);
+            let dq = textureLoad(scene_depth, frame_pixel(q), 0);
             if (sky_pixel(dq)) { continue; }
             let nq = textureLoad(guide, q, 0).xyz;
             if (dot(nq, nq) < 0.25) { continue; }
-            let off_plane = abs(dot(n, denoise_world_at(q, dq, size) - world));
+            let off_plane = abs(dot(n, denoise_world_at(q, dq) - world));
             let geometry = k * exp(-off_plane / (pixel * length(vec2<f32>(offset)) + 0.001)) * pow(max(dot(n, nq), 0.0), 32.0);
             if (geometry < 1e-5) { continue; }
             let a = textureLoad(filtered, q, 0, 0);
@@ -176,7 +193,7 @@ fn ray_sky_denoise(@builtin(global_invocation_id) id: vec3<u32>) {
             let light_q = dot(b.rgb, luma);
             // variance_at(q) from the texels read (the first pass: from the
             // moments).
-            let variance_q = select(a.ba, max(vec2<f32>(a.b - a.g * a.g, a.a - light_q * light_q), vec2<f32>(0.0)), first);
+            let variance_q = select(a.ba, max(vec2<f32>(a.b - a.g * a.g, a.a - light_q * light_q), vec2<f32>(0.0)) / max(b.a, 1.0), first);
             let ws = geometry * exp(-abs(a.g - seen) / (4.0 * deviation.x + 0.002));
             let wl = geometry * exp(-abs(light_q - light) / (4.0 * deviation.y + 0.0005 + 0.01 * abs(light)));
             seen_sum = seen_sum + a.g * ws;

@@ -12,10 +12,16 @@
 // stands on it. A train that has never moved holds neither mode's approach
 // section ahead of it, only the crossing under it.
 //
+// On a server whose interlocking runs the crossings (docs/world-objects.md)
+// the states come from it (set_commands): the rule above is left for the
+// crossings it does not run.
+//
 // The viewer renders the gates and lights from CrossingInfo; RoadTraffic
-// stops cars at the crossing's stop line from it. See docs/world-objects.md.
+// stops cars at the crossing's stop line from it; the dispatchers' consoles
+// show the state (signalling/crossing_watch.hpp). See docs/world-objects.md.
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -53,6 +59,12 @@ struct CrossingSettings {
     double max_approach = 3000.0;
     // Without a route speed: 30 m/s (108 km/h).
     double fallback_speed = 30.0;
+    // A train heads another way (or, one that has not moved yet, any way at
+    // all) once it has gone this far that way. Stopping, its front is thrown
+    // back by the couplers: 7..16 cm at 0.17..0.34 m/s with the engine's
+    // brake released, which closed the crossing it had left for the whole
+    // stop, and a speed trembling about nought must not swing the gates.
+    double turn_distance = 1.0;
 };
 
 enum class CrossingState : std::uint8_t { open = 0, warned = 1, closed = 2 };
@@ -66,6 +78,21 @@ struct CrossingInfo {
     double approach_length{}; // m, from the crossing back along the track
     double half_width{};      // m, the crossing's half width over the road
     double barrier_time{};    // s, the gates' swing, from the route in RTS mode
+};
+
+// A train as the crossings need it: what a Train says of itself, or a place told another way (the server's
+// list, the trainer's line).
+struct CrossingTrain {
+    // An end's place on the track; `forward`: the train's front is towards the node's end there.
+    struct End {
+        std::uint32_t node{};
+        double offset{};
+        bool forward = true;
+    };
+    std::uint64_t id{};
+    float speed{}; // m/s towards its front
+    double length{};
+    std::optional<End> front, rear;
 };
 
 class CrossingSystem {
@@ -86,10 +113,18 @@ public:
     // crossings' transient state is dropped, so the next update starts open.
     void set_mode(CrossingMode mode);
 
+    // The states an interlocking gives, by the crossings' rail items; null: none. Asked at each step, so it
+    // outlives the next. `warned`: the lights at once, the barriers after `warning_delay`; a train on the
+    // crossing keeps it closed whatever is told.
+    using Commands = std::unordered_map<std::uint32_t, CrossingState>;
+    void set_commands(const Commands* commands) noexcept { commands_ = commands; }
+
     // One step after the trains moved: marks the approach and removal
     // sections, latches the crossing closed, and releases it after the
     // release delay once no train holds it.
     void update(std::span<const Train* const> trains, double elapsed);
+    // The same by the trains' places.
+    void step(std::span<const CrossingTrain> trains, double elapsed);
 
     [[nodiscard]] CrossingState state(std::uint32_t road_item) const;
     [[nodiscard]] bool warned(std::uint32_t road_item) const;
@@ -122,21 +157,33 @@ private:
         double warning = 0.0;
         double eta = 1.0e9;
         double release = 0.0;
+        double commanded = 0.0; // s since an interlocking began to close it
     };
 
+    // The way a train heads, by its front car's speed over the time.
+    struct Heading {
+        float direction = 0.0f; // +1 to its front, -1 to its rear, 0 not moved yet
+        double back = 0.0;      // m gone against it (before the first way is known: along the train, signed)
+        bool moving = false;
+        bool seen = false; // this update
+    };
+    const Heading& follow(const CrossingTrain& train, double elapsed);
+    void forget_gone();
     void recompute(Crossing& crossing);
     void rebuild_max_approach();
-    void update_approach(std::span<const Train* const> trains, double elapsed);
-    void update_rts(std::span<const Train* const> trains);
+    void update_approach(std::span<const CrossingTrain> trains, double elapsed);
+    void update_rts(std::span<const CrossingTrain> trains, double elapsed);
+    void follow_commands(double elapsed);
 
     const TrackNetwork& network_;
     CrossingSettings settings_;
     const SpeedLimits* limits_ = nullptr;
+    const Commands* commands_ = nullptr;
     std::unordered_map<std::uint32_t, Place> item_place_; // TDB item -> node and offset
     std::unordered_map<std::uint32_t, Crossing> crossings_; // by world object uid
     std::unordered_map<std::uint32_t, std::uint32_t> by_road_item_;
     std::unordered_map<std::uint32_t, std::vector<std::uint32_t>> by_rail_item_;
-    std::unordered_map<std::uint64_t, float> last_direction_; // train id -> +1 / -1
+    std::unordered_map<std::uint64_t, Heading> headings_; // by train id
     double max_approach_ = 0.0;
 };
 

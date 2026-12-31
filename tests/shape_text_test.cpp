@@ -90,7 +90,7 @@ shape (
 							)
 							vertices ( 7
 								vertex ( 00000000 0 0 ffffffff ff000000 vertex_uvs ( 1 0 ) )
-								vertex ( 00000000 1 0 ffffffff ff000000 vertex_uvs ( 1 1 ) )
+								vertex ( 00000000 1 0 ffffffff ff000000 vertex_uvs ( 2 1 3 ) )
 								vertex ( 00000000 2 0 ffffffff ff000000 vertex_uvs ( 1 2 ) )
 								vertex ( 00000000 3 0 ffffffff ff000000 vertex_uvs ( 1 3 ) )
 								vertex ( 00000000 4 0 ffffffff ff000000 vertex_uvs ( 0 ) )
@@ -308,7 +308,7 @@ void override_checks() {
         "\t\tFont ( \"displays/led.ttf\" )\n"
         "\t\tValue ( \"Destination\" \"Москва\" ) Value ( \"Route\" \"7012\" )\n"
         "\t)\n"
-        "\tDisplay ( \"broken\" Image ( \"a.ace\" ) )\n"
+        "\tDisplay ( \"broken\" Document ( \"a.rml\" ) )\n"
         ")\n");
     const auto display_same = [](const ShapeOverride& o) {
         if (o.displays.size() != 1) return false;
@@ -317,14 +317,47 @@ void override_checks() {
             && d.height == 128 && d.rate == 20.0f && d.samples == 1 && !d.glow && d.fonts.size() == 1 && d.fonts[0] == "displays/led.ttf"
             && d.values.size() == 2 && d.values[0].first == "Destination" && d.values[0].second == "Москва" && d.values[1].second == "7012";
     };
-    check(display_same(shown) && !shown.empty(), "a display read (one without its document left out)");
+    check(display_same(shown) && !shown.empty(), "a display read (one with neither an image nor a plane left out)");
     check(display_same(parse_shape_override(write_shape_override(shown))), "a display written and read back");
     ShapeOverride plain_display;
     plain_display.displays.push_back({.name = "screen", .image = "screen.ace", .document = "screen.rml"});
     const auto plain_again = parse_shape_override(write_shape_override(plain_display));
     check(plain_again.displays.size() == 1 && plain_again.displays[0].width == 0 && plain_again.displays[0].rate == 30.0f
-              && plain_again.displays[0].samples == 4 && plain_again.displays[0].glow,
+              && plain_again.displays[0].samples == 4 && plain_again.displays[0].glow && !plain_again.displays[0].rect
+              && !plain_again.displays[0].plane,
           "a display's defaults written and read back");
+    // Placed without touching the shape (testers 2026-12-14): a part of an
+    // image, or a plane of its own by its corners (nine numbers, or as a
+    // cab's .sd names a SCREEN's corners), with the node it moves with.
+    const auto placed = parse_shape_override(
+        "UndoRTSShapeOverride ( 1\n"
+        "\tDisplay ( \"Part\" Image ( \"PULTN.ace\" ) Rect ( 10 512 450 76 ) Document ( \"a.rml\" ) )\n"
+        "\tDisplay ( \"PartUV\" Image ( \"pultn.ace\" ) RectUV ( 0.5 0.25 0.25 0.125 ) Document ( \"a.rml\" ) )\n"
+        "\tDisplay ( \"Flat\" Plane ( -0.2 1.5 3.1  0.2 1.5 3.1  0.2 1.2 3.0 ) Document ( \"b.rml\" ) )\n"
+        "\tDisplay ( \"Screen\"\n"
+        "\t\tPlane ( TopLeft ( 1 2 3 ) TopRight ( 4 5 6 ) BottomRight ( 7 8 9 ) )\n"
+        "\t\tMatrix ( \"KLUB_COVER\" ) Offset ( 0.0005 ) Document ( \"c.rml\" )\n"
+        "\t)\n"
+        "\tDisplay ( \"NoArea\" Image ( \"x.ace\" ) Rect ( 1 2 0 4 ) Document ( \"d.rml\" ) )\n"
+        "\tDisplay ( \"HalfPlane\" Plane ( 1 2 3 4 5 ) Document ( \"e.rml\" ) )\n"
+        "\tDisplay ( \"Ticker\" Image ( \"t.ace\" ) Script ( \"displays/ticker.luau\" ) )\n"
+        ")\n");
+    const auto placed_same = [](const ShapeOverride& o) {
+        if (o.displays.size() != 6) return false;
+        const auto& part = o.displays[0];
+        const auto& part_uv = o.displays[1];
+        const auto& flat = o.displays[2];
+        const auto& screen = o.displays[3];
+        const auto& no_area = o.displays[4];
+        return part.rect && !part.rect_uv && (*part.rect)[0] == 10.0f && (*part.rect)[1] == 512.0f && (*part.rect)[2] == 450.0f
+            && (*part.rect)[3] == 76.0f && !part.plane && part_uv.rect && part_uv.rect_uv && (*part_uv.rect)[1] == 0.25f
+            && part_uv.image == "pultn.ace" && flat.plane && flat.image.empty() && (*flat.plane)[0] == -0.2f && (*flat.plane)[8] == 3.0f
+            && flat.matrix.empty() && flat.offset == 0.001f && screen.plane && (*screen.plane)[3] == 4.0f && (*screen.plane)[8] == 9.0f
+            && screen.matrix == "KLUB_COVER" && screen.offset == 0.0005f && no_area.name == "NoArea" && !no_area.rect
+            && o.displays[5].name == "Ticker" && o.displays[5].document.empty() && o.displays[5].script == "displays/ticker.luau";
+    };
+    check(placed_same(placed), "displays on a part of an image and on planes read (a plane of five numbers left out), one drawn by a script");
+    check(placed_same(parse_shape_override(write_shape_override(placed))), "displays on a part of an image and on planes written and read back");
 
     ShapeModel model;
     model.images = {"sign.ace", "platform.ace"};
@@ -448,6 +481,10 @@ void wheel_checks() {
     check(plane.drawn && near(plane.radius, 0.5), "a plane: its half height when WheelRadius is over 5 cm larger");
     check(!rail_radius(wheels[2], 0.52f).drawn, "a plane: WheelRadius within 5 cm kept");
     check(!rail_radius(wheels[0], 0.5f).drawn, "no wheel: WheelRadius");
+    // What a car stands on: not a generator drive's pulley (10 cm, a WHEELS*
+    // node under the axles); a node without a drawing may be a wheel.
+    check(rail_wheel(wheels[1]) && rail_wheel(wheels[2]) && rail_wheel(wheels[3]) && rail_wheel(wheels[0]), "wheels, a plane with one, nothing drawn");
+    check(!rail_wheel({.axle = 0.454f, .low = 0.352f, .high = 0.556f, .tread = 0.097f}), "a pulley is no wheel");
 }
 
 int main() {
@@ -484,6 +521,9 @@ int main() {
     check(model.primitive_states.size() == 2 && model.primitive_states[1].vertex_state_index == 1,
           "primitive state after the tex_idxs block");
     check(near(model.vertices[2].uv[0], 1.0) && near(model.vertices[2].uv[1], 1.0), "textured vertex UV");
+    check(model.second_uv && near(model.vertices[1].uv[0], 1.0) && near(model.vertices[1].uv2[0], 0.0) && near(model.vertices[1].uv2[1], 1.0),
+          "a vertex's second UV set (vertex_uvs ( 2 ... ))");
+    check(near(model.vertices[2].uv2[0], 1.0) && near(model.vertices[2].uv2[1], 1.0), "a vertex with one set: its first again as the second");
     check(near(model.vertices[4].position[1], 2.0) && near(model.vertices[4].uv[0], 0.0),
           "vertex without UVs gets (0, 0)");
     check(model.matrices.size() == 2 && model.matrices[1].name == "DOOR_A" && near(model.matrices[1].values[9], 0.5),
@@ -662,9 +702,27 @@ int main() {
             check(b.kind == "dragb" && b.nodes == std::vector<std::string>{"BASH1"} && b.first_state_invisible && b.num_states == 2,
                   "DragB: its node, hidden in state 0");
             const auto& valve = details.wagon_objects[2];
-            check(valve.kind == "endvalvea" && valve.nodes.size() == 2 && !valve.first_state_invisible && valve.state_key_frames.size() == 1,
-                  "EndValveA: two nodes, a key frame");
+            // StateKeyFrames ( 1 0 ): a frame per state, no count first.
+            check(valve.kind == "endvalvea" && valve.nodes.size() == 2 && !valve.first_state_invisible
+                      && valve.state_key_frames == std::vector<float>{1.0f, 0.0f},
+                  "EndValveA: two nodes, a key frame per state");
+            check(valve.state_frame(0, 1.0f) == 1.0f && valve.state_frame(1, 1.0f) == 0.0f, "EndValveA: state 0 at frame 1, state 1 at frame 0");
+            check(!b.state_frame(0, 1.0f) && b.state_frame(1, 1.0f) == 1.0f, "DragB: state 0 not drawn, state 1 at the last frame");
         }
+    }
+    // The states' frames (WagonObject::state_frame): StateKeyFrames rule
+    // over FirstStateInvisible (the hoses of the 750 mm cars, the ED9M's:
+    // the joined hose shows at frame 1, state 0); -1 not drawn; without
+    // them the states spread over the nodes' key frames.
+    {
+        WagonObject hose{.kind = "brakepipea", .nodes = {"TM_CLOSE", "TM_OPEN"}, .first_state_invisible = true, .state_key_frames = {1.0f, 0.0f}};
+        check(hose.state_frame(0, 1.0f) == 1.0f && hose.state_frame(1, 1.0f) == 0.0f, "hose with StateKeyFrames and FirstStateInvisible: both states drawn");
+        WagonObject pipe{.kind = "brakepipea", .nodes = {"PIPE1"}, .state_key_frames = {0.0f, -1.0f}};
+        check(pipe.state_frame(0, 0.0f) == 0.0f && !pipe.state_frame(1, 0.0f), "StateKeyFrames -1: not drawn");
+        WagonObject disk{.kind = "brakepipea", .first_state_invisible = true, .shape = "DISK.s"};
+        check(!disk.state_frame(0, 0.0f) && disk.state_frame(1, 0.0f) == 0.0f, "a tail disc (own shape): only in state 1");
+        WagonObject cock{.kind = "endvalvea", .nodes = {"HAND1"}};
+        check(cock.state_frame(0, 6.0f) == 0.0f && cock.state_frame(1, 6.0f) == 6.0f, "no StateKeyFrames: the states spread over the key frames");
     }
 
     // A block left open (the 2TE116's InteriorDoors, a ')' missing): the

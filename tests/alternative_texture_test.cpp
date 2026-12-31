@@ -81,6 +81,51 @@ void test_folders() {
     check(folders(252, {.season = Season::summer}).empty(), "252 in summer: none");
 }
 
+// The night's pictures over the day's (TextureVariant::night_over_day): the
+// images stay the season's, the shape's key says what it was loaded for.
+void test_night_over_day() {
+    using V = std::vector<std::string>;
+    const TextureVariant night{.night = true, .night_over_day = true};
+    check(renderer::alternative_texture_folders(256, night).empty(), "over the day's: the day's images");
+    check(renderer::alternative_texture_folders(257, {.night = true, .night_over_day = true, .season = Season::winter}) == V{"SNOW"},
+          "over the day's in winter: the snow's images");
+    check(renderer::night_over_day(256, night) && renderer::night_over_day(257, night), "the night bit: its night pictures too");
+    check(!renderer::night_over_day(1, night) && !renderer::night_over_day(252, night), "no night bit: none");
+    check(!renderer::night_over_day(256, {.night = false, .night_over_day = true}), "by day: none");
+    check(renderer::texture_variant_key(256, night) != renderer::texture_variant_key(256, {.night = true}), "loaded again when the way changes");
+    check(renderer::texture_variant_key(256, night) != renderer::texture_variant_key(256, {}), "loaded again as night falls");
+    check(renderer::texture_variant_key(1, night) == renderer::texture_variant_key(1, {}), "no night bit: not loaded again");
+
+    // A wall with a window: the night's picture has the wall at a tenth of
+    // its light and the window lit.
+    const auto picture = [](const auto& colour_at) {
+        formats::AceRgbaImage image{.width = 64, .height = 64};
+        for (std::uint32_t y = 0; y < 64; ++y) {
+            for (std::uint32_t x = 0; x < 64; ++x) {
+                const std::array<std::uint8_t, 4> c = colour_at(x, y);
+                image.pixels.insert(image.pixels.end(), c.begin(), c.end());
+            }
+        }
+        return image;
+    };
+    using C = std::array<std::uint8_t, 4>;
+    const auto window = [](const std::uint32_t x, const std::uint32_t y) { return x >= 16 && x < 32 && y >= 16 && y < 32; };
+    const auto day = picture([&](auto x, auto y) { return window(x, y) ? C{40, 40, 50, 255} : C{200, 190, 170, 255}; });
+    const auto dark = picture([&](auto x, auto y) { return window(x, y) ? C{14, 14, 18, 255} : C{70, 67, 60, 255}; });
+    const auto lit = picture([&](auto x, auto y) { return window(x, y) ? C{255, 220, 120, 255} : C{70, 67, 60, 255}; });
+    const auto glow = renderer::night_glow(day, lit);
+    check(glow.shines, "a lit window shines");
+    check(glow.level > 0.08f && glow.level < 0.12f, "the wall's level: " + std::to_string(glow.level));
+    // A sixteenth of the picture at the window's red, green and blue.
+    check(std::fabs(glow.mean.x - 1.0f / 16.0f) < 0.003f && glow.mean.z < glow.mean.y && glow.mean.y < glow.mean.x,
+          "its light: the window's alone, " + std::to_string(glow.mean.x));
+    check(!renderer::night_glow(day, dark).shines, "the wall darkened alone: nothing shines");
+    check(!renderer::night_glow(day, day).shines, "the day's picture again (a house white at night in RTS): nothing shines");
+    const auto normals = picture([](auto, auto) { return C{128, 128, 255, 255}; });
+    check(!renderer::night_glow(day, normals).shines, "a normal map kept in NIGHT is no light");
+    check(!renderer::night_glow(day, formats::AceRgbaImage{}).shines, "no picture: nothing");
+}
+
 void test_description() {
     const auto parsed = formats::parse_shape_description(R"(SIMISA@@@@@@@@@@JINX0t1t______
 shape( JKU15_1Lamp.s
@@ -140,6 +185,13 @@ void test_content(const std::filesystem::path& root) {
     check(!day_path.empty() && day_path.find("NIGHT") == std::string::npos, "by day the lamp's image is the plain one: " + day_path);
     check(night_path.find("NIGHT") != std::string::npos, "at night it comes from TEXTURES/NIGHT: " + night_path);
     check(night.texture_folders == std::vector<std::string>{"NIGHT"}, "night folders recorded");
+    check(day.night.empty() && night.night.empty(), "as RTS: no picture beside another");
+    const auto over = renderer::load_model_asset(vfs, *shape, {*textures}, nullptr, {.night = true, .night_over_day = true});
+    check(source(over, "JKU15_2.ace") == day_path && over.night.size() == over.textures.size(), "over the day's: the day's image");
+    for (const auto& each : over.night) {
+        if (each.texture.image_name != "JKU15_2.ace") continue;
+        check(each.texture.source_path && each.texture.source_path->str() == night_path && each.glow.shines, "its lamp's glass shines from TEXTURES/NIGHT");
+    }
 
     // The Rostov backdrop (ESD_Alternative_Texture 256, TEXTURES\NIGHT\Rostov.ace).
     if (const auto backdrop = core::VirtualPath::parse("ROUTES/Kuban_RTS/SHAPES/Fon_Rostov.s"); backdrop && vfs.exists(*backdrop)) {
@@ -150,7 +202,7 @@ void test_content(const std::filesystem::path& root) {
         check(night_rostov.find("NIGHT") != std::string::npos, "Fon_Rostov at night from TEXTURES/NIGHT: " + night_rostov);
         check(source(by_day, "Rostov.ace").find("NIGHT") == std::string::npos, "Fon_Rostov by day: the plain texture");
         bool decoded = false;
-        for (const auto& texture : by_night.textures) decoded |= texture.image_name == "Rostov.ace" && texture.image.has_value();
+        for (const auto& texture : by_night.textures) decoded |= texture.image_name == "Rostov.ace" && texture.image != nullptr;
         check(decoded, "Fon_Rostov's night texture decodes");
     }
 
@@ -253,7 +305,10 @@ void test_content(const std::filesystem::path& root) {
                 check(in_texture, "transfer UVs within the texture");
             }
             check(asset.model.materials.size() == 1 && asset.model.materials[0].textures.size() == 1 && asset.model.materials[0].textures[0].mip_bias == -3.0f, "transfer mip bias -3");
-            check(asset.textures.size() == 1 && asset.textures[0].image.has_value(), "transfer texture decodes");
+            check(asset.textures.size() == 1 && asset.textures[0].image != nullptr, "transfer texture decodes");
+            const auto again = renderer::load_model_asset(vfs, *path, {*textures}, nullptr, {});
+            check(again.textures.size() == 1 && asset.textures.size() == 1 && again.textures[0].image == asset.textures[0].image,
+                  "the next model with the texture takes the image decoded for the first");
             bool on_ground = !asset.model.vertices.empty();
             for (const auto& vertex : asset.model.vertices) on_ground = on_ground && std::abs(vertex.position[1]) < 30.0f;
             check(on_ground, "transfer vertices near the object's height");
@@ -490,7 +545,12 @@ void test_route_letting_go(const std::filesystem::path& root) {
     streamer.update(away);
     streamer.poll();
     check(streamer.take_released_models(std::chrono::seconds(30)).empty(), "route streaming: kept while they linger");
-    const auto released = streamer.take_released_models(std::chrono::seconds(0));
+    // A few at a call (a frame lets go of so many at most), the rest still the route's.
+    auto released = streamer.take_released_models(std::chrono::seconds(0), 4);
+    check(released.size() == 4 && streamer.held_models() + 4 == first.size(), "route streaming: let go a few at a time");
+    check(std::none_of(released.begin(), released.end(), [&](const core::VirtualPath& path) { return streamer.holds_model(path.key()); }),
+          "route streaming: those few forgotten");
+    for (auto& path : streamer.take_released_models(std::chrono::seconds(0))) released.push_back(std::move(path));
     std::cout << "  the camera far away: " << released.size() << " let go, " << streamer.held_models() << " kept\n";
     check(released.size() == first.size() && streamer.held_models() == 0, "route streaming: all of them let go once the tile is gone");
     check(std::none_of(released.begin(), released.end(), [&](const core::VirtualPath& path) { return streamer.holds_model(path.key()); }),
@@ -504,6 +564,7 @@ void test_route_letting_go(const std::filesystem::path& root) {
 int main(int argc, char** argv) {
     test_folders();
     test_clearance();
+    test_night_over_day();
     test_description();
     if (argc > 1) test_content(argv[1]);
     if (argc > 1) test_track_look(argv[1]);

@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <undorts/net/v2/codec.hpp>
@@ -20,8 +21,66 @@ namespace undorts::net::v2 {
 
 // The protocol revisions this build speaks: the hello offers the range, the
 // server takes the newest both speak or refuses with its own range.
-inline constexpr std::uint32_t revision = 1;
+// Revision 2 (2026-12-14, step 3 of docs/net-protocol-v2.md): couplings and
+// cuts are asked of the server (CouplingAsk, CutAsk), the clients no longer
+// make them on their own.
+// Revision 3 (2026-12-18, step 2): a joiner takes the world as one message
+// (World) with the trains' structures and looks the server keeps; the
+// motion carries the server's time (clock.hpp). The same unreleased
+// revision carries the script mods' messages (docs/mods-api.md, stage 3):
+// their net events, the server's mods' client parts the players download,
+// and forms (a document with a data model the server opens at a player).
+// Revision 4 (2026-12-20, after the event of 2026-12-19): a train's sound
+// values for all its cars in one message (TrainSound) instead of a package
+// a car every 200 ms; the server converts it for peers of an older revision.
+// The same unreleased revision (2026-12-21): a player in a train told by
+// his place in its car (PlayerPlace), the others drawing him on their own
+// copy of the car; to an older peer nothing (the world place as before).
+// Revision 5 (2026-12-25): a consist put on the track by its cars
+// (console_place, 0x45F3) carries each car's loads after its notes; a server
+// of an older revision takes nothing after them, so the client sends them
+// only to one that agreed on revision 5. The same unreleased revision: where
+// the cars go to be loaded and unloaded (CarDestinations); an older client is
+// not told it, and a message it does not know it leaves. And
+// what the server said again and again made smaller (the event of
+// 2026-12-19 by its packet dumps: a quarter of what it sent was the other
+// players' places, 84 of their 134 bytes the name each time; 8 % the
+// switches told round and round, a package each): the switches told again
+// go several in one message (Junctions), another player's place without
+// his name once he was told it (PlayerAt); the client's connection hands
+// both on as the packages they stand for, an older peer gets those.
+// Revision 6 (2026-12-27): the voice at a poor link (net/voice.hpp): a frame
+// has its talk's number and by UDP the two frames before it again, and a
+// dispatcher's console has its voice by UDP too; an older peer gets the
+// voice as before.
+// Revision 7 (2026-12-28): the level crossings the interlocking closes and
+// opens (LevelCrossings), for the gates and lights a player sees; an older
+// client is not told them and closes them by its own rule, as before.
+inline constexpr std::uint32_t revision = 7;
 inline constexpr std::uint32_t oldest_revision = 1;
+// The revision from which the server alone couples and cuts trains.
+inline constexpr std::uint32_t structure_by_server_revision = 2;
+// The revision from which the world comes as one World message.
+inline constexpr std::uint32_t world_revision = 3;
+// The revision from which the mods' events, the mods' client parts and forms cross.
+inline constexpr std::uint32_t mods_revision = 3;
+// The revision from which a train's sound values cross as one TrainSound.
+inline constexpr std::uint32_t train_sound_revision = 4;
+// The revision from which a player's place in a train's car crosses (PlayerPlace).
+inline constexpr std::uint32_t player_place_revision = 4;
+// The revision from which console_place carries its cars' loads (net/play.hpp).
+inline constexpr std::uint32_t place_loads_revision = 5;
+// The revision from which the cars' destinations are told (CarDestinations).
+inline constexpr std::uint32_t car_destinations_revision = 5;
+// The revision from which the switches told again cross several in one
+// (Junctions) and another player's place without his name (PlayerAt).
+inline constexpr std::uint32_t compact_revision = 5;
+// The revision from which a voice frame has its talk's number and, by UDP,
+// the frames before it again, and a dispatcher's console is offered UDP for
+// its voice (net/voice.hpp).
+inline constexpr std::uint32_t voice_repeats_revision = 6;
+// The revision from which the level crossings' states are told (LevelCrossings).
+inline constexpr std::uint32_t level_crossings_revision = 7;
 
 enum class MessageType : std::uint32_t {
     hello = 1,   // client -> server, first
@@ -36,6 +95,39 @@ enum class MessageType : std::uint32_t {
     structure_digest = 18, // server -> clients: every train's version, every 5 s
     structure_ask = 19,    // client -> server: send these trains' structure again
     radio_call = 20,       // both ways: a call on the radio (RadioCall)
+    coupling_ask = 21,     // client -> server: our train met another, couple them (revision 2)
+    cut_ask = 22,          // client -> server: cut our train there (revision 2)
+    structure_refused = 23, // server -> client: a coupling or cut asked and not made, why
+    world = 24,             // server -> client: the whole world for a joiner, one cut (revision 3)
+    // Revision 3, the script mods (docs/mods-api.md §6.8, §6.10, §1.4):
+    mod_event = 25,         // both ways: a mod's net event, in the ordered stream
+    mod_event_latest = 26,  // both ways: an unreliable one: the latest of its name wins, older ones may be dropped
+    mod_list = 27,          // server -> client: the server's mods' client parts, each a bundle with its hash
+    mod_ask = 28,           // client -> server: a piece of a bundle
+    mod_part = 29,          // server -> client: that piece
+    form_open = 30,         // server -> client: a form (a document and its data model) opened at the player
+    form_model = 31,        // server -> client: members of its data model changed
+    form_close = 32,        // server -> client: the form closed
+    form_event = 33,        // client -> server: the player's button in a form, with its fields
+    form_closed = 34,       // client -> server: the player closed the form
+    // The world's objects of the server's mods (docs/mods-api.md §6.3,
+    // stage 4): each player's share, their changes since he was last sent
+    // them, the whole of those new to him, those gone. Its body is the mods'
+    // host's own (a JSON5 text, mods/src/object_modules.cpp), as a mod
+    // event's is.
+    world_objects = 35,     // server -> client
+    // Revision 4: a train's exterior sound values, every car in one message.
+    train_sound = 36,       // both ways
+    // Revision 4: a player's place in the car of a train he rides in.
+    player_place = 37,      // both ways
+    // Revision 5: the switches as the server has them, several in one.
+    junctions = 38,         // server -> client
+    // Revision 5: another player's place, his name left out.
+    player_at = 39,         // server -> client
+    // Revision 5: where the cars go to be loaded and unloaded.
+    car_destinations = 40,  // server -> client
+    // Revision 7: the level crossings the interlocking closes and opens.
+    level_crossings = 41,   // server -> client
 };
 
 [[nodiscard]] std::string_view message_name(std::uint32_t type) noexcept;
@@ -45,7 +137,7 @@ enum class Role : std::uint8_t { player = 0, console = 1 };
 struct Hello {
     std::uint32_t oldest = oldest_revision;
     std::uint32_t newest = revision;
-    std::string program; // "UndoRTS 0.72.0": for the journal
+    std::string program; // "UndoRTS 0.72.0": for the journal and the server's check (older_program)
     std::string nick;    // UTF-8, 1 to 15 characters
     Role role = Role::player;
     std::string password; // a dispatcher console from another computer
@@ -62,6 +154,10 @@ struct Welcome {
     std::uint8_t weather{};
     std::array<std::uint32_t, 4> counts{}; // junctions, signals, substations, sections
     std::uint64_t largest_frame = 0;       // the largest frame the server takes
+    // After how long without a word from the client the server closes its
+    // connection (ms; 0: not said, a server before 2026-12-20): the client
+    // waits at least as long before it gives the server up.
+    std::uint32_t silence_ms = 0;
 };
 
 enum class RefuseReason : std::uint32_t {
@@ -82,7 +178,16 @@ struct Refuse {
     RefuseReason reason = RefuseReason::other;
     std::string text; // the server's words for its journal
     std::uint32_t oldest = 0, newest = 0; // the server's revisions
+    // The UndoRTS version the server asks for ("0.80.0"), with the reason
+    // `revision`: the program is older, whatever revisions it speaks. An
+    // UndoRTS that does not know the field says "another version" (2026-12-27).
+    std::string needs;
 };
+
+// Whether a hello's program is an UndoRTS older than `version` ("0.80.0"): by the number in its name
+// ("UndoRTS 0.79.0 (nightly f1a6b90)", "undorts-arm 0.79.0"). An UndoRTS that names none is taken
+// for 0.79.0, the last whose АРМ did not. Another's program is never older.
+[[nodiscard]] bool older_program(std::string_view program, std::string_view version);
 
 enum class ByeReason : std::uint32_t {
     other = 0,
@@ -113,10 +218,22 @@ struct Pong {
     std::uint64_t answered_us{};
 };
 
-// An RTS-format package (u16 id, its body as net/play.hpp writes it).
+// A per-car package's stamp (2026-12-14): the train it is about and the
+// structure version of it whose cars the sender wrote it for (its cars as
+// the sender had them matched that version's). Version 0: no stamp.
+struct Stamp {
+    std::uint32_t train{};
+    std::uint64_t version{};
+};
+
+// An RTS-format package (u16 id, its body as net/play.hpp writes it), with
+// a stamp when it addresses cars of a train (fields 3 and 4, skipped by
+// older peers): a server drops one whose train's cars changed since
+// (net.md, "Stamped per-car packages").
 struct Legacy {
     std::uint16_t id{};
     ByteView body;
+    Stamp stamp;
 };
 
 // A train's cars as the server has them, front first. The version grows by
@@ -181,10 +298,273 @@ struct RadioCall {
     std::uint32_t heard{};   // with `echo`: how many it reached
 };
 
+// Revision 2: a train's structure is the server's alone (step 3 of
+// docs/net-protocol-v2.md, "State ownership" 5). A client whose train meets
+// another one it would couple to holds it at the buffers and asks
+// (CouplingAsk); a player's cut is asked too (CutAsk). The server checks the
+// asker may, that the trains are as he saw them (their structure versions)
+// and that their ends are close, makes it and tells everyone, the asker
+// too, as before (the couple / uncouple packages, then the new structures);
+// or it answers StructureRefused. A coupler that breaks is no ask: the
+// train's owner's simulation broke it, and it tells the cut as it did.
+struct CouplingAsk {
+    TrainId train = TrainId::none; // the asker's
+    TrainId other = TrainId::none; // the train it met
+    bool front = false;            // the asker's end that met: its front
+    bool other_front = false;      // the other's end that met: its front
+    std::uint64_t version{};       // the structures the asker saw (0: not known)
+    std::uint64_t other_version{};
+};
+
+struct CutAsk {
+    TrainId train = TrainId::none;
+    std::uint32_t car{};      // cut before this car (1 .. cars - 1), front first
+    bool front_part = false;  // the part that leaves (a train of its own): the cars before the cut, else those from it
+    bool close_cocks = false; // the end cocks at the cut closed first (Train::uncouple)
+    bool keep_open = false;   // the couplers held open till the parts are apart
+    std::uint64_t version{};  // the structure the asker saw (0: not known)
+};
+
+enum class StructureRefusal : std::uint32_t {
+    other = 0,
+    not_yours = 1, // the asker neither owns the train nor is of its crew
+    no_train = 2,  // a train named is not (any more)
+    changed = 3,   // a train's cars changed since the asker saw them
+    too_far = 4,   // the ends are not close on the server's track
+    same = 5,      // the train met itself, or they are one train already
+    no_cut = 6,    // no coupling there (the first car, past the last)
+    moving = 7,    // the train is moving: stop it to uncouple
+};
+
+struct StructureRefused {
+    MessageType asked = MessageType::coupling_ask; // which ask
+    TrainId train = TrainId::none;                 // the asker's train
+    StructureRefusal reason = StructureRefusal::other;
+    std::string text; // the server's words
+};
+
 // A caller's calls: one every radio_call_interval s at most, the server
 // drops the rest; the client offers the next one a second later still
 // (RTS's call tone is 4.3 s long).
 inline constexpr double radio_call_interval = 4.0;
+
+// Revision 3 (step 2 of docs/net-protocol-v2.md, item 4): the world for a
+// joiner, cut at one moment of the server's and sent as one message, so
+// nothing changes between its parts: what the startup snapshot's packages
+// held (from the empty 0x4600 to 0x4608, then the weather, the clock and a
+// console's signals and segments), every train's structure with its
+// version, and the trains' looks the server keeps (each car's whole view,
+// pantographs and engine, sound values and state; the passenger doors).
+// The looks come from the server, never by asking each train's owner.
+// The client's connection hands the parts on as if they had come one by
+// one: the packages, the structures, then the looks.
+struct World {
+    std::uint64_t server_us{};             // the server's clock at the cut (clock.hpp)
+    std::vector<Legacy> packages;          // in order
+    std::vector<TrainStructure> structures;
+    std::vector<Legacy> looks;
+};
+
+// Revision 3: a script mod's net event (docs/mods-api.md §6.8). `name` is
+// "<mod id>/<event>"; `body` its values as the mods pack them
+// (mods/src/net_storage.cpp: tagged, handles as their kind and id). The
+// server takes a client's as that player's and checks it (MaxSize,
+// MaxRate) before a handler sees it. Sent as mod_event (reliable, in the
+// stream's order) or mod_event_latest (unreliable: the latest of a name
+// wins; a receiver given several in one batch hands on the last).
+struct ModEvent {
+    std::string name;
+    std::string body;
+};
+
+// The server's mods' client parts (docs/mods-api.md §1.4): each mod's
+// files a player needs (all but its server/ and the content folders) as one
+// bundle, named by its hash. A player keeps bundles by hash and asks only
+// for those he lacks; the list comes again when a mod is reloaded with
+// other files.
+struct ModListEntry {
+    std::string id;
+    std::string version;
+    std::string name;
+    std::string hash;      // the bundle's xxh3-128, 32 hex digits
+    std::uint64_t size{};  // the bundle's bytes
+};
+
+struct ModList {
+    std::vector<ModListEntry> mods; // in the server's load order
+};
+
+// A piece of a bundle from `offset`: the server answers each ask with one
+// piece of at most mod_part_most bytes (the client keeps a few asks out).
+struct ModAsk {
+    std::string id;
+    std::string hash;
+    std::uint64_t offset{};
+};
+
+inline constexpr std::size_t mod_part_most = 64u << 10;
+
+struct ModPart {
+    std::string id;
+    std::string hash;
+    std::uint64_t offset{};
+    std::uint64_t total{};  // the bundle's bytes
+    std::string data;
+    std::string error;      // not sent, why (the mod changed since the list: ask the new list's)
+};
+
+// A form (docs/mods-api.md §6.10): a document in RML with a data model the
+// server opens at a player: a server mod's (ui.ShowTo) or the server's own
+// (a dispatcher's blank later, docs/native-signalling-implementation.md,
+// "Forms"). The document's text comes with it; `mod` and `source` say
+// where its links (style sheets, pictures) are read from at the player: a
+// server mod's downloaded files, or none (the server's own: self-contained).
+// Its model is a JSON5 object, its members bound by name in the document.
+struct FormOpen {
+    std::uint64_t form{};       // the server's number for it, never given twice in a session
+    std::string mod;            // the server mod whose files its links read ("" none)
+    std::string source;         // the document's path in that mod ("client/ui/panel.rml")
+    std::string title;
+    std::string document;       // RML
+    std::string model;          // a JSON5 object
+    bool closable = true;       // the player may close it himself (else only its own buttons close it, through the server)
+    std::uint32_t width{}, height{}; // its size in pixels; 0: the player's default
+};
+
+// Members of its model changed: a JSON5 object of those members, each
+// replacing the one of that name.
+struct FormModel {
+    std::uint64_t form{};
+    std::string model;
+};
+
+struct FormClose {
+    std::uint64_t form{};
+};
+
+// A button of the form pressed (data-event-click="name(value)"): its name,
+// its value and the form's fields (inputs, selects, text areas) by name.
+struct FormEvent {
+    std::uint64_t form{};
+    std::string name;
+    std::string value;
+    std::vector<std::pair<std::string, std::string>> values;
+};
+
+struct FormClosed {
+    std::uint64_t form{};
+};
+
+// Revision 4 (2026-12-20): a train's exterior sound values (RTS's 0x463D,
+// net/play.hpp SoundValues) for all its cars at once, instead of a package
+// a car every 200 ms (the event of 2026-12-19: 200 to 240 packages a second
+// from each driver, almost all of them sound). The driver's client sends it
+// with the structure version its cars match (the stamp); the server keeps
+// each car's values and relays it within 3 km as it does the packages: as
+// this message to a peer of revision 4, as a package a car to an older one.
+// A client of revision 4 hands its cars on as packages (receive()).
+struct CarSound {
+    std::uint32_t car{};          // its place in the train, front first
+    std::uint16_t slot = 3;       // RTS's sound slot (3: the exterior)
+    std::array<float, 8> vars{};  // Var1..8
+    float travelled{};            // m
+    float volume = 1.0f;
+};
+
+struct TrainSound {
+    std::uint32_t train{};
+    std::uint64_t version{}; // the structure version its cars were written for (0: no stamp)
+    std::vector<CarSound> cars;
+};
+
+// A player riding in a train (a cab or a car, seated, standing or on its
+// outside) told by his car, not by his place in the world (revision 4,
+// testers 2026-12-21: placed by the world place 4 times a second, people
+// in a moving train lagged behind it and jumped, the train itself drawn
+// smoothly). The client sends it with each player_pos (which stays: the
+// server's map, the relays' 3 km, older peers); train 0: in no train (on
+// foot, the free camera), sent once after riding. The server fills in
+// the user and relays it to the players of revision 4; they draw him on
+// their own drawn car every frame, by the world place when they lack the
+// car.
+struct PlayerPlace {
+    std::uint32_t user{};  // the server's, who (a client's own: absent)
+    std::uint32_t train{}; // the server's train, 0 none
+    std::uint32_t car{};   // its index in the train (the server's order)
+    float x{}, y{}, z{};   // the eye in the car's shape space (m: x right, y up, z its front)
+    float heading{};       // where he faces in it (rad about its up axis, 0 its +z)
+};
+
+// Where the cars go to be worked next (docs/cargo.md, "Destinations";
+// revision 5): the server's choice, or the host's and the dispatchers'. The
+// whole of it to a joiner after the world, with the route's places by
+// number; then the cars whose destination changed. A car is told by its
+// lasting number, so it keeps its own through couplings and cuts; one never
+// told goes nowhere.
+struct WorkPlace {
+    std::uint32_t id{};  // CarDestination::place
+    std::string name;    // «Краснодар-2»
+    std::string tracks;  // «18», «1–4»; empty: no number
+    std::string purpose; // «выгр. зерна», as the route's label says; empty: none
+};
+
+struct CarDestination {
+    CarId car{};
+    std::uint8_t action{}; // 0 nowhere, 1 to be loaded, 2 to be unloaded
+    bool by_hand = false;  // with 0: left out by the host or a dispatcher
+    std::uint32_t place{}; // 0 none
+};
+
+struct CarDestinations {
+    bool whole = false; // all of it: forget what was told before
+    std::vector<WorkPlace> places; // with `whole`
+    std::vector<CarDestination> cars;
+};
+
+// The level crossings the server's interlocking runs (revision 7): to a
+// joiner all of them, then those that changed. A crossing is known by its
+// items of the track database, which its world objects name; one not among
+// them the client closes by its own rule.
+struct LevelCrossingAt {
+    std::uint32_t id{};
+    std::uint8_t state{};             // 0 open, 1 closing: its lights flash, 2 closed
+    std::vector<std::uint32_t> items; // with `whole`: its LevelCrItems
+};
+
+struct LevelCrossings {
+    bool whole = false; // all of them: forget what was told before
+    std::vector<LevelCrossingAt> crossings;
+};
+
+// The switches as the server has them, several in one (revision 5): what
+// it tells again round and round (40 every 0.25 s, so a client that missed
+// one or moved one itself has it back within seconds), until then a
+// `junction` package (0x460A) each. A client's connection hands them on as
+// those packages (receive()).
+struct JunctionAt {
+    std::uint32_t index{};  // the TDB node less one, as 0x460A has it
+    std::uint32_t branch{}; // the branch selected
+    std::uint8_t lock{};
+    bool operator==(const JunctionAt&) const = default;
+};
+
+struct Junctions {
+    std::vector<JunctionAt> junctions;
+};
+
+// Another player's place (the relayed `player_pos`, 0x462D) without his
+// name (revision 5): the server sends a player the whole package the first
+// time it tells him of that player (and whenever it tells an older peer),
+// this after it. The place is the package's 40 bytes after the user (the
+// train he is in, the camera's tile, place and view, as the client sent
+// them); the client's connection puts the name it has from the package
+// back and hands it on as that package (receive()), one whose name it
+// never had dropped.
+inline constexpr std::size_t player_at_bytes = 40;
+struct PlayerAt {
+    std::uint32_t user{};
+    std::array<std::uint8_t, player_at_bytes> place{};
+};
 
 [[nodiscard]] Bytes encode(const Hello& m);
 [[nodiscard]] Bytes encode(const Welcome& m);
@@ -198,6 +578,25 @@ inline constexpr double radio_call_interval = 4.0;
 [[nodiscard]] Bytes encode(const StructureDigest& m);
 [[nodiscard]] Bytes encode(const StructureAsk& m);
 [[nodiscard]] Bytes encode(const RadioCall& m);
+[[nodiscard]] Bytes encode(const CouplingAsk& m);
+[[nodiscard]] Bytes encode(const CutAsk& m);
+[[nodiscard]] Bytes encode(const StructureRefused& m);
+[[nodiscard]] Bytes encode(const World& m);
+[[nodiscard]] Bytes encode(const ModEvent& m);
+[[nodiscard]] Bytes encode(const ModList& m);
+[[nodiscard]] Bytes encode(const ModAsk& m);
+[[nodiscard]] Bytes encode(const ModPart& m);
+[[nodiscard]] Bytes encode(const FormOpen& m);
+[[nodiscard]] Bytes encode(const FormModel& m);
+[[nodiscard]] Bytes encode(const FormClose& m);
+[[nodiscard]] Bytes encode(const FormEvent& m);
+[[nodiscard]] Bytes encode(const FormClosed& m);
+[[nodiscard]] Bytes encode(const TrainSound& m);
+[[nodiscard]] Bytes encode(const PlayerPlace& m);
+[[nodiscard]] Bytes encode(const CarDestinations& m);
+[[nodiscard]] Bytes encode(const LevelCrossings& m);
+[[nodiscard]] Bytes encode(const Junctions& m);
+[[nodiscard]] Bytes encode(const PlayerAt& m);
 
 [[nodiscard]] std::optional<Hello> decode_hello(ByteView body);
 [[nodiscard]] std::optional<Welcome> decode_welcome(ByteView body);
@@ -211,6 +610,29 @@ inline constexpr double radio_call_interval = 4.0;
 [[nodiscard]] std::optional<StructureDigest> decode_structure_digest(ByteView body);
 [[nodiscard]] std::optional<StructureAsk> decode_structure_ask(ByteView body);
 [[nodiscard]] std::optional<RadioCall> decode_radio_call(ByteView body);
+[[nodiscard]] std::optional<CouplingAsk> decode_coupling_ask(ByteView body);
+[[nodiscard]] std::optional<CutAsk> decode_cut_ask(ByteView body);
+[[nodiscard]] std::optional<StructureRefused> decode_structure_refused(ByteView body);
+// Its packages' and looks' bodies point into `body`.
+[[nodiscard]] std::optional<World> decode_world(ByteView body);
+[[nodiscard]] std::optional<ModEvent> decode_mod_event(ByteView body);
+[[nodiscard]] std::optional<ModList> decode_mod_list(ByteView body);
+[[nodiscard]] std::optional<ModAsk> decode_mod_ask(ByteView body);
+[[nodiscard]] std::optional<ModPart> decode_mod_part(ByteView body);
+[[nodiscard]] std::optional<FormOpen> decode_form_open(ByteView body);
+[[nodiscard]] std::optional<FormModel> decode_form_model(ByteView body);
+[[nodiscard]] std::optional<FormClose> decode_form_close(ByteView body);
+[[nodiscard]] std::optional<FormEvent> decode_form_event(ByteView body);
+[[nodiscard]] std::optional<FormClosed> decode_form_closed(ByteView body);
+[[nodiscard]] std::optional<TrainSound> decode_train_sound(ByteView body);
+// None for a place that is not finite (a broken peer).
+[[nodiscard]] std::optional<PlayerPlace> decode_player_place(ByteView body);
+[[nodiscard]] std::optional<CarDestinations> decode_car_destinations(ByteView body);
+[[nodiscard]] std::optional<LevelCrossings> decode_level_crossings(ByteView body);
+// None when its lists are not as long as each other.
+[[nodiscard]] std::optional<Junctions> decode_junctions(ByteView body);
+// None when its place is not player_at_bytes long.
+[[nodiscard]] std::optional<PlayerAt> decode_player_at(ByteView body);
 
 // A whole frame of a message (frames.hpp).
 template <class M>

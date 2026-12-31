@@ -46,7 +46,12 @@ public:
     // Moves `distance` metres in the travel direction (negative: backwards,
     // keeping the direction). Stops at an end node; the traveller is then
     // left at the end of the last node.
-    MoveResult move(double distance, JunctionMode mode = JunctionMode::plain, std::uint64_t owner = 0);
+    // `deferred`: an occupy or release move's junction writes queued there
+    // instead of made (a train's step, step_physics); none: made at once.
+    // Any move given them takes facing junctions the train itself ran
+    // through (queued, not made yet) the way it pushed them.
+    MoveResult move(double distance, JunctionMode mode = JunctionMode::plain, std::uint64_t owner = 0,
+                    std::vector<JunctionWrite>* deferred = nullptr);
     void reverse() noexcept { forward_ = !forward_; }
 
     [[nodiscard]] std::uint32_t node() const noexcept { return node_; }
@@ -59,7 +64,8 @@ public:
 private:
     // Leaves the current node at its end in `forward` direction; returns false
     // at an end node or an obstruction.
-    [[nodiscard]] bool leave(bool forward, JunctionMode mode, std::uint64_t owner, MoveResult& result);
+    [[nodiscard]] bool leave(bool forward, JunctionMode mode, std::uint64_t owner, MoveResult& result,
+                             std::vector<JunctionWrite>* deferred);
 
     TrackNetwork* network_;
     std::uint32_t node_;
@@ -86,6 +92,14 @@ struct NodeStep {
 };
 [[nodiscard]] std::optional<NodeStep> next_vector_node(const TrackNetwork& network, std::uint32_t node, bool forward,
                                                        MoveStop& stop, std::vector<std::uint32_t>* visited = nullptr);
+// The same into `step`, its list's memory used again (the signals walk so
+// thousands of times a second); false where there is no next node.
+[[nodiscard]] bool next_vector_node(const TrackNetwork& network, std::uint32_t node, bool forward, MoveStop& stop,
+                                    std::vector<std::uint32_t>* visited, NodeStep& step);
+
+// The next vector node a train would come to: through facing junctions as
+// they lie, through trailing ones however they are set.
+[[nodiscard]] std::optional<NodeStep> node_ahead(const TrackNetwork& network, std::uint32_t node, bool forward);
 
 enum class LookAheadStop : std::uint8_t { distance, end_of_track, junction_obstructed, loop };
 

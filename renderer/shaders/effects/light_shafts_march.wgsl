@@ -22,7 +22,7 @@ fn cloud_light(world: vec3<f32>) -> f32 {
 // it, else the cascade of its view depth (one filtered compare); 1 past the
 // last cascade.
 fn sun_reaches(p: vec3<f32>) -> f32 {
-    let count = u32(effects.shadow.x);
+    let count = min(u32(effects.shadow.x), 4u);
     if (effects.focus_params.x > 0.0) {
         let c = effects.focus * vec4<f32>(p, 1.0);
         if (all(abs(c.xy) < vec2<f32>(1.0 - effects.focus_params.z)) && c.z >= 0.0 && c.z <= 1.0) {
@@ -56,7 +56,7 @@ fn dust(p: vec3<f32>) -> f32 {
 // The shadow map of a beam's lamp, if it has one: the slot whose view is
 // from the lamp (its clip w nought at the apex), else -1.
 fn beam_shadow_slot(apex: vec3<f32>) -> i32 {
-    let count = u32(effects.lamp_shadow_params.x);
+    let count = min(u32(effects.lamp_shadow_params.x), 8u);
     for (var s = 0u; s < count; s = s + 1u) {
         let c = effects.lamp_shadows[s] * vec4<f32>(apex, 1.0);
         if (abs(c.w) < 0.05) { return i32(s); }
@@ -94,7 +94,7 @@ fn in_room(p: vec3<f32>) -> bool {
 // lamp, the frame one wash), unless something stands between.
 fn beam_light(p: vec3<f32>, slots: array<i32, 4>) -> vec3<f32> {
     var light = vec3<f32>(0.0);
-    let n = u32(shafts.beam.x);
+    let n = min(u32(shafts.beam.x), 4u);
     for (var k = 0u; k < n; k = k + 1u) {
         let apex = shafts.beams[k * 3u];
         let axis = shafts.beams[k * 3u + 1u];
@@ -135,7 +135,7 @@ fn beams_in_air(eye: vec3<f32>, dir: vec3<f32>, nearest: f32, jitter: f32) -> ve
     let sigma = shafts.beam.y;
     if (shafts.beam.x < 0.5 || sigma <= 0.0) { return vec3<f32>(0.0); }
     var reach = 0.0;
-    let n = u32(shafts.beam.x);
+    let n = min(u32(shafts.beam.x), 4u);
     for (var k = 0u; k < n; k = k + 1u) {
         reach = max(reach, distance(eye, shafts.beams[k * 3u].xyz) + shafts.beams[k * 3u].w);
     }
@@ -143,7 +143,7 @@ fn beams_in_air(eye: vec3<f32>, dir: vec3<f32>, nearest: f32, jitter: f32) -> ve
     if (end <= 0.0) { return vec3<f32>(0.0); }
     // The nearest four beams' shadow maps, found once.
     var slots = array<i32, 4>(-1, -1, -1, -1);
-    for (var k = 0u; k < min(n, 4u); k = k + 1u) { slots[k] = beam_shadow_slot(shafts.beams[k * 3u].xyz); }
+    for (var k = 0u; k < n; k = k + 1u) { slots[k] = beam_shadow_slot(shafts.beams[k * 3u].xyz); }
     let steps = 24u;
     var light = vec3<f32>(0.0);
     for (var i = 0u; i < steps; i = i + 1u) {
@@ -162,15 +162,23 @@ fn beams_in_air(eye: vec3<f32>, dir: vec3<f32>, nearest: f32, jitter: f32) -> ve
 
 @fragment
 fn fs_march(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
-    // The nearest of the four full-size texels under this one.
+    // The nearest of the four full-size texels under this one, or the
+    // farthest on every other texel (a checkerboard): a railing's bars or a
+    // wire in each 2 x 2 left no texel for the sky between them, whose
+    // pixels took the bars' short march (blocks of dim light between the
+    // bars, and a dim band round each wire jumping with the TAA's jitter;
+    // the developer's report 2026-12-20). The blurs and the way up keep to
+    // texels at about the pixel's distance, so each finds its own kind.
     let size = vec2<i32>(textureDimensions(scene_depth));
     let base = vec2<i32>(position.xy) * 2;
-    var nearest = 1.0e6;
+    let farthest_here = ((u32(position.x) + u32(position.y)) & 1u) == 1u;
+    var nearest = select(1.0e6, 0.0, farthest_here);
     for (var k = 0; k < 4; k = k + 1) {
         let texel = min(base + vec2<i32>(k & 1, k >> 1), size - vec2<i32>(1));
-        nearest = min(nearest, distance_at(texel));
+        let d = distance_at(texel);
+        nearest = select(min(nearest, d), max(nearest, d), farthest_here);
     }
-    let count = u32(effects.shadow.x);
+    let count = min(u32(effects.shadow.x), 4u);
     let uv = (vec2<f32>(base) + vec2<f32>(1.0)) / shafts.sizes.zw;
     let eye = shafts.eye.xyz;
     let dir = normalize(world_at(uv, 1.0) - eye);

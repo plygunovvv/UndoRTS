@@ -7,8 +7,12 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <random>
 #include <string>
 
+#include <undorts/core/installation.hpp>
 #include <undorts/trainplugin/legacy_consist.hpp>
 #include <undorts/trainplugin/legacy_host.hpp>
 
@@ -89,6 +93,66 @@ void key_bytes_checks() {
     check(bytes({"/", "-"}) == std::array<int, 4>{0xBF, 0, 0xBD, 0}, "/ and -");
 }
 
+// The DLLs' current directory: RTS's program folder in the installation,
+// from which they name its files (testers 2026-12-27: the autopilot's list
+// of lines, "../USAVPP_ROUTES", was looked for beside the game).
+void working_folder_checks(const std::filesystem::path& executable, const std::u16string& module) {
+    namespace fs = std::filesystem;
+    const auto work = fs::temp_directory_path() / ("undorts_dllhost_folder_" + std::to_string(std::random_device{}()));
+    fs::create_directories(work / "TRAINS" / "TRAINSET");
+    fs::create_directories(work / "FAKE_LISTS");
+    fs::create_directories(work / "elsewhere" / "deep");
+    std::ofstream(work / "FAKE_LISTS" / "line.txt") << "Stations 0";
+    const auto folder = [&](const fs::path& rts_root) {
+        core::Vfs vfs;
+        core::mount_installation(vfs, work, {});
+        return trainplugin::dll_working_folder(vfs, rts_root);
+    };
+    const auto same = [](const fs::path& a, const fs::path& b) {
+        std::error_code ec;
+        return a.is_absolute() && fs::equivalent(a, b, ec);
+    };
+    check(same(folder(work / "RTS"), work / "TRAINS"), "no RTS folder: TRAINS, as deep in the installation");
+    fs::create_directories(work / "RTS");
+    fs::create_directories(work / "Program");
+    check(same(folder({}), work / "RTS"), "RTS when no program folder is known");
+    check(same(folder(work), work / "RTS"), "rts1.exe in the installation itself: RTS, not a folder up");
+    check(same(folder(work / "elsewhere" / "deep"), work / "RTS"), "a program folder not beside TRAINS: RTS");
+    check(same(folder(work / "Program"), work / "Program"), "the program folder beside TRAINS under another name");
+    {
+        core::Vfs empty;
+        check(trainplugin::dll_working_folder(empty, work / "RTS").empty(), "no TRAINS on the disk: none");
+    }
+
+    // ALSNOn 10000 of the fake locomotive: it found the file.
+    const auto found = [&](const fs::path& where) {
+        std::string error;
+        auto host = trainplugin::LegacyHost::start(&error, executable, where);
+        if (!host) {
+            std::printf("host in %s: %s\n", where.string().c_str(), error.c_str());
+            return -1;
+        }
+        SetupRequest setup;
+        setup.cars = {loco(module)};
+        std::vector<ModuleReport> modules;
+        EnterRequest enter;
+        enter.car = 0;
+        enter.cars = {input(0)};
+        StepReply reply;
+        if (!host->setup(setup, modules) || !host->enter(enter, reply)) return -1;
+        StepRequest step;
+        step.dt = 0.05f;
+        step.cars = enter.cars;
+        if (!host->step(step, reply) || reply.cars.empty()) return -1;
+        return reply.cars[0].engine.alsn_on / 10000;
+    };
+    check(found(work / "RTS") == 1, "a file named from RTS's program folder is found");
+    check(found({}) == 0, "not from the game's own folder");
+    check(found(work / "gone") == 0, "a folder that is not there: the host starts all the same");
+    std::error_code ec;
+    fs::remove_all(work, ec);
+}
+
 int main(int argc, char** argv) {
     key_bytes_checks();
     if (argc < 3) {
@@ -105,6 +169,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     const auto module = std::filesystem::path(argv[2]).u16string();
+    working_folder_checks(argv[1], module);
 
     // Two engines joined by control cables, then a wagon.
     SetupRequest setup;
@@ -197,14 +262,58 @@ int main(int argc, char** argv) {
         // UndoRTS's extension of ts.h (undorts_ts.h): the display variables
         // its DLL set, each once with its last value.
         const auto& shown = reply.cars[0].display_variables;
-        check(shown.size() == 2, "two display variables");
-        if (shown.size() == 2) {
-            check(shown[0].display == "board" && shown[0].variable == "Destination" && shown[0].train == 1 && !shown[0].is_number
-                      && shown[0].text == "\xD0\x9A\xD0\xB8\xD1\x97\xD0\xB2",
+        check(shown.size() == 7, ("seven display variables, got " + std::to_string(shown.size())).c_str());
+        if (shown.size() == 7) {
+            check(shown[0].display == "board" && shown[0].variable == "Destination" && shown[0].train == 1
+                      && shown[0].kind == display_text && shown[0].text == "\xD0\x9A\xD0\xB8\xD1\x97\xD0\xB2",
                   "the train's destination, UTF-16 to UTF-8, the display's name in lower case");
-            check(shown[1].display == "cab" && shown[1].variable == "Figure" && shown[1].train == 0 && shown[1].is_number
-                      && shown[1].number == 42.5,
+            check(shown[1].display == "cab" && shown[1].variable == "Figure" && shown[1].train == 0 && shown[1].kind == display_number
+                      && shown[1].number == 42.5 && shown[1].index == -1,
                   "the car's figure: its last value");
+            // Version 2.
+            check(shown[2].variable == "Lit" && shown[2].kind == display_bool && shown[2].number == 1.0, "a yes / no");
+            check(shown[3].variable == "Stations" && shown[3].kind == display_list_size && shown[3].number == 3.0 && shown[3].index == -1,
+                  "a list's length, its last one");
+            check(shown[4].variable == "Stations" && shown[4].index == 0 && shown[4].field == "Name" && shown[4].kind == display_text
+                      && shown[4].text == "\xD0\x9A\xD0\xB8\xD1\x97\xD0\xB2",
+                  "a list item's text field");
+            check(shown[5].index == 1 && shown[5].field == "Km" && shown[5].kind == display_number && shown[5].number == 12.5,
+                  "a list item's number field");
+            check(shown[6].variable == "Clicks" && shown[6].number == 0.0, "no clicks taken without any");
+        }
+        const auto& drawn = reply.cars[0].display_canvases;
+        check(drawn.size() == 1, "one drawing finished");
+        if (drawn.size() == 1) {
+            check(drawn[0].display == "cab" && drawn[0].train == 0, "the drawing's display in lower case");
+            check(drawn[0].commands.size() == 4, "its four commands, a rect of two numbers refused");
+            if (drawn[0].commands.size() == 4) {
+                check(drawn[0].commands[0].op == undorts::formats::CanvasOp::draw_color && drawn[0].commands[0].values.size() == 4,
+                      "the draw colour");
+                check(drawn[0].commands[1].op == undorts::formats::CanvasOp::rect && drawn[0].commands[1].values[2] == 3.0f, "the rect");
+                check(drawn[0].commands[3].op == undorts::formats::CanvasOp::text
+                          && drawn[0].commands[3].text == "\xD0\xA1\xD1\x82\xD1\x80\xD0\xBE\xD0\xBA\xD0\xB0",
+                      "the text in UTF-8");
+            }
+        }
+        // The player's clicks on the cab's buttons: each to its car's DLL,
+        // the step after (UndoRTS_NextDisplayEvent).
+        {
+            StepRequest clicked = step;
+            clicked.display_events = {{.car = 0, .display = "cab", .event = "horn", .value = "1", .number = 1.0},
+                                      {.car = 1, .display = "cab", .event = "other", .value = "", .number = 0.0}};
+            StepReply after;
+            check(host->step(clicked, after), "step with clicks on the displays");
+            std::string event, value;
+            double clicks = -1.0;
+            for (const auto& v : after.cars[0].display_variables) {
+                if (v.variable == "Clicked") event = v.text;
+                if (v.variable == "ClickedValue") value = v.text;
+                if (v.variable == "Clicks") clicks = v.number;
+            }
+            check(clicks == 1.0 && event == "horn" && value == "1", "the DLL took its car's click, not the other car's");
+            check(host->step(step, after), "step after the clicks");
+            for (const auto& v : after.cars[0].display_variables)
+                if (v.variable == "Clicks") check(v.number == 0.0, "a click is given once");
         }
         StepRequest s = step;
         s.cars[0].velocity = 61.0f; // the fake DLL turns them round
@@ -432,6 +541,22 @@ int main(int argc, char** argv) {
         s.cars = r.inputs;
         check(host->step(s, reply), "step after the coupling");
         check(reply.cars.size() == 4 && reply.cars[0].engine.throttle == throttle, "the master drives the new slave");
+        // Each car's outputs are taken as its own Run returns (RTS 0x424488):
+        // the new slave stands ahead of its master, whose Run after it clears
+        // its forces (testers: the ВЛ80С's rear cab driven, only its section
+        // pulled). It hears the master of the step before.
+        s.cars[0].velocity = s.cars[1].velocity = 1.5f;
+        check(host->step(s, reply), "step for the slave ahead of its master");
+        if (reply.cars.size() == 4) {
+            const float pull = 1000.0f * static_cast<float>(throttle);
+            check(throttle != 0 && reply.cars[1].engine.force == pull, "the master pulls");
+            check(reply.cars[0].engine.force == pull, "the slave ahead of its master pulls too");
+            check(reply.cars[0].engine.engine_force_count == 4 && reply.cars[0].engine.engine_forces[0] == pull, "its motor's force with it");
+            check(reply.cars[0].engine.brake_force == s.cars[0].velocity && reply.cars[1].engine.brake_force == s.cars[1].velocity,
+                  "and its brake force is its own");
+        } else {
+            check(false, "four cars with the slave ahead of its master");
+        }
         check(reply.cars.size() == 4 && reply.cars[0].engine.train_pipe_rate == 30.75f && reply.cars[1].engine.train_pipe_rate == 10.75f
                   && reply.cars[2].engine.train_pipe_rate == 20.75f,
               "by name after the coupling: the new engine's own, the others' as they were");

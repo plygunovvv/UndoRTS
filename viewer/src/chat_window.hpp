@@ -13,6 +13,7 @@
 #include <undorts/audio/audio_engine.hpp>
 #include <undorts/audio/sound_bank.hpp>
 #include <undorts/audio/voice.hpp>
+#include <undorts/audio/voice_playout.hpp>
 #include <undorts/formats/route_world.hpp>
 #include <undorts/net/v2/messages.hpp>
 #include <undorts/net/voice.hpp>
@@ -59,28 +60,27 @@ private:
         double at{};      // ImGui's time
         // A console's: its writer was in this dispatcher's radio zone (one
         // with circles) when it came, by his last place (2026-12-12, the
-        // organiser): the line highlighted, "in your circle".
+        // organiser): the line highlighted, "in your radio zone".
         bool in_zone = false;
         // A radio call's line ("Calling: …", our own call's answer) in place
         // of a message, when not empty.
         std::string call;
     };
-    // A talk heard: its stream in the mix, its decoder and radio.
+    // A speaker heard: his frames put together and evened out, their stream
+    // in the mix, the radio's sound of him.
     struct Talk {
         std::string nick;
         bool dispatcher = false;
         bool aloud = false;                   // he talks aloud, not on the radio
         std::optional<net::VoicePlace> place; // heard directly, from there
         audio::AudioEngine::StreamId stream = 0;
-        std::unique_ptr<audio::VoiceDecoder> decoder;
+        net::VoiceCollector in;
+        std::unique_ptr<audio::VoicePlayout> playout;
         std::unique_ptr<audio::RadioVoice> radio;
         audio::VoiceLeveler leveler; // its loudness evened (voice.hpp)
-        std::uint16_t next = 0; // the frame expected
-        bool ended = true;
         double heard = 0.0;
         float gain = 1.0f, signal = 1.0f;
         std::uint32_t distance = net::voice_no_distance; // m, the server's
-        std::uint32_t frames = 0, lost = 0; // this talk's (the log)
     };
 
     void load_settings();
@@ -198,6 +198,8 @@ private:
     int call_key_ = 0;
     double call_ready_at_ = 0.0;
     double call_answer_due_ = -1.0; // ours sent, the server's echo awaited till then (an older server sends none)
+    bool call_late_ = false;        // the echo awaited past that: said to have come late when it comes
+    bool calls_answered_ = false;   // an echo of ours came: the server takes calls
     std::shared_ptr<const audio::AudioClip> call_sound_;
     audio::VoiceId call_voice_ = 0;
     struct Caller {

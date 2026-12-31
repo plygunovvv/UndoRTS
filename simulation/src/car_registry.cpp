@@ -33,11 +33,22 @@ void CarRegistry::release(const CarId id) {
 }
 
 CarComponents& CarRegistry::components(const CarId id) {
+    // A car's made ones first: one lookup, not two. The viewer asks for
+    // every car's lights, doors, pantographs and sounds each frame, a
+    // network game's other trains too (owner's report of 2026-12-19: the
+    // trains' part of the frame grew as forty players joined). A released
+    // car's go with it, so those found are a living car's.
+    if (const auto it = components_.find(id.value); it != components_.end()) return it->second;
     if (!alive(id)) throw std::out_of_range("car " + std::to_string(id.value) + " is not in this world");
     return components_[id.value];
 }
 
 const CarComponents* CarRegistry::find_components(const CarId id) const noexcept {
+    const auto it = components_.find(id.value);
+    return it != components_.end() ? &it->second : nullptr;
+}
+
+CarComponents* CarRegistry::find_components(const CarId id) noexcept {
     const auto it = components_.find(id.value);
     return it != components_.end() ? &it->second : nullptr;
 }

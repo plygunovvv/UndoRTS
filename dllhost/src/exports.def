@@ -14,3 +14,12 @@ EXPORTS
     UndoRTS_SetDisplayText
     UndoRTS_SetDisplayTextW
     UndoRTS_SetDisplayNumber
+    UndoRTS_SetDisplayBool
+    UndoRTS_SetDisplayImage
+    UndoRTS_SetDisplayListSize
+    UndoRTS_SetDisplayListText
+    UndoRTS_SetDisplayListNumber
+    UndoRTS_CanvasBegin
+    UndoRTS_CanvasCommand
+    UndoRTS_CanvasEnd
+    UndoRTS_NextDisplayEvent

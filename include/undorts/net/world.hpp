@@ -5,7 +5,9 @@
 #include <string>
 #include <vector>
 
+#include <undorts/net/play.hpp>
 #include <undorts/net/snapshot.hpp>
+#include <undorts/simulation/cargo.hpp>
 #include <undorts/simulation/train_route.hpp>
 
 namespace undorts::simulation {
@@ -54,6 +56,18 @@ struct CarFile {
     bool engine = false; // .eng
 };
 [[nodiscard]] CarFile car_file(const TrainCar& car);
+
+// A car's loads (CarCargo::kept) as the network carries them (0x461C,
+// car_cargo) and back;
+// a load whose numbers are no numbers is left out.
+[[nodiscard]] UndoRTSCarCargo car_cargo_of(std::uint32_t train, std::uint32_t car, const std::vector<simulation::CarLoad>& loads);
+[[nodiscard]] std::vector<simulation::CarLoad> car_loads(const UndoRTSCarCargo& cargo);
+// The same as a placement keeps them (PlacementCar::cargo): the package's
+// body past the train and the car, empty for a car without loads or with its
+// loaded file's own cargo alone, whole and not named (CarCargo::kept). Back:
+// nullopt when there is none, or it is not UndoRTS's.
+[[nodiscard]] Bytes placement_cargo(const std::vector<simulation::CarLoad>& loads);
+[[nodiscard]] std::optional<std::vector<simulation::CarLoad>> placement_loads(ByteView cargo);
 
 // A train's display name: its name from the console, else "<number>" from
 // its assignment, else "train <id>".
@@ -132,6 +146,10 @@ public:
     static constexpr double margin = 0.25;
     [[nodiscard]] double delay() const noexcept { return timed_ ? timed_delay_ : interval_ + margin; }
     [[nodiscard]] bool empty() const noexcept { return samples_.empty(); }
+    // The positions kept (at most timed_samples; a test's check that a long
+    // game does not grow them).
+    [[nodiscard]] std::size_t samples() const noexcept { return samples_.size(); }
+    static constexpr std::size_t timed_samples = 64;
 
 private:
     struct Sample {

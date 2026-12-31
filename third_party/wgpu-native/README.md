@@ -27,3 +27,17 @@ Then a package as the official one's: `include/webgpu/` (`ffi/wgpu.h`,
 with VR; a separate build folder) or `-DOPENRTS_XR_WGPU_ROOT=<package>`
 (the probe only). Without it the game builds with the official wgpu-native
 and no VR.
+
+Later UndoRTS commits on the fork's `undorts` branch (its
+`patches/wgpu-hal`, `patches/naga` and `src/lib.rs`): ray queries, opacity
+micromaps, shared fences and D3D12's ray tracing tier (releases
+`undorts.5` and `.6`). For `undorts.7` (2026-12-15): video memory on Vulkan
+from gpu-alloc's free-list allocator instead of its buddy one, which
+rounded every request up to a power of two (`UNDORTS_VK_BUDDY=1` brings it
+back), and `wgpuUndoRTSDeviceMemoryReport`, the allocator's blocks
+(docs/profiling.md, "Who holds the video memory"). For `undorts.8`
+(2026-12-17): the acceleration structures' build scratch and their memory
+placed at multiples of 256 bytes; the free list had given the scratch only
+the buffer's own alignment, and the device was lost seconds after ray
+tracing started. UndoRTS's CI downloads the release named by
+`WGPU_VERSION` in `.github/workflows/build.yml`.

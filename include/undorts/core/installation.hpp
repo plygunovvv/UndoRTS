@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <undorts/core/vfs.hpp>
@@ -26,15 +27,43 @@ struct InstallationConfig {
 };
 
 [[nodiscard]] InstallationConfig load_installation_config(const std::filesystem::path& root);
+// The same from the file's text (mod_list.hpp changes its [Mods]).
+[[nodiscard]] InstallationConfig parse_installation_config(std::string_view text);
 
 // Mounts an installation in the order of docs/vfs.md: UndoRTS's own packs
 // (the ZIPs in PACKS beside the program, own_packs_directory()), PACKS/base,
 // content folders, PACKS/patch, then the mods in load order; builds the index.
 void mount_installation(Vfs& vfs, const std::filesystem::path& root, const InstallationConfig& config);
+// The folders and ZIPs in `<root>/MODS_UNDORTS` that the [Mods] list does
+// not name: lying there unused (testers 2026-12-21: a mod's САВПЭ voices put
+// there were never read and nothing told why). Sorted.
+[[nodiscard]] std::vector<std::string> unlisted_mods(const std::filesystem::path& root, const InstallationConfig& config);
 // The routes built into ROUTES_UNDORTS since `vfs` was mounted (a project
 // built while the launcher or the game ran): mounted as mount_installation
 // does, the index rebuilt when there were any. Returns how many.
 std::size_t mount_new_built_routes(Vfs& vfs, const std::filesystem::path& root);
+// The routes mounted from ROUTES_UNDORTS as they are now (built again
+// since; for a VFS that does not watch its files). True: some changed.
+bool reread_built_routes(Vfs& vfs, const std::filesystem::path& root);
+
+// The routes an installation offers, as the game's start menu finds them:
+// the ROUTES folders the VFS shows (on disk, in PACKS, in the mods of
+// undorts.ini, built into ROUTES_UNDORTS) that hold a file ending in
+// `extension` (".trk": a route; ".tdb": its track), sorted. The server's
+// start form and the ДСП console list these, not the ROUTES folder on disk
+// alone: a route that comes in a pack would be missing there.
+[[nodiscard]] std::vector<std::string> installation_routes(const Vfs& vfs, std::string_view extension = ".trk");
+// The same, with the installation mounted for it.
+[[nodiscard]] std::vector<std::string> installation_routes(const std::filesystem::path& root, std::string_view extension = ".trk");
+
+// The routes' names as a list shows them: a name two routes have (Novokuznetsk
+// installed twice) gets its route's folder, "Novokuznetsk (Novokuznetsk_2)".
+// `folders`: the routes' folders, in the same order.
+void tell_routes_apart(std::vector<std::string>& names, const std::vector<std::string>& folders);
+
+// undorts.ini's bytes as UTF-8: one Notepad saved as ANSI is cp1251 (a
+// Cyrillic mod's name in it was not found). UTF-16 stays as it is, unread.
+[[nodiscard]] std::string installation_text(std::string bytes);
 
 // The folder the running program is in.
 [[nodiscard]] std::filesystem::path program_directory();
@@ -53,13 +82,10 @@ std::size_t mount_new_built_routes(Vfs& vfs, const std::filesystem::path& root);
 // holding ROUTES, or nullopt (none, or not Windows).
 [[nodiscard]] std::optional<std::filesystem::path> registered_installation();
 
-// MVer = 1 (a DWORD) in the same key, beside Path and EXEPath: without it
-// traction motors trip on some trains (testers 2026-12-06). True: it is 1;
-// false: not; nullopt: no key (or not Windows).
+// MVer = 1 (a DWORD) in the same key, beside Path and EXEPath: some trains'
+// DLLs check it and, without it, cut traction or stop (testers 2026-12-06).
+// UndoRTS only reads it, to tell the player. True: it is 1; false: not;
+// nullopt: no key (or not Windows).
 [[nodiscard]] std::optional<bool> registry_mver();
-// Sets MVer = 1 in the key, if it is there: the machine's key, so with an
-// administrator's rights only (else false; the launcher's Settings ask
-// Windows for them).
-bool set_registry_mver();
 
 } // namespace undorts::core

@@ -4,7 +4,9 @@
 #include <cmath>
 
 #include <undorts/simulation/track_network.hpp>
+#include <undorts/simulation/track_traveller.hpp>
 #include <undorts/simulation/train.hpp>
+#include <undorts/simulation/train_route.hpp>
 
 namespace undorts::simulation {
 namespace {
@@ -366,10 +368,13 @@ LineSupply Electrification::apply(Train& train, const std::vector<std::uint8_t>&
                 const float share = power * static_cast<float>(own) / static_cast<float>(raised_total);
                 const auto* state = state_of(source.substation);
                 if (state && state->off) continue; // RTS 0x5B6030: an off substation sums nothing
-                auto& load = loads_[static_cast<std::uint64_t>(source.substation) << 32 | source.phase];
+                const auto key = static_cast<std::uint64_t>(source.substation) << 32 | source.phase;
+                auto& load = loads_[key];
                 load.substation = source.substation;
                 load.phase = source.phase;
-                load.energy += share * step;
+                auto& sum = energy_mj_[key];
+                sum += std::llround(static_cast<double>(share) * step * 1000.0);
+                load.energy = static_cast<float>(static_cast<double>(sum) / 1000.0);
             }
         }
     }
@@ -384,7 +389,16 @@ void Electrification::advance_loads(const double dt) {
         load.power = load.energy / load.window;
         load.energy = 0.0f;
         load.window = 0.0f;
+        energy_mj_[key] = 0;
     }
+}
+
+std::vector<LineBurn> Electrification::take_burns() {
+    auto out = std::exchange(burns_, {});
+    std::stable_sort(out.begin(), out.end(), [](const LineBurn& a, const LineBurn& b) {
+        return a.train != b.train ? a.train < b.train : a.car < b.car;
+    });
+    return out;
 }
 
 std::vector<SubstationLoad> Electrification::substation_loads() const {
@@ -431,6 +445,96 @@ void Electrification::set_piece_supply(const std::uint32_t node, const std::uint
     }
 }
 
+int Electrification::piece_supply(const std::uint32_t node, const std::uint32_t piece) const {
+    const auto it = piece_supply_.find(static_cast<std::uint64_t>(node) << 32 | piece);
+    return it == piece_supply_.end() ? -1 : it->second;
+}
+
+std::vector<Electrification::PieceSupplyChange> Electrification::supply_route(const RouteLeg& leg, const double from, const double to,
+                                                                              const Train& train) {
+    std::vector<PieceSupplyChange> out;
+    if (mode_ != Mode::sections || own_voltage || !(to > from)) return out;
+    // The train's electric engines, the leading (first) one first.
+    std::vector<const formats::EngineDefinition*> engines;
+    for (const auto& car : train.cars())
+        if (electric(car)) engines.push_back(&*car.definition->engine);
+    if (engines.empty()) return out;
+    // A section's source for the train, by section index (-1: left as it is).
+    std::map<std::size_t, int> chosen;
+    const auto choose = [&](const std::size_t index) {
+        if (const auto it = chosen.find(index); it != chosen.end()) return it->second;
+        const auto& sources = data_.database.sections[index].sources;
+        int pick = -1;
+        if (sources.size() > 1) {
+            // The kinds of current every engine of the train works on.
+            std::vector<char> fits(sources.size(), 1);
+            for (std::size_t k = 0; k < sources.size(); ++k) {
+                const auto* sub = substation(sources[k].substation);
+                const LineSupply nominal{sub ? sub->voltage : 0.0f, source_frequency(sources[k])};
+                for (const auto* engine : engines) fits[k] = fits[k] && works_on(*engine, nominal);
+            }
+            if (!std::all_of(fits.begin(), fits.end(), [](const char f) { return f != 0; })) {
+                // As the activity's automatic choice: by the leading engine's
+                // ranges in order, the level too; else the first that fits.
+                for (const auto& range : engines.front()->line_voltages) {
+                    for (std::size_t k = 0; k < sources.size() && pick < 0; ++k) {
+                        const auto* sub = substation(sources[k].substation);
+                        if (fits[k] && sub && range.contains(sub->voltage, source_frequency(sources[k]))) pick = static_cast<int>(k);
+                    }
+                    if (pick >= 0) break;
+                }
+                for (std::size_t k = 0; k < sources.size() && pick < 0; ++k)
+                    if (fits[k]) pick = static_cast<int>(k);
+            }
+        }
+        chosen[index] = pick;
+        return pick;
+    };
+    for (const auto& span : leg.spans) {
+        const double s0 = span.start, s1 = span.start + span.length();
+        if (s1 <= from || s0 >= to) continue;
+        const auto* data = span.node < nodes_.size() ? nodes_[span.node] : nullptr;
+        if (!data) continue;
+        // The part of the span inside from..to, as node offsets.
+        const double a = (std::max)(from, s0) - s0, b = (std::min)(to, s1) - s0;
+        const double lo = span.forward ? span.from + a : span.from - b;
+        const double hi = span.forward ? span.from + b : span.from - a;
+        const auto& pieces = data->electricity;
+        // A piece runs from its start to the next one's (piece_at).
+        for (std::size_t k = 0; k < pieces.size(); ++k) {
+            const auto& piece = pieces[k];
+            if (piece.start > hi || (k + 1 < pieces.size() && pieces[k + 1].start <= lo)) continue;
+            if (piece.section == 0 || !section_by_id_.contains(piece.section)) continue;
+            const int source = choose(static_cast<std::size_t>(section_by_id_.at(piece.section)));
+            if (source < 0) continue;
+            const auto key = static_cast<std::uint64_t>(span.node) << 32 | k;
+            if (const auto it = piece_supply_.find(key); it != piece_supply_.end() && it->second == source) continue;
+            piece_supply_[key] = source;
+            out.push_back({.node = span.node, .piece = static_cast<std::uint32_t>(k), .source = source});
+        }
+    }
+    return out;
+}
+
+std::vector<Electrification::PieceSupplyChange> Electrification::pieces_to_section(const std::size_t section) {
+    std::vector<PieceSupplyChange> out;
+    for (auto it = piece_supply_.begin(); it != piece_supply_.end();) {
+        const auto node = static_cast<std::uint32_t>(it->first >> 32);
+        const auto k = static_cast<std::uint32_t>(it->first & 0xFFFFFFFFu);
+        const auto* data = node < nodes_.size() ? nodes_[node] : nullptr;
+        const auto* piece = data && k < data->electricity.size() ? &data->electricity[k] : nullptr;
+        // Pieces of that section only (a dead piece fed from a neighbour is
+        // no section's: left as it is).
+        if (piece && piece->section != 0 && section_by_id_.contains(piece->section) && section_by_id_.at(piece->section) == section) {
+            out.push_back({.node = node, .piece = k, .source = -1});
+            it = piece_supply_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    return out;
+}
+
 int Electrification::current_source(const std::size_t section) const {
     return section < current_.size() ? current_[section] : -1;
 }
@@ -459,6 +563,85 @@ const formats::ElectricSupplyType* Electrification::supply_type(const std::size_
     return type_of(source);
 }
 
+Electrification::FileWire Electrification::file_wire(const std::uint32_t node, const double offset) const {
+    const auto* data = node < nodes_.size() ? nodes_[node] : nullptr;
+    if (!data || !wire_at(*data, offset)) return FileWire::none;
+    const auto* piece = piece_at(*data, offset);
+    if (!piece || piece->section == 0 || !section_by_id_.contains(piece->section)) return FileWire::neutral;
+    // A docking section (both kinds) counts as alternating.
+    bool dc = false;
+    for (const auto& source : data_.database.sections[static_cast<std::size_t>(section_by_id_.at(piece->section))].sources) {
+        const auto* type = type_of(source);
+        if (type && type->frequency > 0.0f) return FileWire::ac;
+        dc = dc || type;
+    }
+    return dc ? FileWire::dc : FileWire::neutral;
+}
+
+std::vector<Electrification::NeutralInsert> Electrification::neutral_inserts(const TrackTraveller& lead, const double ahead, const double behind) const {
+    std::vector<NeutralInsert> out;
+    if (mode_ != Mode::sections || !network_) return out;
+    struct Run {
+        double from{}, to{};
+        FileWire wire{};
+    };
+    // The way's runs of one kind of wire from the leading end on, m walked.
+    const auto walk = [&](TrackTraveller walker, const double limit) {
+        std::vector<Run> runs;
+        double done = 0.0;
+        while (done < limit) {
+            const auto n = walker.node();
+            const auto* node = network_->node(n);
+            if (!node || node->kind != formats::TrackNodeKind::vector) break;
+            const double at = walker.offset();
+            const bool forward = walker.forward();
+            // To the node's end; at the end a centimetre on, into the next one.
+            const double step = (std::min)((std::max)(forward ? node->length - at : at, 0.01), limit - done);
+            std::vector<double> cuts{0.0, step};
+            if (const auto* data = n < nodes_.size() ? nodes_[n] : nullptr) {
+                const auto add = [&](const double offset) {
+                    if (const double d = forward ? offset - at : at - offset; d > 0.0 && d < step) cuts.push_back(d);
+                };
+                for (const auto& piece : data->electricity) add(piece.start);
+                for (const auto& piece : data->catenary) {
+                    add(piece.start);
+                    if (piece.length > 0.0f) add(piece.start + piece.length);
+                }
+            }
+            std::sort(cuts.begin(), cuts.end());
+            for (std::size_t i = 0; i + 1 < cuts.size(); ++i) {
+                if (cuts[i + 1] - cuts[i] < 0.05) continue;
+                const double middle = (cuts[i] + cuts[i + 1]) * 0.5;
+                const auto wire = file_wire(n, forward ? at + middle : at - middle);
+                if (!runs.empty() && runs.back().wire == wire) runs.back().to = done + cuts[i + 1];
+                else runs.push_back({done + cuts[i], done + cuts[i + 1], wire});
+            }
+            const auto moved = walker.move(step);
+            done += moved.moved;
+            if (moved.moved <= 1e-9 || !moved.ok()) break;
+        }
+        // The track ended there: no wire past it.
+        if (done < limit - 0.1) runs.push_back({done, done, FileWire::none});
+        return runs;
+    };
+    TrackTraveller turned = lead;
+    turned.reverse();
+    std::vector<Run> runs;
+    const auto back = walk(turned, behind);
+    for (auto it = back.rbegin(); it != back.rend(); ++it) runs.push_back({-it->to, -it->from, it->wire});
+    for (const auto& run : walk(lead, ahead)) {
+        if (!runs.empty() && runs.back().wire == run.wire) runs.back().to = run.to;
+        else runs.push_back(run);
+    }
+    for (std::size_t i = 0; i < runs.size(); ++i) {
+        if (runs[i].wire != FileWire::neutral) continue;
+        const bool before = i > 0, after = i + 1 < runs.size();
+        if ((!before && !after) || (before && runs[i - 1].wire != FileWire::ac) || (after && runs[i + 1].wire != FileWire::ac)) continue;
+        out.push_back({runs[i].from, runs[i].to, before, after});
+    }
+    return out;
+}
+
 std::vector<Electrification::Stretch> Electrification::stretches(const std::uint32_t node) const {
     std::vector<Stretch> out;
     if (mode_ != Mode::sections) return out;
@@ -479,14 +662,44 @@ std::vector<Electrification::Stretch> Electrification::stretches(const std::uint
         Stretch s{cuts[i], cuts[i + 1]};
         if (wire_at(*data, middle)) {
             s.state = LineState::dead;
-            if (const auto* piece = piece_at(*data, middle); piece && piece->section != 0) {
-                if (const auto found = section_by_id_.find(piece->section); found != section_by_id_.end()) {
-                    s.section = static_cast<int>(found->second);
+            const auto* piece = piece_at(*data, middle);
+            // The piece's own supply (a route's, 0x4645) as at() takes it: a
+            // dead piece fed from a neighbour, a piece cut off, its own source.
+            int own = -1;
+            if (piece && !piece_supply_.empty()) {
+                const auto k = static_cast<std::size_t>(piece - data->electricity.data());
+                if (const auto it = piece_supply_.find(static_cast<std::uint64_t>(node) << 32 | k); it != piece_supply_.end()) {
+                    if (piece->section == 0) {
+                        if (it->second == 1 && k > 0) piece = &data->electricity[k - 1];
+                        if (it->second == 2 && k + 1 < data->electricity.size()) piece = &data->electricity[k + 1];
+                    } else {
+                        own = it->second;
+                    }
+                }
+            }
+            if (piece && piece->section != 0 && section_by_id_.contains(piece->section)) {
+                const auto index = static_cast<std::size_t>(section_by_id_.at(piece->section));
+                const auto& sources = data_.database.sections[index].sources;
+                s.section = static_cast<int>(index);
+                if (own >= 0 && own < static_cast<int>(sources.size())) {
                     s.state = LineState::live;
+                    s.type = type_of(sources[static_cast<std::size_t>(own)]);
+                    s.own = true;
+                } else if (own <= -2) {
+                    s.own = true; // cut off by its own supply: dead
+                } else {
+                    // The section's choice; switched off ("отключено"): no
+                    // source enabled, dead.
+                    const auto& active = active_[index];
+                    const bool off = current_[index] < 0 && std::none_of(active.begin(), active.end(), [](const std::uint32_t f) { return (f & 3u) != 0; });
+                    if (!off) {
+                        s.state = LineState::live;
+                        s.type = supply_type(index);
+                    }
                 }
             }
         }
-        if (!out.empty() && out.back().state == s.state && out.back().section == s.section) {
+        if (!out.empty() && out.back().state == s.state && out.back().section == s.section && out.back().type == s.type && out.back().own == s.own) {
             out.back().to = s.to;
         } else {
             out.push_back(s);

@@ -3,7 +3,7 @@ add_executable(undorts_zds_convert src/main.cpp src/steam.cpp src/layout.cpp src
     src/electrification.cpp)
 set_target_properties(undorts_zds_convert PROPERTIES OUTPUT_NAME undorts-zds-convert)
 undorts_configure_target(undorts_zds_convert)
-target_link_libraries(undorts_zds_convert PRIVATE undorts_formats undorts_core glm::glm ZLIB::ZLIB)
+target_link_libraries(undorts_zds_convert PRIVATE undorts_formats undorts_core undorts_track glm::glm ZLIB::ZLIB)
 if(WIN32)
     target_link_libraries(undorts_zds_convert PRIVATE advapi32 shell32)
 endif()

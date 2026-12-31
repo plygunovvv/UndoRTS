@@ -95,15 +95,16 @@ std::filesystem::path LegacyHost::default_executable(const bool bits64) {
     return self.parent_path() / (bits64 ? L"undorts-dllhost64.exe" : L"undorts-dllhost32.exe");
 }
 
-std::unique_ptr<LegacyHost> LegacyHost::start(std::string* error, const std::filesystem::path& executable) {
+std::unique_ptr<LegacyHost> LegacyHost::start(std::string* error, const std::filesystem::path& executable,
+                                              const std::filesystem::path& working_folder) {
     auto fail = [&](const std::string& why) -> std::unique_ptr<LegacyHost> {
         if (error) *error = why;
         return nullptr;
     };
-    const auto exe = executable.empty() ? default_executable() : executable;
+    std::error_code ec;
+    const auto exe = std::filesystem::absolute(executable.empty() ? default_executable() : executable, ec);
     const auto stem = exe.stem().u8string();
     const std::string name_text(stem.begin(), stem.end());
-    std::error_code ec;
     if (!std::filesystem::exists(exe, ec)) return fail(name_text + ".exe not found: " + exe.string());
 
     static std::atomic<unsigned> counter{0};
@@ -118,15 +119,23 @@ std::unique_ptr<LegacyHost> LegacyHost::start(std::string* error, const std::fil
     host->reply_ = CreateEventW(nullptr, FALSE, FALSE, (name + L".rep").c_str());
     if (!host->view_ || !host->request_ || !host->reply_) return fail("shared memory setup failed");
 
-    std::wstring command = L"\"" + exe.wstring() + L"\" --serve " + name + L" --parent " +
-                           std::to_wstring(GetCurrentProcessId());
+    const std::wstring command = L"\"" + exe.wstring() + L"\" --serve " + name + L" --parent " +
+                                 std::to_wstring(GetCurrentProcessId());
     STARTUPINFOW si{};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
-    // The DLLs run with their own folder as current directory only through
-    // their absolute paths; the host starts in the game's directory.
-    if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
-                        &pi)) {
+    // The DLLs name some of the installation's files from RTS's program
+    // folder, RTS's current directory ("../USAVPP_ROUTES", "../RTS_TAPES").
+    // The host started in the game's: the EP20's autopilot found no lines
+    // there and its library crashed at the "1" of its menu (testers
+    // 2026-12-27). A folder that cannot be entered: the game's, as before.
+    const auto launch = [&](const std::wstring& folder) {
+        std::wstring line = command; // CreateProcessW may write in it
+        return CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
+                              folder.empty() ? nullptr : folder.c_str(), &si, &pi) != FALSE;
+    };
+    const std::wstring folder = working_folder.wstring();
+    if (!launch(folder) && (folder.empty() || !launch({}))) {
         return fail("cannot start " + name_text + ".exe (error " + std::to_string(GetLastError()) + ")");
     }
     CloseHandle(pi.hThread);
@@ -356,7 +365,7 @@ bool LegacyHost::call(Command command, Write&& write, Read&& read, std::uint32_t
 std::filesystem::path LegacyHost::default_executable(bool) { return {}; }
 std::string LegacyHost::describe_hang() const { return {}; }
 double LegacyHost::busy_seconds() const { return 0.0; }
-std::unique_ptr<LegacyHost> LegacyHost::start(std::string* error, const std::filesystem::path&) {
+std::unique_ptr<LegacyHost> LegacyHost::start(std::string* error, const std::filesystem::path&, const std::filesystem::path&) {
     if (error) *error = "legacy RTS DLLs need Windows";
     return nullptr;
 }

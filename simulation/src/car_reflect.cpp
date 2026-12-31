@@ -14,7 +14,7 @@ namespace undorts::simulation {
 void describe(reflect::Type<CarDoor>& type) {
     type.name("CarDoor");
     type.field("name", &CarDoor::name, {.label = "Name"});
-    type.field("index", &CarDoor::index, {.label = "Index in the shape's doors"});
+    type.field("index", &CarDoor::index, {.label = "Index in the shape's doors", .internal = true});
     type.field("group", &CarDoor::group, {.label = "Side (GlobalID)"});
     type.field("time", &CarDoor::time, {.label = "Opening time", .unit = "s", .min = 0.0});
     type.field("open", &CarDoor::open, {.label = "How far open", .min = 0.0, .max = 1.0});
@@ -32,7 +32,7 @@ void describe(reflect::Type<LightRunner>& type) {
     type.name("LightRunner");
     type.field("level", &LightRunner::level, {.label = "Level", .min = 0.0, .max = 1.0});
     type.field("clock", &LightRunner::clock, {.label = "Time in its states", .unit = "s"});
-    type.field("state", &LightRunner::state, {.label = "State shown"});
+    type.field("state", &LightRunner::state, {.label = "State shown", .internal = true});
 }
 
 void describe(reflect::Type<CarLights>& type) {
@@ -67,11 +67,12 @@ void describe(reflect::Type<CarLoad>& type) {
     type.field("count", &CarLoad::count, {.label = "Count", .min = 1.0});
     type.field("position", &CarLoad::position, {.label = "Position", .unit = "m"});
     type.field("extent", &CarLoad::extent, {.label = "Size of one", .unit = "m"});
+    type.field("whole", &CarLoad::whole, {.label = "The loaded file's own cargo, all of it", .unit = "kg", .min = 0.0});
 }
 
 void describe(reflect::Type<CarCargo>& type) {
     type.name("CarCargo");
-    type.property("loads", &CarCargo::loads, &CarCargo::restore, {.label = "Loads"});
+    type.property("loads", &CarCargo::kept, &CarCargo::restore, {.label = "Loads"});
     type.property("loadable", &CarCargo::loadable, {.label = "Loadable"});
     type.property("fill_percent", &CarCargo::fill_percent, {.label = "Filled", .unit = "%"});
     type.property("load_mass", &CarCargo::load_mass, {.label = "Load mass", .unit = "kg"});

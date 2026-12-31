@@ -27,9 +27,11 @@
 #include <undorts/core/vfs.hpp>
 #include <undorts/formats/ace_file.hpp>
 #include <undorts/formats/rolling_stock.hpp>
+#include <undorts/simulation/driver_valve.hpp>
 #include <undorts/simulation/stock_rules.hpp>
 #include <undorts/simulation/adhesion.hpp>
 #include <undorts/simulation/brake_shoes.hpp>
+#include <undorts/simulation/pneumatic_devices.hpp>
 #include <undorts/simulation/train.hpp>
 
 namespace undorts {
@@ -39,6 +41,7 @@ int cab_check(const core::Vfs& vfs, const std::vector<std::string>& args);
 int shape_check(const core::Vfs& vfs, const std::vector<std::string>& args);
 int prim_flags_check(const core::Vfs& vfs, const std::vector<std::string>& args);
 int wheel_survey(const core::Vfs& vfs, const std::vector<std::string>& args);
+int tail_disc_survey(const core::Vfs& vfs, const std::vector<std::string>& args);
 int wheel_profile(const core::Vfs& vfs, const std::vector<std::string>& args);
 }
 
@@ -106,7 +109,7 @@ int brake_ratio(const core::Vfs& vfs, const std::vector<std::string>& folders) {
     return 0;
 }
 
-// --charge <wagons> <folder/eng>[!] ... <folder/wag> [--realistic] [--auto-mode]: the
+// --charge <wagons> <folder/eng>[!] ... <folder/wag> [--realistic] [--physical] [--auto-mode]: the
 // engines (the first is the master, keyboard driven, no DLL) and `wagons`
 // of the wagon, standing; how long the air takes (docs/train.md): from
 // empty, and released after VI with the pipe empty. The cars' times: the
@@ -114,8 +117,16 @@ int brake_ratio(const core::Vfs& vfs, const std::vector<std::string>& folders) {
 // every cylinder below 0.4 (released).
 int charge_test(const core::Vfs& vfs, std::vector<std::string> args) {
     const auto realistic_flag = std::find(args.begin(), args.end(), "--realistic");
-    const bool realistic = realistic_flag != args.end();
+    bool realistic = realistic_flag != args.end();
     if (realistic) args.erase(realistic_flag);
+    // --physical: the cars' air of parts (TrainSettings::physical_air, over
+    // the realistic air).
+    const auto physical_flag = std::find(args.begin(), args.end(), "--physical");
+    const bool physical = physical_flag != args.end();
+    if (physical) {
+        args.erase(physical_flag);
+        realistic = true;
+    }
     // --auto-mode: the freight cars' auto mode 265А-1 (TrainSettings::freight_auto_mode).
     const auto auto_flag = std::find(args.begin(), args.end(), "--auto-mode");
     const bool auto_mode = auto_flag != args.end();
@@ -130,9 +141,66 @@ int charge_test(const core::Vfs& vfs, std::vector<std::string> args) {
     // --i-ii: from empty, the pipe at the head second by second in I held
     // 20 s, then from empty again in II (testers 2026-12-09: II must not
     // charge the pipe faster than I), then nothing else.
+    // --release-i <step, atm>: charged in II, a service step of that much by
+    // the УР, 30 s in IV, then I held 20 s: the УР and the pipe at the head,
+    // the middle and the tail every half second (testers 2026-12-18 on the
+    // pipe's rise in I).
+    float release_i = 0.0f;
+    if (const auto flag = std::find(args.begin(), args.end(), "--release-i"); flag != args.end() && flag + 1 != args.end()) {
+        release_i = static_cast<float>(std::atof((flag + 1)->c_str()));
+        args.erase(flag, flag + 2);
+    }
+    // --i-hold <s>: I held so long, then 40 s in II (the pipe's fall after
+    // I; testers 2026-12-18).
+    float i_hold = -1.0f;
+    if (const auto flag = std::find(args.begin(), args.end(), "--i-hold"); flag != args.end() && flag + 1 != args.end()) {
+        i_hold = static_cast<float>(std::atof((flag + 1)->c_str()));
+        args.erase(flag, flag + 2);
+    }
     const auto i_ii_flag = std::find(args.begin(), args.end(), "--i-ii");
     const bool i_ii = i_ii_flag != args.end();
     if (i_ii) args.erase(i_ii_flag);
+    // --relay-watch <s> (with --physical): charged in II 15 min, then II held
+    // so long, then a step of 0.5 by the УР and IV held so long: the 395's
+    // equalising piston step by step, the УР, the pipe at the engine, the
+    // supply and exhaust valves (a tester 2026-12-20: the piston waits for
+    // the pipe to fall 0.1-0.2, then evens it with a jump).
+    float relay_watch = 0.0f;
+    if (const auto flag = std::find(args.begin(), args.end(), "--relay-watch"); flag != args.end() && flag + 1 != args.end()) {
+        relay_watch = static_cast<float>(std::atof((flag + 1)->c_str()));
+        args.erase(flag, flag + 2);
+    }
+    // --step-profile: the service step's wagons' cylinders along the train
+    // (seven of them, head to tail) at 5, 10, 20 and 60 s; --step-iv: the
+    // handle in IV after V instead of III (testers 2026-12-18: the head
+    // cars brake harder than the tail ones).
+    const auto profile_flag = std::find(args.begin(), args.end(), "--step-profile");
+    const bool step_profile = profile_flag != args.end();
+    if (step_profile) args.erase(profile_flag);
+    const auto iv_flag = std::find(args.begin(), args.end(), "--step-iv");
+    const bool step_iv = iv_flag != args.end();
+    if (step_iv) args.erase(iv_flag);
+    // --overcharge <УР> [--removal <s>] [--from <atm>] (testers 2026-12-23):
+    // a freight train charged as the books say. The engine's pipe at `from`
+    // (a full service, 3.5 by default) joined to the empty wagons, the
+    // valve in I till the УР is that high, then II, its stabiliser taking
+    // the overcharge off (`removal` s for 0.2, 80-120 in the books); the
+    // head and tail every 15 s, when the tail comes to 4.8 and to the
+    // charge, the overcharge off, wagons braked meanwhile. Then the last
+    // car's end cock open 10 s at once (the 418, the head's fall), and
+    // again once the overcharge is off and the train charged.
+    // `--overcharge 0`: II alone from the same start, for comparison.
+    // `--blow-at <s>`: the end cock opened that long after joining instead
+    // (the train charged so far), and nothing else.
+    float overcharge = -1.0f, removal = 0.0f, overcharge_from = 3.5f, blow_at = 0.0f;
+    for (const auto* name : {"--overcharge", "--removal", "--from", "--blow-at"}) {
+        if (const auto flag = std::find(args.begin(), args.end(), name); flag != args.end() && flag + 1 != args.end()) {
+            const float v = static_cast<float>(std::atof((flag + 1)->c_str()));
+            const std::string which(name);
+            (which == "--overcharge" ? overcharge : which == "--removal" ? removal : which == "--from" ? overcharge_from : blow_at) = v;
+            args.erase(flag, flag + 2);
+        }
+    }
     // --seed <n>: the condition's seed (each car's leak and tempo).
     unsigned seed = 1;
     if (const auto flag = std::find(args.begin(), args.end(), "--seed"); flag != args.end() && flag + 1 != args.end()) {
@@ -140,7 +208,7 @@ int charge_test(const core::Vfs& vfs, std::vector<std::string> args) {
         args.erase(flag, flag + 2);
     }
     if (args.size() < 3) {
-        std::fprintf(stderr, "--charge <wagons> <folder/eng>[!] ... <folder/wag>[,<folder/wag>...] [--realistic] [--auto-mode] [--condition <1..10>] [--seed <n>]\n");
+        std::fprintf(stderr, "--charge <wagons> <folder/eng>[!] ... <folder/wag>[,<folder/wag>...] [--realistic] [--physical] [--auto-mode] [--condition <1..10>] [--seed <n>]\n");
         return 2;
     }
     const auto count = static_cast<std::size_t>(std::atoi(args[0].c_str()));
@@ -186,9 +254,19 @@ int charge_test(const core::Vfs& vfs, std::vector<std::string> args) {
         length += car.definition->length;
         mass += car.definition->mass;
     }
+    // The physical air's device data as the game reads it
+    // (TRAINS/UNDORTS/PNEUMATICS, a --mount folder's too).
+    if (physical) {
+        auto devices = simulation::load_device_data(vfs);
+        for (const auto& issue : devices.issues)
+            std::fprintf(stderr, "%s:%d:%d: %s\n", issue.file.c_str(), issue.line, issue.column, issue.detail.c_str());
+        if (!devices.changed.empty()) std::printf("device data: %zu values changed\n", devices.changed.size());
+        simulation::set_device_data(devices.set);
+    }
     auto network = simulation::straight_test_track(length + 2000.0);
     simulation::Train train(cars);
     if (realistic) train.set_brake_model(simulation::BrakeModel::realistic);
+    train.set_physical_air(physical);
     train.set_freight_auto_mode(auto_mode);
     if (condition > 0) train.set_brake_condition(condition, seed);
     std::string error;
@@ -202,7 +280,7 @@ int charge_test(const core::Vfs& vfs, std::vector<std::string> args) {
         return 2;
     }
     std::printf("train: %zu cars (%zu wagons), %.0f t, %.0f m; %s air%s\n", cars.size(), count, mass / 1000.0, train.length(),
-                realistic ? "realistic" : "RTS", auto_mode ? ", the freight cars' auto mode" : "");
+                physical ? "physical" : realistic ? "realistic" : "RTS", auto_mode ? ", the freight cars' auto mode" : "");
     const auto n = train.cars().size();
     // The run: until every figure came or 30 min; a line every 30 s.
     const auto run = [&](const char* what) {
@@ -237,6 +315,203 @@ int charge_test(const core::Vfs& vfs, std::vector<std::string> args) {
         const auto& c = train.cars()[k];
         train.set_air(k, {.pipe = 0.0f, .charging_pipe = 0.0f, .cylinder = 0.0f, .auxiliary = 0.0f, .control = 0.0f,
                           .main_reservoir = c.main_reservoir});
+    }
+    if (overcharge >= 0.0f) {
+        using Flags = simulation::Train::CarFlags;
+        using Handle = simulation::DriverHandles::BrakeHandle;
+        if (removal > 0.0f) simulation::overcharge_removal_seconds() = removal;
+        const float charge = driver->charging_pressure;
+        std::size_t engines = 0;
+        while (engines < n && train.cars()[engines].definition->engine) ++engines;
+        // The engines charged alone (their pipe, reservoirs) and brought to
+        // `from` by a service application: the wagons still empty.
+        for (std::size_t k = 0; k < n; ++k) {
+            const auto& c = train.cars()[k];
+            const float p = k < engines ? charge : 0.0f;
+            train.set_air(k, {.pipe = p, .charging_pipe = 0.0f, .cylinder = 0.0f, .auxiliary = p, .control = p, .main_reservoir = c.main_reservoir});
+        }
+        // The realistic air takes them afresh: set_air leaves its distributors'
+        // own state (a 483's РК) as it was, charged at the placing.
+        train.set_brake_model(simulation::BrakeModel::rts);
+        train.set_brake_model(simulation::BrakeModel::realistic);
+        if (engines < n) train.set_car_flags(engines - 1, Flags::pipe_ends, simulation::pipe_cock_rear, true);
+        driver->brake = Handle::running;
+        for (int k = 0; k < static_cast<int>(60.0 / simulation::train_step); ++k) train.step();
+        driver->brake = Handle::service;
+        while (driver->equalising > overcharge_from) train.step();
+        driver->brake = Handle::lap_feed;
+        for (int k = 0; k < static_cast<int>(20.0 / simulation::train_step); ++k) train.step();
+        // Joined: the hoses on, the cocks open.
+        if (engines < n) train.set_car_flags(engines - 1, Flags::pipe_ends, simulation::pipe_cock_rear, false);
+        train.set_car_flags(engines, Flags::pipe_ends, simulation::pipe_cock_front, false);
+        const bool by_i = overcharge > 0.0f;
+        driver->brake = by_i ? Handle::charge : Handle::running;
+        std::printf("%s (removal %.0f s for 0.2), the engines' pipe %.2f joined to empty wagons:\n"
+                    "     s    УР  head pipe  tail pipe  tail aux  tail РК  wagons braked  MR\n",
+                    by_i ? "I till the УР is over the charge, then II" : "II alone", 0.2f / simulation::stabiliser_rate(),
+                    train.cars().front().pipe);
+        double t = 0.0, in_i = -1.0, tail48 = -1.0, tail_charge = -1.0, overcharge_off = -1.0, steady = -1.0, tail_rk48 = -1.0;
+        float tail_before = 0.0f;
+        double tail_checked = 0.0;
+        std::size_t braked_most = 0;
+        while (t < 3600.0) {
+            train.step();
+            t += simulation::train_step;
+            if (by_i && driver->brake == Handle::charge && driver->equalising >= overcharge) {
+                driver->brake = Handle::running;
+                in_i = t;
+            }
+            const auto& c = train.cars();
+            std::size_t braked = 0;
+            for (std::size_t k = engines; k < n; ++k) braked += c[k].cylinder > 0.4f ? 1 : 0;
+            if (in_i >= 0.0 || !by_i) braked_most = (std::max)(braked_most, braked);
+            if (tail48 < 0.0 && c.back().pipe >= 4.8f) tail48 = t;
+            // The tail's РК (a 483's): ready to brake by the step.
+            if (tail_rk48 < 0.0 && c.back().control >= 4.8f) tail_rk48 = t;
+            if (tail_charge < 0.0 && c.back().pipe >= charge - 0.02f) tail_charge = t;
+            if (overcharge_off < 0.0 && (in_i >= 0.0 || !by_i) && driver->equalising <= charge + 0.01f) overcharge_off = t;
+            // Steady: the tail risen less than 0.01 in 10 s (the gauge stands).
+            if (t - tail_checked >= 10.0) {
+                if (steady < 0.0 && t > 30.0 && c.back().pipe - tail_before < 0.01f) steady = t;
+                tail_before = c.back().pipe;
+                tail_checked = t;
+            }
+            if (std::fmod(t + 1e-6, 15.0) < simulation::train_step)
+                std::printf("  %4.0f  %4.2f  %9.2f  %9.2f  %8.2f  %7.2f  %13zu  %4.2f\n", t, driver->equalising, c.front().pipe, c.back().pipe,
+                            c.back().auxiliary, c.back().control, braked, c.front().main_reservoir);
+            if (steady >= 0.0 && overcharge_off >= 0.0 && tail_charge >= 0.0 && (tail_rk48 >= 0.0 || t > 1200.0)) break;
+            if (blow_at > 0.0f && t >= blow_at) break;
+        }
+        const auto when = [](const double v) { return v < 0 ? std::string("never") : std::to_string(static_cast<int>(v + 0.5)) + " s"; };
+        std::printf("  I held %s; the tail's pipe 4.8 at %s, %.1f at %s; the tail stands still at %s; the overcharge off at %s; "
+                    "wagons braked after I at most %zu; the tail's РК 4.8 at %s\n",
+                    when(in_i).c_str(), when(tail48).c_str(), charge, when(tail_charge).c_str(), when(steady).c_str(),
+                    when(overcharge_off).c_str(), braked_most, when(tail_rk48).c_str());
+        // The continuity check: the last car's end cock open 10 s.
+        const auto blow = [&](const char* when_text) {
+            const float head0 = train.cars().front().pipe;
+            float head_low = head0;
+            double head_low_at = 0.0, lit_at = -1.0, discharge_at = -1.0;
+            float rk = -1.0f;
+            train.set_car_flags(n - 1, Flags::pipe_ends, simulation::pipe_cock_rear, false);
+            double u = 0.0;
+            for (int k = 0; k < static_cast<int>(10.0 / simulation::train_step); ++k) {
+                train.step();
+                u += simulation::train_step;
+                const auto& c = train.cars();
+                if (c.front().pipe < head_low) {
+                    head_low = c.front().pipe;
+                    head_low_at = u;
+                }
+                for (std::size_t e = 0; e < engines; ++e) {
+                    if (lit_at < 0.0 && c[e].sensor418) lit_at = u;
+                    if (discharge_at < 0.0 && c[e].distributor_discharge) {
+                        discharge_at = u;
+                        std::printf("    the engine %zu's 483 applies at %.2f s: its channel %.2f, cylinder %.2f, 418 %d, fitted %d\n", e, u,
+                                    c[e].distributor_channel, c[e].cylinder, c[e].sensor418 ? 1 : 0,
+                                    simulation::sensor418_fitted(*c[e].definition) ? 1 : 0);
+                    }
+                }
+                if (std::fmod(u + 1e-6, 0.5) < simulation::train_step)
+                    std::printf("    %4.1f  head pipe %.3f  the engine's РК %.3f  channel %.2f  cylinder %.2f  second engine pipe %.3f РК %.3f\n", u,
+                                c.front().pipe, c.front().control, c.front().distributor_channel, c.front().cylinder,
+                                c[engines - 1].pipe, c[engines - 1].control);
+            }
+            (void)rk;
+            train.set_car_flags(n - 1, Flags::pipe_ends, simulation::pipe_cock_rear, true);
+            std::printf("  the tail's end cock open 10 s %s (head %.2f, УР %.2f): the head's pipe down %.2f, lowest at %.1f s; "
+                        "the engine's 483 applied (its additional discharge) %s; the 418 lit %s\n",
+                        when_text, head0, driver->equalising, head0 - head_low, head_low_at,
+                        discharge_at < 0 ? "never" : (std::to_string(discharge_at).substr(0, 4) + " s").c_str(),
+                        lit_at < 0 ? "never" : (std::to_string(lit_at).substr(0, 4) + " s").c_str());
+            for (int k = 0; k < static_cast<int>(120.0 / simulation::train_step); ++k) train.step();
+        };
+        if (blow_at > 0.0f) {
+            blow(("at " + std::to_string(static_cast<int>(blow_at)) + " s").c_str());
+            return 0;
+        }
+        blow("as the tail stood still");
+        driver->brake = Handle::running;
+        while (driver->equalising > charge + 0.01f) train.step();
+        for (int k = 0; k < static_cast<int>(600.0 / simulation::train_step); ++k) train.step();
+        blow("with the overcharge off, 10 min on");
+        return 0;
+    }
+    if (relay_watch > 0.0f) {
+        driver->brake = simulation::DriverHandles::BrakeHandle::running;
+        for (int k = 0; k < static_cast<int>(900.0 / simulation::train_step); ++k) train.step();
+        const auto watch = [&](const char* what) {
+            std::printf("%s\n      s     УР   pipe0  pipe1  piston mm  speed mm/s  supply %%  l/min  exhaust %%  l/min\n", what);
+            int openings = 0, steps = 0, moving_steps = 0;
+            bool was_open = false;
+            float least = 99.0f, most = 0.0f, gap = 0.0f;
+            for (double t = 0.0; t < relay_watch; t += simulation::train_step) {
+                train.step();
+                const auto air = train.inspect_air(0);
+                if (!air) {
+                    std::printf("  no air of parts at the engine\n");
+                    return;
+                }
+                const simulation::AirPiston* piston = nullptr;
+                const simulation::AirLink *supply = nullptr, *exhaust = nullptr;
+                for (const auto& p : air->pistons)
+                    if (std::string(p.name).rfind("relay's equalising", 0) == 0) piston = &p;
+                for (const auto& l : air->links) {
+                    if (std::string(l.name) == "relay's supply valve") supply = &l;
+                    if (std::string(l.name) == "relay's exhaust valve") exhaust = &l;
+                }
+                const auto& c = train.cars();
+                const float p0 = c[0].pipe, p1 = c.size() > 1 ? c[1].pipe : p0;
+                least = (std::min)(least, p0);
+                most = (std::max)(most, p0);
+                gap = (std::max)(gap, driver->equalising - p0);
+                const bool open = supply && supply->opening > 0.0f;
+                if (open && !was_open) ++openings;
+                was_open = open;
+                ++steps;
+                if (piston && piston->moving) ++moving_steps;
+                // Every second, and every step the piston moves.
+                if ((piston && piston->moving) || std::fmod(t + 1e-6, 1.0) < simulation::train_step) {
+                    std::printf("  %5.2f  %.3f  %.3f  %.3f  %8.3f  %10.2f  %8.1f  %5.0f  %9.1f  %5.0f\n", t, driver->equalising, p0, p1,
+                                piston ? piston->position : 0.0f, piston ? piston->speed : 0.0f, supply ? supply->opening * 100.0f : 0.0f,
+                                supply ? supply->flow : 0.0f, exhaust ? exhaust->opening * 100.0f : 0.0f, exhaust ? exhaust->flow : 0.0f);
+                }
+            }
+            std::printf("  the supply valve opened %d times in %.0f s; the piston moving %d of %d steps; the pipe at the engine "
+                        "%.3f..%.3f, at most %.3f under the УР\n",
+                        openings, relay_watch, moving_steps, steps, least, most, gap);
+        };
+        watch("II held:");
+        const float charged = driver->equalising;
+        driver->brake = simulation::DriverHandles::BrakeHandle::service;
+        while (driver->equalising > charged - 0.5f) train.step();
+        driver->brake = simulation::DriverHandles::BrakeHandle::lap_feed;
+        watch("a step of 0.5, IV held:");
+        return 0;
+    }
+    if (release_i > 0.0f) {
+        driver->brake = simulation::DriverHandles::BrakeHandle::running;
+        for (int k = 0; k < static_cast<int>(900.0 / simulation::train_step); ++k) train.step();
+        const float charged = driver->equalising;
+        driver->brake = simulation::DriverHandles::BrakeHandle::service;
+        while (driver->equalising > charged - release_i) train.step();
+        driver->brake = simulation::DriverHandles::BrakeHandle::lap_feed;
+        for (int k = 0; k < static_cast<int>(30.0 / simulation::train_step); ++k) train.step();
+        std::printf("a step of %.2f, 30 s in IV, then I (MR %.2f): s  УР  pipe head/middle/tail  cylinder engine/head/tail\n", release_i,
+                    train.cars().front().main_reservoir);
+        driver->brake = simulation::DriverHandles::BrakeHandle::charge;
+        const int halves = i_hold >= 0.0f ? static_cast<int>(i_hold * 2.0f + 0.5f) + 80 : 40;
+        for (int half = 0; half <= halves; ++half) {
+            if (i_hold >= 0.0f && half == static_cast<int>(i_hold * 2.0f + 0.5f)) {
+                driver->brake = simulation::DriverHandles::BrakeHandle::running;
+                std::printf("  II\n");
+            }
+            const auto& c = train.cars();
+            std::printf("  %4.1f  %.2f  %.2f/%.2f/%.2f  %.2f/%.2f/%.2f\n", half * 0.5, driver->equalising, c.front().pipe, c[n / 2].pipe,
+                        c.back().pipe, c.front().cylinder, c[n - count].cylinder, c.back().cylinder);
+            for (int k = 0; k < static_cast<int>(0.5 / simulation::train_step + 0.5); ++k) train.step();
+        }
+        return 0;
     }
     if (i_ii) {
         const auto empty = [&] {
@@ -305,13 +580,24 @@ int charge_test(const core::Vfs& vfs, std::vector<std::string> args) {
     double time = 0.0;
     while (time < 60.0) {
         if (time >= 1.6 && driver->brake == simulation::DriverHandles::BrakeHandle::service) {
-            driver->brake = simulation::DriverHandles::BrakeHandle::lap;
+            driver->brake = step_iv ? simulation::DriverHandles::BrakeHandle::lap_feed : simulation::DriverHandles::BrakeHandle::lap;
         }
         train.step();
         time += simulation::train_step;
         for (std::size_t k = 0; k < n; ++k) {
             if (applied[k] < 0.0 && train.cars()[k].cylinder > 0.1f) applied[k] = time;
             if (filling[k] < 0.0 && train.cars()[k].cylinder > 0.05f) filling[k] = time;
+        }
+        if (step_profile) {
+            for (const double at : {5.0, 10.0, 20.0, 60.0}) {
+                if (std::abs(time - at) >= simulation::train_step / 2) continue;
+                std::printf("  step %s, %2.0f s: ТЦ/ТМ", step_iv ? "IV" : "III", at);
+                for (int s = 0; s <= 6; ++s) {
+                    const auto k = (n - count) + static_cast<std::size_t>(s) * (count - 1) / 6;
+                    std::printf(" %.2f/%.2f", train.cars()[k].cylinder, train.cars()[k].pipe);
+                }
+                std::printf("\n");
+            }
         }
     }
     const std::size_t first = n - count, last = n - 1;
@@ -964,6 +1250,7 @@ int main(int argc, char** argv) {
     }
     if (argc > 2 && std::string(argv[2]) == "--brakes-survey") return brakes_survey(vfs);
     if (argc > 2 && std::string(argv[2]) == "--wheels") return wheel_survey(vfs, std::vector<std::string>(argv + 3, argv + argc));
+    if (argc > 2 && std::string(argv[2]) == "--tail-discs") return tail_disc_survey(vfs, std::vector<std::string>(argv + 3, argv + argc));
     if (argc > 2 && std::string(argv[2]) == "--wheel-profile") return wheel_profile(vfs, std::vector<std::string>(argv + 3, argv + argc));
     if (argc > 2 && std::string(argv[2]) == "--dll") {
         return dll_check(vfs, root, std::vector<std::string>(argv + 3, argv + argc));

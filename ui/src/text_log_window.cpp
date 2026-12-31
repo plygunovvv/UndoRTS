@@ -10,6 +10,10 @@ namespace {
 
 constexpr TextPair texts[] = {
     // The window and the graphics (window_viewer.cpp).
+    {"the window: its images are made anew (%s)", "окно: изображение настроено заново (%s)"},
+    {"they were late", "опаздывало"},
+    {"the window's mode", "сменился режим окна"},
+    {"the window is back", "окно развёрнуто"},
     {"HDR output: the surface offers no RGBA16Float, SDR output", "вывод HDR: окно не принимает формат RGBA16Float, вывод в SDR"},
     {"texture cache: removed %llu files, %llu MB", "кэш текстур: удалено файлов — %llu, освобождено %llu МБ"},
     {"debug view saved: %s", "отладочный вид сохранён: %s"},
@@ -43,6 +47,8 @@ constexpr TextPair texts[] = {
     {"software (CPU)", "программная (CPU)"},
     {"graphics: %s has only a software adapter (no video card's driver for it); the next API tried",
      "графика: у %s только программный адаптер (нет драйвера видеокарты для него); пробуется следующий API"},
+    {"graphics: Intel's integrated graphics: DirectX 12 tried before Vulkan (several times faster on them)",
+     "графика: встроенная графика Intel: DirectX 12 пробуется раньше Vulkan (на ней он в разы быстрее)"},
     {"graphics: drawn in software, by the CPU: no API has this video card (its Vulkan, Direct3D 12 and OpenGL drivers missing or too old); expect about a frame a second",
      "графика: рисует процессор, программно: ни один API не видит видеокарту (драйверов Vulkan, Direct3D 12 и OpenGL нет или они слишком старые); будет около кадра в секунду"},
     {"graphics: no video card's name holds UNDORTS_GPU=%s; the fastest taken",
@@ -57,12 +63,16 @@ constexpr TextPair texts[] = {
     {"graphics: the effects' shaders ready, %.2f s from the start of the graphics", "графика: шейдеры эффектов готовы, %.2f с от начала запуска графики"},
     {"Scene effects initialization failed.", "Не удалось инициализировать эффекты сцены."},
     {"sound: %s, running silent", "звук: %s, игра идёт без звука"},
+    {"sound: %s, the device at %u Hz, mixed at %u Hz, %u channels, %u periods of %.1f ms",
+     "звук: %s, устройство на %u Гц, смешивается на %u Гц, каналов %u, периодов %u по %.1f мс"},
+    {"sound: the output does not keep up: %.1f s of sound in %.1f s; mixing takes %.1f ms (at most %.1f) for %.1f ms, voices heard %zu",
+     "звук: вывод не успевает: %.1f с звука за %.1f с; смешивание занимает %.1f мс (самое долгое %.1f) на %.1f мс, слышно голосов: %zu"},
     {"OpenGL: the experimental renderer and the depth copy for ReShade are not available "
      "(wgpu cannot read depth textures with textureLoad in GLSL); the RTS path only.",
      "OpenGL: новый рендер и копию глубины для ReShade включить нельзя "
      "(wgpu в GLSL не читает текстуры глубины через textureLoad); работает только рендер RTS."},
-    {"UndoRTS: the graphics device was lost (%s); the game ends. DirectX 12 may hold where Vulkan lost it.",
-     "UndoRTS: устройство видеокарты потеряно (%s); игра завершается. DirectX 12 может удержать его там, где Vulkan терял."},
+    {"UndoRTS: the graphics device was lost (%s); the game ends. Another graphics API may hold it.",
+     "UndoRTS: устройство видеокарты потеряно (%s); игра завершается. Другой графический API может его удержать."},
     {"DLSS: available", "DLSS: доступен"},
     {"Windowed viewer requires GLFW on Windows.", "Для окна игры в Windows нужен GLFW."},
     // Graphics presets, the settings (graphics_presets_ui.cpp, viewer_state.cpp).
@@ -78,6 +88,10 @@ constexpr TextPair texts[] = {
     {"DLSS: no shared fence: the CPU waits", "DLSS: общего fence нет: процессор ждёт видеокарту"},
     {"DLSS: slSetTagForFrame failed (%d)", "DLSS: сбой slSetTagForFrame (%d)"},
     {"DLSS: slEvaluateFeature failed (%d)", "DLSS: сбой slEvaluateFeature (%d)"},
+    {"DLSS: %d frames in a row failed; off until the mode is chosen again",
+     "DLSS: %d кадров подряд со сбоем; выключен, пока режим не выберут заново"},
+    {"DLSS: the video memory budget is spent (Streamline's warning); DLSS goes on",
+     "DLSS: бюджет видеопамяти исчерпан (предупреждение Streamline); DLSS продолжает работать"},
     // The start: the server's login, the command line, the content (main.cpp).
     {"Server %s: %s", "Сервер %s: вход не выполнен: %s"},
     {" (the nickname is in use)", " (ник уже занят)"},
@@ -86,6 +100,8 @@ constexpr TextPair texts[] = {
     {" (the server takes no new players)", " (сервер не принимает новых игроков)"},
     {" (a wrong dispatcher password)", " (пароль диспетчера не подошёл)"},
     {" (not protocol 101)", " (протокол не 101)"},
+    {" (the server takes UndoRTS %s or newer, this one is %s)", " (серверу нужна UndoRTS %s или новее, здесь %s)"},
+    {" (the server speaks UndoRTS's protocol 2 alone)", " (сервер понимает только протокол UndoRTS 2)"},
     {" (code 0x%x)", " (код 0x%x)"},
     {"net: logged in to %s as %s; route %s; season %d, weather %d; %s", "сеть: вход на %s под ником %s; маршрут %s; сезон %d, погода %d; %s"},
     {"net: the dispatcher's console; asking for the world", "сеть: пульт диспетчера; запрашиваем мир у сервера"},
@@ -121,10 +137,6 @@ constexpr TextPair texts[] = {
     {"content: ROUTES/%s mounted onto %s", "контент: ROUTES/%s подключён к %s"},
     {"content: ROUTES/%s mounted onto %s failed: %s", "контент: не удалось подключить ROUTES/%s к %s: %s"},
     {"content: %s -> %s (%zu sources, %zu files)", "контент: %s -> %s (источников: %zu, файлов: %zu)"},
-    {"RTS's registry: MVer set to 1 (without it traction motors trip on some trains)",
-     "реестр RTS: поставлен MVer = 1 (без него на некоторых поездах выбивает ТД)"},
-    {"RTS's registry: MVer is not 1 and cannot be set without an administrator's rights: traction motors may trip on some trains. The launcher's Settings set it (Windows asks for the rights).",
-     "реестр RTS: MVer не 1, а без прав администратора его не поставить: на некоторых поездах может выбивать ТД. Его ставят настройки лаунчера (Windows спросит права)."},
     {"  %s: %s (%zu files)", "  %s: %s (файлов: %zu)"},
     // The content's layers (core::VfsLayer).
     {"base", "основа"},
@@ -141,6 +153,30 @@ constexpr TextPair texts[] = {
     {"--activity needs a route", "Для --activity нужен маршрут"},
     {"No scenario %s in %s/RTS_ACT", "Нет сценария %s в %s/RTS_ACT"},
     {"activity: %s: \"%s\", %zu services, %zu events, starts %d:%d%d", "сценарий: %s: «%s», сервисов %zu, событий %zu, начало в %d:%d%d"},
+    // The hang watch (hang_watch.cpp) and the graphics' diagnostics (wgpu_context.cpp).
+    {"step: %s", "шаг: %s"},
+    {"the frame: input and the scene's update", "кадр: ввод и обновление сцены"},
+    {"the frame: waiting for the window's image", "кадр: ожидание картинки окна"},
+    {"the frame: handing the commands to the video card", "кадр: передача команд видеокарте"},
+    {"the frame: showing the image", "кадр: показ картинки"},
+    {"closing the game", "закрытие игры"},
+    {"the system's file dialog opened", "открыто системное окно выбора файла"},
+    {"the system's file dialog closed", "системное окно выбора файла закрыто"},
+    {"hang watch: \"%s\" ended after %lld s", "сторож: шаг «%s» закончился через %lld с"},
+    {"hang watch: no answer for %lld s at: %s (%s, limit %d s); the main thread waits there, most likely "
+     "on the video card's driver",
+     "сторож: нет ответа %lld с на шаге: %s (%s, предел %d с); главный поток ждёт там, скорее всего, драйвер видеокарты"},
+    {"UndoRTS does not answer", "UndoRTS не отвечает"},
+    {"UndoRTS has waited %lld s at: %s.\n\nThe video card's driver (%s) has most likely stopped there. Try another "
+     "graphics API: the launcher, Settings, Graphics, Graphics API. Updating the video card's driver may help too.\n\n"
+     "The game keeps waiting; if nothing changes, close it in the Task Manager and send the game's log to the "
+     "developers.",
+     "UndoRTS ждёт уже %lld с на шаге: %s.\n\nСкорее всего, там остановился драйвер видеокарты (%s). Попробуйте другой "
+     "графический API: меню запуска → Настройки → Графика → Графический API. Может помочь и обновление драйвера "
+     "видеокарты.\n\nИгра продолжает ждать; если ничего не изменится, закройте её в диспетчере задач и пришлите "
+     "журнал игры разработчикам."},
+    {"graphics: the GPU's timers off (UNDORTS_GPU_TIMERS=on turns them on)",
+     "графика: таймеры видеокарты выключены (UNDORTS_GPU_TIMERS=on включает их)"},
 };
 
 } // namespace

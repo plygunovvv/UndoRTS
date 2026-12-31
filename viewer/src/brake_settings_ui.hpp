@@ -9,6 +9,8 @@
 
 #include <string>
 
+#include <undorts/simulation/train.hpp>
+
 namespace undorts::viewer {
 
 struct BrakeSettings {
@@ -29,22 +31,32 @@ struct BrakeSettings {
     bool klub_map = true;      // klub_map
     int overcharge_seconds = 100; // overcharge_removal: 0.2 kgf/cm² of overcharge off in 50-200 s (simulation::overcharge_removal_seconds())
     bool freight_auto_mode = true; // freight_auto_mode (on unless turned off, 2026-12-03): the freight cars' auto mode 265А-1 (simulation::TrainSettings::freight_auto_mode)
+    bool physical_air = false; // physical_air: the realistic air's pipe, 395 and freight cars' ВР 483 of parts (experimental; simulation::TrainSettings::physical_air)
     bool dll_64 = false;
-    int own_savpe = 0;
+    int own_savpe = 1;
+    bool savpe_glow = true;    // savpe_glow: its screen's text blue-green with a glow (viewer::CabScreens::set_glow), else as the cab's font
     int passenger_gear = 0;    // passenger_gear: under UndoRTS's couplers the passenger cars' and multiple units' draft gear: 0 the files' couplings, 1 Р-2П, 2 Р-5П (experimental)
     int own_couplers = 0;      // own_couplers: 1 UndoRTS's (draft gears), 0 RTS's springs         // own_savpe: 1 UndoRTS's САВПЭ (Usavp.dll not loaded)           // dll_64: the locomotive DLLs' 64-bit builds where a consist has them all (LegacyConsist::set_prefer_64bit_dlls)
+    // derailment: cars come off the rails (simulation::TrainSettings::derailment)
+    // in every train of a single player's world; on in both presets (RTS
+    // derails) and not part of them: a preset chosen keeps it. A network
+    // game's server decides for its trains (--no-derail), this not used there.
+    bool derailment = true;
     bool operator==(const BrakeSettings&) const = default;
 };
 
 enum class BrakePreset { undorts, rts, own };
 
 // The preset's settings (the КЛУБ's object line and map, the overcharge's
-// removal and the freight cars' auto mode stay as they are).
+// removal, the freight cars' auto mode and derailment stay as they are).
 [[nodiscard]] BrakeSettings brake_preset(BrakePreset preset, const BrakeSettings& now);
 [[nodiscard]] BrakePreset brake_preset_of(const BrakeSettings& settings);
 
 [[nodiscard]] BrakeSettings load_brake_settings();
 void remember_brake_settings(const BrakeSettings& settings);
+// What a train of the player's is given of them (TrainView::update),
+// read again only after something was remembered: may be asked every frame.
+[[nodiscard]] const simulation::TrainSettings& remembered_train_settings();
 
 // What the game knows of the driven train, shown beside the settings
 // (empty: nothing to show; the start menu gives none).
@@ -54,6 +66,9 @@ struct BrakeSettingsStatus {
     std::string map;       // the ЭК's map
     std::string condition; // this train's wear
     std::string pressing;  // this train's shoes' force
+    // A network game: the server decides what is the world's (derailment);
+    // shown, not changed here.
+    bool network = false;
 };
 
 // Draws the section (ImGui); remembers what was changed. True when

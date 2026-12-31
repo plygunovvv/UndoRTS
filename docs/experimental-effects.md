@@ -47,7 +47,7 @@ frame has one encoding throughout and the path can be switched at any frame.
 | Terrain (both shaders), the UndoRTS water | as the models | as before |
 | UndoRTS's sky, the frame's slot | its light as it is, over the moon by what the clouds let through | gamma 2.2; the water's probe faces always gamma |
 | RTS's sky dome and satellites | per draw (the draw uniform's `padding`, slot 0): decoded | as RTS; the probe faces gamma |
-| Light sprites (signals, headlights, rain, smoke) | added: `(texel x colour x alpha)^2.2`; laid over: `(texel x colour)^2.2 x alpha`, premultiplied | as before |
+| Light sprites (signals, headlights, rain, smoke) | added: `(texel x colour x alpha)^2.2`; laid over: `(texel x colour)^2.2 x alpha`, premultiplied (also a light whose texture gives none: a route board's black letters, reverse/signals.md) | as before |
 | Track and signal lines, helper lines | the colour decoded (the line uniform; the wide lines on the CPU) | as before |
 | Cab screens (straight and supersampled) | the display colour decoded | as before |
 | Lightning | decoded | as before |
@@ -207,7 +207,8 @@ With the physically based light the sky lights the scene itself, image
 based: what a surface takes from the sky and the ground under it is what
 the sky's probe shows (`include/undorts/renderer/sky_light.hpp`,
 `renderer::SkyLight`), no longer the environment's ambient colour with its
-corrections. Each frame, after the main pass:
+corrections. After the main pass (the probe each frame, the light from it
+over a round of six frames, below):
 
 - **The probe** (`SkyRenderer::render_reflection_probe`, 128 x 128 a face,
   one face a frame) is drawn while this light is on, not only for the
@@ -232,6 +233,23 @@ corrections. Each frame, after the main pass:
 - **The split sum's table** (64 x 64, made once on the CPU): F0's scale and
   bias at n.v and roughness, GGX with the height-correlated Smith
   visibility as the direct light's.
+
+**A round of six frames** (2026-12-25, `SkyLight::update`). The probe takes
+a face a frame, and the light is made as it is: a round's first frame makes
+the SH9 and the source from the probe as it is then and prefilters the
+cube's first face from it, each of the next five frames a face more. Until
+then all of it was made each frame for one new face of the probe's six: 48
+samples for each of the cube's 32 000 texels whatever the frame's size, the
+same on a weak card's small frame. A change within a round of the sun's
+direction (0.002 of its unit vector) or light (2 %), of the ground's
+reflectance, and a lightning's flash on the clouds are followed whole, at
+once and for the six frames the probe takes to show them, as before.
+`UNDORTS_SKY_LIGHT_ROUNDS=off` makes it whole each frame for a run (a
+check). On an RTX 4070 Ti SUPER, at any frame size: 0.12 ms every frame
+before; now 0.12 in a round's first frame and 0.013 in the other five, 0.03
+a frame on average; the test
+`undorts.sky_light_round` compares a round's light with a whole one's to the
+bit.
 
 A surface then takes, in the model and terrain shaders:
 
@@ -315,7 +333,8 @@ linear luminance, the sky's own against the old:
 The openness measured: the open stretch, the cab by day and the cab in rain
 at dusk 1, the tunnel 0.1 (without the floor its walls went black). The
 probe costs 0.04 .. 0.11 ms of the GPU, the sky's light 0.16 .. 0.27 ms
-(RTX 4070 Ti SUPER). The shadows turn bluish and lighter, as under a real
+(RTX 4070 Ti SUPER; since 2026-12-25 a sixth of it a frame, above). The
+shadows turn bluish and lighter, as under a real
 sky; the dome's probe gives about the same light as UndoRTS's sky.
 
 What it does not do yet: the openness is the eye's, so a tunnel's far walls
@@ -538,6 +557,23 @@ with eight trains (56 lights) the main pass went from 5.8 to 3.6 ms
 (RTX 4070 Ti SUPER, 1440p, MSAA 4x), 110 to 159 fps; Novokuznetsk's works
 at night 7.9 to 4.9 ms. The pictures are the same (at most 1/255 apart).
 
+Of the lamps a cluster keeps most still miss a given point: at night at
+Novokuznetsk a pixel tried 16 lamps and 3 lit it. Since 2026-12-25 a lamp
+whose cone misses the point is left out before the rest of its record (192
+bytes) is read (`light_misses`, common/light_shapes.wgsl): the point's place
+along the lamp's axis and off it against the cone's opening and reach, two
+numbers `light_cone_test` (renderer/src/rts_light_shapes.hpp) puts into the
+record's padding. It is a little wider than the cone, so no lit point is
+lost (the test `undorts.light_cone` tries points all round lamps of every
+shape). A lamp the two numbers do not tell of (a sphere, a box, a row of
+lamps, a cone starting as a disc, a scaled one, one 8 km from the scene's
+origin) goes without the test. The main pass (RTX 4070 Ti
+SUPER, MSAA 4x; both ways in turn, a second each, 13 to 23 turns a run):
+at night at Novokuznetsk 3.6 to 2.6 ms (1440p, high) and 1.3 to 1.1 ms
+(1080p, low), at Kievskij_hod's Москва-Пасс. 4.1 to 3.3 ms (1440p, high),
+at noon the same. The pictures are the same (at night at most 2/255 apart,
+as two frames of one run are).
+
 «Фонарей на точку, самые яркие» (`lamps_per_cluster`, 4..64; `--effects
 ...,lamps<n>`): the lights a cluster keeps (2026-12-04). Until then it kept
 the 64 nearest to the eye, and Kievskij_hod's Москва-Пасс., lit by 125
@@ -546,7 +582,14 @@ them into every cluster: each pixel tried 64 lamps (testers: the main pass
 101 ms on an RX 580). Now each light is weighed by its light at the
 cluster's nearest point (its fall-off as the shaders give it: RTS's linear
 one, the physical or the photometric inverse square) and the brightest
-stay; the rest light that cluster too little to see. The presets: low 8,
+stay; the rest light that cluster too little to see, unless more lamps reach
+it than it may hold. Then a lamp that misses the cluster but not the box round
+it must not take a place: since 2026-12-25 a cluster is tried in four parts by
+depth, each in its own box (`light_clusters.wgsl`; off the middle of the view
+one box round the whole cluster is several times as wide as its tile). Under
+the 125 floodlights of Kievskij_hod at night the points darker than with the
+whole list of 64 by more than 8 of 255 went from 0.10 % to 0.005 % at high and
+from 1.2 % to 0.44 % at low; the pass costs 0.01 ms more. The presets: low 8,
 medium 16, high 24 (the default), ultra 32, «жжём ватты» 64. There, from
 above at night (720p, RTX 4070 Ti SUPER at 30 fps; the GPU's frame, the
 median of 540 frames, two runs each): 10.6 ms with 64, 8.3 with 24, 6.7
@@ -559,10 +602,16 @@ each pixel once, and the cost is how many lamps a pixel weighs, the same
 for a G-buffer's lighting pass.
 
 Two settings widen what lights the scene:
-- «Дальность света» (`light_range`, `--light-range <m>`): scenery lamps
-  light the scene while their object is this near instead of RTS's
-  `MaxLightDistance` (400 m installed), each lamp's own `Distance` stretched
-  in the same proportion; 0 keeps RTS's. Only lamps defined as light sources
+- «Фонари светят в пределах» (`light_range`, `--light-range <m>`; was
+  «Дальность света»): which scenery lamps light the scene, by how far their
+  object is from the camera, instead of RTS's `MaxLightDistance` (400 m
+  installed); 0 keeps RTS's. Each lamp keeps its own reach and its own
+  `Distance` (lit while the camera is that near): the setting only lets
+  objects farther than RTS's limit take part. Until 2026-12-21 it also
+  stretched every lamp's `Distance` by the range over RTS's limit (3000 m
+  over 400 m: every lamp lit 7.5 times as far), and a far train's or
+  station's lamps lit the scene from far beyond where their authors meant
+  them to. Only lamps defined as light sources
   (`ESD_LightSources`) count: the installed routes have 194; most station
   floodlight masts are shapes with a lit night texture and light nothing,
   in RTS too.
@@ -853,6 +902,19 @@ Then (2026-11-02):
     Frames unchanged (within 5 of 255, the cars on the roads apart).
     `UNDORTS_SHARED_MODEL_BUFFERS=0` gives every model its own as before
     (a check).
+  - **Models lost from a new page** (2026-12-26): wgpu clears what was never
+    written of a buffer when it is first drawn from, in that frame's commands.
+    What a loading thread wrote to the page while that frame was being sent
+    ran before the clear, which wiped it: the models were there, drawn, and
+    not seen till they were loaded again (an editor's picture of a consist
+    without its tank wagons, once in ten starts; the game's own pages could
+    lose theirs the same way). A page's buffers are now made mapped, so they
+    are whole and zero from the start; the page is made with the others let
+    go, so a frame does not wait for it. `undorts.model_pages` draws from new
+    pages while four threads fill them: without this up to 1452 of 3218
+    models were not seen, with it none of 15245. The rays' tables (UVs,
+    normals, materials, cut-out masks) are filled the same way and are made
+    whole when they are created (`undorts.ray_tables`).
 - **What `finish` was** (2026-11-07): the stage is now four, `end` (the
   main pass ended), `post` (the depth copy for ReShade, the HDR tone pass
   and the panel), `encode` (`wgpuCommandEncoderFinish`) and `join` (waiting
@@ -1075,7 +1137,8 @@ frame on the experimental path (`renderer::BloomRenderer`). What it takes:
   depth-tested against the camera's depth pre-pass: a lamp behind a house
   does not bloom; the cab's glass is blended, not in the pre-pass, so the
   lights outside bloom through it. The pre-pass is drawn for the bloom
-  without the ambient occlusion too.
+  without the ambient occlusion too. A light whose texture gives none (a
+  route board's black letters) is left out.
 - **The scene over 1** before the exposure (scene-linear, a soft threshold
   from 0.5): the sun, the sky's brightest, lights laid over lit surfaces.
 - **At night, the textures' brightest** («Ночью и от самых ярких мест
@@ -1097,6 +1160,15 @@ none). Settings: «Bloom» (`effect_bloom`, on), «Сила bloom»
 (`bloom_strength`, 0..3, 1). Cost (the RTX 4070 Ti SUPER, a small window):
 the lights' pass a few microseconds, the chain some 0.03 ms.
 
+**From the AA's output** (2026-12-20). The scene the chain takes is the
+TAA's or DLSS's output (sampled by uv, so its size may differ), not the
+frame before it: that frame is drawn a sub-pixel apart each time, and
+wires and railings against the sun made the bloom ripple with the TAA and
+DLAA, the more the stronger the bloom (the developer: at 3.00 more, at 0
+gone). The late cab screens are drawn into that output too, so they keep
+their glow. The lights' source is still drawn against the jittered
+pre-pass; its glows are soft enough not to show it.
+
 ### Light shafts (2026-11-16)
 
 UndoRTS's own, the HDR frame with a tone curve (testers: "можно ли сделать
@@ -1105,7 +1177,8 @@ the cab's frame and the clouds stand in the air as beams of sunlight:
 
 - **The march.** At half the frame's size each pixel's view ray runs from
   the eye to what the camera's depth pre-pass shows there (the nearest of
-  its four texels; the pre-pass is drawn for the shafts too), 32 steps at
+  its four texels, the farthest on every other texel in a checkerboard;
+  the pre-pass is drawn for the shafts too), 32 steps at
   `end x ((i + jitter) / 32)^2`, closer together near the eye, the jitter
   interleaved gradient noise per pixel. The end is the last cascade's
   (the shadow distance). At each step the sun reaches the air or not by one
@@ -1127,6 +1200,19 @@ the cab's frame and the clouds stand in the air as beams of sunlight:
   those at its distance (a tree's edge against the sky keeps its own). The
   tone mapper adds it to the scene before the exposure, as the bloom
   (`ToneSettings::shafts`).
+- **Kept over frames** (2026-12-20, `light_shafts_up.wgsl`). With the TAA
+  or DLSS on, the last frame's shafts are taken where the pixel was (the
+  frame's motion vectors), held within the light of the four half-size
+  texels round it, at 0.9 of the result. The developer's report: with
+  «Объёмные лучи» on, wires and railings against the sun rippled under the
+  TAA and DLAA, and between the bars of a footbridge's railing stood
+  blocks of other light; with the shafts off both went. Why: every 2 × 2
+  texels with a bar or a wire in them took the bar's short march (only
+  the nearest), so the sky between the bars got the bars' dim light, and
+  the TAA's jitter moved which texels caught a wire each frame, while the
+  shafts are added after the AA, which never smoothed them. Now the
+  checkerboard gives the sky between the bars texels of its own, and the
+  history averages the jitter away.
 - **Settings.** «Объёмные лучи» (`effect_shafts`, off), «Сила лучей»
   (`shafts_strength`, 0..4, 1): the panel's Graphics tab and the start
   menu's Bloom group; `--effects ...,shafts` for one run.
@@ -1163,6 +1249,13 @@ by default. The experimental path's HDR frame, not in VR.
 - The new frame's share: 5 % where the history and the frame agree (still
   things stay still, thin wires do not flicker), up to 15 % where they
   differ, more on fast motion and on trains.
+- A still point (under a tenth of a pixel's motion, not a train's;
+  2026-12-20): its history clipped to the whole range of the colours round
+  it, not the mean and 1.25 of their spread, at 6 % of the new frame
+  whether they agree or not. The developer saw wires and railings ripple
+  under the TAA wherever he looked (not under DLSS or DLAA): a wire thinner
+  than a pixel is caught by the jitter in some frames only, and in the
+  frames it was not the tight box let its history go, to be gathered again.
 - Labels on the screen and the mouse's picking take the projection without
   the jitter.
 - "TAA shows" (the panel): the result, the motion, the depth it reads,
@@ -1222,6 +1315,88 @@ by default. The experimental path's HDR frame, not in VR.
   encoder after it, the queue waiting for it on the GPU). Where the AA did
   not run that frame, the screens are seen from that second draw. DLSS's
   upscaling modes and TAAU keep them in the main pass.
+
+### Thin wires no thinner than a pixel (2026-12-21)
+
+Graphics panel, "Thin wires without ripple: no thinner than a pixel, as
+faint as they are thin (not as in RTS)" (`thin_wires` in viewer_state.ini;
+`--effects ...,nowires` off for one run). On by default. The experimental
+path, any AA (TAA, DLSS, MSAA or none), not in VR.
+
+Why (testers 2026-12-20): the catenary, the droppers, power lines and thin
+railings rippled under the TAA and DLAA, with the bloom and the light shafts
+off too. A wire thinner than a pixel is hit by the pixel's samples in some
+frames only (the jitter moves them), so it came and went along its length.
+
+- Found when a model is made (renderer/thin_wires.hpp, `find_thin_wires`):
+  per part (level, node), triangles long and narrow (the shortest edge
+  12 cm at most, the others 8 times it and 25 cm at least) joined by their
+  short edges into rings of 2 to 16 points with a radius up to 5 cm, none of
+  their points on a broad triangle (a pole's bevel is not a wire). Each
+  vertex keeps its way out from its ring's centre and the ring's radius in
+  its two vertex colours (half floats): only in a part whose light material
+  does not read them (not HalfBright -11, vertex colour -1, FullBright -8)
+  and whose vertices no such part shares; only opaque materials (not glass,
+  not cut-outs). The draw's flag: MaterialUniform `layer_data.w` bit 16.
+- Drawn (model/experimental.wgsl, model/interface.wgsl): the ring pushed out
+  from its centre so the wire is a pixel wide at least at its depth
+  (`ModelRenderer::set_thin_wires`, the half width per metre of depth,
+  `thin_wire_half_width`; `frame.temporal.w`), and the fragment's alpha its
+  real width's share of the drawn one. In pipelines of their own
+  (`PipelineKey::thin_wire`): blended, without alpha to coverage, shaded as
+  opaque; after the opaque and masked models, the sky and the water
+  (`before_translucent`), before the glass, grouped and instanced as the
+  opaque ones (thin lines over one another look alike in any order).
+- The camera's depth pre-pass (model/depth.wgsl) widens them too, solid:
+  the TAA's and DLSS's depth and motion along a wire are the wire's, not
+  the sky's behind it. The shadows, the rays' geometry and the RTS path are
+  as they were. Near wires (a pixel wide or more) are not changed at all.
+- Why blended, not by the samples kept: first the share was given by the
+  samples kept (the sample mask, their count dithered by noise). At MSAA 4x
+  it came in quarters, without MSAA as noise, and the noise is the
+  screen's: with the view moving it was new to the wire every frame. Under
+  a slowly turning view the wires against the sky flickered about four
+  times as much as without it (the mean difference below 7.6 against
+  1.96). Blending gives the share as it is.
+- `--effects ...,nowires`: as they are for one run (with `--effects` the
+  setting is on unless `nowires` is listed). `UNDORTS_THIN_WIRE_PIXELS`
+  (0.25..4, default 1): another least width, for checks; 2 smoothed a
+  little more (TAA without MSAA 2.25 against 2.52 below) and looks heavier.
+
+Measured (2026-12-21; Kuban, the catenary going away down the line,
+960 x 540, HDR, a still noon): the view turning 0.25 px a frame (`--fly-test
+0.0001 1.008`, the camera free under `--capture-camera`), frame t against
+frame t+4 moved back a whole pixel, in the middle fifth of the width (the
+turn's shift the same there); the pixels of thin dark things against the
+sky (wires, the gantries' trusses, the arms), their mean difference in
+levels of 255, and the share over 8. Still: each pixel's standard
+deviation over 16 frames.
+
+| AA | turning, before | after | over 8, before | after |
+|---|---|---|---|---|
+| MSAA 4x, no TAA | 1.96 | 1.61 | 3.7 % | 3.2 % |
+| MSAA 1x, no TAA | 1.95 | 1.53 | 1.8 % | 1.6 % |
+| TAA, MSAA 4x | 2.19 | 2.01 | 6.3 % | 5.8 % |
+| TAA, MSAA 1x | 3.39 | 2.58 | 13.1 % | 8.7 % |
+| DLAA, MSAA 4x | 1.05 | 1.01 | 0.66 % | 0.65 % |
+| DLAA, MSAA 1x | 1.26 | 1.10 | 1.1 % | 0.85 % |
+| DLSS Quality, MSAA 4x | 1.45 | 1.35 | 2.1 % | 2.1 % |
+| TAA, MSAA 1x, still (deviation) | 1.15 | 0.92 | 7.6 % over 4 | 4.1 % |
+| DLSS Quality, MSAA 4x, still | 0.64 | 0.55 | 2.0 % over 4 | 2.0 % |
+
+The most where the samples are fewest (no MSAA, DLSS's smaller frame);
+under MSAA 4x the samples already carry a quarter-pixel's share, and what
+is left of the flicker there is mostly not wires: the gantries' trusses and
+railings drawn as cut-out cards (the footbridges'), insulators, arms thicker
+than 5 cm. Rails are found as wires too (their profile within 5 cm): far
+off they are drawn faint by their width as well.
+
+Cost (2026-12-21; RTX 4070 Ti SUPER, 1920 x 1080, MSAA 4x, TAA and DLSS
+off, the frame rate not capped, nothing else on the video card; two views
+full of wires, each run twice): the main pass 11.43 and 10.94 ms before
+against 11.08 and 11.12 ms after, and 11.83 and 11.89 against 11.68 and
+11.70; the depth pre-pass within 0.03 ms; the same draw calls (131, 584).
+Within the runs' own spread: none to measure.
 
 ### NVIDIA DLSS: DLAA and upscaling (2026-11-25)
 
@@ -1407,9 +1582,26 @@ game (LICENSE-EXCEPTIONS.md); without them the panel says why and TAA stays.
     choice «Наибольшая сторона текстур»: 1024, 512, 256) for the run, every 10 s
     at most, when one was refused or the process uses over 95 % of the
     budget Windows gives it (not remembered);
-  - out-of-memory errors past the first 8 are counted in the log, not
-    printed each; the GPU line at the start says whether it takes BC
-    textures (`BC textures: yes/no`).
+  - (2026-12-21; testers: a 4 GB laptop card went from 0.9 to 3.2 GB in
+    ten seconds of loading at Novokuznetsk, then some 900 out-of-memory
+    errors and 300 lines of models and textures not made) a budget of
+    4.5 GB or less steps at 88 % of it, or past 70 % when the last
+    second's rise would take it there within 3 s, before the errors; over the budget
+    steps too (`renderer::texture_step`, `texture_step_fill`; still not
+    while the last step's models reload, and only while the models'
+    textures are a quarter of the use, unless one was refused). The player
+    is told on the screen for 12 s: «Не хватает видеопамяти: текстуры
+    уменьшены (не больше 1024 точек по стороне), чтобы игра шла без
+    ошибок. Сохранить их чёткими помогут настройки графики пониже или
+    сжатие текстур.», and the log says why («она быстро заполняется при
+    загрузке», «занято больше её бюджета» ...);
+  - once the memory ran short in a run, the lines it brings by the hundred
+    (an out-of-memory error, a model or a texture not made, a model kept at
+    its old version, a model's "bad allocation") are printed the first 3
+    of each kind, then counted every 200 («не хватает видеопамяти: не
+    создано моделей уже 200»; `renderer::memory_line_wanted`); before it
+    every line is printed as before. The GPU line at the start says
+    whether it takes BC textures (`BC textures: yes/no`).
   `UNDORTS_TEST_VIDEO_MEMORY_MB=<n>` (automated runs): past n MB of
   textures, each is asked at a size the device refuses, as if the memory
   ran out (at 150 MB the moving ЭД9М at Kuban runs on, its textures
@@ -1449,8 +1641,10 @@ shone white on them at sunset). Works on both paths
   Snow was 0.85 until 2026-12-05: the overcast's dimming of the sun begins
   over 0.85 (`overcast_share`, full at 0.95), so a snowy sky had the sun,
   its light shafts and its glow as a clear one (testers). Overcast, the
-  haze's colours round the horizon (the fog ring) go to their mean as far
-  as it is overcast: no low sun's glow on the trees under the layer.
+  haze round the horizon (the fog ring), RTS's fog colour and the air past
+  the clouds' fade take the light under the deck as far as it is overcast
+  (see «Overcast light» below): no low sun's glow on the trees under the
+  layer.
   The time of day does not change it, only their light. They drift with the
   time of day (2026-11-09; until then with the frame's time, on through the
   time panel's «пауза» and as slow at x3600 as at x1): still while it is
@@ -1528,3 +1722,126 @@ shone white on them at sunset). Works on both paths
   2026-11-09, a station seen from above). RTS's fog strength (its colour's
   alpha) is kept. RTS's fog colour itself becomes the horizon's average
   (what has no direction).
+
+### The sky's air: atmosphere settings (2026-12-20)
+
+A block «Атмосфера: цвет неба и закатов» under the UndoRTS sky in the
+Graphics tab, and in the start menu under «Небо и вода» (greyed while the
+UndoRTS sky is off): a preset, then the sliders it fills. Moving a slider
+shows «своя». Each change is seen at once and kept in `viewer_state.ini`
+with the other graphics settings (`atmosphere_*`, written only when not the
+Earth's, each number as the exact float). The sky's table, the clouds'
+light, the haze round the horizon (`FogRing`), RTS's fog colour and the
+sky light all come from the same air (`renderer::atmosphere()`,
+`include/undorts/renderer/atmosphere.hpp`).
+
+**What colours a sunset.** Sunlight crosses the air to us; at noon about
+one air's thickness, at the horizon some 38 times more. The air's
+molecules scatter blue light about five times as much as red (Rayleigh:
+1 / wavelength^4): scattered out of the sun's way it is the day's blue sky,
+and what is left of a low sun's light after that long way is yellow,
+orange, red. The rest is what else the air holds:
+
+- **Haze, dust, smoke** (aerosol, Mie) scatter all colours nearly alike and
+  mostly forwards: a paler, whiter sky, a bright glow round the sun, a
+  dimmer sun, the distance hazy. The smaller the particles, the more they
+  take blue rather than red (the Ångström exponent): the smoke of forest
+  fires makes the sun red even high up and the sky brown. Soot takes light
+  in instead of scattering it: darker and duller.
+- **Ozone**, 15 to 35 km up, takes orange and yellow-green light (the
+  Chappuis band). On the short way by day it does little; on the long ways
+  at twilight it keeps the sky above blue and turns it purple: without it
+  the twilight sky would be grey-yellow.
+- **A volcanic layer** of sulphuric acid droplets in the stratosphere (some
+  20 km up after a big eruption: Krakatoa 1883, Pinatubo 1991) is still in
+  the sun 20 to 40 minutes after it has set below: it scatters the reddened
+  light down, and with the blue above it the twilight glows crimson and
+  lilac (the "purple light").
+- **Clouds** lit from below by a low sun take its colour (the clouds' march
+  lights them with the sun's light through the air at their height): pink
+  and orange undersides. Under a thick overcast the sun's light does not
+  reach the ground; the light is diffuse and grey (see «Overcast light»).
+
+**The settings** (key, range, the Earth's value):
+
+| Slider | Key | Range | Earth | What it is |
+|---|---|---|---|---|
+| Воздух: синева неба | `atmosphere_air` | 0.25..4 | 1 | the molecules' scattering, times (0.75: the air at some 2.5 km) |
+| Дымка и пыль у земли | `atmosphere_haze` | 0..300 | 1 | the aerosol, times the clear day's (vertical optical depth 0.005 at 550 nm) |
+| До какой высоты поднимается дымка | `atmosphere_haze_height` | 0.3..6 km | 1.2 km | its scale height |
+| Частицы дымки | `atmosphere_particles` | -1..3 | 0 | Ångström exponent: extinction ∝ (wavelength / 550 nm)^-a |
+| Сажа в дымке | `atmosphere_soot` | 0..80 % | 9.2 % | the share of the aerosol's extinction absorbed (1 - single scattering albedo) |
+| Озон | `atmosphere_ozone` | 0..8 | 1 | ozone, times |
+| Вулканический слой в стратосфере | `atmosphere_volcanic` | 0..0.5 | 0 | its vertical optical depth at 550 nm, Ångström 1, phase as the haze's |
+| Высота вулканического слоя | `atmosphere_volcanic_height` | 12..32 km | 20 km | its middle; the profile (1 - x²)², 7 km either way |
+
+Under them the visibility near the ground the settings give (3.912 / the
+extinction at 550 nm, the Koschmieder distance), and a short text of what
+colours a sunset.
+
+**The presets:**
+
+| Preset | Values (the rest the Earth's) | Looks |
+|---|---|---|
+| Как на Земле | all the Earth's | as the sky always was |
+| Дымка | haze 25, 1.5 km, particles 1, soot 12 % | optical depth about 0.17: paler sky, dull orange low sun, distance hazy |
+| Дым пожаров | haze 120, 2.5 km, particles 1.8, soot 25 % | optical depth about 1.3: red sun high up, brown sky |
+| После извержения вулкана | volcanic 0.1 at 20 km | as Pinatubo's layer in 1991-92: whiter day sky, pink and lilac glow after sunset |
+| Чистый горный воздух | air 0.75, haze 0.2 | deep blue sky, white sun, yellower sunset |
+| Малиновый закат | haze 2, particles 1.5, ozone 7, volcanic 0.18 at 24 km | not the Earth's: lilac-blue day sky, raspberry twilight over a red horizon |
+
+**The march.** The Earth's air is drawn exactly as before (the same
+coefficients, 16 steps a view out to 300 km, 8 even steps towards the sun):
+the default changes nothing. Any other air takes 32 steps a view out to
+600 km (a layer 20 km up is lit far past the horizon) and 16 steps towards
+the sun crowded towards their start (8 even steps miss most of a thick
+haze 1.5 km deep: at the sun 6 degrees up its light through 25 times the
+haze came out 0.46 instead of 0.23). So the first slider moved off the
+Earth's changes a low sun's colours by some 10 % at once. The two are
+separate pipelines (the shader's `fine_air` override), so the Earth's air
+costs what it did. Another air's table costs about four times the Earth's
+(some 0.09 ms against 0.025 on an RTX 4070 Ti SUPER); on the CPU its clouds' light,
+horizon, fog ring and scene tints (about 50 directions of 32 x 16 steps,
+half a millisecond) are measured again only when the sun has turned a
+tenth of a degree, the eye or the clouds' middle moved 20 m, or the air
+changed.
+
+**The scene follows the sky.** The sun's light and the ambient come from
+RTS's environment; with another air they are tinted by the ratio of the
+sun's light through it to that through the Earth's air, and of the sky's
+light from above likewise (the sun taken at least 2 degrees up, the tint
+held within 0..2, faded out by night). The sky light (the probe), the haze
+round the horizon and RTS's fog colour are this sky's own; extinction
+beyond the Earth's adds to the aerial perspective's (the distance hazier
+in haze and smoke).
+
+**Tone curves.** ACES (its fitted curve, per channel) turns bright
+saturated reds orange and yellow and the brightest parts white; Khronos
+PBR Neutral keeps their hue better; «нет (как RTS)» keeps it until a
+channel is cut at white. The
+raspberry preset was chosen under ACES: its red comes with blue and little
+green, and it shows best once the sun has set (while it is up the glow
+round it is white under any curve).
+
+**Overcast light** (2026-12-20, testers: a snowy winter sunrise all orange,
+the snow, the trees, the wires and the falling snow's haze). Under a full
+overcast the haze round the horizon and RTS's fog colour still came from
+the clear sky's horizon: towards a sun 2 degrees up its average is (0.54,
+0.29, 0.05) in linear light, orange and some 30 times the light under the
+cloud deck; past the clouds' fade (40 km) the sky drew the clear sky's
+glow; and the clouds' base, its first 2.6 km marched towards the sun, was
+lit red from the side. The fog, the aerial perspective and the
+precipitation's haze took that colour over everything, ACES and a
+saturation of 1.2 made it brighter still. Now the light under an overcast
+is about a third of the light on the deck's top, diffuse:
+0.35 x (the sun's light at the deck x sin(its height) / π + the sky's
+light from above) x (1 - 0.65 x storm): grey-blue and dim at sunrise, grey
+and bright at noon. The horizon ring, RTS's fog
+colour and the air past the clouds' fade take it as far as it is overcast
+(`overcast_share`: the cover 0.85..0.95); the ground's light thrown up at
+the clouds' base is a fifth of it; the sun's light on the clouds fades with
+its height below 15 degrees as far as it is overcast. The direct sun was
+dimmed by the clouds already (`low_sun`: darkness x cover), the sky light
+is this sky's. A clear sky's sunsets are as before. Left as it was: the
+falling snowflakes are lit by RTS's ambient and sun colours, not dimmed by
+the clouds.

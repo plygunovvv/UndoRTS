@@ -8,6 +8,7 @@
 #include <glm/geometric.hpp>
 #include <glm/mat4x4.hpp>
 
+#include <undorts/core/load_budget.hpp>
 #include <undorts/assets/route_content.hpp>
 #include <undorts/assets/model_loader.hpp>
 #include <undorts/formats/track_database.hpp>
@@ -22,6 +23,12 @@ std::string world_file_name(const std::int32_t tile_x, const std::int32_t tile_z
     std::snprintf(name, sizeof name, "w%+07d%+07d.w", tile_x, tile_z);
     return name;
 }
+
+// How far the digits stand off the plate's point. It is the plate's face on some shapes only: the Russian
+// kilometre posts' plates stand out of it by 6.3 mm on one side (T_TrackSign_Milepost_Regional) and by
+// 10 mm on both (T_TrackSign_Milepost_Moscow), and 4 mm left those digits inside the plate (testers
+// 2026-12-26: Kuban's posts with one side blank).
+constexpr float digits_off = 0.016f;
 
 } // namespace
 
@@ -38,7 +45,7 @@ std::vector<PostDigitVertex> post_digit_quads(const std::string& text, const std
     const glm::vec3 facing{-std::sin(a), 0.0f, -std::cos(a)};
     const glm::vec3 up{0.0f, 1.0f, 0.0f};
     const glm::vec3 right = glm::cross(up, -facing);
-    const glm::vec3 centre = glm::vec3{sign[0], sign[1] + size[2], sign[2]} + facing * 0.004f;
+    const glm::vec3 centre = glm::vec3{sign[0], sign[1] + size[2], sign[2]} + facing * digits_off;
     const float width = advance * static_cast<float>(digits.size());
     for (std::size_t i = 0; i < digits.size(); ++i) {
         const int d = digits[i] - '0';
@@ -88,7 +95,7 @@ const formats::WorldObjectPlacement* SpeedPostView::world_object(const Key& key)
         if (job == loading_.end()) {
             const auto file = route_.resolve(std::string_view("WORLD")).value_or(route_).resolve(world_file_name(tile.first, tile.second));
             if (!file) return nullptr;
-            loading_.emplace(tile, std::async(std::launch::async, [vfs = vfs_, path = *file] { return *assets::RouteContent::for_world_file(*vfs, path)->world_tile(path); }));
+            loading_.emplace(tile, std::async(std::launch::async, [vfs = vfs_, path = *file] { const core::LoadSlot load_slot; return assets::RouteContent::world_tile_copy(*vfs, path); }));
             return nullptr;
         }
         if (job->second.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return nullptr;
@@ -109,11 +116,14 @@ std::optional<core::VirtualPath> SpeedPostView::texture_path(const std::string& 
     return std::nullopt;
 }
 
-std::vector<SpeedPostView::Batch> SpeedPostView::collect(const std::vector<renderer::StreamedInstance>& visible, const glm::vec3& eye,
+std::vector<SpeedPostView::Batch> SpeedPostView::collect(const std::vector<renderer::StreamedInstance>& visible,
+                                                         const std::span<const SceneLists::Entry> entries, const glm::vec3& eye,
                                                          const float reach) {
     std::vector<Batch> batches;
     if (!network_) return batches;
-    for (const auto& instance : visible) {
+    for (const auto& entry : entries) {
+        if (entry.index >= visible.size()) break;
+        const auto& instance = visible[entry.index];
         if (instance.kind != formats::WorldObjectKind::speed_post) continue;
         const glm::vec3 at{instance.transform[3]};
         if (glm::distance(at, eye) > reach) continue;
@@ -125,13 +135,18 @@ std::vector<SpeedPostView::Batch> SpeedPostView::collect(const std::vector<rende
             Post post;
             post.texture = texture_path(object->speed_digit_texture);
             post.text = post_text(*network_, object->rail_items);
-            for (const auto& sign : object->speed_signs)
-                if (sign[1] > -50.0f) post.signs.push_back(sign);
+            // A two-sided post (UndoRTS's track scene): each plate its own.
+            const bool sided = object->speed_sign_texts.size() == object->speed_signs.size() && !object->speed_sign_texts.empty();
+            for (std::size_t s = 0; s < object->speed_signs.size(); ++s)
+                if (object->speed_signs[s][1] > -50.0f) {
+                    post.signs.push_back(object->speed_signs[s]);
+                    if (sided) post.texts.push_back(object->speed_sign_texts[s]);
+                }
             post.size = object->speed_text_size;
             found = posts_.emplace(key, std::move(post)).first;
         }
-        const auto& post = found->second;
-        if (!post.texture || post.text.empty() || post.signs.empty()) continue;
+        auto& post = found->second;
+        if (!post.texture || (post.text.empty() && post.texts.empty()) || post.signs.empty()) continue;
         Batch* batch = nullptr;
         for (auto& b : batches)
             if (b.texture == *post.texture) batch = &b;
@@ -140,12 +155,18 @@ std::vector<SpeedPostView::Batch> SpeedPostView::collect(const std::vector<rende
             batch = &batches.back();
         }
         const glm::mat4 to_scene = instance.transform;
-        for (const auto& sign : post.signs) {
-            for (auto v : post_digit_quads(post.text, sign, post.size)) {
-                v.position = glm::vec3{to_scene * glm::vec4{v.position, 1.0f}};
-                batch->vertices.push_back(v);
+        if (post.placed_by != to_scene) {
+            post.placed_by = to_scene;
+            post.placed.clear();
+            for (std::size_t s = 0; s < post.signs.size(); ++s) {
+                const auto& sign = post.signs[s];
+                for (auto v : post_digit_quads(s < post.texts.size() ? post.texts[s] : post.text, sign, post.size)) {
+                    v.position = glm::vec3{to_scene * glm::vec4{v.position, 1.0f}};
+                    post.placed.push_back(v);
+                }
             }
         }
+        batch->vertices.insert(batch->vertices.end(), post.placed.begin(), post.placed.end());
     }
     return batches;
 }

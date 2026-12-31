@@ -1,4 +1,5 @@
 #include "terrain_cdlod.hpp"
+#include <undorts/core/guarded_job.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -6,6 +7,7 @@
 
 #include <glm/glm.hpp>
 
+#include <undorts/core/load_budget.hpp>
 #include <undorts/assets/terrain_tile.hpp>
 
 namespace undorts::renderer::detail {
@@ -265,6 +267,7 @@ glm::vec3 cdlod_vertex(const CdlodHeights& heights, const CdlodArea& area, const
 #include <undorts/ui/text.hpp>
 
 #include "shader_code.hpp"
+#include "shader_loops.hpp"
 
 namespace undorts::renderer::detail {
 
@@ -462,6 +465,16 @@ struct LoadedLayer {
     return Rgba{image.image->width, image.image->height, std::move(image.image->pixels)};
 }
 
+// A layer whose files threw while read: the layer of a file not found, and why.
+[[nodiscard]] LoadedLayer failed_layer(const core::VirtualPath& material_file, const std::string& what) {
+    LoadedLayer out;
+    out.base = solid(128, 128, 128, 128);
+    out.normal = solid(128, 128, 255, 255);
+    out.orm = solid(255, 255, 255, 255);
+    out.messages.push_back(material_file.str() + ": exception: " + what);
+    return out;
+}
+
 [[nodiscard]] LoadedLayer load_layer(const core::Vfs& vfs, const core::VirtualPath& material_file, const rts::Season season,
                                      const rts::Weather weather) {
     LoadedLayer out;
@@ -561,6 +574,9 @@ struct CdlodTerrain::Impl {
         CdlodExact exact{};                // its leaves' coarsest exact levels
         std::uint32_t first_entry = 0;     // its first depth entry
         bool holes = false;
+        // The floor and the step its heights were sent with (the editor
+        // changes its tile in place: compared with these, not the tile's).
+        double sent_floor = 0.0, sent_step = 0.0;
         bool patches = false; // MSTS's patch layer drawn (1 to 16 a side, a power of two)
         std::uint32_t patches_per_side = 0;
     };
@@ -654,11 +670,15 @@ struct CdlodTerrain::Impl {
 
     [[nodiscard]] WGPUTexture make_array(const char* label, const WGPUTextureFormat format, const std::uint32_t size, const std::uint32_t layers_count,
                                          const std::uint32_t mips, WGPUTextureView& view) {
+        // OpenGL: one layer, or six or twelve of a square, would be made 2D
+        // or a cube (texture_kinds_by_layers): a layer more, never viewed.
+        const bool taken_for_another = layers_count == 1 || layers_count % 6 == 0;
+        const std::uint32_t made_layers = texture_kinds_by_layers() && taken_for_another ? layers_count + 1 : layers_count;
         const WGPUTextureDescriptor descriptor{
             .label = name_of(label),
             .usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst,
             .dimension = WGPUTextureDimension_2D,
-            .size = {.width = size, .height = size, .depthOrArrayLayers = layers_count},
+            .size = {.width = size, .height = size, .depthOrArrayLayers = made_layers},
             .format = format,
             .mipLevelCount = mips,
             .sampleCount = 1,
@@ -691,8 +711,10 @@ struct CdlodTerrain::Impl {
         wgpuQueueRelease(queue);
     }
 
-    void upload_heights(const Record& record) {
+    void upload_heights(Record& record) {
         const auto& tile = *record.tile;
+        record.sent_floor = tile.floor;
+        record.sent_step = tile.step;
         write_layer(heights, record.slot, 0, 0, 0, assets::terrain_samples, assets::terrain_samples, 2, tile.heights.data(), assets::terrain_samples * 2);
     }
 
@@ -749,7 +771,7 @@ struct CdlodTerrain::Impl {
         holes = make_buffer(device, WGPUBufferUsage_Storage, std::uint64_t{grown} * holes_words * 4, "terrain own holes");
         capacity = grown;
         slot_used.resize(grown, false);
-        for (const auto& [_, record] : records) {
+        for (auto& [_, record] : records) {
             upload_heights(record);
             upload_holes(record);
             upload_patches(record);
@@ -831,7 +853,7 @@ struct CdlodTerrain::Impl {
         PaletteEntry entry;
         entry.material = *path;
         entry.generation = conditions;
-        entry.loading = std::async(std::launch::async, [vfs = vfs, file = *path, s = season, w = weather] { return load_layer(*vfs, file, s, w); });
+        entry.loading = std::async(std::launch::async, [vfs = vfs, file = *path, s = season, w = weather] { const core::LoadSlot load_slot; return load_layer(*vfs, file, s, w); });
         palette.push_back(std::move(entry));
         return static_cast<std::int32_t>(palette.size() - 1);
     }
@@ -939,7 +961,7 @@ namespace {
 [[nodiscard]] WGPUShaderModule make_module(const WGPUDevice device, const std::string& code, const char* label) {
     const WGPUShaderSourceWGSL source{.chain = {.sType = WGPUSType_ShaderSourceWGSL}, .code = {.data = code.data(), .length = code.size()}};
     const WGPUShaderModuleDescriptor descriptor{.nextInChain = &source.chain, .label = name_of(label)};
-    return wgpuDeviceCreateShaderModule(device, &descriptor);
+    return detail::create_own_shader_module(device, &descriptor);
 }
 
 constexpr WGPUVertexAttribute grid_attribute{.format = WGPUVertexFormat_Float32x2, .offset = 0, .shaderLocation = 0};
@@ -992,7 +1014,7 @@ CdlodTerrain::CdlodTerrain(const WGPUDevice device, const WGPUTextureFormat targ
         const std::array<WGPUBindGroupLayout, 4> groups{layouts.material, layouts.frame, layouts.effects, impl.group_layout};
         const WGPUPipelineLayoutDescriptor layout_descriptor{.bindGroupLayoutCount = groups.size(), .bindGroupLayouts = groups.data()};
         const auto layout = wgpuDeviceCreatePipelineLayout(device, &layout_descriptor);
-        const WGPUDepthStencilState depth{
+        WGPUDepthStencilState depth{
             .format = depth_format,
             .depthWriteEnabled = WGPUOptionalBool_True,
             .depthCompare = depth_nearer_or_equal,
@@ -1004,6 +1026,8 @@ CdlodTerrain::CdlodTerrain(const WGPUDevice device, const WGPUTextureFormat targ
         const WGPUColorTargetState target{.format = target_format, .writeMask = WGPUColorWriteMask_All};
         for (int variant = 0; variant < 4; ++variant) {
             const int experimental = variant & 1, holes = variant >> 1;
+            // The new renderer's after the solid models, as MSTS's tiles (create_pipeline).
+            depth.depthCompare = experimental ? depth_nearer : depth_nearer_or_equal;
             const std::array<WGPUConstantEntry, 4> constants{{
                 {.key = name_of("experimental"), .value = experimental ? 1.0 : 0.0},
                 {.key = name_of("hdr_output"), .value = scene_hdr() ? 1.0 : 0.0},
@@ -1153,10 +1177,11 @@ void CdlodTerrain::update_heights(std::shared_ptr<const assets::TerrainTile> til
         return;
     }
     auto& record = found->second;
-    const bool same_scale = record.tile && record.tile->floor == tile->floor && record.tile->step == tile->step;
+    const bool same_scale = record.sent_floor == tile->floor && record.sent_step == tile->step;
     record.tile = std::move(tile);
     if (!same_scale) {
         // Another floor or step: every sample's number changed.
+        record.exact = cdlod_exact_levels(*record.tile);
         impl.upload_heights(record);
         impl.tables_stale = true;
         return;
@@ -1172,6 +1197,49 @@ void CdlodTerrain::update_heights(std::shared_ptr<const assets::TerrainTile> til
                     record.tile->heights.data() + static_cast<std::size_t>(r0 + r) * assets::terrain_samples + c0, width * 2);
     }
     impl.write_layer(impl.heights, record.slot, 0, c0, r0, width, height, 2, part.data(), width * 2);
+}
+
+void CdlodTerrain::update_cells(std::shared_ptr<const assets::TerrainTile> tile, const std::uint32_t row0, const std::uint32_t column0,
+                                const std::uint32_t rows, const std::uint32_t columns) {
+    if (!tile) return;
+    auto& impl = *impl_;
+    const auto found = impl.records.find({tile->tile_x, tile->tile_z});
+    if (found == impl.records.end()) {
+        add_tile(std::move(tile));
+        return;
+    }
+    auto& record = found->second;
+    // Weights where it had none, or other layers: the tile in again (its
+    // weights' slot, its palette).
+    const bool weighted = !tile->layers.empty() && (!tile->weights[0].empty() || !tile->weights[1].empty());
+    if ((weighted && record.weight_slot < 0) || record.palette.size() != tile->layers.size()) {
+        add_tile(std::move(tile));
+        return;
+    }
+    record.tile = std::move(tile);
+    const auto& own = *record.tile;
+    const bool holes = !own.holes.empty() && std::any_of(own.holes.begin(), own.holes.end(), [](const std::uint8_t b) { return b != 0; });
+    if (holes != record.holes) impl.tables_stale = true;
+    record.holes = holes;
+    impl.upload_holes(record);
+    if (record.weight_slot < 0) return;
+    const auto c0 = (std::min)(column0, assets::terrain_cells - 1), r0 = (std::min)(row0, assets::terrain_cells - 1);
+    const auto c1 = (std::min)(column0 + columns, assets::terrain_cells), r1 = (std::min)(row0 + rows, assets::terrain_cells);
+    if (c1 <= c0 || r1 <= r0) return;
+    const auto width = c1 - c0, height = r1 - r0;
+    std::vector<std::uint8_t> part(static_cast<std::size_t>(width) * height * 4, 0);
+    for (std::uint32_t k = 0; k < 2; ++k) {
+        const auto& map = own.weights[k];
+        const bool present = map.size() == static_cast<std::size_t>(assets::terrain_cells) * assets::terrain_cells * 4;
+        for (std::uint32_t r = 0; r < height; ++r) {
+            if (present)
+                std::memcpy(part.data() + static_cast<std::size_t>(r) * width * 4,
+                            map.data() + (static_cast<std::size_t>(r0 + r) * assets::terrain_cells + c0) * 4, static_cast<std::size_t>(width) * 4);
+            else
+                std::memset(part.data() + static_cast<std::size_t>(r) * width * 4, 0, static_cast<std::size_t>(width) * 4);
+        }
+        impl.write_layer(impl.splat, static_cast<std::uint32_t>(record.weight_slot) * 2 + k, 0, c0, r0, width, height, 4, part.data(), width * 4);
+    }
 }
 
 bool CdlodTerrain::has(const TileKey key) const noexcept {
@@ -1197,7 +1265,7 @@ void CdlodTerrain::set_conditions(const rts::Season season, const rts::Weather w
     for (auto& entry : impl.palette) {
         if (entry.loading.valid()) entry.loading.wait();
         entry.generation = impl.conditions;
-        entry.loading = std::async(std::launch::async, [vfs = impl.vfs, file = entry.material, s = season, w = weather] { return load_layer(*vfs, file, s, w); });
+        entry.loading = std::async(std::launch::async, [vfs = impl.vfs, file = entry.material, s = season, w = weather] { const core::LoadSlot load_slot; return load_layer(*vfs, file, s, w); });
     }
 }
 
@@ -1206,7 +1274,7 @@ void CdlodTerrain::update() {
     for (std::size_t i = 0; i < impl.palette.size(); ++i) {
         auto& entry = impl.palette[i];
         if (!is_ready(entry.loading)) continue;
-        auto data = entry.loading.get();
+        auto data = core::guarded_job([&] { return entry.loading.get(); }, [&](const std::string& what) { return failed_layer(entry.material, what); });
         for (const auto& message : data.messages) std::cout << ui::trf("terrain layer: %s", message.c_str()) << '\n';
         entry.data = std::move(data);
         if (impl.ensure_palette_capacity(static_cast<std::uint32_t>(impl.palette.size()))) impl.upload_palette(static_cast<std::uint32_t>(i));

@@ -20,16 +20,23 @@ add_library(undorts_simulation STATIC
     src/driver_valve.cpp
     src/track_profile.cpp
     src/track_traveller.cpp
+    src/track_attach.cpp
     src/train.cpp
+    src/joint_items.cpp
     src/train_run.cpp
+    src/job_pool.cpp
     src/car_registry.cpp
     src/car_components.cpp
     src/car_reflect.cpp
+    src/car_data.cpp
     src/realistic_air.cpp
+    src/physical_air.cpp
+    src/pneumatic_devices.cpp
     src/signals.cpp
     src/crossings.cpp
     src/train_route.cpp
     src/dispatcher.cpp
+    src/diamonds.cpp
     src/speed_limits.cpp
     src/auto_driver.cpp
     src/traffic.cpp
@@ -39,7 +46,10 @@ add_library(undorts_simulation STATIC
     src/tape.cpp
     src/timetable.cpp
     src/savpe.cpp
+    src/savpe_panel.cpp
+    src/savpe_timetable.cpp
     src/draft_gear.cpp
     src/cargo.cpp)
 undorts_configure_target(undorts_simulation)
-target_link_libraries(undorts_simulation PUBLIC undorts_core undorts_formats undorts_reflect PRIVATE undorts_script)
+find_package(Threads REQUIRED)
+target_link_libraries(undorts_simulation PUBLIC undorts_core undorts_formats undorts_reflect Threads::Threads PRIVATE undorts_script undorts_pneumatics)
