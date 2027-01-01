@@ -440,6 +440,7 @@ WGPUBindGroupLayout create_scene_effects_layout(const WGPUDevice device) {
 
 struct SceneEffects::Impl {
     WGPUDevice device = nullptr;
+    bool software_d3d12 = false;
     SceneEffectSettings settings;
 
     WGPUBindGroupLayout main_layout = nullptr;
@@ -1587,6 +1588,7 @@ struct SceneEffects::Impl {
 SceneEffects::SceneEffects(const WGPUDevice device) : impl_(std::make_unique<Impl>()) {
     auto& impl = *impl_;
     impl.device = device;
+    impl.software_d3d12 = renderer_capabilities().software_d3d12;
     impl.main_layout = create_scene_effects_layout(device);
     {
         std::array<WGPUBindGroupLayoutEntry, 3> entries{};
@@ -3357,6 +3359,10 @@ WGPUBindGroup SceneEffects::bind_group() const noexcept {
 
 bool SceneEffects::ordinary() const noexcept {
     const auto& frame = impl_->frame;
+    // On Microsoft's software D3D12 adapter the short pipeline changes
+    // ring-lit pixels (plain_shader_test). Keep the reference pipeline
+    // for that path. Clustered lights still use the short shader.
+    if (impl_->software_d3d12 && frame.flags[0] == 0u) return false;
     return frame.flags[1] != 2u && frame.views.x < 0.5f;
 }
 

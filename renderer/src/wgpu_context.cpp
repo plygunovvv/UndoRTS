@@ -374,6 +374,7 @@ void record_capabilities(const WGPUAdapter adapter, const WGPUDevice device) {
         capabilities.driver = string_of(info.description);
         capabilities.vendor_id = info.vendorID;
         capabilities.device_id = info.deviceID;
+        capabilities.software_d3d12 = info.backendType == WGPUBackendType_D3D12 && adapter_is_software(adapter);
         wgpuAdapterInfoFreeMembers(info);
     }
     capabilities.backend = std::string(adapter_backend_name(adapter));

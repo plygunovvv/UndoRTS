@@ -305,9 +305,8 @@ public:
     [[nodiscard]] std::vector<WGPUCommandBuffer> finish_parallel(TaskPool& pool);
     // Group 2 of the experimental pipelines (valid also when every effect is off).
     [[nodiscard]] WGPUBindGroup bind_group() const noexcept;
-    // Whether this frame is shown as players see it: no debug view (the
-    // material's, the occlusion's). The models' short shader has none
-    // (plain_shaders).
+    // Whether the models' short shader is available for this frame.
+    // Debug views and ring lighting on software D3D12 need the full shader.
     [[nodiscard]] bool ordinary() const noexcept;
     // Shadow casters wanted within this distance of the camera (0: none).
     [[nodiscard]] float shadow_range() const noexcept;

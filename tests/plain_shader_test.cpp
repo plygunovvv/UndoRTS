@@ -27,6 +27,7 @@
 
 #include <undorts/renderer/depth.hpp>
 #include <undorts/renderer/model_renderer.hpp>
+#include <undorts/renderer/renderer_capabilities.hpp>
 #include <undorts/renderer/scene_effects.hpp>
 #include <undorts/renderer/webgpu_context.hpp>
 #include <webgpu/wgpu.h>
@@ -182,6 +183,7 @@ struct Setup {
     bool physical = true; // the physically based light in a linear frame
     bool rain = false;
     bool lamps = true;
+    bool ring_lamps = true;
 };
 
 class Stage {
@@ -326,8 +328,10 @@ private:
         if (setup.lamps) {
             const auto cone = lamp(4.0f, {-6.0f, 3.0f, 5.0f}, {0.5f, -0.4f, -0.8f}, {0.6f, 0.6f, 20.0f, 0.1f}, {1.0f, 0.8f, 0.5f, 1.0f});
             const auto sphere = lamp(2.0f + 32.0f, {3.0f, 1.0f, 1.5f}, {0.0f, -1.0f, 0.1f}, {5.0f, 5.0f, 5.0f, 0.1f}, {0.4f, 0.7f, 1.0f, 1.0f});
-            lighting.light_rings.add(cone, {-6.0f, 3.0f, 5.0f}, 20.0f);
-            lighting.light_rings.add(sphere, {3.0f, 1.0f, 1.5f}, 5.0f);
+            if (setup.ring_lamps) {
+                lighting.light_rings.add(cone, {-6.0f, 3.0f, 5.0f}, 20.0f);
+                lighting.light_rings.add(sphere, {3.0f, 1.0f, 1.5f}, 5.0f);
+            }
             lighting.interior_lights.push_back(lamp(2.0f, {0.0f, 0.5f, 5.0f}, {0.0f, -1.0f, -0.2f}, {3.0f, 3.0f, 3.0f, 0.1f}, {0.9f, 0.9f, 0.7f, 1.0f}));
         }
         lighting.portals.push_back({.centre = {2.5f, -1.0f, 1.0f},
@@ -415,6 +419,9 @@ int main(int argc, char** argv) {
         renderer::SceneEffectSettings low{.shadows = false, .ambient_occlusion = false, .cab_shadows = false, .lamp_shadows = 0, .bloom = false};
         auto rings = renderer::SceneEffectSettings{};
         rings.clustered_lights = false;
+        const auto caps = renderer::renderer_capabilities();
+        const bool warp = caps.backend == "DirectX 12" && caps.adapter.find("Basic Render") != std::string::npos;
+        if (warp) check(caps.software_d3d12, "Microsoft Basic Render Driver identified as software D3D12");
         const std::vector<Setup> setups{{.name = "everything on"},
                                         {.name = "low settings", .settings = low},
                                         {.name = "the lamps in RTS's rings", .settings = rings},
@@ -435,7 +442,8 @@ int main(int argc, char** argv) {
             const auto by_short = stage.draw(setup, true, plain);
             const auto again = stage.draw(setup, false, none);
             check(whole.size() == std::size_t{width} * height && by_short.size() == whole.size(), setup.name + ": the frames read back");
-            const auto expected = setup.rain ? plain_ones - 3 * glasses : plain_ones;
+            const bool full_rings = !setup.settings.clustered_lights && caps.software_d3d12;
+            const auto expected = full_rings ? 0u : (setup.rain ? plain_ones - 3 * glasses : plain_ones);
             check(none == 0, setup.name + ": the whole shader for all when asked (" + std::to_string(none) + ")");
             check(plain == expected, setup.name + ": the short shader for " + std::to_string(expected) + " primitives (" + std::to_string(plain) + ")");
             const auto d = compare(whole, by_short);
@@ -444,6 +452,15 @@ int main(int argc, char** argv) {
                       << ", the whole one from frame to frame in " << frames.text() << '\n';
             // Alpha to coverage may turn a sample on a rounding.
             check(d.pixels <= frames.pixels + whole.size() / 2000, setup.name + ": the same picture (it differs in " + d.text() + ")");
+            if (!setup.settings.clustered_lights) {
+                // Verify actual lighting even on a device using the full
+                // pipeline for both renders. Keep the cab lights unchanged.
+                auto without_rings = setup;
+                without_rings.ring_lamps = false;
+                const auto unlit = stage.draw(without_rings, true, plain);
+                check(unlit.size() == whole.size() && compare(by_short, unlit).pixels > whole.size() / 100,
+                      "the ring lights contribute to the frame");
+            }
         }
         // The picture has the lamps in it, and a debug view takes the whole
         // shader.

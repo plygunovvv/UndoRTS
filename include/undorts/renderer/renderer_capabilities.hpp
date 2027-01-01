@@ -55,6 +55,7 @@ struct RendererCapabilities {
     std::string driver;
     std::uint32_t vendor_id = 0;
     std::uint32_t device_id = 0;
+    bool software_d3d12 = false;
     std::array<CapabilityState, capability_count> states{};
     std::vector<DeviceLimit> limits;
 
