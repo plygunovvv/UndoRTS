@@ -37,6 +37,7 @@ struct StreamedInstance {
     // an empty path). The instances of a shape share it: what is found by
     // the path is found once a shape, not once an instance.
     std::uint32_t shape{};
+    bool decoration{}; // static scenery without lights, collision, animation or generated infrastructure
 };
 
 // A world object the editor changed (docs/editor.md, 3.1), by the tile of
@@ -104,6 +105,8 @@ public:
     // fills in; more behind a loading screen; 0: none started, those running
     // finish).
     void set_task_limit(std::size_t tasks) noexcept;
+    // Defer only distant static scenery. Zero loads every mesh in the tiles.
+    void set_scenery_reach(double metres) noexcept;
     [[nodiscard]] std::vector<StreamedModelAsset> take_ready_models();
     // The models handed out by take_ready_models() that no loaded tile around
     // the camera has placed for `linger` (the camera going back and forth

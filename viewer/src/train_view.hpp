@@ -327,6 +327,8 @@ public:
     [[nodiscard]] std::unordered_set<std::string> shapes_in_use() const;
     // Whether something else keeps a shape the trains no longer need (the
     // route's, for a static car in the world): left in the library then.
+    // The cab itself is always requested. Limit parallel body loads only.
+    void set_model_load_limit(std::size_t slots) noexcept { model_load_limit_ = slots; }
     void set_shape_keeper(std::function<bool(const std::string&)> keeper) { shape_keeper_ = std::move(keeper); }
     // The diesel exhausts of the trains this frame (SmokeView) and their
     // smouldering wooden shoes: those of the cars drawn, within
@@ -1455,6 +1457,7 @@ private:
     void let_go_far_shapes(renderer::ModelLibrary& library);
     std::optional<glm::vec3> camera_eye_; // the last update's
     std::unordered_map<std::string, core::VirtualPath> train_shapes_; // car and freight shapes asked of the library
+    std::size_t model_load_limit_ = 6;
     std::function<bool(const std::string&)> shape_keeper_;
     std::chrono::steady_clock::time_point shapes_checked_{};
     // Shapes of cars and of their freight asked of the loader (by key): one

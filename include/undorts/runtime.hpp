@@ -28,7 +28,29 @@ struct Layout {
 static_assert(sizeof(View) == 29 * sizeof(float) && sizeof(Quality) == 16);
 static_assert(sizeof(Layout) == 12 && sizeof(Text) == 2 * sizeof(std::size_t));
 
+struct Placement {
+    double x, z;
+    std::uint32_t shape, kind;
+};
+struct Demand {
+    double x0, x1, z0, z1, nearest;
+    std::uint32_t first, flags;
+};
+struct Pacing {
+    std::uint16_t samples[240], bins[1001], next, count;
+};
+static_assert(sizeof(Placement) == 24 && sizeof(Demand) == 48 && sizeof(Pacing) == 2486);
+
+struct Limits {
+    std::uint32_t world, train, makers;
+};
+
 extern "C" {
+Limits undorts_load_limits(std::uint64_t queued_bytes, bool playing, std::uint32_t pressure);
+void undorts_tile_demand(const Placement*, std::size_t count, Demand*, std::size_t shapes, double x, double z);
+int undorts_model_rank(const Demand*, double x, double z, double reach, bool revisit);
+void undorts_pacing_add(Pacing*, double seconds);
+std::uint32_t undorts_pacing_p99(const Pacing*);
 void undorts_visibility(const View*, const float* x, const float* y, const float* z, const float* radius,
                         std::size_t count, std::uint8_t* masks);
 std::uint32_t undorts_frame_budget(Quality*, float elapsed);

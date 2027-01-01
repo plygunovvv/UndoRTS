@@ -3,6 +3,8 @@
 
 mod visibility;
 mod launcher;
+mod streaming;
+mod pacing;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]

@@ -1953,7 +1953,7 @@ void TrainView::request_models(renderer::ModelLibrary& library) {
     // A few loads at once, the nearest trains first: a scenario's fifty
     // trains asking for their 150 shapes at once kept the world around the
     // player from loading.
-    constexpr std::size_t loads_at_once = 6;
+    const std::size_t loads_at_once = model_load_limit_;
     std::size_t on_the_way = freight_loads_.size() + shape_loads_.size();
     std::vector<std::pair<float, Unit*>> nearest;
     for (auto& unit : units_) {

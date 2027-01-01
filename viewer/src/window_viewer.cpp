@@ -1,3 +1,4 @@
+#include <undorts/runtime.hpp>
 #include "window_viewer.hpp"
 #include "vr_session.hpp"
 #include "inspector.hpp"
@@ -1051,6 +1052,9 @@ struct PanelState {
     // The frame rate in a corner of the screen, the panel shown or not
     // (remembered as fps_counter).
     bool fps_counter = false;
+    runtime::Pacing pacing{};
+    unsigned p99_ms = 0;
+    double refresh_pacing = 0.0;
     // The benchmark's course at the screen's top (--benchmark), empty: none.
     std::string benchmark_note;
     bool benchmark_running = false; // a benchmark not done yet: the menu's exit stops it
@@ -1685,6 +1689,29 @@ private:
                 if (ImGui::Button("Назад") && panel.step > 0) --panel.step;
                 ImGui::SameLine();
                 if (ImGui::Button(panel.step == 5 ? "Сначала" : "Далее")) panel.step = (panel.step + 1) % 6;
+                if (ImGui::CollapsingHeader("Мои клавиши")) {
+                    const auto& profile = cab_keys::profile();
+                    ImGui::TextDisabled("Ctrl+F11    Расписание САВПЭ");
+                    if (ImGui::BeginTable("##cab_shortcuts", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+                        ImGui::TableSetupColumn("Действие");
+                        ImGui::TableSetupColumn("Клавиша");
+                        ImGui::TableSetupColumn("С улицы");
+                        ImGui::TableHeadersRow();
+                        for (int i = 0; i < cab_keys::count; ++i) {
+                            const auto& custom = profile.actions[i].key;
+                            const auto key = custom.empty() ? cab_keys::standard(i) : std::string_view(custom);
+                            if (key.empty() || (custom.empty() && profile.used(key))) continue;
+                            ImGui::TableNextColumn();
+                            ImGui::TextUnformatted(cab_keys::names[i]);
+                            ImGui::TableNextColumn();
+                            ImGui::TextUnformatted(key.data(), key.data() + key.size());
+                            ImGui::TableNextColumn();
+                            ImGui::TextUnformatted(profile.allowed_outside(static_cast<cab_keys::Action>(i)) ? "Да" : "—");
+                        }
+                        ImGui::EndTable();
+                    }
+                    ImGui::TextWrapped("Назначения меняются в лаунчере. Набор работающих кнопок зависит от кабины.");
+                }
             }
             ImGui::End();
         }
@@ -1799,6 +1826,11 @@ private:
         ImGui::TextUnformatted(tr(scene.title().data()));
         ImGui::Text(tr("FPS %.0f  |  %.2f ms avg, %.2f ms worst"), panel.stats.fps(), panel.stats.average_ms(),
                     panel.stats.worst_ms());
+        if (panel.p99_ms) {
+            ImGui::TextWrapped("%s", ui_language() == UiLanguage::russian
+                ? "P99 — время, в которое укладывается 99 % последних кадров. Для 50 FPS нужно 20 мс на кадр."
+                : "P99 is the time within which 99% of recent frames finish. 50 FPS allows 20 ms per frame.");
+        }
         const char* fps_shown = panel.fps_counter ? tr("FPS on screen: on") : tr("FPS on screen: off");
         ui::same_line_if_fits(ImGui::CalcTextSize(fps_shown).x + ImGui::GetStyle().FramePadding.x * 2.0f);
         if (ImGui::SmallButton(fps_shown)) {
@@ -2923,6 +2955,8 @@ private:
         // another window in front): said, not taken for a slowdown.
         if (panel.background)
             std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms  %s", fps, ms, trf("(in the background: at most %d)", background_fps_limit).c_str());
+        else if (panel.p99_ms)
+            std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms  P99 %u%s ms", fps, ms, panel.p99_ms, panel.p99_ms >= 1000 ? "+" : "");
         else
             std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms", fps, ms);
         auto* list = ui::game_foreground();
@@ -2930,7 +2964,10 @@ private:
         const auto view = ui::game_view();
         const ImVec2 at = view.offset(view.size.x - size.x - 12.0f, 8.0f);
         list->AddRectFilled({at.x - 6.0f, at.y - 3.0f}, {at.x + size.x + 6.0f, at.y + size.y + 3.0f}, 0x90000000u, 3.0f);
-        list->AddText(at, 0xff80ff80u, text);
+        const auto colour = panel.background ? IM_COL32(198,207,218,255)
+            : fps < 25.0 ? IM_COL32(255,144,122,255)
+            : fps < 50.0 || panel.p99_ms > 40 ? IM_COL32(255,210,128,255) : IM_COL32(138,241,183,255);
+        list->AddText(at, colour, text);
     }
 
     // The mouse lock's dot in the screen's middle: what a click works.
@@ -6265,6 +6302,16 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
                 }
             }
             panel.stats.add(now - last_time, stages, gpu_times);
+            if (loading.done && !panel.background && panel.fps_counter && !options.menu && !options.editor) {
+                runtime::undorts_pacing_add(&panel.pacing, now - last_time);
+                if (now >= panel.refresh_pacing) {
+                    panel.p99_ms = runtime::undorts_pacing_p99(&panel.pacing);
+                    panel.refresh_pacing = now + 0.5;
+                }
+            } else if (panel.pacing.count) {
+                panel.pacing = {};
+                panel.p99_ms = 0;
+            }
         }
         stages = {};
         const auto elapsed = static_cast<float>((std::min)(now - last_time, max_frame_seconds));

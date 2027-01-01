@@ -653,11 +653,17 @@ void ModelLibrary::clear() {
     impl_->waiting_bytes = 0;
 }
 
+std::uint64_t ModelLibrary::waiting_image_bytes() const noexcept { return impl_->waiting_bytes; }
+
+std::size_t ModelLibrary::queued_uploads() const noexcept {
+    return impl_->uploads.size() + impl_->making.size() + impl_->preparing.size() + impl_->prepared.size();
+}
+
 ModelLibraryStats ModelLibrary::stats() const {
     auto result = impl_->statistics;
     result.models = impl_->models.size();
     result.reloads_left = impl_->variant_reloads.size() + impl_->batch_models;
-    result.queued_uploads = impl_->uploads.size() + impl_->making.size() + impl_->preparing.size() + impl_->prepared.size();
+    result.queued_uploads = queued_uploads();
     result.waiting_image_bytes = impl_->waiting_bytes;
     const auto needed = [](const int rank) { return rank < first_scenery_rank ? std::size_t{1} : std::size_t{0}; };
     for (const auto& each : impl_->uploads) result.needed_uploads += needed(each.load_rank);

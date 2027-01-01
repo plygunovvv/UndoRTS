@@ -37,6 +37,8 @@ jobs:
           path: build/docs-site
 
   deploy:
+    # Keep building and archiving the docs on forks without a Pages site.
+    if: github.event.repository.has_pages == true || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     environment:

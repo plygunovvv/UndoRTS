@@ -1,3 +1,5 @@
+#include <undorts/runtime.hpp>
+#include <undorts/renderer/rts_material.hpp>
 #include <undorts/renderer/route_streamer.hpp>
 
 #include <undorts/core/load_budget.hpp>
@@ -50,7 +52,12 @@ struct TileLoadResult {
 } // namespace
 
 struct RouteStreamer::Impl {
+    struct Deferred {
+        runtime::Demand bounds;
+        std::size_t instance;
+    };
     struct TileState {
+        std::vector<Deferred> deferred;
         bool desired{};
         bool loaded{};
         std::future<TileLoadResult> task;
@@ -182,6 +189,8 @@ struct RouteStreamer::Impl {
                 .static_flags = object.static_flags,
                 .lights = object.lights.empty() ? nullptr : std::make_shared<const std::vector<formats::ShapeLight>>(object.lights),
                 .structure = object.structure,
+                .decoration = object.kind == formats::WorldObjectKind::static_object && !object.structure && !object.catenary
+                              && object.lights.empty() && !object.collide_flags && !(object.static_flags & rts::static_flag_animate),
             };
         }
     }
@@ -252,18 +261,31 @@ struct RouteStreamer::Impl {
 
     static constexpr int far_rank = 127;
 
-    // The object's rank: what the driver needs first (the track, the signals'
-    // masts, speed posts, crossings), then the rest; the nearer first.
-    [[nodiscard]] int rank_of(const StreamedInstance& instance) const {
-        constexpr double tile_size = formats::route_tile_size;
-        const auto& p = instance.position;
-        const double dx = (p.tile_x - camera.tile_x) * tile_size + p.x - camera.x;
-        const double dz = (p.tile_z - camera.tile_z) * tile_size + p.z - camera.z;
-        const int band = static_cast<int>((std::min)(std::sqrt(dx * dx + dz * dz) / 256.0, 63.0));
-        using Kind = formats::WorldObjectKind;
-        const bool needed = instance.kind == Kind::track || instance.kind == Kind::dynamic_track || instance.kind == Kind::signal
-                            || instance.kind == Kind::speed_post || instance.kind == Kind::level_crossing;
-        return (needed ? 0 : 64) + band;
+    double reach = 0.0;
+    double checked_x = 0.0, checked_z = 0.0;
+    bool check_deferred = false;
+    static double world_x(const formats::RoutePosition& p) { return p.tile_x * double(formats::route_tile_size) + p.x; }
+    static double world_z(const formats::RoutePosition& p) { return p.tile_z * double(formats::route_tile_size) + p.z; }
+
+    void revisit(TileState& tile, const double distance) {
+        const auto x = world_x(camera), z = world_z(camera);
+        std::erase_if(tile.deferred, [&](const Deferred& d) {
+            const int rank = runtime::undorts_model_rank(&d.bounds, x, z, distance, true);
+            if (rank < 0) return false;
+            request_model(tile.instances[d.instance].source_path, rank);
+            return true;
+        });
+    }
+
+    void revisit_scenery() {
+        const auto x = world_x(camera), z = world_z(camera);
+        const auto dx = x - checked_x, dz = z - checked_z;
+        if (!check_deferred && (reach <= 0 || dx * dx + dz * dz < 96.0 * 96.0)) return;
+        checked_x = x;
+        checked_z = z;
+        check_deferred = false;
+        for (auto& [_, tile] : tiles)
+            if (tile.desired && !tile.deferred.empty()) revisit(tile, reach);
     }
 
     void queue_model(const core::VirtualPath& shape, const int rank) {
@@ -305,31 +327,40 @@ struct RouteStreamer::Impl {
             // (thousands of instances share some hundreds of shapes).
             state.shapes.clear();
             for (const auto& shape : result.shapes) state.shapes.push_back(shape_number(shape));
+            // The route coordinates stay valid across a render-origin shift.
+            std::vector<runtime::Placement> positions;
+            positions.reserve(state.instances.size());
+            std::vector<runtime::Demand> demand(result.shapes.size());
+            using Kind = formats::WorldObjectKind;
+            for (auto& instance : state.instances) {
+                const auto kind = instance.kind;
+                const bool railway = kind == Kind::track || kind == Kind::dynamic_track || kind == Kind::signal
+                                  || kind == Kind::speed_post || kind == Kind::level_crossing;
+                positions.push_back({world_x(instance.position), world_z(instance.position), instance.shape,
+                                     railway ? 2u : instance.decoration ? 0u : 1u});
+                if (instance.shape) instance.shape = state.shapes[instance.shape - 1];
+            }
+            const auto x = world_x(camera), z = world_z(camera);
+            runtime::undorts_tile_demand(positions.data(), positions.size(), demand.data(), demand.size(), x, z);
             struct Asked {
-                std::size_t shape{};
-                std::size_t by{};
-                int rank = (std::numeric_limits<int>::max)();
-                bool track = false;
+                std::size_t shape, by;
+                int rank;
             };
-            std::vector<Asked> asked(result.shapes.size());
-            for (std::size_t s = 0; s < asked.size(); ++s) asked[s].shape = s;
-            for (std::size_t k = 0; k < state.instances.size(); ++k) {
-                auto& instance = state.instances[k];
-                if (instance.shape == 0) continue; // a car spawner, a lamp alone
-                auto& ask = asked[instance.shape - 1];
-                if (const int rank = rank_of(instance); rank < ask.rank) {
-                    ask.rank = rank;
-                    ask.by = k;
-                }
-                ask.track = ask.track || instance.kind == formats::WorldObjectKind::track;
-                instance.shape = state.shapes[instance.shape - 1];
+            std::vector<Asked> asked;
+            asked.reserve(demand.size());
+            state.deferred.clear();
+            for (std::size_t i = 0; i < demand.size(); ++i) {
+                const auto& d = demand[i];
+                const int rank = runtime::undorts_model_rank(&d, x, z, reach, false);
+                if (rank < 0) state.deferred.push_back({d, d.first});
+                else asked.push_back({i, d.first, rank});
             }
             // In the instances' order: of those of one rank, the first placed first.
             std::sort(asked.begin(), asked.end(), [](const Asked& a, const Asked& b) { return a.by < b.by; });
             for (const auto& ask : asked) {
                 const auto& shape = result.shapes[ask.shape];
                 request_model(shape, ask.rank);
-                if (ask.track && plain_models.erase(shape.key()) != 0) rebuilt.push_back(shape);
+                if (!plain_models.empty() && is_track_shape(shape) && plain_models.erase(shape.key()) != 0) rebuilt.push_back(shape);
             }
         }
     }
@@ -427,6 +458,11 @@ void RouteStreamer::set_origin(const formats::RoutePosition& origin) {
     for (auto& instance : impl_->visible) impl_->relocate(instance);
 }
 
+void RouteStreamer::set_scenery_reach(const double metres) noexcept {
+    if (impl_->reach != metres) impl_->check_deferred = true;
+    impl_->reach = metres;
+}
+
 void RouteStreamer::set_task_limit(const std::size_t tasks) noexcept {
     impl_->task_limit = tasks;
 }
@@ -468,6 +504,7 @@ void RouteStreamer::update(const formats::RoutePosition& camera) {
     }
     if (desired != impl_->desired_tiles) {
         impl_->desired_tiles = std::move(desired);
+        impl_->check_deferred = true;
         impl_->prune_models = true;
         impl_->visible_stale = true;
     }
@@ -508,6 +545,8 @@ void RouteStreamer::apply(const std::span<const StreamedChange> changes) {
             state->second.late.push_back(change);
             continue;
         }
+        // An edit can renumber the instances. Flush references first.
+        if (!state->second.deferred.empty()) impl.revisit(state->second, 0.0);
         auto& instances = state->second.instances;
         Batch* batch = nullptr;
         if (many) {
@@ -607,6 +646,7 @@ void RouteStreamer::poll() {
         const auto late = std::exchange(impl_->late, {});
         apply(late);
     }
+    impl_->revisit_scenery();
     impl_->collect_loaded_models();
     if (impl_->prune_models) {
         impl_->drop_unwanted_models();

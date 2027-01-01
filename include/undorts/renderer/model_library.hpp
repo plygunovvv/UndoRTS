@@ -116,6 +116,9 @@ public:
     // Retires every model (scene teardown).
     void clear();
     [[nodiscard]] ModelLibraryStats stats() const;
+    // Constant-time backpressure queries. Full stats walk the queue by rank.
+    [[nodiscard]] std::uint64_t waiting_image_bytes() const noexcept;
+    [[nodiscard]] std::size_t queued_uploads() const noexcept;
     // Grow as models come in or are made again (`made`: a RenderModel* found
     // before stays good) and as they leave (`let_go`: one found before may
     // be gone): lists holding the models' pointers know when to look again.

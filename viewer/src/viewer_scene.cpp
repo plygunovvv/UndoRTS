@@ -458,7 +458,7 @@ public:
         // view: "GPU shape model creation failed" and out, 2026-11-22).
         const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(120);
         library_->update();
-        while (!library_->find(path_) && library_->stats().queued_uploads > 0 &&
+        while (!library_->find(path_) && library_->queued_uploads() > 0 &&
                std::chrono::steady_clock::now() < until) {
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             library_->update();
@@ -1289,6 +1289,8 @@ public:
                 train_->select_at(last_eye_, last_view_projection_, {input.pointer_x, input.pointer_y}, input.click_ctrl, input.click_shift);
             train_->set_display_clock(clock.time_of_day_exact);
             train_->set_pace(clock.pace);
+            train_->set_model_load_limit(compact
+                ? runtime::undorts_load_limits(library_->waiting_image_bytes(), loading_.done, quality_.pressure).train : 6u);
             train_->update(input, train_camera, clock.elapsed, *library_, audio_);
             // With no train to run the time goes as fast as asked.
             time_ahead_ = train_->ran() ? train_->time_ahead() : static_cast<double>(clock.elapsed) * (clock.pace - 1);
@@ -1447,6 +1449,9 @@ public:
         }
         parts.mark(UpdatePart::sky);
 
+        // Allow 768 m for advance loading, large bounds and a 96 m
+        // movement interval. Leave the editor and long-distance presets intact.
+        streamer_->set_scenery_reach(compact ? draw_distance_now() + 768.0 : 0.0);
         streamer_->update(camera_position);
         // Behind the loading screen the models load on most of the cores; in
         // the background too, so its 30 frames/s do not slow the streaming.
@@ -1456,8 +1461,8 @@ public:
         // its textures in RGBA8, and a route's first load took 10 GB of the
         // system's memory for a moment (2026-12-15; testers' PCs with 4 GB
         // cards crashed loading).
-        const auto image_limit = compact ? (std::uint64_t{128} << 20) : waiting_image_budget;
-        const bool images_full = library_->stats().waiting_image_bytes >= image_limit;
+        const auto queued = library_->waiting_image_bytes();
+        const auto limits = runtime::undorts_load_limits(queued, loading_.done, quality_.pressure);
         // The loading threads' shared budget (core::LoadSlot, every loader's
         // jobs in it): its in-game slots once the game is shown. The
         // streamer asks one job more than the slots (the next one read as
@@ -1467,8 +1472,8 @@ public:
         const auto budget = core::load_budget();
         const std::size_t legacy_tasks = playing ? 4 : (std::max)(4u, std::thread::hardware_concurrency() / 2 + 2);
         const std::size_t tasks = budget.legacy ? legacy_tasks : budget.slots + 1;
-        const std::size_t slots = compact ? (std::min)(tasks, loading_.done ? std::size_t{2} : std::size_t{3}) : tasks;
-        streamer_->set_task_limit(images_full ? 0 : slots);
+        streamer_->set_task_limit(compact ? (std::min)(tasks, std::size_t{limits.world})
+                                          : queued > waiting_image_budget ? 0 : tasks);
         streamer_->poll();
         for (auto& asset : streamer_->take_ready_models()) library_->add(std::move(asset));
         let_go_world_models();
@@ -1513,14 +1518,14 @@ public:
             const auto budget = core::load_budget();
             const bool playing = loading_.done && !clock.background;
             const auto makers = budget.legacy ? (playing ? 2 : 4) : (std::max)(budget.slots / 2, std::size_t{1});
-            library_->set_making_limit(compact && playing ? 1 : makers);
+            library_->set_making_limit(compact ? (std::min)(makers, std::size_t{limits.makers}) : makers);
         }
         library_->update();
         if (renderer::models_made_off_thread()) {
             // Taken in as made, however many a frame.
         } else if (!loading_.done) {
             const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(20);
-            while (library_->stats().queued_uploads > 0 && std::chrono::steady_clock::now() < until) library_->update();
+            while (library_->queued_uploads() > 0 && std::chrono::steady_clock::now() < until) library_->update();
         } else if (clock.background) {
             // In the background a frame comes every 33 ms (frame_limiter.hpp),
             // where in front it is one model uploaded and the tasks refilled
@@ -1530,7 +1535,7 @@ public:
             while (std::chrono::steady_clock::now() < until) {
                 streamer_->poll();
                 for (auto& asset : streamer_->take_ready_models()) library_->add(std::move(asset));
-                if (library_->stats().queued_uploads == 0) break;
+                if (library_->queued_uploads() == 0) break;
                 library_->update();
             }
         }
@@ -1921,7 +1926,7 @@ public:
             }
             auto* model = still_.model(k);
             if (!model) continue;
-            if (pixels > 0 && !still_.special(k) && !cranes && visible[k].kind == formats::WorldObjectKind::static_object) {
+            if (pixels > 0 && !still_.special(k) && !cranes && visible[k].decoration) {
                 const float dx = bounds.x[k] - frame.eye.x, dz = bounds.z[k] - frame.eye.z;
                 const float d2 = dx*dx + dz*dz;
                 const float projected = bounds.radius[k] * scale;
