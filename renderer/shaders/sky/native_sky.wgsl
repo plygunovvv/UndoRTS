@@ -52,6 +52,13 @@ struct VertexOut {
     @location(0) ndc: vec2<f32>,
 };
 
+// Keep @invariant on the vertex output only. On OpenGL an invariant
+// fragment position would redeclare gl_FragCoord, rejected by older AMD drivers.
+struct FragmentIn {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) ndc: vec2<f32>,
+};
+
 // A triangle over the whole target, on the far plane (reversed Z: 0).
 fn fullscreen(index: u32) -> VertexOut {
     let corner = vec2<f32>(f32((index << 1u) & 2u) * 2.0 - 1.0, f32(index & 2u) * 2.0 - 1.0);
@@ -187,7 +194,7 @@ fn vs_table(@builtin(vertex_index) index: u32) -> VertexOut {
 }
 
 @fragment
-fn fs_table(input: VertexOut) -> @location(0) vec4<f32> {
+fn fs_table(input: FragmentIn) -> @location(0) vec4<f32> {
     // NDC y up is the target's first row.
     let uv = vec2<f32>(input.ndc.x * 0.5 + 0.5, 0.5 - input.ndc.y * 0.5);
     return vec4<f32>(atmosphere(table_direction(uv)), 1.0);
@@ -433,7 +440,7 @@ fn finite_light(v: vec4<f32>, fallback: vec4<f32>) -> vec4<f32> {
 }
 
 @fragment
-fn fs_clouds(input: VertexOut) -> CloudsOut {
+fn fs_clouds(input: FragmentIn) -> CloudsOut {
     let view = view_of(input.ndc);
     var current = clouds(view, pixel_jitter(input.clip.xy));
     // Only finite light goes into the textures: a NaN or an infinity once
@@ -495,7 +502,7 @@ fn above_horizon(view: vec3<f32>) -> vec3<f32> {
 // their density times the sharpness (sky.shadow.w): the edges' soft fall-off
 // narrows. How dark under a thick one is SceneEffects' (the strength).
 @fragment
-fn fs_cloud_shadow(input: VertexOut) -> @location(0) vec4<f32> {
+fn fs_cloud_shadow(input: FragmentIn) -> @location(0) vec4<f32> {
     let uv = vec2<f32>(input.ndc.x * 0.5 + 0.5, 0.5 - input.ndc.y * 0.5);
     let q = sky.shadow.xy + (uv * 2.0 - 1.0) * sky.shadow.z;
     let sun = sky.sun.xyz;
@@ -514,7 +521,7 @@ fn fs_cloud_shadow(input: VertexOut) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn fs_sky(input: VertexOut) -> @location(0) vec4<f32> {
+fn fs_sky(input: FragmentIn) -> @location(0) vec4<f32> {
     let view = view_of(input.ndc);
     // The air; under an overcast its own light, not the clear sky's past
     // the clouds' fade (a low sun's glow showed along the horizon).

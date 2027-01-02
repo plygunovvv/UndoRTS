@@ -655,7 +655,9 @@ WeatherParticleRenderer::WeatherParticleRenderer(const WGPUDevice device, const 
 
     // The lit look: SceneEffects' group as group 1 (as the light shafts
     // take it); its mask reads none of it.
-    impl.effects_layout = create_scene_effects_layout(device);
+    // The lit variant needs first-vertex sampling, unavailable on GL.
+    // Its unlit pipelines above also handle precipitation on the RTS path.
+    if (experimental_path_possible()) impl.effects_layout = create_scene_effects_layout(device);
     if (impl.effects_layout) {
         const WGPUShaderSourceWGSL lit_source{.chain = {.sType = WGPUSType_ShaderSourceWGSL}, .code = {lit_code.data(), lit_code.size()}};
         const WGPUShaderModuleDescriptor lit_descriptor{.nextInChain = &lit_source.chain};

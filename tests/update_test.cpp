@@ -97,6 +97,16 @@ void releases() {
     check(release->summary == "Облака отбрасывают тени \xF0\x9F\x9A\x82 \"везде\".", "the first paragraph of What's new, joined: " + release->summary);
 
     check(!parse_release(R"({"tag_name": "v0.5.2", "assets": []})", error), "no archive yet: no release to update to");
+    {
+        const std::string nightly = R"({"tag_name":"nightly","target_commitish":"0123456789abcdef0123456789abcdef01234567","assets":[{"name":"UndoRTS-windows-x64-nightly.zip","size":12345,"browser_download_url":"https://github.com/plygunovvv/UndoRTS/releases/download/nightly/UndoRTS-windows-x64-nightly.zip","digest":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]})";
+        const auto build = parse_nightly(nightly, error);
+        check(build && build->id() == "nightly 0123456", "nightly identity includes commit");
+        for (const std::string part : {"nightly", "01234567", "github.com", "sha256:"}) {
+            auto broken = nightly;
+            broken[broken.find(part)] = 'x';
+            check(!parse_nightly(broken, error), "invalid nightly metadata");
+        }
+    }
     // The release page when the API refuses (its limit, HTTP 403).
     {
         const auto page = release_from_page(R"(<html><head><link rel="canonical" href="https://github.com/plygunovvv/UndoRTS/releases/tag/v0.51.7"></head><a href="/plygunovvv/UndoRTS/releases/tag/v0.40.0">old</a>)", error);

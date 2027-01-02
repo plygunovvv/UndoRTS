@@ -25,6 +25,7 @@ namespace undorts::update {
 
 // Where the releases come from.
 inline constexpr std::string_view latest_release_url = "https://api.github.com/repos/plygunovvv/UndoRTS/releases/latest";
+inline constexpr std::string_view nightly_release_url = "https://api.github.com/repos/plygunovvv/UndoRTS/releases/tags/nightly";
 // The release page (no API: GitHub's API allows an address 60 asks an
 // hour, players behind one address ran out, HTTP 403; 2026-11-28).
 inline constexpr std::string_view latest_release_page = "https://github.com/plygunovvv/UndoRTS/releases/latest";
@@ -74,10 +75,13 @@ struct Release {
     std::string sha256_url;    // the archive's .sha256 asset, else empty
     // A newer one's changes since this build (its CHANGELOG), else empty.
     std::vector<VersionChanges> changes;
+    std::string revision; // full commit of a nightly, not the mutable tag
+    [[nodiscard]] std::string id() const { return revision.empty() ? tag : tag + " " + revision.substr(0, 7); }
 };
 // GitHub's release JSON (REST: releases/latest). Without a Windows archive
 // (the release made, its asset not uploaded yet) it is an error.
 [[nodiscard]] std::optional<Release> parse_release(std::string_view json, std::string& error);
+[[nodiscard]] std::optional<Release> parse_nightly(std::string_view json, std::string& error);
 // The latest release from its page's HTML (the tag in its canonical
 // address): the archive by CI's name, its size and summary unknown.
 [[nodiscard]] std::optional<Release> release_from_page(std::string_view html, std::string& error);

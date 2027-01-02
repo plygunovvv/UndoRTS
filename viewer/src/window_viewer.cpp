@@ -4801,6 +4801,9 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     renderer::max_anisotropy = experimental_supported ? 16 : 2;
     // Its pipelines left unmade there (they would not link on some drivers).
     renderer::experimental_path_possible() = experimental_supported;
+    // ModelRenderer builds pipelines in its constructor. OpenGL has a
+    // single context, so decide before any worker can try to acquire it.
+    renderer::models_made_off_thread() = experimental_supported;
     renderer::texture_kinds_by_layers() = !experimental_supported;
 
     const GlfwSession glfw;
@@ -5283,8 +5286,6 @@ int run_window_viewer(ViewerScene& scene, const WindowOptions& options) {
     panel.hdr = renderer::scene_hdr();
     panel.backend_now = renderer::adapter_backend_name(context.context.adapter());
     panel.experimental_supported = experimental_supported;
-    // Models made on loading threads; not on OpenGL (one context under a lock).
-    renderer::models_made_off_thread() = experimental_supported;
     if (!panel.experimental_supported)
         std::cout << tr("OpenGL: the experimental renderer and the depth copy for ReShade are not available "
                         "(wgpu cannot read depth textures with textureLoad in GLSL); the RTS path only.")

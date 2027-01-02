@@ -503,6 +503,8 @@ struct Launcher::State {
     // offered at the start again.
     update::Updater updater;
     bool update_check = true;
+    bool auto_install = false;
+    bool install_on_offer = false;
     bool update_started = false;  // the start's check asked
     bool update_manual = false;   // "Check now": offered even when skipped
     bool update_popup = false;    // the offer opens on the next frame
@@ -3634,8 +3636,10 @@ void Launcher::State::poll_update() {
     const auto now = updater.status();
     if (update_seen == Stage::checking && now.stage != Stage::checking) {
         // Offered when newer, unless skipped (asked for by hand: anyway).
-        if (now.stage == Stage::available && now.release && (update_manual || remembered("update_skip").value_or("") != now.release->tag))
+        if (now.stage == Stage::available && now.release && (update_manual || remembered("update_skip").value_or("") != now.release->id())) {
+            install_on_offer = !update_manual && update_check && auto_install && !now.release->revision.empty() && !running();
             offer_update();
+        }
         update_manual = false;
     }
     if (now.stage == Stage::installed) restart = true;
@@ -3738,7 +3742,7 @@ void Launcher::State::draw_update_popup() {
     if (auto* large = viewer::large_font()) ImGui::PushFont(large);
     ImGui::TextUnformatted(tr("A new version of UndoRTS"));
     if (viewer::large_font()) ImGui::PopFont();
-    ImGui::TextUnformatted(trf("%s is out; you have %s.", release.tag.c_str(), std::string(core::version()).c_str()).c_str());
+    ImGui::TextUnformatted(trf("%s is out; you have %s.", release.id().c_str(), core::version_text().c_str()).c_str());
     if (!release.changes.empty()) {
         // Its CHANGELOG: every version since this one.
         ImGui::Spacing();
@@ -3755,6 +3759,13 @@ void Launcher::State::draw_update_popup() {
     switch (now.stage) {
     case Stage::available: {
         const bool can_install = !update_dev && update_writable;
+        if (install_on_offer) {
+            install_on_offer = false;
+            if (can_install && !running() && auto_install && update_check) {
+                updater.install(exe_dir, update_folder(), old_files());
+                break;
+            }
+        }
         if (update_dev) {
             hint(tr("This is a build folder of the sources: an update does not replace it. The release can be downloaded from its page."));
         } else if (!update_writable) {
@@ -3782,7 +3793,7 @@ void Launcher::State::draw_update_popup() {
         if (ImGui::Button(tr("Later"), {0.0f, button_height})) ImGui::CloseCurrentPopup();
         ImGui::SameLine();
         if (ImGui::Button(tr("Skip this version"), {0.0f, button_height})) {
-            remember("update_skip", release.tag);
+            remember("update_skip", release.id());
             ImGui::CloseCurrentPopup();
         }
         break;
@@ -3825,20 +3836,26 @@ void Launcher::State::draw_update_settings(const float label_width) {
         ImGui::TextUnformatted(core::version_text().c_str());
         form_row(tr("Check for a new version at the start"));
         if (ImGui::Checkbox("##update_check", &update_check)) remember("update_check", update_check ? "1" : "0");
+        if (core::build_label().starts_with("nightly ")) {
+            form_row(tr("Install nightly updates automatically"));
+            ImGui::BeginDisabled(!update_check);
+            if (ImGui::Checkbox("##auto_install", &auto_install)) remember("auto_install", auto_install ? "1" : "0");
+            ImGui::EndDisabled();
+        }
         ImGui::EndTable();
     }
     const auto now = updater.status();
     switch (now.stage) {
     case Stage::checking: hint(tr("Asking GitHub for the latest version...")); break;
     case Stage::up_to_date:
-        hint(trf("This is the latest version (%s).", now.release ? now.release->tag.c_str() : "").c_str());
+        hint(trf("This is the latest version (%s).", now.release ? now.release->id().c_str() : "").c_str());
         break;
     case Stage::available:
     case Stage::downloading:
     case Stage::installing:
     case Stage::installed:
         if (now.release) {
-            ImGui::TextUnformatted(trf("Version %s is out.", now.release->tag.c_str()).c_str());
+            ImGui::TextUnformatted(trf("Version %s is out.", now.release->id().c_str()).c_str());
             ImGui::SameLine();
             if (ImGui::SmallButton(tr("Update..."))) offer_update();
         }
@@ -3852,7 +3869,7 @@ void Launcher::State::draw_update_settings(const float label_width) {
         updater.check(std::string(core::version()));
     }
     ImGui::EndDisabled();
-    hint(tr("The menu asks GitHub for the latest release (not the nightly build). An update downloads its archive, checks it and replaces the game's files; the settings stay."));
+    hint(tr("Updates use the installed channel. The launcher verifies the archive and keeps your settings."));
 }
 
 namespace {
@@ -4076,6 +4093,7 @@ Launcher::Launcher(std::filesystem::path exe_dir) : state_(std::make_unique<Stat
     update::remove_old_files(state_->old_files());
     state_->old_files_again = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     state_->update_check = remembered_int("update_check", 1) != 0;
+    state_->auto_install = remembered_int("auto_install", 0) != 0;
     state_->load_settings();
     if (!remembered("mobile_profile_initialized") && !remembered("root")) {
         const auto before = state_->graphics;

@@ -83,7 +83,7 @@ fn vs_main(input: VertexIn) -> VertexOut {
 
 // Port of RTS shape.frag.
 @fragment
-fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
+fn fs_main(input: FragmentIn) -> @location(0) vec4<f32> {
     if (!portal_keeps(input.portal, input.world.xyz)) {
         discard;
     }

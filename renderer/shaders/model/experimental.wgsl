@@ -187,7 +187,7 @@ override early_alpha_test: bool = false;
 // alpha test (the cab's opaque primitives' depth first, render_cab_depth)
 // all of the primitive, as fs_main draws an opaque one.
 @fragment
-fn fs_prepass(input: VertexOut) -> @location(0) vec4<f32> {
+fn fs_prepass(input: FragmentIn) -> @location(0) vec4<f32> {
     if (!portal_keeps(input.portal, input.world.xyz)) {
         discard;
     }
@@ -223,7 +223,7 @@ fn fs_prepass(input: VertexOut) -> @location(0) vec4<f32> {
 // The shaded fragment; a widened thin wire's alpha its share of the pixel
 // (thin_wire_share), blended in its own pipelines.
 @fragment
-fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
+fn fs_main(input: FragmentIn) -> @location(0) vec4<f32> {
     let colour = shade_model(input);
     // A thin wire's pipeline: its share of the drawn width as its alpha.
     if (thin_wire_pipeline) {
@@ -232,7 +232,7 @@ fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
     return colour;
 }
 
-fn shade_model(input: VertexOut) -> vec4<f32> {
+fn shade_model(input: FragmentIn) -> vec4<f32> {
     if (!portal_keeps(input.portal, input.world.xyz)) {
         discard;
     }

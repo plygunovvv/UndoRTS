@@ -10,6 +10,7 @@
 #include <system_error>
 #include <utility>
 
+#include <undorts/core/core.hpp>
 #include <undorts/core/zip_archive.hpp>
 #include <undorts/platform/http.hpp>
 #include <undorts/ui/text.hpp>
@@ -618,6 +619,7 @@ std::optional<Release> parse_release(const std::string_view json, std::string& e
     }
     Release release;
     release.tag = document->string_of("tag_name");
+    if (release.tag == "nightly") release.revision = document->string_of("target_commitish");
     release.title = document->string_of("name");
     release.page = document->string_of("html_url");
     release.summary = release_summary(document->string_of("body"));
@@ -630,6 +632,7 @@ std::optional<Release> parse_release(const std::string_view json, std::string& e
         for (const auto& asset : assets->items) {
             const auto name = asset.string_of("name");
             if (!starts_with(name, archive_prefix) || !ends_with(lower(name), ".zip")) continue;
+            if (release.tag == "nightly" && name != "UndoRTS-windows-x64-nightly.zip") continue;
             release.archive_name = name;
             release.archive_url = asset.string_of("browser_download_url");
             release.archive_size = static_cast<std::uint64_t>((std::max)(asset.number_of("size"), 0.0));
@@ -646,6 +649,22 @@ std::optional<Release> parse_release(const std::string_view json, std::string& e
         return std::nullopt;
     }
     if (!release.sha256_url.empty() && !starts_with(release.sha256_url, "https://")) release.sha256_url.clear();
+    return release;
+}
+
+std::optional<Release> parse_nightly(const std::string_view json, std::string& error) {
+    auto release = parse_release(json, error);
+    if (!release) return std::nullopt;
+    const auto hexadecimal = [](std::string_view value, std::size_t length) {
+        return value.size() == length && value.find_first_not_of("0123456789abcdef") == std::string_view::npos;
+    };
+    if (release->tag != "nightly" || !hexadecimal(release->revision, 40) ||
+        !hexadecimal(release->sha256, 64) || !release->archive_size ||
+        release->archive_url != "https://github.com/plygunovvv/UndoRTS/releases/download/nightly/UndoRTS-windows-x64-nightly.zip") {
+        error = "incomplete nightly archive, revision or SHA-256";
+        return std::nullopt;
+    }
+    release->page = "https://github.com/plygunovvv/UndoRTS/releases/tag/nightly";
     return release;
 }
 
@@ -1047,10 +1066,15 @@ void Updater::check(std::string current) {
     }
     worker_ = std::thread([this, current = std::move(current)] {
         std::string detail;
-        auto body = http_get(std::string(latest_release_url), detail);
+        const auto label = core::build_label();
+        const bool nightly = current == core::version() && label.starts_with("nightly ");
+        auto body = http_get(std::string(nightly ? nightly_release_url : latest_release_url), detail);
         std::optional<Release> release;
         if (body) {
-            release = parse_release(*body, detail);
+            release = nightly ? parse_nightly(*body, detail) : parse_release(*body, detail);
+        } else if (nightly) {
+            set_stage(Stage::failed, "Could not ask GitHub for the latest version", detail);
+            return;
         } else {
             // The API refused (its limit for this address) or is out of
             // reach: the release page tells the tag too.
@@ -1068,6 +1092,13 @@ void Updater::check(std::string current) {
         }
         if (!release) {
             set_stage(Stage::failed, "Could not read the latest release", detail);
+            return;
+        }
+        if (nightly) {
+            const bool different = release->id() != label;
+            const std::lock_guard lock(mutex_);
+            status_.release = std::move(*release);
+            status_.stage = different ? Stage::available : Stage::up_to_date;
             return;
         }
         const auto latest = parse_version(release->tag);

@@ -34,6 +34,15 @@ struct VertexOut {
     @location(2) fog: vec4<f32>,
 };
 
+// Keep @invariant on the vertex output only. On OpenGL an invariant
+// fragment position would redeclare gl_FragCoord, rejected by older AMD drivers.
+struct FragmentIn {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) colour: vec4<f32>,
+    @location(2) fog: vec4<f32>,
+};
+
 fn fog_for(distance: f32) -> vec4<f32> {
     let fog_start = frame.fog_distance.x;
     let fog_end = frame.fog_distance.y;
@@ -106,7 +115,7 @@ fn vs_satellite(input: VertexIn) -> VertexOut {
 }
 
 @fragment
-fn fs_main(input: VertexOut) -> @location(0) vec4<f32> {
+fn fs_main(input: FragmentIn) -> @location(0) vec4<f32> {
     var color = textureSample(source_texture, source_sampler, input.uv) * input.colour;
     if (input.fog.w > 0.0) {
         color = vec4<f32>(((1.0 - input.fog.w) * color + input.fog.w * input.fog).xyz, color.w);

@@ -3531,7 +3531,7 @@ ModelRenderer::ModelRenderer(const WGPUDevice device, const WGPUTextureFormat ta
 
         // OpenGL's one context goes from thread to thread under a lock: there
         // in turn, as before.
-        if (models_made_off_thread()) {
+        if (experimental_possible && models_made_off_thread()) {
             TaskPool pool{std::clamp<std::size_t>(core::available_processors(), 2, 8) - 1};
             pool.start(std::move(makers));
             pool.wait();

@@ -704,6 +704,24 @@ struct VertexOut {
     @location(11) wire: vec2<f32>,
 };
 
+// Keep @invariant on the vertex output only. On OpenGL an invariant
+// fragment position would redeclare gl_FragCoord, rejected by older AMD drivers.
+struct FragmentIn {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec4<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) colour: vec4<f32>,
+    @location(4) fog: vec4<f32>,
+    @location(5) @interpolate(flat) ring: u32,
+    @location(6) @interpolate(flat) draw_slot: u32,
+    @location(7) @interpolate(flat) portal: i32,
+    @location(8) tangent: vec4<f32>,
+    @location(9) @interpolate(flat) alpha_cut: u32,
+    @location(10) uv2: vec2<f32>,
+    @location(11) wire: vec2<f32>,
+};
+
 // UndoRTS: thin wires no thinner than a pixel (renderer/thin_wires.hpp;
 // testers 2026-12-20: wires rippled under the TAA and DLAA). A draw with
 // layer_data.w bit 16 keeps in its vertices' colours each one's way out
